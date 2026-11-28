@@ -11,6 +11,7 @@
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "ui/MainWindow.h"
+#include "ui/Menu.h"
 #include "ui/PermissionPrompt.h"
 
 #include <WebKit/WKContext.h>
@@ -346,16 +347,135 @@ void PermissionsDecideGeolocation(WKPageRef page, WKSecurityOriginRef origin, WK
     Decide("geolocation", page, origin, request);
 }
 
+namespace {
+
+// The screen sharing request waiting for the picker (one at a time).
+struct ScreenShareAsk { WKUserMediaPermissionRequestRef request = nullptr; unsigned long long tabId = 0; std::wstring site; };
+ScreenShareAsk s_screenShare;
+
+// WebKit's IDs for what can be shared: "screen:<HMONITOR>" / "window:<HWND>" in hex.
+bool ParseShareTarget(const std::string& uid, bool& isWindow, uintptr_t& handle) {
+    const size_t colon = uid.find(':');
+    if (colon == std::string::npos) return false;
+    const std::string kind = uid.substr(0, colon);
+    if (kind != "screen" && kind != "window") return false;
+    isWindow = kind == "window";
+    handle = (uintptr_t)strtoull(uid.c_str() + colon + 1, nullptr, 16);
+    return handle != 0;
+}
+
+std::wstring Shorten(std::wstring s, size_t max) {
+    if (s.size() > max) s = s.substr(0, max - 1) + L"\u2026";
+    return s;
+}
+
+} // namespace
+
 void PermissionsDecideUserMedia(WKPageRef page, WKSecurityOriginRef origin, WKUserMediaPermissionRequestRef request) {
-    // Sharing the screen needs a picker of screens and windows: not yet.
+    // Sharing the screen: a picker of screens and windows, shown outside this WebKit callback.
     if (WKUserMediaPermissionRequestRequiresDisplayCapture(request)) {
-        Log("permission: screen sharing asked - not supported yet");
-        WKUserMediaPermissionRequestDeny(request, kWKNoCaptureDevices);
+        Tab* t = TabOfPage(page);
+        const std::string originKey = OriginKey(origin);
+        if (!t || t != ActiveTab() || s_screenShare.request || originKey.empty() || originKey == "null") {
+            Log("permission: screen sharing %s denied (%s)", originKey.c_str(), s_screenShare.request ? "a picker is open" : "not the active tab");
+            WKUserMediaPermissionRequestDeny(request, kWKPermissionDenied);
+            return;
+        }
+        s_screenShare.request = (WKUserMediaPermissionRequestRef)WKRetain(request);
+        s_screenShare.tabId = t->id;
+        s_screenShare.site = SiteName(originKey);
+        PostMessageW(g_hWnd, WM_APP_SCREEN_SHARE, 0, 0);
         return;
     }
     const bool cam = WKUserMediaPermissionRequestRequiresCameraCapture(request);
     const bool mic = WKUserMediaPermissionRequestRequiresMicrophoneCapture(request);
     Decide(cam && mic ? "camera+microphone" : cam ? "camera" : "microphone", page, origin, request);
+}
+
+void PermissionsScreenSharePicker() {
+    ScreenShareAsk ask = std::move(s_screenShare);
+    s_screenShare = {};
+    if (!ask.request) return;
+    auto r = ask.request;
+    Tab* t = FindTab(ask.tabId);
+    HWND view = t ? t->hwnd : nullptr;
+    WKArrayRef uids = WKUserMediaPermissionRequestVideoDeviceUIDs(r);
+    std::vector<std::string> ids;
+    for (size_t i = 0, n = uids ? WKArrayGetSize(uids) : 0; i < n; ++i) {
+        WKTypeRef v = WKArrayGetItemAtIndex(uids, i);
+        if (v && WKGetTypeID(v) == WKStringGetTypeID()) ids.push_back(WKStrUtf8((WKStringRef)v));
+    }
+    if (uids) WKRelease(uids);
+    if (!t || !view || !IsWindow(view) || t != ActiveTab() || ids.empty() || MenuActive()) {
+        Log("permission: screen sharing %ls not offered (%zu sources)", ask.site.c_str(), ids.size());
+        WKUserMediaPermissionRequestDeny(r, ids.empty() ? kWKNoCaptureDevices : kWKPermissionDenied);
+        WKRelease(r);
+        return;
+    }
+
+    // Screens first, then windows, in WebKit's order. Command ids are 1 + the index in `ids`.
+    constexpr size_t kMaxWindows = 30;
+    HMENU m = CreatePopupMenu();
+    const std::wstring header = Tr(L"Share with ", L"\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0441\u0430\u0439\u0442\u0443 ") + ask.site;
+    AppendMenuW(m, MF_STRING | MF_GRAYED, 0, header.c_str());
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    int screenNumber = 0;
+    size_t windows = 0;
+    bool separated = false;
+    std::vector<std::wstring> labels;
+    labels.reserve(ids.size());
+    for (size_t i = 0; i < ids.size(); ++i) {
+        bool isWindow = false;
+        uintptr_t handle = 0;
+        if (!ParseShareTarget(ids[i], isWindow, handle)) continue;
+        std::wstring label;
+        if (!isWindow) {
+            MONITORINFOEXW mi = {};
+            mi.cbSize = sizeof(mi);
+            label = Tr(L"Entire screen", L"\u0412\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D");
+            label += L" " + std::to_wstring(++screenNumber);
+            if (GetMonitorInfoW((HMONITOR)handle, &mi)) {
+                label += L" (" + std::to_wstring(mi.rcMonitor.right - mi.rcMonitor.left) + L"\u00D7" + std::to_wstring(mi.rcMonitor.bottom - mi.rcMonitor.top) + L")";
+                if (mi.dwFlags & MONITORINFOF_PRIMARY) label += Tr(L", main", L", \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439");
+            }
+        } else {
+            HWND w = (HWND)handle;
+            if (!IsWindow(w) || windows >= kMaxWindows) continue;
+            wchar_t title[512] = {};
+            GetWindowTextW(w, title, 512);
+            if (!*title) continue;
+            if (!separated) { AppendMenuW(m, MF_SEPARATOR, 0, nullptr); separated = true; }
+            label = Shorten(title, 70);
+            ++windows;
+        }
+        // An '&' would underline the next letter.
+        std::wstring escaped;
+        for (wchar_t c : label) { escaped += c; if (c == L'&') escaped += L'&'; }
+        labels.push_back(escaped);
+        AppendMenuW(m, MF_STRING, (UINT_PTR)(i + 1), labels.back().c_str());
+        MenuSetIcon(m, (UINT)(i + 1), isWindow ? L"\uE737" : L"\uE7F4");
+    }
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    constexpr UINT kCancel = 0xFFFF;
+    const std::wstring cancel = Tr(L"Cancel", L"\u041E\u0442\u043C\u0435\u043D\u0430");
+    AppendMenuW(m, MF_STRING, kCancel, cancel.c_str());
+
+    RECT rc = {};
+    GetWindowRect(view, &rc);
+    const int cmd = MenuTrack(m, TPM_CENTERALIGN | TPM_TOPALIGN, (rc.left + rc.right) / 2, rc.top + 12, g_hWnd);
+    DestroyMenu(m);
+
+    if (cmd > 0 && cmd != (int)kCancel && (size_t)cmd <= ids.size() && FindTab(ask.tabId)) {
+        const std::string& uid = ids[cmd - 1];
+        WKStringRef video = WKStringCreateWithUTF8CString(uid.c_str());
+        WKUserMediaPermissionRequestAllow(r, nullptr, video);
+        WKRelease(video);
+        Log("permission: screen sharing %ls: %s", ask.site.c_str(), uid.c_str());
+    } else {
+        WKUserMediaPermissionRequestDeny(r, kWKPermissionDenied);
+        Log("permission: screen sharing %ls: cancelled", ask.site.c_str());
+    }
+    WKRelease(r);
 }
 
 const PermissionAsk* PermissionsPendingForTab(unsigned long long tabId) {

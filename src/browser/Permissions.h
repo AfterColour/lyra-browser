@@ -30,6 +30,10 @@ void PermissionsDecideGeolocation(WKPageRef page, WKSecurityOriginRef origin, WK
 // getUserMedia: the camera, the microphone or both; remembered per site for each device kind.
 void PermissionsDecideUserMedia(WKPageRef page, WKSecurityOriginRef origin, WKUserMediaPermissionRequestRef request);
 
+// getDisplayMedia: the picker of screens and windows (WM_APP_SCREEN_SHARE, main window). Not
+// remembered: every request asks.
+void PermissionsScreenSharePicker();
+
 void PermissionsTrayMessage(WPARAM wParam, LPARAM lParam);   // WM_APP_TRAY (main window)
 // Lyra's own notification (extensions'), shown the way sites' are; one at a time: a new one
 // replaces it (`closed(false)`). A click calls `click`, then `closed(true)`; timing out `closed(false)`.

@@ -1053,6 +1053,9 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     case WM_APP_PAGE_MENU:
         ContextMenuShow();
         return 0;
+    case WM_APP_SCREEN_SHARE:
+        PermissionsScreenSharePicker();
+        return 0;
     case WM_APP_THEME:
         CustomThemeDownloaded(wParam, lParam);
         return 0;
