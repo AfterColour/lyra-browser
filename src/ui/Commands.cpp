@@ -244,6 +244,8 @@ bool HandleShortcut(const MSG& m) {
 
     // Esc leaves element fullscreen (video players). WebKit leaves this to the app: on Windows
     // nothing else does it, and the page never sees the key as a way out.
+    // While a page holds the mouse, the first Esc only releases it: the web view handles that.
+    if (!ctrl && !alt && !shift && k == VK_ESCAPE) if (Tab* t = ActiveTab(); t && t->pointerLocked) return false;
     if (!ctrl && !alt && !shift && k == VK_ESCAPE && g_fullScreenView) { ExitFullScreenForTabSwitch(); return true; }
     if (!ctrl && !alt && !shift && k == VK_ESCAPE && CustomizeActive()) { CustomizeEnd(); return true; }
 

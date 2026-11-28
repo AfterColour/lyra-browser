@@ -14,6 +14,8 @@
 #include "browser/MediaControls.h"
 #include "browser/Permissions.h"
 #include <WebKit/WKPagePrivate.h>
+#include <WebKit/WKNumber.h>
+#include "ui/Screenshot.h"
 #include "ui/FindBar.h"
 #include "browser/History.h"
 #include "core/Settings.h"
@@ -447,7 +449,22 @@ void SetPageClients(WKPageRef page, TabCtx* ctx) {
         InvalidateChrome();
         MediaControlsAudioChanged();
     };
-    ui.mouseDidMoveOverElement = [](WKPageRef, WKHitTestResultRef hit, WKEventModifiers, WKTypeRef, const void* ci) {
+    // Pointer Lock: allowed for the tab on screen in the foreground window. WebKit already requires
+    // a click in the page and releases the lock on focus loss; the view releases it on Esc.
+    ui.requestPointerLock = [](WKPageRef, WKCompletionListenerRef listener, const void* ci) {
+        Tab* t = ResolveTab(ci, "pointerLock");
+        bool allow = t && t == ActiveTab() && g_hWnd && GetForegroundWindow() == g_hWnd;
+        WKBooleanRef result = WKBooleanCreate(allow);
+        WKCompletionListenerComplete(listener, result);
+        WKRelease(result);
+        if (!allow) return;
+        t->pointerLocked = true;
+        ShowToast(Tr(L"Press Esc to show your cursor", L"Нажмите Esc, чтобы вернуть курсор"));
+    };
+    ui.didLosePointerLock = [](WKPageRef, const void* ci) {
+        if (Tab* t = ResolveTab(ci, "pointerUnlock")) t->pointerLocked = false;
+    };
+    ui.mouseDidMoveOverElement =[](WKPageRef, WKHitTestResultRef hit, WKEventModifiers, WKTypeRef, const void* ci) {
         Tab* t = ResolveTab(ci, "hover");
         if (!t) return;
         std::wstring url;

@@ -31,6 +31,7 @@ struct Tab {
     bool  privateTab = false;       // private (incognito): own memory-only cookies/storage, no history, not in the session
     bool  audible = false;          // the page plays sound (speaker on the tab)
     bool  muted = false;            // muted with the tab's speaker
+    bool  pointerLocked = false;    // the page holds the mouse (Pointer Lock); Esc goes to the view to release it
     bool  openedByPage = false;     // created by window.open / target=_blank
     bool  pinned = false;           // pinned: a narrow icon at the start of the tab list, kept across restarts
     unsigned group = 0;             // the tab group it is in (browser/TabGroups.cpp), 0: none
