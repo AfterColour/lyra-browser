@@ -446,6 +446,12 @@ void SetPageClients(WKPageRef page, TabCtx* ctx) {
         if (!t) return;
         t->audible = WKPageIsPlayingAudio(page);
         Log("tab#%llu audio %s", t->id, t->audible ? "on" : "off");
+        // (also called when camera, microphone or screen capture starts or stops)
+        const unsigned capture = MediaCaptureOf(page);
+        if (capture != t->capture) {
+            Log("tab#%llu capture %u -> %u", t->id, t->capture, capture);
+            t->capture = capture;
+        }
         InvalidateChrome();
         MediaControlsAudioChanged();
     };

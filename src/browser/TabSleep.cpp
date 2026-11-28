@@ -93,6 +93,7 @@ std::wstring TabSleepBlocker(const Tab& t) {
     if (SplitVisible(t)) return Tr(L"It is open in split view", L"Она открыта в разделённом экране");
     if (t.privateTab) return Tr(L"Private tabs do not sleep", L"Приватные вкладки не усыпляются");
     if (t.url.empty() || t.url == L"about:blank" || IsInternalPageUrl(t.url)) return Tr(L"A Lyra page", L"Страница Lyra");
+    if (t.capture) return Tr(L"It uses the camera, microphone or screen", L"\u041E\u043D\u0430 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u043A\u0430\u043C\u0435\u0440\u0443, \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u0438\u043B\u0438 \u044D\u043A\u0440\u0430\u043D");
     if (t.audible) return Tr(L"It plays sound", L"На ней играет звук");
     if (t.pipHwnd) return Tr(L"It plays in picture-in-picture", L"Она в режиме «картинка в картинке»");
     if (t.hwnd && t.hwnd == g_fullScreenView) return Tr(L"It is in full screen", L"Она во весь экран");

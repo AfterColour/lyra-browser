@@ -8,7 +8,9 @@
 #include "core/StringUtils.h"
 #include "core/Url.h"
 #include "ui/Chrome.h"
+#include "core/Localization.h"
 #include "ui/MainWindow.h"
+#include "ui/Menu.h"
 
 #include <WebKit/WKPagePrivate.h>
 #include <WebKit/WKUserContentControllerRef.h>
@@ -189,6 +191,67 @@ void MediaToggleMute(int index) {
     t.muted = !t.muted;
     WKPageSetMuted(t.page, t.muted ? kWKMediaAudioMuted : kWKMediaNoneMuted);
     InvalidateChrome();
+}
+
+unsigned MediaCaptureOf(WKPageRef page) {
+    if (!page) return 0;
+    const WKMediaState s = WKPageGetMediaState(page);
+    unsigned c = 0;
+    if (s & (kWKMediaHasActiveAudioCaptureDevice | kWKMediaHasMutedAudioCaptureDevice)) c |= kCaptureMicrophone;
+    if (s & (kWKMediaHasActiveVideoCaptureDevice | kWKMediaHasMutedVideoCaptureDevice)) c |= kCaptureCamera;
+    if (s & (kWKMediaHasActiveScreenCaptureDevice | kWKMediaHasMutedScreenCaptureDevice |
+             kWKMediaHasActiveWindowCaptureDevice | kWKMediaHasMutedWindowCaptureDevice)) c |= kCaptureScreen;
+    return c;
+}
+
+const wchar_t* MediaCaptureGlyph(unsigned capture) {
+    if (capture & kCaptureScreen) return L"\uE7F4";       // monitor
+    if (capture & kCaptureCamera) return L"\uE714";       // video camera
+    return L"\uE720";                                     // microphone
+}
+
+std::wstring MediaCaptureText(unsigned capture) {
+    std::wstring s;
+    if (capture & kCaptureScreen) s = Tr(L"Sharing the screen", L"\u041F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442 \u044D\u043A\u0440\u0430\u043D");
+    const bool cam = capture & kCaptureCamera, mic = capture & kCaptureMicrophone;
+    if (cam || mic) {
+        std::wstring use = cam && mic ? Tr(L"using the camera and microphone", L"\u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u043A\u0430\u043C\u0435\u0440\u0443 \u0438 \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D")
+                         : cam ? Tr(L"using the camera", L"\u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u043A\u0430\u043C\u0435\u0440\u0443")
+                               : Tr(L"using the microphone", L"\u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442 \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D");
+        if (s.empty()) { use[0] = (wchar_t)towupper(use[0]); s = use; }
+        else s += L", " + use;
+    }
+    return s;
+}
+
+void MediaCaptureMenu(int index, POINT screen) {
+    if (index < 0 || index >= (int)g_tabs.size() || MenuActive()) return;
+    const unsigned long long tabId = g_tabs[index]->id;
+    const unsigned capture = g_tabs[index]->capture;
+    if (!g_tabs[index]->page || !capture) return;
+    enum : UINT { kStopScreen = 1, kStopCamera, kStopMic, kStopAll };
+    HMENU m = CreatePopupMenu();
+    const std::wstring header = MediaCaptureText(capture);
+    AppendMenuW(m, MF_STRING | MF_GRAYED, 0, header.c_str());
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    int kinds = 0;
+    if (capture & kCaptureScreen) { AppendMenuW(m, MF_STRING, kStopScreen, Tr(L"Stop sharing the screen", L"\u041F\u0440\u0435\u043A\u0440\u0430\u0442\u0438\u0442\u044C \u043F\u043E\u043A\u0430\u0437 \u044D\u043A\u0440\u0430\u043D\u0430")); MenuSetIcon(m, kStopScreen, L"\uE7F4"); ++kinds; }
+    if (capture & kCaptureCamera) { AppendMenuW(m, MF_STRING, kStopCamera, Tr(L"Turn off the camera", L"\u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u043A\u0430\u043C\u0435\u0440\u0443")); MenuSetIcon(m, kStopCamera, L"\uE714"); ++kinds; }
+    if (capture & kCaptureMicrophone) { AppendMenuW(m, MF_STRING, kStopMic, Tr(L"Turn off the microphone", L"\u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D")); MenuSetIcon(m, kStopMic, L"\uE720"); ++kinds; }
+    if (kinds > 1) { AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING, kStopAll, Tr(L"Stop all", L"\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0432\u0441\u0451")); MenuSetIcon(m, kStopAll, L"\uE71A"); }
+    const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, screen.x, screen.y, g_hWnd);
+    DestroyMenu(m);
+    Tab* t = FindTab(tabId);
+    if (!t || !t->page || !cmd) return;
+    WKMediaCaptureKinds kindsToStop = 0;
+    switch (cmd) {
+    case kStopScreen: kindsToStop = kWKMediaCaptureKindDisplay; break;
+    case kStopCamera: kindsToStop = kWKMediaCaptureKindCamera; break;
+    case kStopMic:    kindsToStop = kWKMediaCaptureKindMicrophone; break;
+    case kStopAll:    kindsToStop = kWKMediaCaptureKindDisplay | kWKMediaCaptureKindCamera | kWKMediaCaptureKindMicrophone; break;
+    }
+    Log("tab#%llu capture: stop %u", t->id, (unsigned)kindsToStop);
+    WKPageStopMediaCapture(t->page, kindsToStop);
 }
 
 void MediaControlsButton(WPARAM button) {

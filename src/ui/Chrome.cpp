@@ -22,6 +22,7 @@
 #include "browser/Favicons.h"
 #include "browser/Passwords.h"
 #include "core/Localization.h"
+#include "browser/MediaControls.h"
 #include "browser/Tab.h"
 #include "browser/TabGroups.h"
 #include "browser/Workspaces.h"
@@ -1051,11 +1052,15 @@ static bool CloseVisible(int i) {
     return i == g_active || overTab || g_prefs.closeAlways;
 }
 
-// The speaker on a tab that plays sound (crossed out when muted); a click mutes / unmutes.
+// The red icon of a tab that captures the camera, microphone or screen (in the speaker's place).
+static const Color kCaptureRed(255, 222, 52, 52);
+
+// The speaker on a tab that plays sound (crossed out when muted); a click mutes / unmutes. A tab
+// that captures media shows the capture icon there instead; a click opens the stop menu.
 static bool AudioShown(int i) {
     if (i < 0 || i >= (int)g_tabs.size() || i >= (int)g_L.tabs.size()) return false;
     const Tab& t = *g_tabs[i];
-    if (!t.audible && !t.muted) return false;
+    if (!t.audible && !t.muted && !t.capture) return false;
     if (IsCompactActive(i)) return !IsEditing();
     return g_L.tabs[i].Width >= S(60);
 }
@@ -1792,7 +1797,8 @@ static void DrawChrome(Graphics& g, int w, int h) {
         if (AudioShown(i)) {
             RectF a = AudioRect(i);
             hoverFill(a, MakeHit(Hit::TabAudio, i), dwn(Hit::TabAudio, i), S(4));
-            DrawGlyph(g, tab.muted ? L"\uE74F" : L"\uE767", a, T.text2, g_fIconSm.get());
+            if (tab.capture) DrawGlyph(g, MediaCaptureGlyph(tab.capture), a, kCaptureRed, g_fIconSm.get());
+            else DrawGlyph(g, tab.muted ? L"\uE74F" : L"\uE767", a, T.text2, g_fIconSm.get());
         }
     }
 
@@ -1995,7 +2001,8 @@ static void DrawChrome(Graphics& g, int w, int h) {
             if (audioHere && InPaint(AudioRect(g_active))) {
                 RectF a = AudioRect(g_active);
                 hoverFill(a, MakeHit(Hit::TabAudio, g_active), dwn(Hit::TabAudio, g_active), S(6));
-                DrawGlyph(g, g_tabs[g_active]->muted ? L"\uE74F" : L"\uE767", a, T.icon, g_fIconSm.get());
+                if (g_tabs[g_active]->capture) DrawGlyph(g, MediaCaptureGlyph(g_tabs[g_active]->capture), a, kCaptureRed, g_fIconSm.get());
+                else DrawGlyph(g, g_tabs[g_active]->muted ? L"\uE74F" : L"\uE767", a, T.icon, g_fIconSm.get());
             }
             if (keyHere && InPaint(KeyRect())) {
                 const RectF k = KeyRect();

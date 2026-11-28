@@ -31,6 +31,7 @@ struct Tab {
     bool  privateTab = false;       // private (incognito): own memory-only cookies/storage, no history, not in the session
     bool  audible = false;          // the page plays sound (speaker on the tab)
     bool  muted = false;            // muted with the tab's speaker
+    unsigned capture = 0;           // what the page captures: kCapture* bits (MediaControls.h)
     bool  pointerLocked = false;    // the page holds the mouse (Pointer Lock); Esc goes to the view to release it
     bool  openedByPage = false;     // created by window.open / target=_blank
     bool  pinned = false;           // pinned: a narrow icon at the start of the tab list, kept across restarts

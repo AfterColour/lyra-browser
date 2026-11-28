@@ -6,6 +6,7 @@
 // card of a tab seen a moment ago shows at once.
 #include "ui/TabHoverCard.h"
 #include "app/Log.h"
+#include "browser/MediaControls.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "core/Localization.h"
@@ -111,6 +112,7 @@ void Paint() {
     const std::wstring title = t->title.empty() ? Site(*t) : t->title;
     std::wstring site = Site(*t);
     if (t->sleeping || t->lazyPending) site += std::wstring(site.empty() ? L"" : L" \x00B7 ") + Tr(L"Not loaded", L"Не загружена");
+    else if (t->capture) site += std::wstring(site.empty() ? L"" : L" \x00B7 ") + MediaCaptureText(t->capture);
     else if (t->audible && !t->muted) site += std::wstring(site.empty() ? L"" : L" \x00B7 ") + Tr(L"Playing sound", L"Воспроизводит звук");
     Bitmap* pic = nullptr;
     if (WantsPicture(*t)) {

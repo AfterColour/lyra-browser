@@ -723,7 +723,13 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 break;
             }
             case Hit::TabClose: CloseTabWithMouse(hWnd, up.index); break;
-            case Hit::TabAudio: MediaToggleMute(up.index); break;
+            case Hit::TabAudio:
+                if (up.index >= 0 && up.index < (int)g_tabs.size() && g_tabs[up.index]->capture) {
+                    POINT p;
+                    GetCursorPos(&p);
+                    MediaCaptureMenu(up.index, p);
+                } else MediaToggleMute(up.index);
+                break;
             case Hit::Key:      PasswordsSiteMenu(); break;
             case Hit::Reader:   ReaderToggle(); break;
             case Hit::Translate: TranslateToggle(); break;
