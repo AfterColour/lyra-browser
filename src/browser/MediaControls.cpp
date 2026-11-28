@@ -200,7 +200,8 @@ unsigned MediaCaptureOf(WKPageRef page) {
     if (s & (kWKMediaHasActiveAudioCaptureDevice | kWKMediaHasMutedAudioCaptureDevice)) c |= kCaptureMicrophone;
     if (s & (kWKMediaHasActiveVideoCaptureDevice | kWKMediaHasMutedVideoCaptureDevice)) c |= kCaptureCamera;
     if (s & (kWKMediaHasActiveScreenCaptureDevice | kWKMediaHasMutedScreenCaptureDevice |
-             kWKMediaHasActiveWindowCaptureDevice | kWKMediaHasMutedWindowCaptureDevice)) c |= kCaptureScreen;
+             kWKMediaHasActiveWindowCaptureDevice | kWKMediaHasMutedWindowCaptureDevice |
+             kWKMediaHasActiveSystemAudioCaptureDevice | kWKMediaHasMutedSystemAudioCaptureDevice)) c |= kCaptureScreen;
     return c;
 }
 

@@ -406,6 +406,15 @@ void PermissionsScreenSharePicker() {
         if (v && WKGetTypeID(v) == WKStringGetTypeID()) ids.push_back(WKStrUtf8((WKStringRef)v));
     }
     if (uids) WKRelease(uids);
+    // The system audio comes as an audio device when the page asked for audio (WebKit offers one).
+    std::string audioUid;
+    if (WKArrayRef audio = WKUserMediaPermissionRequestAudioDeviceUIDs(r)) {
+        if (WKArrayGetSize(audio)) {
+            WKTypeRef v = WKArrayGetItemAtIndex(audio, 0);
+            if (v && WKGetTypeID(v) == WKStringGetTypeID()) audioUid = WKStrUtf8((WKStringRef)v);
+        }
+        WKRelease(audio);
+    }
     if (!t || !view || !IsWindow(view) || t != ActiveTab() || ids.empty() || MenuActive()) {
         Log("permission: screen sharing %ls not offered (%zu sources)", ask.site.c_str(), ids.size());
         WKUserMediaPermissionRequestDeny(r, ids.empty() ? kWKNoCaptureDevices : kWKPermissionDenied);
@@ -414,63 +423,77 @@ void PermissionsScreenSharePicker() {
     }
 
     // Screens first, then windows, in WebKit's order. Command ids are 1 + the index in `ids`.
+    // The system audio item only flips its check mark, so the menu opens again after it.
     constexpr size_t kMaxWindows = 30;
-    HMENU m = CreatePopupMenu();
-    const std::wstring header = Tr(L"Share with ", L"\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0441\u0430\u0439\u0442\u0443 ") + ask.site;
-    AppendMenuW(m, MF_STRING | MF_GRAYED, 0, header.c_str());
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    int screenNumber = 0;
-    size_t windows = 0;
-    bool separated = false;
-    std::vector<std::wstring> labels;
-    labels.reserve(ids.size());
-    for (size_t i = 0; i < ids.size(); ++i) {
-        bool isWindow = false;
-        uintptr_t handle = 0;
-        if (!ParseShareTarget(ids[i], isWindow, handle)) continue;
-        std::wstring label;
-        if (!isWindow) {
-            MONITORINFOEXW mi = {};
-            mi.cbSize = sizeof(mi);
-            label = Tr(L"Entire screen", L"\u0412\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D");
-            label += L" " + std::to_wstring(++screenNumber);
-            if (GetMonitorInfoW((HMONITOR)handle, &mi)) {
-                label += L" (" + std::to_wstring(mi.rcMonitor.right - mi.rcMonitor.left) + L"\u00D7" + std::to_wstring(mi.rcMonitor.bottom - mi.rcMonitor.top) + L")";
-                if (mi.dwFlags & MONITORINFOF_PRIMARY) label += Tr(L", main", L", \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439");
+    constexpr UINT kCancel = 0xFFFF, kSystemAudio = 0xFFFE;
+    bool shareAudio = !audioUid.empty();
+    int cmd = 0;
+    for (;;) {
+        HMENU m = CreatePopupMenu();
+        const std::wstring header = Tr(L"Share with ", L"\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0441\u0430\u0439\u0442\u0443 ") + ask.site;
+        AppendMenuW(m, MF_STRING | MF_GRAYED, 0, header.c_str());
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        int screenNumber = 0;
+        size_t windows = 0;
+        bool separated = false;
+        std::vector<std::wstring> labels;
+        labels.reserve(ids.size());
+        for (size_t i = 0; i < ids.size(); ++i) {
+            bool isWindow = false;
+            uintptr_t handle = 0;
+            if (!ParseShareTarget(ids[i], isWindow, handle)) continue;
+            std::wstring label;
+            if (!isWindow) {
+                MONITORINFOEXW mi = {};
+                mi.cbSize = sizeof(mi);
+                label = Tr(L"Entire screen", L"\u0412\u0435\u0441\u044C \u044D\u043A\u0440\u0430\u043D");
+                label += L" " + std::to_wstring(++screenNumber);
+                if (GetMonitorInfoW((HMONITOR)handle, &mi)) {
+                    label += L" (" + std::to_wstring(mi.rcMonitor.right - mi.rcMonitor.left) + L"\u00D7" + std::to_wstring(mi.rcMonitor.bottom - mi.rcMonitor.top) + L")";
+                    if (mi.dwFlags & MONITORINFOF_PRIMARY) label += Tr(L", main", L", \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0439");
+                }
+            } else {
+                HWND w = (HWND)handle;
+                if (!IsWindow(w) || windows >= kMaxWindows) continue;
+                wchar_t title[512] = {};
+                GetWindowTextW(w, title, 512);
+                if (!*title) continue;
+                if (!separated) { AppendMenuW(m, MF_SEPARATOR, 0, nullptr); separated = true; }
+                label = Shorten(title, 70);
+                ++windows;
             }
-        } else {
-            HWND w = (HWND)handle;
-            if (!IsWindow(w) || windows >= kMaxWindows) continue;
-            wchar_t title[512] = {};
-            GetWindowTextW(w, title, 512);
-            if (!*title) continue;
-            if (!separated) { AppendMenuW(m, MF_SEPARATOR, 0, nullptr); separated = true; }
-            label = Shorten(title, 70);
-            ++windows;
+            // An '&' would underline the next letter.
+            std::wstring escaped;
+            for (wchar_t c : label) { escaped += c; if (c == L'&') escaped += L'&'; }
+            labels.push_back(escaped);
+            AppendMenuW(m, MF_STRING, (UINT_PTR)(i + 1), labels.back().c_str());
+            MenuSetIcon(m, (UINT)(i + 1), isWindow ? L"\uE737" : L"\uE7F4");
         }
-        // An '&' would underline the next letter.
-        std::wstring escaped;
-        for (wchar_t c : label) { escaped += c; if (c == L'&') escaped += L'&'; }
-        labels.push_back(escaped);
-        AppendMenuW(m, MF_STRING, (UINT_PTR)(i + 1), labels.back().c_str());
-        MenuSetIcon(m, (UINT)(i + 1), isWindow ? L"\uE737" : L"\uE7F4");
-    }
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    constexpr UINT kCancel = 0xFFFF;
-    const std::wstring cancel = Tr(L"Cancel", L"\u041E\u0442\u043C\u0435\u043D\u0430");
-    AppendMenuW(m, MF_STRING, kCancel, cancel.c_str());
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        const std::wstring audioLabel = Tr(L"Share system audio", L"\u041F\u0435\u0440\u0435\u0434\u0430\u0432\u0430\u0442\u044C \u0437\u0432\u0443\u043A \u0441\u0438\u0441\u0442\u0435\u043C\u044B");
+        if (!audioUid.empty()) {
+            AppendMenuW(m, MF_STRING | (shareAudio ? MF_CHECKED : MF_UNCHECKED), kSystemAudio, audioLabel.c_str());
+            AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        }
+        const std::wstring cancel = Tr(L"Cancel", L"\u041E\u0442\u043C\u0435\u043D\u0430");
+        AppendMenuW(m, MF_STRING, kCancel, cancel.c_str());
 
-    RECT rc = {};
-    GetWindowRect(view, &rc);
-    const int cmd = MenuTrack(m, TPM_CENTERALIGN | TPM_TOPALIGN, (rc.left + rc.right) / 2, rc.top + 12, g_hWnd);
-    DestroyMenu(m);
+        RECT rc = {};
+        GetWindowRect(view, &rc);
+        cmd = MenuTrack(m, TPM_CENTERALIGN | TPM_TOPALIGN, (rc.left + rc.right) / 2, rc.top + 12, g_hWnd);
+        DestroyMenu(m);
+        if (cmd != (int)kSystemAudio || !FindTab(ask.tabId)) break;
+        shareAudio = !shareAudio;
+    }
 
     if (cmd > 0 && cmd != (int)kCancel && (size_t)cmd <= ids.size() && FindTab(ask.tabId)) {
         const std::string& uid = ids[cmd - 1];
         WKStringRef video = WKStringCreateWithUTF8CString(uid.c_str());
-        WKUserMediaPermissionRequestAllow(r, nullptr, video);
+        WKStringRef audio = shareAudio ? WKStringCreateWithUTF8CString(audioUid.c_str()) : nullptr;
+        WKUserMediaPermissionRequestAllow(r, audio, video);
+        if (audio) WKRelease(audio);
         WKRelease(video);
-        Log("permission: screen sharing %ls: %s", ask.site.c_str(), uid.c_str());
+        Log("permission: screen sharing %ls: %s%s", ask.site.c_str(), uid.c_str(), shareAudio ? " + system audio" : "");
     } else {
         WKUserMediaPermissionRequestDeny(r, kWKPermissionDenied);
         Log("permission: screen sharing %ls: cancelled", ask.site.c_str());
