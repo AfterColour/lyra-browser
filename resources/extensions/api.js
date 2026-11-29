@@ -131,6 +131,8 @@ function (EXT) {
     if (ev) ev._fire(...(args || []));
     return true;
   };
+  // The events this page listens to: an idle service worker is unloaded, and only these start it again.
+  globalThis.__lyraListened = () => JSON.stringify(Object.keys(events).filter((n) => events[n]._listeners.size > 0));
 
   // ---- ports (runtime.connect, tabs.connect) ---------------------------------------------------
   // Lyra gives each port an id and carries its messages: __lyraPortConnect (a new port for
@@ -449,45 +451,20 @@ const dnr = {
   UnsupportedRegexReason: { SYNTAX_ERROR: "syntaxError", MEMORY_LIMIT_EXCEEDED: "memoryLimitExceeded" },
 };
 
-// Alarms live in the background page, which Lyra keeps running.
-    const alarmTimers = new Map(), alarmInfo = new Map();
+// Alarms live in Lyra, so they outlast a service worker that was unloaded while idle (an alarm
+    // starts it again).
     const onAlarm = makeEvent("alarms.onAlarm");
-    const stopAlarm = (name) => { const t = alarmTimers.get(name); clearTimeout(t); clearInterval(t); alarmTimers.delete(name); };
     const alarms = {
       create: (...args) => {
         const cb = splitCallback(args);
         const name = typeof args[0] === "string" ? args.shift() : "";
         const info = args[0] || {};
-        stopAlarm(name);
-        const delay = info.when ? Math.max(0, info.when - Date.now()) : (info.delayInMinutes != null ? info.delayInMinutes : info.periodInMinutes || 0) * 60000;
-        const period = info.periodInMinutes ? info.periodInMinutes * 60000 : 0;
-        const fire = () => {
-          const a = { name, scheduledTime: Date.now(), periodInMinutes: info.periodInMinutes };
-          if (!period) { alarmTimers.delete(name); alarmInfo.delete(name); }
-          onAlarm._fire(a);
-        };
-        alarmInfo.set(name, { name, scheduledTime: Date.now() + delay, periodInMinutes: info.periodInMinutes });
-        alarmTimers.set(name, setTimeout(() => {
-          fire();
-          if (period) alarmTimers.set(name, setInterval(fire, period));
-        }, delay));
-        return withCallback(Promise.resolve(), cb);
+        return withCallback(call("alarms.create", { name, when: info.when, delayInMinutes: info.delayInMinutes, periodInMinutes: info.periodInMinutes }).then(() => undefined), cb);
       },
-      get: (...args) => { const cb = splitCallback(args); return withCallback(Promise.resolve(alarmInfo.get(args[0] || "")), cb); },
-      getAll: (cb) => withCallback(Promise.resolve([...alarmInfo.values()]), cb),
-      clear: (...args) => {
-        const cb = splitCallback(args);
-        const name = args[0] || "";
-        const had = alarmTimers.has(name);
-        stopAlarm(name);
-        alarmInfo.delete(name);
-        return withCallback(Promise.resolve(had), cb);
-      },
-      clearAll: (cb) => {
-        for (const name of [...alarmTimers.keys()]) stopAlarm(name);
-        alarmInfo.clear();
-        return withCallback(Promise.resolve(true), cb);
-      },
+      get: (...args) => { const cb = splitCallback(args); return withCallback(call("alarms.get", { name: typeof args[0] === "string" ? args[0] : "" }).then((a) => a || undefined), cb); },
+      getAll: (cb) => withCallback(call("alarms.getAll", {}), cb),
+      clear: (...args) => { const cb = splitCallback(args); return withCallback(call("alarms.clear", { name: typeof args[0] === "string" ? args[0] : "" }), cb); },
+      clearAll: (cb) => withCallback(call("alarms.clearAll", {}), cb),
       onAlarm,
     };
     // Context menu items live in Lyra (kept across restarts); onclick (Manifest V2) stays here.

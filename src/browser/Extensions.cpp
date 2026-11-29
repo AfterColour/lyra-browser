@@ -37,6 +37,7 @@
 #include <filesystem>
 #include <functional>
 #include <future>
+#include <chrono>
 #include <set>
 #include <mutex>
 #include <thread>
@@ -885,10 +886,22 @@ struct Host {
     bool atStartup = false;                  // started with the browser: runtime.onStartup
     std::vector<std::string> queued;         // scripts for the background page before it has loaded
     std::vector<HWND> windows;               // options pages and such (ExtWindow)
+    // Manifest V3 service workers are unloaded after a minute without work, as in Chrome, and
+    // started again by an event they listen to (a message, an alarm, a tab change...).
+    bool worker = false;                     // the background is a service worker
+    bool suspended = false;                  // unloaded while idle
+    bool suspending = false;                 // asked for its listeners, about to unload
+    ULONGLONG lastActive = 0;                // GetTickCount64 of its last event or API call
+    std::set<std::string> listened;          // its events with listeners when it was unloaded
 };
 std::map<std::wstring, std::unique_ptr<Host>> s_hosts;
 HWND s_hostWnd = nullptr;
 WKPreferencesRef s_extPrefs = nullptr;
+
+// chrome.alarms, kept here (not in the background page, which may be unloaded while idle).
+struct Alarm { double scheduled = 0; double periodMinutes = 0; };   // scheduled: ms since 1970
+std::map<std::wstring, std::map<std::string, Alarm>> s_alarms;
+std::string AlarmsOp(const Extension& e, const JsonValue& msg, const std::string& op);
 
 struct PendingCall { WKCompletionListenerRef reply = nullptr; int waiting = 0; };
 std::map<int, PendingCall> s_calls;
@@ -1040,14 +1053,35 @@ std::string WindowJson() {
 }
 
 // ---- events for the extension's pages ---------------------------------------------------------
+void StartBackground(const Extension& e, const std::wstring& installReason, bool atStartup);
+
+// The event a script delivers ("__lyraEvent('tabs.onUpdated', ...)"), empty for other scripts.
+std::string EventOf(const std::string& script) {
+    const size_t at = script.find("__lyraEvent('");
+    if (at == std::string::npos) return {};
+    const size_t from = at + 13, to = script.find('\'', from);
+    return to == std::string::npos ? std::string() : script.substr(from, to - from);
+}
+
+// Starts an unloaded service worker again when it listens to `event`.
+void WakeFor(Host& h, const std::string& event) {
+    if (h.bgPage || !h.suspended || event.empty() || !h.listened.count(event)) return;
+    if (const Extension* e = Find(h.id)) {
+        Log("extensions: background of %ls started again for %s", h.id.c_str(), event.c_str());
+        StartBackground(*e, L"", false);
+    }
+}
+
 void ToBackground(Host& h, const std::string& script) {
+    if (!h.bgPage && h.suspended) WakeFor(h, EventOf(script));
     if (!h.bgPage) return;
+    h.lastActive = GetTickCount64();
     if (!h.bgReady) { h.queued.push_back(script); return; }
     Eval(h.bgPage, script);
 }
 
 void ExtensionPagesEvent(Host& h, const std::string& script, WKPageRef except = nullptr) {
-    if (h.bgPage != except) ToBackground(h, script);
+    if (!except || h.bgPage != except) ToBackground(h, script);   // (an unloaded worker may start)
     for (HWND w : h.windows)
         if (WKViewRef v = (WKViewRef)GetWindowLongPtrW(w, GWLP_USERDATA))
             if (WKViewGetPage(v) != except) Eval(WKViewGetPage(v), script);
@@ -2491,7 +2525,12 @@ void HandleMessage(const HandlerCtx& ctx, WKScriptMessageRef message, WKCompleti
     bool mainFrame = true;
     if (fromFrame) { fromPage = WKFrameInfoGetPage(fromFrame); mainFrame = WKFrameInfoGetIsMainFrame(fromFrame); }
     Host* host = s_hosts.count(e->info.id) ? s_hosts[e->info.id].get() : nullptr;
+    if (host && fromPage && fromPage == host->bgPage) host->lastActive = GetTickCount64();
 
+    if (op.rfind("alarms.", 0) == 0) {
+        answer = AlarmsOp(*e, msg, op);
+        return;
+    }
     if (op == "storage.watch") {
         if (ctx.content && fromPage) s_storageWatchers[e->info.id].insert(fromPage);
         answer = "{\"value\":null}";
@@ -2509,6 +2548,7 @@ void HandleMessage(const HandlerCtx& ctx, WKScriptMessageRef message, WKCompleti
         // From a page's scripts: to the background page and the extension's windows. From one
         // of those: to the others.
         const std::string sender = SenderJson(*e, ctx.content, fromPage, mainFrame);
+        if (host) WakeFor(*host, "runtime.onMessage");
         std::vector<WKPageRef> targets = ExtensionPages(host, fromPage);
         // and its pages inside tabs (not the frame that sent it)
         const uint64_t fromId = ctx.tabFrame ? FrameIdOf(fromFrame) : 0;
@@ -2544,6 +2584,7 @@ void HandleMessage(const HandlerCtx& ctx, WKScriptMessageRef message, WKCompleti
             Tab* t = ctx.content ? nullptr : TabById(tabId);
             if (t && t->page && !e->scripts.empty()) { PortEnd r; r.page = t->page; r.content = true; r.tabId = t->id; receivers.push_back(r); }
         } else {
+            if (host) WakeFor(*host, "runtime.onConnect");
             for (WKPageRef p : ExtensionPages(host, fromPage)) { PortEnd r; r.page = p; receivers.push_back(r); }
             const uint64_t fromId = ctx.tabFrame ? FrameIdOf(fromFrame) : 0;
             for (auto& f : s_tabFrames)
@@ -2967,7 +3008,169 @@ void StopBackground(const std::wstring& id) {
     h.bgPage = nullptr;
     h.bgReady = false;
     h.queued.clear();
+    h.suspended = h.suspending = false;
+    h.listened.clear();
+    s_alarms.erase(id);
     // (the host itself stays: WebKit may still call its handler with the context it was given)
+}
+
+// ---- alarms ----------------------------------------------------------------------------------------
+UINT_PTR s_alarmTimer = 0;
+
+double NowMs() {
+    return (double)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+std::string AlarmJson(const std::string& name, const Alarm& a) {
+    std::string j = "{\"name\":" + JsonQuote(name) + ",\"scheduledTime\":" + std::to_string((long long)a.scheduled);
+    if (a.periodMinutes > 0) {
+        char num[32];
+        snprintf(num, sizeof(num), "%.10g", a.periodMinutes);
+        j += std::string(",\"periodInMinutes\":") + num;
+    }
+    return j + "}";
+}
+
+void CALLBACK AlarmTick(HWND, UINT, UINT_PTR, DWORD);
+
+// The timer for the next alarm due.
+void ArmAlarms() {
+    if (s_alarmTimer) { KillTimer(nullptr, s_alarmTimer); s_alarmTimer = 0; }
+    double next = 0;
+    for (auto& [id, list] : s_alarms)
+        for (auto& [name, a] : list) if (!next || a.scheduled < next) next = a.scheduled;
+    if (!next) return;
+    const double wait = std::clamp(next - NowMs(), 10.0, 24.0 * 3600 * 1000);
+    s_alarmTimer = SetTimer(nullptr, 0, (UINT)wait, AlarmTick);
+}
+
+void CALLBACK AlarmTick(HWND, UINT, UINT_PTR, DWORD) {
+    const double now = NowMs();
+    std::vector<std::pair<std::wstring, std::string>> due;   // (extension, alarm JSON)
+    for (auto& [id, list] : s_alarms)
+        for (auto it = list.begin(); it != list.end();) {
+            Alarm& a = it->second;
+            if (a.scheduled > now + 5) { ++it; continue; }
+            due.push_back({ id, AlarmJson(it->first, a) });
+            if (a.periodMinutes > 0) {
+                const double period = a.periodMinutes * 60000;
+                while (a.scheduled <= now) a.scheduled += period;   // (missed while asleep: once)
+                ++it;
+            } else it = list.erase(it);
+        }
+    for (auto& [id, json] : due)
+        if (auto h = s_hosts.find(id); h != s_hosts.end())
+            ExtensionPagesEvent(*h->second, "globalThis.__lyraEvent && __lyraEvent('alarms.onAlarm',[" + json + "])");
+    ArmAlarms();
+}
+
+std::string AlarmsOp(const Extension& e, const JsonValue& msg, const std::string& op) {
+    auto& list = s_alarms[e.info.id];
+    const std::string name = msg.str("name");
+    auto num = [&](const char* key) { const JsonValue* v = msg.get(key); return v && v->type == JsonValue::Number ? v->n : -1.0; };
+    if (op == "alarms.create") {
+        const double when = num("when"), delay = num("delayInMinutes"), period = num("periodInMinutes");
+        Alarm a;
+        a.periodMinutes = period > 0 ? period : 0;
+        const double now = NowMs();
+        a.scheduled = when >= 0 ? std::max(now, when) : now + (delay >= 0 ? delay : std::max(0.0, period)) * 60000;
+        list[name] = a;
+        ArmAlarms();
+        return "{\"value\":null}";
+    }
+    if (op == "alarms.get") {
+        auto it = list.find(name);
+        return "{\"value\":" + (it == list.end() ? std::string("null") : AlarmJson(it->first, it->second)) + "}";
+    }
+    if (op == "alarms.getAll") {
+        std::string out;
+        for (auto& [n, a] : list) out += (out.empty() ? "" : ",") + AlarmJson(n, a);
+        return "{\"value\":[" + out + "]}";
+    }
+    if (op == "alarms.clear") {
+        const bool had = list.erase(name) > 0;
+        ArmAlarms();
+        return std::string("{\"value\":") + (had ? "true" : "false") + "}";
+    }
+    if (op == "alarms.clearAll") {
+        list.clear();
+        ArmAlarms();
+        return "{\"value\":true}";
+    }
+    return "{\"error\":\"unknown alarms call\"}";
+}
+
+// ---- idle service workers ------------------------------------------------------------------------
+UINT_PTR s_idleTimer = 0;
+
+bool IsServiceWorker(const Extension& e) {
+    JsonValue m;
+    const JsonValue* bg = JsonParse(e.manifestText, m) ? m.get("background") : nullptr;
+    return bg && !bg->str("service_worker").empty();
+}
+
+ULONGLONG IdleLimitMs() {
+    static const ULONGLONG limit = [] {
+        const std::string v = EnvVar("LYRA_EXT_IDLE_SECONDS");
+        const int s = v.empty() ? 0 : atoi(v.c_str());
+        return (ULONGLONG)(s > 0 ? s : 60) * 1000;
+    }();
+    return limit;
+}
+
+// What keeps a worker loaded although it is quiet: its open windows or pop-up, a port to it, or
+// webRequest listeners (the engine asks them about loads and cannot wait for a start).
+bool KeepsAlive(const Host& h) {
+    if (!h.windows.empty() || (s_popup.wnd && s_popup.id == h.id)) return true;
+    for (auto& [pid, port] : s_ports) {
+        if (port.ext != h.id) continue;
+        if (port.opener.page == h.bgPage) return true;
+        for (auto& r : port.receivers) if (r.page == h.bgPage) return true;
+    }
+    for (auto& l : s_wrListeners) if (l.page == h.bgPage) return true;
+    return false;
+}
+
+struct SuspendAsk { std::wstring id; ULONGLONG mark = 0; };
+
+void OnListened(WKTypeRef result, WKErrorRef, void* context) {
+    std::unique_ptr<SuspendAsk> ask((SuspendAsk*)context);
+    auto it = s_hosts.find(ask->id);
+    if (it == s_hosts.end()) return;
+    Host& h = *it->second;
+    if (!h.suspending) return;
+    h.suspending = false;
+    // Something happened meanwhile, or no answer (an old page): it stays.
+    JsonValue list;
+    const std::string text = result && WKGetTypeID(result) == WKStringGetTypeID() ? WKStrUtf8((WKStringRef)result) : std::string();
+    if (!h.bgPage || h.lastActive != ask->mark || KeepsAlive(h) || !JsonParse(text, list) || list.type != JsonValue::Array) {
+        h.lastActive = GetTickCount64();
+        return;
+    }
+    h.listened.clear();
+    for (auto& v : list.items) if (v.isString()) h.listened.insert(v.s);
+    Eval(h.bgPage, "globalThis.__lyraEvent && __lyraEvent('runtime.onSuspend',[])");
+    HWND v = WKViewGetWindow(h.bgView);
+    if (v && IsWindow(v)) DestroyWindow(v);
+    WKRelease(h.bgView);
+    h.bgView = nullptr;
+    h.bgPage = nullptr;
+    h.bgReady = false;
+    h.queued.clear();
+    h.suspended = true;
+    Log("extensions: background of %ls unloaded after %llu s idle (starts again for %s)", h.id.c_str(), IdleLimitMs() / 1000, text.c_str());
+}
+
+void CALLBACK IdleTick(HWND, UINT, UINT_PTR, DWORD) {
+    const ULONGLONG now = GetTickCount64();
+    for (auto& [id, hp] : s_hosts) {
+        Host& h = *hp;
+        if (!h.worker || !h.bgPage || !h.bgReady || h.suspending || now - h.lastActive < IdleLimitMs() || KeepsAlive(h)) continue;
+        h.suspending = true;
+        WKStringRef js = WKStringCreateWithUTF8CString("globalThis.__lyraListened ? __lyraListened() : null");
+        WKPageEvaluateJavaScriptInMainFrame(h.bgPage, js, new SuspendAsk{ id, h.lastActive }, OnListened);
+        WKRelease(js);
+    }
 }
 
 std::map<std::wstring, std::unique_ptr<std::wstring>> s_navIds;
@@ -2986,6 +3189,10 @@ void StartBackground(const Extension& e, const std::wstring& installReason, bool
         RegisterClassExW(&wc);
         s_hostWnd = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP, -32000, -32000, 800, 600, nullptr, nullptr, wc.hInstance, nullptr);
     }
+    if (!s_idleTimer && EnvVar("LYRA_EXT_KEEP_WORKERS").empty()) s_idleTimer = SetTimer(nullptr, 0, 10000, IdleTick);
+    h.worker = IsServiceWorker(e);
+    h.suspended = h.suspending = false;
+    h.lastActive = GetTickCount64();
     RECT r = { 0, 0, 800, 600 };
     h.bgView = WKViewCreate(r, h.conf, s_hostWnd);
     if (!h.bgView) return;
@@ -3614,7 +3821,7 @@ void ExtensionButtonClick(int index) {
     const std::string popup = v ? JsonString(v) : e->defaultPopup;
     if (!popup.empty()) { OpenPopup(*e, ResolveExtensionUrl(*e, popup), g_L.ext[index]); return; }
     auto it = s_hosts.find(e->info.id);
-    if (it == s_hosts.end() || !it->second->bgPage) return;
+    if (it == s_hosts.end() || (!it->second->bgPage && !it->second->suspended)) return;
     const std::string tabJson = t && Visible(*t) ? TabJson(*t) : "null";
     ToBackground(*it->second, "globalThis.__lyraEvent && __lyraEvent('action.onClicked',[" + tabJson + "])");
 }
