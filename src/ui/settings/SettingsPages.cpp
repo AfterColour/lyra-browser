@@ -322,6 +322,10 @@ void BuildPages() {
               Tr(L"Home page", L"Домашнюю страницу") },
             []() { return g_prefs.newTabMode; },
             [save](int i) { g_prefs.newTabMode = i; save(); }));
+        p.rows.push_back(RToggle(Tr(L"Type right away in a new tab", L"Сразу печатать в новой вкладке"),
+            Tr(L"The caret goes to the address field, so you can type an address or a search without clicking.",
+               L"Курсор встаёт в адресную строку: можно сразу вводить адрес или запрос, без клика."),
+            &g_prefs.newTabFocus, []() { SaveSettings(); }));
         p.rows.push_back(RToggle(Tr(L"Close button on every tab", L"Кнопка закрытия на всех вкладках"),
             Tr(L"Otherwise it appears on the tab under the pointer.", L"Иначе она появляется на вкладке под курсором."),
             &g_prefs.closeAlways, repaint));

@@ -82,8 +82,12 @@ void RunCommand(int cmd) {
     case CMD_NEWTAB:
         CreateTab(g_prefs.newTabMode == 1 ? std::wstring(L"about:blank")
                   : g_prefs.newTabMode == 2 ? g_homePage : std::wstring(kStartAlias));
+        if (g_prefs.newTabFocus && g_prefs.newTabMode != 2) ShowUrlEdit();   // type right away
         break;
-    case CMD_NEWPRIVATE: CreatePrivateTab(); break;
+    case CMD_NEWPRIVATE:
+        CreatePrivateTab();
+        if (g_prefs.newTabFocus) ShowUrlEdit();
+        break;
     case CMD_PIP:       PipToggleActive(); break;
     case CMD_READER:    ReaderToggle(); break;
     case CMD_TRANSLATE: TranslateToggle(); break;

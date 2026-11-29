@@ -34,6 +34,7 @@ struct Prefs {
     bool mica = true;            // Windows 11 Mica behind the tab strip and toolbar   // remember visited pages (Settings > Privacy)
     bool onboarded = false;      // the first-run welcome screen was completed
     int  newTabMode = 0;         // 0 start page, 1 blank page, 2 home page
+    bool newTabFocus = true;     // a new tab (start or blank page) puts the caret in the address field
     bool askDownload = false;    // Save As dialog for every download (Settings > Downloads)
     bool downloadsPopup = true;  // show the downloads list when a download starts
     int  loadIndicator = 0;      // page loading in the address field: 0 glowing line, 1 fill (Safari)

@@ -13,6 +13,7 @@
 #include "ui/LinkPreview.h"
 #include "ui/MouseGestures.h"
 #include "ui/SiteInfo.h"
+#include "ui/EditKeys.h"
 #include "browser/Session.h"
 #include "ui/FindBar.h"
 #include "ui/Print.h"
@@ -423,6 +424,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         LinkPreviewInit();
         MouseGesturesInit();
     SiteInfoInit();
+    EditKeysInit();
         return 0;
     }
     case WM_GETMINMAXINFO: {
