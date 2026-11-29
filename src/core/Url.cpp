@@ -1,5 +1,6 @@
 // Lyra — разбор адресов: что ввёл пользователь -> URL или поиск, отображение адреса.
 #include "core/Url.h"
+#include "core/SearchKeywords.h"
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 
@@ -152,6 +153,8 @@ std::string ResolveInput(const std::wstring& input) {
     if (s.empty()) return std::string();
     std::string u = ToUtf8(s);
     const bool hasSpace = s.find(L' ') != std::wstring::npos;
+    std::wstring keywordQuery;                      // "yt cats": the YouTube keyword (Settings > Search)
+    if (hasSpace) if (const SearchKeyword* k = SearchKeywordMatch(s, &keywordQuery)) return SearchKeywordUrl(*k, keywordQuery);
 
     if (!hasSpace && HasUrlScheme(s)) return u;
     if (s.compare(0, 6, L"about:") == 0 || s.compare(0, 5, L"data:") == 0) return u;

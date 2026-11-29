@@ -23,6 +23,8 @@
 #include "browser/TabManager.h"
 #include "browser/Wallpaper.h"
 #include "browser/CustomThemes.h"
+#include "core/Json.h"
+#include "core/SearchKeywords.h"
 #include "ui/Previews.h"
 #include "browser/WebContext.h"
 #include "core/Localization.h"
@@ -121,6 +123,16 @@ static std::wstring ModelJson() {
     const std::wstring start = StartConfigJson();
     j += L",\"start\":" + (start.empty() ? std::wstring(L"null") : start);
     j += L",\"wpq\":" + JsString(WallpaperParams());
+    // Settings > Search > Keywords: the list and the row's words.
+    j += L",\"keywords\":[";
+    const std::vector<SearchKeyword>& keywords = SearchKeywords();
+    for (size_t k = 0; k < keywords.size(); ++k)
+        j += std::wstring(k ? L"," : L"") + L"{\"k\":" + JsString(keywords[k].key) + L",\"n\":" + JsString(keywords[k].name) +
+             L",\"u\":" + JsString(keywords[k].url) + L"}";
+    j += L"],\"kwStr\":{\"key\":" + JsString(Tr(L"Keyword", L"Ключ")) + L",\"name\":" + JsString(Tr(L"Site", L"Сайт")) +
+         L",\"url\":" + JsString(Tr(L"Search address (%s is the query)", L"Адрес поиска (%s \x2014 запрос)")) +
+         L",\"add\":" + JsString(Tr(L"Add keyword", L"Добавить ключ")) + L",\"reset\":" + JsString(Tr(L"Restore defaults", L"Вернуть стандартные")) +
+         L",\"remove\":" + JsString(Tr(L"Remove", L"Удалить")) + L"}";
     // The installed themes for the previews in Settings > Themes.
     j += L",\"themes\":[";
     const std::vector<CustomTheme>& themes = CustomThemes();
@@ -252,6 +264,16 @@ static void OnCommand(const std::wstring& url) {
         Push();
     } else if (command == L"lyra://settings-perf") {     // the page's smoothness log
         Log("page frames: page=settings&%ls", query.c_str());
+    } else if (command == L"lyra://settings-keywords") {   // the whole list, as edited
+        std::vector<SearchKeyword> list;
+        JsonValue v;
+        if (Param(query, L"reset") == L"1") SearchKeywordsReset();
+        else if (JsonParse(ToUtf8(Param(query, L"list")), v) && v.isArray()) {
+            for (const JsonValue& e : v.items)
+                if (e.isObject()) list.push_back({ ToWide(e.str("k")), ToWide(e.str("n")), ToWide(e.str("u")) });
+            SearchKeywordsSet(list);
+        }
+        Push();
     } else if (command == L"lyra://settings-theme") {
         CustomThemeActivate(Param(query, L"id"));
         Push();

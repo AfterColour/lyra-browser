@@ -59,6 +59,7 @@ struct Prefs {
     // Cleared when Lyra closes (Settings > Privacy): visited pages, cookies and site data, cache, the downloads list.
     bool clearExitHistory = false, clearExitCookies = false, clearExitCache = false, clearExitDownloads = false;
     bool adBlock = true;         // block ads and trackers (Settings > Privacy, browser/AdBlock.cpp)
+    bool stripTracking = true;   // utm_*, fbclid, gclid ... dropped from opened and copied links (core/CleanUrl)
     bool js = true, images = true, localStorage = true, databases = true;
     bool devExtras = true, fullscreen = true, webAudio = true;
     int  defaultFont = 16, minFont = 0;

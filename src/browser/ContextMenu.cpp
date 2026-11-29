@@ -7,6 +7,7 @@
 #include "browser/PictureInPicture.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
+#include "core/CleanUrl.h"
 #include "core/Constants.h"
 #include "core/Localization.h"
 #include "core/Settings.h"
@@ -42,6 +43,7 @@ enum : WKContextMenuItemTag {
     kPictureInPicture,
     kHideElement,
     kShowHidden,
+    kCopyLinkAddress,           // without tracking parameters (Settings > Privacy)
 };
 
 // What the menu is about: filled when it is built, used when an item is chosen.
@@ -179,7 +181,7 @@ WKArrayRef BuildMenu(WKArrayRef proposed, const Tab& t, Builder& b) {
         if (!t.pinned) b.Lyra(kOpenLinkInSplit, Tr(L"Open link in split view", L"Открыть ссылку в разделённом экране"));
         b.Lyra(kOpenLinkInPrivateTab, Tr(L"Open link in private tab", L"Открыть ссылку в приватной вкладке"));
         b.Engine(kWKContextMenuItemTagDownloadLinkToDisk, Tr(L"Save link as\x2026", L"Сохранить ссылку как\x2026"));
-        b.Engine(kWKContextMenuItemTagCopyLinkToClipboard, Tr(L"Copy link address", L"Копировать адрес ссылки"));
+        b.Lyra(kCopyLinkAddress, Tr(L"Copy link address", L"Копировать адрес ссылки"));
         if (!c.linkLabel.empty() && c.image.empty()) b.Lyra(kCopyLinkText, Tr(L"Copy link text", L"Копировать текст ссылки"));
         b.Separator();
     }
@@ -298,7 +300,7 @@ const wchar_t* IconFor(WKContextMenuItemTag tag, const std::wstring& title) {
     case kShowHidden: return L"\uE7B3";
     case kWKContextMenuItemTagDownloadLinkToDisk: case kWKContextMenuItemTagDownloadImageToDisk:
     case kWKContextMenuItemTagDownloadMediaToDisk: return L"\uE74E";
-    case kWKContextMenuItemTagCopyLinkToClipboard: case kWKContextMenuItemTagCopyImageURLToClipboard:
+    case kWKContextMenuItemTagCopyLinkToClipboard: case kWKContextMenuItemTagCopyImageURLToClipboard: case kCopyLinkAddress:
     case kWKContextMenuItemTagCopyMediaLinkToClipboard: return L"\uE71B";
     case kWKContextMenuItemTagCopyImageToClipboard: case kWKContextMenuItemTagCopy: return L"\uE8C8";
     case kWKContextMenuItemTagCut: return L"\uE8C6";
@@ -473,6 +475,7 @@ void ContextMenuCommand(WPARAM tag) {
     case kOpenLinkInSplit:      SplitOpenLink(t->id, c.link, t->privateTab); break;
     case kPreviewLink:          PostMessageW(g_hWnd, WM_APP_LINK_PREVIEW, 0, (LPARAM)new std::wstring(c.link)); break;
     case kCopyLinkText:         CopyText(c.linkLabel); break;
+    case kCopyLinkAddress:      CopyText(g_prefs.stripTracking ? StripTrackingParams(c.link) : c.link); break;
     case kOpenImageInNewTab:    OpenInNewTab(c.image, true, t->privateTab); break;
     case kCopyImageAddress:     CopyText(c.image); break;
     case kSearchSelection: {

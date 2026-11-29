@@ -425,6 +425,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         MouseGesturesInit();
     SiteInfoInit();
     EditKeysInit();
+    SuggestSelfTest();
         return 0;
     }
     case WM_GETMINMAXINFO: {

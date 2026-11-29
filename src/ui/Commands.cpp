@@ -10,6 +10,7 @@
 #include "ui/FindBar.h"
 #include "ui/Print.h"
 #include "browser/StartPage.h"
+#include "core/CleanUrl.h"
 #include "core/Url.h"
 #include "core/Localization.h"
 #include "browser/Tab.h"
@@ -102,7 +103,7 @@ void RunCommand(int cmd) {
     case CMD_UPDATE:    UpdaterRestartAndInstall(); break;
     case CMD_SETTINGS:  ShowSettingsWindow(); break;
     case CMD_CLOSETAB:  CloseTab(g_active); break;
-    case CMD_COPYURL:   if (Tab* t = ActiveTab()) CopyToClipboard(t->url); break;
+    case CMD_COPYURL:   if (Tab* t = ActiveTab()) CopyToClipboard(g_prefs.stripTracking ? StripTrackingParams(t->url) : t->url); break;
     case CMD_ZOOMIN:    SiteZoomStep(1); break;           // the open tab's site (browser/SiteZoom)
     case CMD_ZOOMOUT:   SiteZoomStep(-1); break;
     case CMD_ZOOMRESET: SiteZoomReset(); break;

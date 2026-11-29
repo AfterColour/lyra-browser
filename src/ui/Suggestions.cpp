@@ -2,13 +2,18 @@
 //
 // A popup below the address field (owned by the main window, never activated, so the field
 // keeps the keyboard focus). Rows: "search for" / "go to" what was typed, then bookmarks and
-// history matches.
+// history matches. A keyword ("yt cats") turns the first row into a search on that site, and
+// arithmetic ("15*1.2+7") gets a row with its result (choosing it puts the result in the field).
 #include "ui/Suggestions.h"
 #include "browser/Bookmarks.h"
 #include "browser/Favicons.h"
 #include "browser/History.h"
 #include "browser/TabManager.h"
+#include "app/Log.h"
+#include "core/Calc.h"
+#include "core/CleanUrl.h"
 #include "core/Localization.h"
+#include "core/SearchKeywords.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
 #include "ui/AddressBar.h"
@@ -19,9 +24,10 @@
 #include "ui/Theme.h"
 
 struct SuggestRow {
-    enum Kind { Search, Go, History, Bookmark } kind = Search;
+    enum Kind { Search, Go, History, Bookmark, Keyword, Calc } kind = Search;
     bool IsPage() const { return kind == History || kind == Bookmark; }
     std::wstring title, url;
+    std::wstring site;                           // Keyword: the site's name
 };
 
 static HWND s_popup = nullptr;
@@ -51,6 +57,12 @@ static void SetEditText(const std::wstring& text) {
 }
 
 static void Navigate(const SuggestRow& r) {
+    if (r.kind == SuggestRow::Calc) {            // the result goes into the field, nothing opens
+        s_typed = r.url;
+        SuggestHide();
+        SetEditText(r.url);
+        return;
+    }
     SuggestHide();
     NavigateActive(r.IsPage() ? r.url : s_typed);
     FocusWebView();
@@ -118,7 +130,8 @@ static void Paint(HDC hdc) {
                 g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
                 g.DrawImage(fav, icon);
             } else {
-                const wchar_t* glyph = r.kind == SuggestRow::Search ? L"\uE721" : r.kind == SuggestRow::Go ? L"\uE774"
+                const wchar_t* glyph = r.kind == SuggestRow::Search || r.kind == SuggestRow::Keyword ? L"\uE721"
+                                     : r.kind == SuggestRow::Go ? L"\uE774" : r.kind == SuggestRow::Calc ? L"\uE8EF"
                                      : r.kind == SuggestRow::Bookmark ? L"\uE734" : L"\uE81C";
                 DrawGlyph(g, glyph, icon, T.text2, g_fIconSm.get());
             }
@@ -127,6 +140,8 @@ static void Paint(HDC hdc) {
             const float right = row.GetRight() - S(10);
             std::wstring main = r.title, extra;
             if (r.kind == SuggestRow::Search) extra = std::wstring(L"  \x2014  ") + Tr(L"Search", L"Поиск");
+            else if (r.kind == SuggestRow::Keyword) extra = std::wstring(L"  \x2014  ") + Tr(L"Search ", L"Поиск: ") + r.site;
+            else if (r.kind == SuggestRow::Calc) extra = std::wstring(L"  \x2014  ") + Tr(L"Calculator", L"Калькулятор");
             else if (r.IsPage()) extra = L"  \x2014  " + DisplayUrl(r.url);
             RectF m;
             g.MeasureString(main.c_str(), -1, g_fText.get(), RectF(0, 0, 10000, 1000), &sf, &m);
@@ -248,6 +263,21 @@ void SuggestUpdate() {
     SuggestRow first;
     first.kind = LooksLikeAddress(text) ? SuggestRow::Go : SuggestRow::Search;
     first.title = text;
+    std::wstring keywordQuery;
+    if (const SearchKeyword* k = SearchKeywordMatch(text, &keywordQuery)) {
+        first.kind = SuggestRow::Keyword;
+        first.title = keywordQuery;
+        first.site = k->name;
+    }
+    std::wstring calc;
+    if (CalcEvaluate(text, &calc)) {             // above everything; Enter still searches what was typed
+        SuggestRow c;
+        c.kind = SuggestRow::Calc;
+        c.title = L"= " + calc;
+        c.url = calc;                            // without the thin spaces between thousands
+        c.url.erase(std::remove(c.url.begin(), c.url.end(), L'\x202F'), c.url.end());
+        s_rows.push_back(c);
+    }
     // An address typed exactly like the start of a known one goes first, as in other browsers.
     auto startsWithTyped = [&](const SuggestRow& r) {
         std::wstring bare = DisplayUrl(r.url);
@@ -306,4 +336,21 @@ bool SuggestCancel() {
     SuggestHide();
     SetEditText(s_typed);
     return true;
+}
+
+void SuggestSelfTest() {
+    wchar_t v[4] = {};
+    if (!GetEnvironmentVariableW(L"LYRA_TEST_ADDRESS", v, 4) || v[0] != L'1') return;
+    for (const wchar_t* in : { L"yt cats", L"W Moscow", L"gh webkit gst", L"yt", L"i love you", L"example.com" })
+        Log("address test: resolve [%s] -> %s", ToUtf8(in).c_str(), ResolveInput(in).c_str());
+    for (const wchar_t* in : { L"15*1.2+7", L"2^10", L"200*15%", L"(1+2)*3", L"0.1+0.2", L"1 000 000/3", L"sqrt(16)+pi",
+                               L"3,5*2", L"10/0", L"42", L"2024", L"hello", L"1+", L"2x3" }) {
+        std::wstring r;
+        const bool ok = CalcEvaluate(in, &r);
+        Log("address test: calc [%s] -> %s", ToUtf8(in).c_str(), ok ? ToUtf8(r).c_str() : "(none)");
+    }
+    for (const wchar_t* in : { L"https://site.com/page?id=5&utm_source=x&fbclid=y#top", L"https://site.com/?utm_medium=a",
+                               L"https://youtu.be/abc?si=XYZ&t=10", L"https://example.com/?si=keep", L"https://a.com/x?q=1",
+                               L"https://shop.com/p?gclid=1&UTM_Campaign=2&color=red" })
+        Log("address test: clean [%s] -> %s", ToUtf8(in).c_str(), ToUtf8(StripTrackingParams(in)).c_str());
 }

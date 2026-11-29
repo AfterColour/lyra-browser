@@ -18,6 +18,7 @@
 #include "ui/Screenshot.h"
 #include "ui/FindBar.h"
 #include "browser/History.h"
+#include "core/CleanUrl.h"
 #include "core/Settings.h"
 #include <WebKit/WKWebsitePolicies.h>
 #include "core/Url.h"
@@ -198,14 +199,15 @@ static void OnWebProcessDidTerminate(WKPageRef, WKProcessTerminationReason reaso
 // never loaded, the main window carries them out (browser/StartPage.cpp). Only a tab showing one of
 // those pages may give them: a web site could otherwise change settings or delete bookmarks.
 // (Typed into the address field they are carried out by NavigateActive.)
-static void OnDecidePolicyForAction(WKPageRef, WKNavigationActionRef action, WKFramePolicyListenerRef listener,
+static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action, WKFramePolicyListenerRef listener,
                                     WKTypeRef, const void* ci) {
-    std::wstring url;
+    std::wstring url, method;
     if (WKURLRequestRef req = WKNavigationActionCopyRequest(action)) {
         if (WKURLRef u = WKURLRequestCopyURL(req)) {
             if (WKStringRef s = WKURLCopyString(u)) { url = WKStr(s); WKRelease(s); }
             WKRelease(u);
         }
+        if (WKStringRef m = WKURLRequestCopyHTTPMethod(req)) { method = WKStr(m); WKRelease(m); }
         WKRelease(req);
     }
     if (_wcsnicmp(url.c_str(), L"lyra:", 5) == 0) {
@@ -233,6 +235,28 @@ static void OnDecidePolicyForAction(WKPageRef, WKNavigationActionRef action, WKF
         DWORD len = MAX_PATH;
         if (SUCCEEDED(PathCreateFromUrlW(url.c_str(), path, &len, 0))) ExtensionInstallFromPath(path);
         return;
+    }
+    // Tracking parameters (utm_*, fbclid, ...) in a page opened in the tab: that navigation is
+    // dropped and the clean address loads instead. Not for back/forward and reload (the history
+    // entry stays as it was), not for form posts.
+    if (g_prefs.stripTracking && (method.empty() || _wcsicmp(method.c_str(), L"GET") == 0)) {
+        const WKFrameNavigationType type = WKNavigationActionGetNavigationType(action);
+        if (type == kWKFrameNavigationTypeLinkClicked || type == kWKFrameNavigationTypeOther) {
+            bool mainFrame = false;
+            if (WKFrameInfoRef fi = WKNavigationActionCopyTargetFrameInfo(action)) {
+                mainFrame = WKFrameInfoGetIsMainFrame(fi);
+                WKRelease(fi);
+            }
+            const std::wstring clean = mainFrame ? StripTrackingParams(url) : url;
+            if (clean != url) {
+                WKFramePolicyListenerIgnore(listener);
+                Log("tracking removed: %s -> %s", ToUtf8(url).c_str(), ToUtf8(clean).c_str());
+                WKURLRef u = WKURLCreateWithUTF8CString(ToUtf8(clean).c_str());
+                WKPageLoadURL(page, u);
+                WKRelease(u);
+                return;
+            }
+        }
     }
     // Sites the user turned ad blocking off for: the page loads without the content blockers.
     if (g_prefs.adBlock && !AdBlockAllowedOn(url)) {

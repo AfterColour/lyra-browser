@@ -166,6 +166,17 @@
   .txtin { width: 300px; flex: none; height: 30px; border: 0; outline: none; border-radius: 8px; padding: 0 10px; background: var(--field);
            -webkit-user-select: text; user-select: text; transition: box-shadow .2s var(--ease), background .2s; }
   .txtin:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); background: var(--card); }
+  /* search keywords (Settings > Search) */
+  .kwlist { display: flex; flex-direction: column; gap: 8px; }
+  .kwline { display: flex; align-items: center; gap: 8px; }
+  .kwline .txtin { width: auto; min-width: 0; }
+  .kwline .kwkey { flex: 0 0 64px; font-weight: 600; }
+  .kwline .kwname { flex: 0 0 130px; }
+  .kwline .kwurl { flex: 1; color: var(--text2); }
+  .kwdel { flex: none; width: 30px; height: 30px; border-radius: 8px; color: var(--text3); transition: background .15s, color .15s; }
+  .kwdel:hover { background: var(--field); color: #E5484D; }
+  .kwdel .ico { font-size: 11px; }
+  .kwbar { display: flex; gap: 8px; }
 
   /* buttons, info */
   .btn { flex: none; height: 30px; padding: 0 14px; border-radius: 8px; background: var(--field); font-weight: 500; white-space: nowrap;
@@ -577,7 +588,58 @@ function customRow(r) {
   if (r.k === "start-wallpaper") return wallpaperRow(r);
   if (r.k === "start-layout") return layoutRow(r);
   if (r.k === "themes") return themesRow(r);
+  if (r.k === "keywords") return keywordsRow(r);
   return { el: el("div"), update() {} };
+}
+// Settings > Search > Keywords: key, site, search address per line; every change sends the list.
+function keywordsRow(r) {
+  const row = el("div", "row wide kw");
+  const list = el("div", "kwlist");
+  const bar = el("div", "kwbar");
+  const add = el("button", "btn"), reset = el("button", "btn");
+  bar.append(add, reset);
+  row.append(list, bar);
+  let items = [];
+  const save = () => send("keywords", "list=" + encodeURIComponent(JSON.stringify(items.filter((k) => k.k.trim() && k.u.trim()))));
+  const input = (cls, value, ph, onCommit) => {
+    const inp = el("input", "txtin " + cls);
+    inp.value = value; inp.placeholder = ph; inp.spellcheck = false;
+    let last = value;
+    const commit = () => { if (inp.value !== last) { last = inp.value; onCommit(inp.value); } };
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { commit(); inp.blur(); }
+      else if (e.key === "Escape") { inp.value = last; inp.blur(); e.stopPropagation(); }
+    });
+    inp.addEventListener("blur", commit);
+    return inp;
+  };
+  const render = (focusLast) => {
+    const str = model.kwStr || {};
+    add.textContent = str.add || "Add"; reset.textContent = str.reset || "Reset";
+    list.textContent = "";
+    items.forEach((k, idx) => {
+      const line = el("div", "kwline");
+      const set = (field) => (v) => { k[field] = v.trim(); save(); };
+      const key = input("kwkey", k.k, str.key || "", set("k"));
+      line.append(key, input("kwname", k.n, str.name || "", set("n")), input("kwurl", k.u, str.url || "", set("u")));
+      const del = el("button", "kwdel", '<i class="ico">&#xE711;</i>');
+      del.title = str.remove || "";
+      del.addEventListener("click", () => { items.splice(idx, 1); save(); render(); });
+      line.appendChild(del);
+      list.appendChild(line);
+      if (focusLast && idx === items.length - 1) setTimeout(() => key.focus(), 0);
+    });
+  };
+  add.addEventListener("click", () => { items.push({ k: "", n: "", u: "" }); render(true); });
+  reset.addEventListener("click", () => send("keywords", "reset=1"));
+  const update = () => {
+    if (row.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;   // typing: keep it
+    const drafts = items.filter((k) => !k.k.trim() || !k.u.trim());
+    items = (model.keywords || []).map((k) => ({ k: k.k, n: k.n, u: k.u })).concat(drafts);
+    render();
+  };
+  update();
+  return { el: row, update };
 }
 function wallpaperRow(r) {
   const row = el("div", "row wide");

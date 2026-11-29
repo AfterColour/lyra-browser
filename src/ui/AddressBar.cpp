@@ -1,6 +1,7 @@
 // Lyra — поле ввода адреса.
 #include "ui/AddressBar.h"
 #include "ui/Suggestions.h"
+#include "core/StringUtils.h"
 #include "core/Url.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
@@ -127,9 +128,18 @@ LRESULT CALLBACK UrlEditProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     switch (msg) {
     case WM_KEYDOWN:
         if (w == VK_RETURN) {
-            if (SuggestAccept()) return 0;           // a suggestion was selected with the arrows
             wchar_t buf[2048] = {};
             GetWindowTextW(h, buf, ARRAYSIZE(buf));
+            // Ctrl+Enter: "example" -> https://www.example.com (one word without a dot or a scheme)
+            const std::wstring typed = TrimWs(buf);
+            if ((GetKeyState(VK_CONTROL) & 0x8000) && !typed.empty() &&
+                typed.find_first_of(L" ./:\\") == std::wstring::npos) {
+                SuggestHide();
+                NavigateActive(L"https://www." + typed + L".com");
+                FocusWebView();
+                return 0;
+            }
+            if (SuggestAccept()) return 0;           // a suggestion was selected with the arrows
             NavigateActive(buf);
             FocusWebView();
             return 0;
@@ -147,7 +157,7 @@ LRESULT CALLBACK UrlEditProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         }
         break;
     case WM_CHAR:
-        if (w == VK_RETURN || w == VK_ESCAPE || w == 1) return 0;  // no beep
+        if (w == VK_RETURN || w == VK_ESCAPE || w == 1 || w == 10) return 0;  // no beep (10: Ctrl+Enter)
         if (w == 0x16 && (GetKeyState(VK_SHIFT) & 0x8000)) return 0;   // (Ctrl+Shift+V: done on the key)
         break;
     case WM_CONTEXTMENU:

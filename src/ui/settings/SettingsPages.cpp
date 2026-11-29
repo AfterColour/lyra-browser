@@ -416,6 +416,10 @@ void BuildPages() {
             Tr(L"The query is added to the end of this address.", L"Запрос добавляется в конец этого адреса."),
             []() { return g_searchEngine; },
             [](const std::wstring& s) { std::wstring t = TrimWs(s); if (!t.empty()) { g_searchEngine = t; SaveSettings(); } }));
+        p.rows.push_back(RHeader(Tr(L"Keywords", L"Ключи поиска")));
+        p.rows.push_back(RCustom(L"keywords", Tr(L"Keywords", L"Ключи поиска")));
+        p.rows.push_back(RCustom(L"note", Tr(L"Type a keyword, a space and the query in the address field to search that site: \x201Cyt cats\x201D searches YouTube.",
+                                             L"Введите в адресной строке ключ, пробел и запрос, чтобы искать на этом сайте: \x00AByt котики\x00BB ищет на YouTube.")));
         g_pages.push_back(std::move(p));
     }
     {   // Webpages
@@ -529,6 +533,10 @@ void BuildPages() {
             Tr(L"EasyList, EasyPrivacy and RU AdList, updated every few days. Turn it off for one site in the “More” menu.",
                L"EasyList, EasyPrivacy и RU AdList, обновляются раз в несколько дней. Для отдельного сайта — в меню «Ещё»."),
             &g_prefs.adBlock, [save]() { AdBlockSetEnabled(g_prefs.adBlock); save(); }));
+        p.rows.push_back(RToggle(Tr(L"Remove tracking from links", L"Убирать метки слежки из ссылок"),
+            Tr(L"utm_source, fbclid, gclid and similar are dropped from the address when a page opens and when a link is copied.",
+               L"utm_source, fbclid, gclid и подобные убираются из адреса при открытии страницы и при копировании ссылки."),
+            &g_prefs.stripTracking, save));
         {
             static std::wstring status;                  // the row label must outlive the page build
             status = AdBlockStatusText();
