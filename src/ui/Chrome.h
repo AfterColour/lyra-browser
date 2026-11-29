@@ -55,9 +55,11 @@ struct Layout {
     RectF palette, palDone;          // customizing: the row of hidden items and its "Done" button
 };
 extern Layout g_L;
+// The lock (or the warning sign) beside the address: where the site panel opens (ui/SiteInfo).
+RectF SiteInfoAnchor();
 
 struct Hit {
-    enum Kind { None, Back, Forward, Reload, More, NewTab, Pill, TabBody, TabClose, CapMin, CapMax, CapClose, Star, Downloads, TabAudio, Key, Reader, Translate, ExtAction, GroupLabel, Zoom, BookmarkItem, SideItem, SideButton, SideResize, Home, SidebarBtn, WorkspacesBtn };
+    enum Kind { None, Back, Forward, Reload, More, NewTab, Pill, TabBody, TabClose, CapMin, CapMax, CapClose, Star, Downloads, TabAudio, Key, Reader, Translate, ExtAction, GroupLabel, Zoom, BookmarkItem, SideItem, SideButton, SideResize, Home, SidebarBtn, WorkspacesBtn, SiteInfo };
     Kind kind = None;
     int  index = -1;
     bool operator==(const Hit& o) const { return kind == o.kind && index == o.index; }

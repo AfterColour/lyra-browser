@@ -170,6 +170,13 @@ void OpenPasswordsSettings() {
     SettingsLanguageChanged();                           // rebuilt: the list is up to date
 }
 
+static int s_permissionsPage = -1;                     // Site permissions (BuildPages)
+void OpenSitePermissionsSettings() {
+    ShowSettingsWindow();
+    SettingsLanguageChanged();                           // rebuilt: the list is up to date
+    if (s_permissionsPage >= 0) SettingsOpenPage(s_permissionsPage);
+}
+
 static std::vector<int> s_extensionPages;              // each extension's own page (the gear)
 static std::vector<int> s_themePages;                  // each theme's own page (the gear), filled in BuildPages
 int SettingsExtensionPage(size_t k) { return k < s_extensionPages.size() ? s_extensionPages[k] : -1; }
@@ -184,7 +191,6 @@ void BuildPages() {
     const std::function<void()> repaint = []() { InvalidateChrome(); SaveSettings(); };
     static int s_animationsPage = -1;
     static int s_passwordsPage = -1;
-    static int s_permissionsPage = -1;
     {   // General
         SPage p; p.name = Tr(L"General", L"Основные"); p.icon = L"\uE713"; p.tint = kTintGray; p.group = 0;
         p.rows.push_back(RHeader(Tr(L"Startup", L"Запуск")));

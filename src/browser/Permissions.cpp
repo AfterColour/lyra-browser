@@ -713,3 +713,42 @@ void PermissionsForgetSite(const std::string& origin) {
     for (auto m : managers) if (m) WKNotificationManagerProviderDidRemoveNotificationPolicies(m, (WKArrayRef)origins);
     WKRelease(origins);
 }
+
+std::string PermissionsOriginOfUrl(const std::wstring& url) {
+    std::string out;
+    WKStringRef s = WKStringCreateWithUTF8CString(ToUtf8(url).c_str());
+    if (WKSecurityOriginRef o = WKSecurityOriginCreateFromString(s)) {
+        out = OriginKey(o);
+        WKRelease(o);
+    }
+    WKRelease(s);
+    return out == "null" ? std::string() : out;
+}
+
+int PermissionsGet(const std::string& origin, const char* kind) { return Lookup(kind, origin); }
+
+void PermissionsSet(const std::string& origin, const char* kind, int state) {
+    if (origin.empty()) return;
+    const std::string key = std::string(kind) + " " + origin;
+    if (state < 0) s_answers.erase(key);
+    else s_answers[key] = state == 1;
+    Save();
+    Log("permission %s %s: %s (site panel)", kind, origin.c_str(), state == 1 ? "allow" : state == 0 ? "block" : "ask");
+    if (std::string(kind) != "notifications") return;
+    // WebKit keeps its own copy of the notification policy.
+    WKStringRef s = WKStringCreateWithUTF8CString(origin.c_str());
+    WKSecurityOriginRef o = WKSecurityOriginCreateFromString(s);
+    WKNotificationManagerRef managers[] = { WKContextGetNotificationManager(g_context),
+                                            WKNotificationManagerGetSharedServiceWorkerNotificationManager() };
+    for (auto m : managers) {
+        if (!m) continue;
+        if (state < 0) {
+            WKMutableArrayRef origins = WKMutableArrayCreate();
+            WKArrayAppendItem(origins, o);
+            WKNotificationManagerProviderDidRemoveNotificationPolicies(m, (WKArrayRef)origins);
+            WKRelease(origins);
+        } else WKNotificationManagerProviderDidUpdateNotificationPolicy(m, o, state == 1);
+    }
+    WKRelease(o);
+    WKRelease(s);
+}

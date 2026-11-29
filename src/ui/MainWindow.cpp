@@ -12,6 +12,7 @@
 #include "ui/PermissionPrompt.h"
 #include "ui/LinkPreview.h"
 #include "ui/MouseGestures.h"
+#include "ui/SiteInfo.h"
 #include "browser/Session.h"
 #include "ui/FindBar.h"
 #include "ui/Print.h"
@@ -421,6 +422,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         SetTimer(hWnd, TIMER_UI, 30, nullptr);
         LinkPreviewInit();
         MouseGesturesInit();
+    SiteInfoInit();
         return 0;
     }
     case WM_GETMINMAXINFO: {
@@ -740,6 +742,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             case Hit::Reader:   ReaderToggle(); break;
             case Hit::Translate: TranslateToggle(); break;
             case Hit::Zoom:     SiteZoomReset(); break;
+            case Hit::SiteInfo: SiteInfoToggle(); break;
             case Hit::BookmarkItem: BookmarksBarClick(up.index, (GetKeyState(VK_CONTROL) & 0x8000) != 0); break;
             case Hit::SideItem: SidebarItemClick(up.index); break;
             case Hit::SideButton: SidebarButtonClick(up.index); break;

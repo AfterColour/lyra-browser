@@ -122,6 +122,9 @@
   .mock .body { flex: 1; background: var(--page); display: flex; min-height: 0; }
   .mock .side { width: 44px; background: var(--chrome); padding: 6px 5px; display: flex; flex-direction: column; gap: 4px; }
   .mock .side .tab { width: 100%; height: 10px; }
+  .mock .strip { width: 14px; flex: none; background: var(--chrome); display: flex; flex-direction: column; align-items: center; gap: 5px; padding-top: 8px; }
+  .mock .strip i { display: block; width: 6px; height: 6px; border-radius: 2px; background: var(--ink); }
+  .mock .strip i:first-child { background: #9E80FF; }
   .mock .lines { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
   .mock .lines i { display: block; height: 6px; border-radius: 3px; background: var(--ink); }
   .mock .lines i:nth-child(1) { width: 55%; height: 9px; }
@@ -245,6 +248,8 @@
     <h2 id="t2"></h2>
     <p class="lead" id="l2"></p>
     <div class="cards" id="layouts"></div>
+    <div class="label" id="sidebarLabel"></div>
+    <div class="seg" id="sidebar"></div>
     <div class="actions"><button class="ghost" data-back></button><button class="primary" data-next></button></div>
   </section>
 
@@ -309,6 +314,7 @@ const state = {
   freq: q.get("freq") === "1",
   engine: q.has("engine") ? +q.get("engine") : 0,   // index in Lyra's list; -1: a custom address
   pm: q.has("pm") ? +q.get("pm") : 0,               // passwords: 0 Lyra, 1 Bitwarden, 2 Proton Pass, 3 none
+  sidebar: +(q.get("sidebar") || 0),                // 0 on the right, 1 on the left, 2 off
 };
 const systemRu = q.get("sysru") === "1", systemDark = q.get("sysdark") === "1";
 const still = q.get("anim") === "0" || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -326,6 +332,7 @@ const T = {
     themes: ["As in Windows", "Light", "Dark"], densityLabel: "Toolbar size", density: ["Compact", "Normal", "Large"],
     t2: "Where do the tabs go?", l2: "Try each one - you will see it right away.",
     layouts: ["Next to the address", "Their own row", "Down the side"],
+    sidebarLabel: "Sidebar", sidebar: ["On the right", "On the left", "Off"],
     tS: "Which search engine?", lS: "Search engines differ in their results and in what they do with your searches. Here is what each one does.",
     laterS: "You can pick another one at any time in Settings > Search.", more: "More", less: "Less",
     engines: [
@@ -333,8 +340,12 @@ const T = {
       ["Google", "The most complete results. Searches feed your ad profile.", "The largest index and often the most complete results. Your searches are tied to your Google account and activity and used to personalise results and ads."],
       ["Bing", "Microsoft's index with Copilot answers. Personalised ads.", "Microsoft's own index, with Copilot answers. Searches are used for personalised ads and linked to your Microsoft account when you are signed in."],
       ["Brave Search", "Its own independent index. No user profiles.", "Its own independent index, not borrowed from Google or Bing. Does not build user profiles; shows anonymous ads in the results."],
+      ["Kagi", "Paid, with no ads and no tracking. Needs an account.", "A paid search engine: you pay a subscription instead of seeing ads, and it does not track you. Lets you raise, lower or block sites in your results. Searching needs a signed-in Kagi account; there is a short free trial."],
       ["Startpage", "Google's results without the tracking.", "Google's results, with your query passed on without your IP address or cookies. Owned by the advertising company System1."],
       ["Ecosia", "Its profits plant trees. Results from Bing and Google.", "Results from Bing and Google; its profits go to planting trees. Says it anonymises searches within a week and builds no lasting profiles."],
+      ["Qwant", "European search from France. No ad profiles.", "A French search engine under EU privacy law. Results come from its own index and Bing; ads depend on the query, not on a profile of you."],
+      ["Mojeek", "A small independent index of its own. No tracking.", "A British search engine with its own crawler and index, not taken from Google or Bing. Does not track you. The index is smaller, so results can be less complete."],
+      ["Perplexity", "AI answers with sources instead of a list of links.", "Answers your question in its own words and lists the pages it used. Good for questions, less so for finding a known site. Your questions may be used to improve their AI unless you turn this off in your account."],
       ["Yandex", "Best for Russian-language search. Keeps your data.", "Strong with Russian-language queries and services in Russia. Keeps search data for personalisation and ads; as a Russian company it must hand data to authorities when required."],
     ],
     tP: "Where should your passwords live?", lP: "Lyra can save your sign-ins itself, or you can use a password manager you already trust.",
@@ -358,6 +369,7 @@ const T = {
     themes: ["Как в Windows", "Светлая", "Тёмная"], densityLabel: "Размер панелей", density: ["Компактный", "Обычный", "Крупный"],
     t2: "Где будут вкладки?", l2: "Попробуйте каждый вариант - он сразу появится вверху.",
     layouts: ["Рядом с адресом", "Отдельной строкой", "Сбоку"],
+    sidebarLabel: "Боковая панель", sidebar: ["Справа", "Слева", "Выключена"],
     tS: "Какой поисковик?", lS: "Поисковики отличаются и результатами, и тем, что делают с вашими запросами. Вот как устроен каждый.",
     laterS: "Выбрать другой можно в любой момент: Настройки > Поиск.", more: "Подробнее", less: "Свернуть",
     engines: [
@@ -365,8 +377,12 @@ const T = {
       ["Google", "Самые полные результаты. Запросы идут в рекламный профиль.", "Самый большой индекс и чаще всего самые полные результаты. Запросы связываются с аккаунтом Google и вашей активностью и используются для персональной выдачи и рекламы."],
       ["Bing", "Индекс Microsoft и ответы Copilot. Персональная реклама.", "Собственный индекс Microsoft и ответы Copilot. Запросы используются для персональной рекламы и привязываются к аккаунту Microsoft, если вы вошли."],
       ["Brave Search", "Собственный независимый индекс. Без профилей.", "Свой независимый индекс, не заимствованный у Google или Bing. Не строит профили пользователей; в выдаче анонимная реклама."],
+      ["Kagi", "Платный, без рекламы и слежки. Нужен аккаунт.", "Платный поисковик: вместо рекламы подписка, и он не следит за вами. Можно поднимать, опускать или скрывать сайты в выдаче. Для поиска нужно войти в аккаунт Kagi; есть короткий бесплатный пробный период."],
       ["Startpage", "Результаты Google, но без слежки.", "Результаты Google, но запрос уходит туда без вашего IP-адреса и cookie. Принадлежит рекламной компании System1."],
       ["Ecosia", "Прибыль идёт на посадку деревьев. Результаты Bing и Google.", "Результаты Bing и Google, прибыль идёт на посадку деревьев. По их словам, обезличивает запросы в течение недели и не строит постоянных профилей."],
+      ["Qwant", "Европейский поиск из Франции. Без рекламных профилей.", "Французский поисковик, работает по европейским законам о данных. Результаты из собственного индекса и Bing; реклама зависит от запроса, а не от вашего профиля."],
+      ["Mojeek", "Небольшой собственный индекс. Без слежки.", "Британский поисковик со своим роботом и индексом, не взятым у Google или Bing. Не следит за вами. Индекс меньше, поэтому результаты бывают не такими полными."],
+      ["Perplexity", "Ответы ИИ со ссылками на источники вместо списка сайтов.", "Отвечает на вопрос своими словами и показывает страницы, на которые опирался. Хорош для вопросов, хуже для поиска конкретного сайта. Ваши вопросы могут использоваться для обучения их ИИ, если не отключить это в аккаунте."],
       ["Яндекс", "Лучший для русскоязычного поиска. Хранит ваши данные.", "Силён в русскоязычных запросах и сервисах по России. Хранит данные поиска для персонализации и рекламы; как российская компания обязан передавать данные властям по требованию."],
     ],
     tP: "Где хранить пароли?", lP: "Lyra может сохранять пароли сама, а можно подключить менеджер паролей, которому вы уже доверяете.",
@@ -393,7 +409,7 @@ const $ = (id) => document.getElementById(id);
 function setup(extra) {
   location.href = "lyra://setup?language=" + state.lang + "&themeMode=" + state.theme + "&layout=" + state.layout +
                   "&density=" + state.density + "&fav=" + (state.fav ? 1 : 0) + "&freq=" + (state.freq ? 1 : 0) +
-                  (state.engine >= 0 ? "&engine=" + state.engine : "") + "&pm=" + state.pm + (extra || "");
+                  (state.engine >= 0 ? "&engine=" + state.engine : "") + "&pm=" + state.pm + "&sidebar=" + state.sidebar + (extra || "");
 }
 
 // ---- steps ------------------------------------------------------------------------
@@ -438,7 +454,10 @@ document.addEventListener("keydown", (e) => {
 
 // ---- choices ----------------------------------------------------------------------
 function mockHtml(kind, light) {
-  const lines = '<div class="lines"><i></i><i></i><i></i></div>';
+  // the sidebar's strip of icons beside the page, as chosen below the tab layouts
+  const strip = '<div class="strip"><i></i><i></i><i></i></div>';
+  const page = '<div class="lines"><i></i><i></i><i></i></div>';
+  const lines = state.sidebar === 1 ? strip + page : state.sidebar === 0 ? page + strip : page;
   const cls = "mock" + (light ? " light" : "");
   if (kind === "compact") return '<div class="' + cls + '"><div class="top"><span class="tab cur"></span><span class="tab"></span><span class="addr"></span></div><div class="body">' + lines + '</div></div>';
   if (kind === "row") return '<div class="' + cls + '"><div class="top"><span class="tab cur"></span><span class="tab"></span><span class="tab"></span></div><div class="row2"><span class="addr"></span></div><div class="body">' + lines + '</div></div>';
@@ -517,7 +536,7 @@ const lightNow = () => state.theme === 1 || (state.theme === 0 && !systemDark);
 function render() {
   const t = s();
   document.documentElement.lang = ru() ? "ru" : "en";
-  for (const id of ["t0", "l0", "b0", "t1", "l1", "densityLabel", "t2", "l2", "tS", "lS", "laterS", "t3", "t4", "l4", "finish", "dTitle", "dText", "dBtn"])
+  for (const id of ["t0", "l0", "b0", "t1", "l1", "densityLabel", "t2", "l2", "sidebarLabel", "tS", "lS", "laterS", "t3", "t4", "l4", "finish", "dTitle", "dText", "dBtn"])
     $(id).textContent = t[id];
   document.querySelectorAll("[data-back]").forEach((b) => (b.textContent = t.back));
   document.querySelectorAll("[data-next]:not(#b0)").forEach((b) => (b.textContent = t.next));
@@ -526,13 +545,15 @@ function render() {
   renderSeg("density", t.density, state.density, (i) => { state.density = i; render(); setup("&live=1"); });
   renderCards("layouts", 3, state.layout, (i) => mockHtml(["compact", "row", "side"][i], lightNow()), t.layouts,
               (i) => { state.layout = i; render(); setup("&live=1"); });
+  renderSeg("sidebar", t.sidebar, state.sidebar, (i) => { state.sidebar = i; render(); setup("&live=1"); });
   // Search engine: the same order as in Settings, each with a plain description
   const engBox = $("engines");
   const openNow = new Set([...engBox.querySelectorAll(".eng.open")].map((e) => +e.dataset.i));
   engBox.textContent = "";
-  const COLORS = ["#DE5833", "#4285F4", "#0C8484", "#FB542B", "#6573FF", "#2E9E5B", "#FC3F1D"];
+  const COLORS = ["#DE5833", "#4285F4", "#0C8484", "#FB542B", "#FFB319", "#6573FF", "#2E9E5B", "#5C97FF", "#7AB93C", "#20808D", "#FC3F1D"];
   const SITES = ["https://duckduckgo.com/", "https://www.google.com/", "https://www.bing.com/", "https://search.brave.com/",
-                 "https://www.startpage.com/", "https://www.ecosia.org/", "https://yandex.com/"];
+                 "https://kagi.com/", "https://www.startpage.com/", "https://www.ecosia.org/", "https://www.qwant.com/",
+                 "https://www.mojeek.com/", "https://www.perplexity.ai/", "https://yandex.com/"];
   const CHEVRON = '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5l3 3 3-3"/></svg>';
   t.engines.forEach(([name, short, full], i) => {
     const c = document.createElement("div");

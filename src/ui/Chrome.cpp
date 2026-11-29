@@ -8,6 +8,7 @@
 // The buttons go where the layout's zones put them; sizes, radii and borders are the layout's.
 // The window has no system title bar (see MainWindow.cpp): empty chrome drags the window.
 #include "ui/Chrome.h"
+#include "ui/SiteInfo.h"
 #include "ui/TabHoverCard.h"
 #include "ui/BookmarksBar.h"
 #include "ui/Sidebar.h"
@@ -1025,6 +1026,14 @@ bool ChromeAnimStep(float dt) {
 
 static bool IsCompactActive(int i) { return g_L.mode == kLayoutCompact && i == g_active; }
 
+// The lock / warning sign before the address (set while painting the field; empty when not shown).
+static RectF s_siteRect;
+RectF SiteInfoAnchor() {
+    if (s_siteRect.Width > 0) return s_siteRect;
+    return RectF(g_L.pill.X + S(8), g_L.pill.Y, S(20), g_L.pill.Height);
+}
+static bool SiteShown() { return !IsEditing() && s_siteRect.Width > 0 && SiteInfoAvailable(); }
+
 static RectF CloseRect(int i) {
     const RectF& r = g_L.tabs[i];
     const float c = std::min(S(18), r.Height - S(6));
@@ -1045,7 +1054,7 @@ static bool CloseVisible(int i) {
                           g_hover.kind == Hit::TabAudio) && g_hover.index == i;
     if (IsCompactActive(i))      // Safari: the active tab shows its close button while hovered
         return !IsEditing() && (g_hover.kind == Hit::Pill || g_hover.kind == Hit::Reload || g_hover.kind == Hit::Star ||
-                                g_hover.kind == Hit::Key ||
+                                g_hover.kind == Hit::Key || g_hover.kind == Hit::SiteInfo ||
                                 ((g_hover.kind == Hit::TabClose || g_hover.kind == Hit::TabAudio) && g_hover.index == i));
     if (g_L.tabs[i].Width < S(60)) return false;
     if (g_L.mode == kLayoutCompact) return overTab || g_prefs.closeAlways;
@@ -1198,6 +1207,7 @@ Hit HitTest(int px, int py) {
         if (ReaderShown() && ReaderRect().Contains(x, y)) return MakeHit(Hit::Reader);
         if (TranslateShown() && TranslateRect().Contains(x, y)) return MakeHit(Hit::Translate);
         if (ZoomShown() && ZoomRect().Contains(x, y)) return MakeHit(Hit::Zoom);
+        if (SiteShown() && s_siteRect.Contains(x, y)) return MakeHit(Hit::SiteInfo);
     }
     const int n = (int)std::min(L.tabs.size(), g_tabs.size());
     for (int i = n - 1; i >= 0; --i)
@@ -1240,7 +1250,7 @@ static bool HitDirtyRect(const Hit& h, RectF* out) {
     case Hit::Reload:    *out = L.reloadInPill ? L.pill : L.reload; return true;
     // The address field brightens as a whole while any of its parts is hovered, and the compact
     // layout's active tab shows its close button in it.
-    case Hit::Pill: case Hit::Star: case Hit::Key: case Hit::Reader: case Hit::Translate: case Hit::Zoom:
+    case Hit::Pill: case Hit::Star: case Hit::Key: case Hit::Reader: case Hit::Translate: case Hit::Zoom: case Hit::SiteInfo:
         *out = L.pill; return true;
     case Hit::TabBody: case Hit::TabClose: case Hit::TabAudio:
         if (h.index < 0 || h.index >= n) return false;
@@ -1865,6 +1875,7 @@ static void DrawChrome(Graphics& g, int w, int h) {
         pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::Reader, -1)));
         pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::Translate, -1)));
         pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::Zoom, -1)));
+        pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::SiteInfo, -1)));
         if (IsCompactActive(g_active)) pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::TabClose, g_active)));
         FillRound(g, editing ? T.pillFocus : Mix(T.pill, T.pillHover, pillHover), pill, rad);
 
@@ -1953,6 +1964,10 @@ static void DrawChrome(Graphics& g, int w, int h) {
                 ? Tr(L"Private tab \x2014 search or enter address", L"Приватная вкладка \x2014 поиск или адрес")
                 : Tr(L"Search or enter address", L"Поиск или адрес сайта");
             const bool secure = cur && shownUrl.compare(0, 8, L"https://") == 0;
+            // http: a warning sign in the lock's place; both open the site panel (ui/SiteInfo).
+            const bool insecure = cur && !placeholder && shownUrl.compare(0, 7, L"http://") == 0;
+            const bool siteMark = (secure || insecure) && SiteInfoAvailable();
+            if (!siteMark) s_siteRect = RectF();
 
             const float textL = pill.X + S(28);
             const bool star = StarShown();
@@ -1968,7 +1983,7 @@ static void DrawChrome(Graphics& g, int w, int h) {
             const bool zoomHere = ZoomShown();
             if (zoomHere) textR = std::min(textR, ZoomRect().X - S(2));
             const float maxText = std::max(0.f, textR - textL);
-            const float lockW = secure ? S(13) : 0.f, lockGap = secure ? S(4) : 0.f;
+            const float lockW = siteMark ? S(13) : 0.f, lockGap = siteMark ? S(5) : 0.f;
 
             // (The address text's line: not in a piece along the field's bottom, the loading line.)
             if (InPaint(RectF(textL, pill.Y + S(7), std::max(1.f, textR - textL), std::max(1.f, pill.Height - S(14))))) {
@@ -1984,8 +1999,12 @@ static void DrawChrome(Graphics& g, int w, int h) {
             float x0 = pill.X + pill.Width / 2 - total / 2;
             x0 = std::max(textL, std::min(x0, textR - total));
 
-            if (secure)
-                DrawGlyph(g, L"\uE72E", RectF(x0, pill.Y, lockW, pill.Height), T.text2, g_fCaption.get());
+            if (siteMark) {
+                const float hs = std::min(S(24), pill.Height - S(6));
+                s_siteRect = RectF(x0 + lockW / 2 - hs / 2, pill.Y + (pill.Height - hs) / 2, hs, hs);
+                hoverFill(s_siteRect, MakeHit(Hit::SiteInfo, -1), dwn(Hit::SiteInfo, -1) || SiteInfoVisible(), S(6));
+                DrawGlyph(g, secure ? L"\uE72E" : L"\uE7BA", RectF(x0, pill.Y, lockW, pill.Height), T.text2, g_fCaption.get());
+            }
             SolidBrush tb(placeholder ? T.text2 : T.text);
             g.DrawString(label.c_str(), -1, g_fText.get(),
                          RectF(x0 + lockW + lockGap, pill.Y, tw + 1.f, pill.Height), &fmt, &tb);

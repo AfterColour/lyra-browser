@@ -57,4 +57,9 @@ struct SitePermissions {
 };
 std::vector<SitePermissions> PermissionsList();
 void PermissionsForgetSite(const std::string& origin);   // that site asks again
+// One kind for one site (the site panel): "notifications", "geolocation", "camera", "microphone".
+// -1 asks (not remembered), 0 blocked, 1 allowed. The origin of a page address: "https://site".
+std::string PermissionsOriginOfUrl(const std::wstring& url);
+int  PermissionsGet(const std::string& origin, const char* kind);
+void PermissionsSet(const std::string& origin, const char* kind, int state);
 size_t PermissionsCount();

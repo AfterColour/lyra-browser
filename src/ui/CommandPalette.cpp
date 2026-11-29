@@ -1,5 +1,6 @@
 // Lyra — палитра команд (Ctrl+K): одно поле для вкладок, команд, закладок и истории.
 #include "ui/CommandPalette.h"
+#include "ui/SiteInfo.h"
 #include "app/Log.h"
 #include "browser/Bookmarks.h"
 #include "browser/Favicons.h"
@@ -96,6 +97,8 @@ const std::vector<CommandDef>& Commands() {
           L"", [] { if (Tab* t = ActiveTab()) PageCleanupStart(*t); }, L"\uED1A" },
         { L"Show hidden elements on this site", L"Показать скрытые элементы сайта", L"restore hidden elements unhide вернуть скрытые",
           L"", [] { if (Tab* t = ActiveTab()) PageCleanupReset(*t); }, L"\uE7B3" },
+        { L"Site information and permissions", L"Сведения о сайте и разрешения", L"site info lock certificate permissions cookies data сайт замок сертификат разрешения куки данные",
+          L"", [] { SiteInfoToggle(); }, L"\uE72E" },
         { L"Translate page", L"Перевести страницу", L"translation перевод", L"", [] { RunCommand(CMD_TRANSLATE); }, L"\uF2B7" },
         { L"Picture in picture", L"Картинка в картинке", L"video pip видео", L"", [] { RunCommand(CMD_PIP); }, L"\uE8B9" },
         { L"Zoom in", L"Увеличить масштаб", L"bigger крупнее", L"Ctrl++", [] { RunCommand(CMD_ZOOMIN); }, L"\uE8A3" },

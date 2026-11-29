@@ -17,6 +17,7 @@
 #include "ui/Chrome.h"
 #include "ui/DownloadsPopup.h"
 #include "ui/MainWindow.h"
+#include "ui/Sidebar.h"
 #include "ui/Theme.h"
 #include "ui/Dialogs.h"
 #include "ui/UiLayout.h"
@@ -107,6 +108,7 @@ std::wstring StartPageUrl(bool welcome) {
         url += L"&engine=" + std::to_wstring(engine);
         url += L"&importers=" + ToWide(UrlEncode(ToUtf8(ImportersJson())));
         url += L"&pm=" + std::to_wstring(ExtensionPasswordManagerChoice());   // the passwords step: what is in use now
+        url += L"&sidebar=" + std::wstring(!g_prefs.sidebar ? L"2" : g_prefs.sidebarRight ? L"0" : L"1");
     }
     return url;
 }
@@ -541,6 +543,7 @@ void HandleLyraUrl(unsigned long long tabId, const std::wstring& url) {
     const int oldLanguage = g_prefs.language;
     const int oldTheme = g_prefs.themeMode, oldLayout = g_prefs.tabLayout, oldDensity = g_prefs.density;
     const bool oldSavePasswords = g_prefs.savePasswords;
+    bool sidebarChanged = false;
     pick(L"language", g_prefs.language, 2);
     pick(L"themeMode", g_prefs.themeMode, 2);
     pick(L"layout", g_prefs.tabLayout, 2);
@@ -550,6 +553,16 @@ void HandleLyraUrl(unsigned long long tabId, const std::wstring& url) {
     if (fav >= 0) g_prefs.startFavorites = fav != 0;
     const int freq = QueryInt(query, L"freq");
     if (freq >= 0) g_prefs.startFrequent = freq != 0;
+    // The tab layout step's sidebar choice: 0 on the right, 1 on the left, 2 off.
+    const int side = QueryInt(query, L"sidebar");
+    if (side >= 0 && side <= 2) {
+        const bool on = side != 2, right = side == 2 ? g_prefs.sidebarRight : side == 0;
+        if (on != g_prefs.sidebar || right != g_prefs.sidebarRight) {
+            g_prefs.sidebar = on;
+            g_prefs.sidebarRight = right;
+            sidebarChanged = true;
+        }
+    }
     const int engine = QueryInt(query, L"engine");     // the welcome's search engine step
     if (engine >= 0 && engine < kEngineCount) g_searchEngine = kEngines[engine].url;
     // The passwords step: Lyra's own saving only with Lyra chosen; an extension is added (asking first)
@@ -569,6 +582,7 @@ void HandleLyraUrl(unsigned long long tabId, const std::wstring& url) {
     } else if (oldSavePasswords != g_prefs.savePasswords && g_hWnd) {
         InvalidateRect(g_hWnd, nullptr, FALSE);     // (the key in the address field)
     }
+    if (sidebarChanged) SidebarSettingsChanged();
     if (oldLanguage != g_prefs.language) {
         SettingsLanguageChanged();
         if (g_hWnd) InvalidateRect(g_hWnd, nullptr, FALSE);
