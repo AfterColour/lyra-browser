@@ -96,6 +96,8 @@ void LoadSettings() {
     g_prefs.sidebarRight = geti(L"SidebarRight", 1) != 0;
     g_prefs.sidebarMode = std::max(0, std::min(3, geti(L"SidebarMode", 0)));
     g_prefs.swipeNav = geti(L"SwipeNavigation", 1) != 0;
+    g_prefs.linkPreview = geti(L"LinkPreview", 1) != 0;
+    g_prefs.mouseGestures = geti(L"MouseGestures", 1) != 0;
     g_prefs.pinchZoom = geti(L"PinchZoom", 1) != 0;
     g_prefs.clearExitHistory = geti(L"ClearOnExitHistory", 0) != 0;
     g_prefs.clearExitCookies = geti(L"ClearOnExitCookies", 0) != 0;
@@ -162,7 +164,7 @@ void SaveSettings() {
     puti(L"LoadIndicator", g_prefs.loadIndicator); puti(L"ReadyTabs", g_prefs.warmTabs);
     puti(L"PrepareNewTab", g_prefs.spareTab); puti(L"MemorySaver", g_prefs.memorySaver); puti(L"FrameRate", g_prefs.frameRate); puti(L"BookmarksBar", g_prefs.bookmarksBar);
     puti(L"Sidebar", g_prefs.sidebar); puti(L"SidebarRight", g_prefs.sidebarRight); puti(L"SidebarMode", g_prefs.sidebarMode);
-    puti(L"SwipeNavigation", g_prefs.swipeNav); puti(L"PinchZoom", g_prefs.pinchZoom);
+    puti(L"SwipeNavigation", g_prefs.swipeNav); puti(L"LinkPreview", g_prefs.linkPreview); puti(L"MouseGestures", g_prefs.mouseGestures); puti(L"PinchZoom", g_prefs.pinchZoom);
     puti(L"ClearOnExitHistory", g_prefs.clearExitHistory); puti(L"ClearOnExitCookies", g_prefs.clearExitCookies);
     puti(L"ClearOnExitCache", g_prefs.clearExitCache); puti(L"ClearOnExitDownloads", g_prefs.clearExitDownloads); puti(L"AdBlock", g_prefs.adBlock); puti(L"SavePasswords", g_prefs.savePasswords);
     puti(L"TranslateService", g_prefs.translateService); puti(L"TranslateTarget", g_prefs.translateTarget);

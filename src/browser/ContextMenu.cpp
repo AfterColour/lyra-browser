@@ -1,6 +1,7 @@
 // Lyra — контекстное меню страницы: по-русски, в порядке как в других браузерах, с пунктами Lyra.
 #include "browser/ContextMenu.h"
 #include "browser/SplitView.h"
+#include "browser/PageCleanup.h"
 #include "browser/Extensions.h"
 #include "app/Log.h"
 #include "browser/PictureInPicture.h"
@@ -27,6 +28,7 @@ enum : WKContextMenuItemTag {
     kOpenLinkInNewTab = kWKContextMenuItemBaseApplicationTag + 1,
     kOpenLinkInPrivateTab,
     kOpenLinkInSplit,
+    kPreviewLink,
     kCopyLinkText,
     kOpenImageInNewTab,
     kCopyImageAddress,
@@ -38,6 +40,8 @@ enum : WKContextMenuItemTag {
     kTranslate,
     kReader,
     kPictureInPicture,
+    kHideElement,
+    kShowHidden,
 };
 
 // What the menu is about: filled when it is built, used when an item is chosen.
@@ -170,6 +174,8 @@ WKArrayRef BuildMenu(WKArrayRef proposed, const Tab& t, Builder& b) {
     b.Spelling();
     if (!c.link.empty()) {
         b.Lyra(kOpenLinkInNewTab, Tr(L"Open link in new tab", L"Открыть ссылку в новой вкладке"));
+        if (_wcsnicmp(c.link.c_str(), L"http", 4) == 0)
+            b.Lyra(kPreviewLink, Tr(L"Preview link", L"Предпросмотр ссылки"));
         if (!t.pinned) b.Lyra(kOpenLinkInSplit, Tr(L"Open link in split view", L"Открыть ссылку в разделённом экране"));
         b.Lyra(kOpenLinkInPrivateTab, Tr(L"Open link in private tab", L"Открыть ссылку в приватной вкладке"));
         b.Engine(kWKContextMenuItemTagDownloadLinkToDisk, Tr(L"Save link as\x2026", L"Сохранить ссылку как\x2026"));
@@ -230,6 +236,11 @@ WKArrayRef BuildMenu(WKArrayRef proposed, const Tab& t, Builder& b) {
         b.Separator();
     }
     b.Separator();
+    if (PageCleanupCanPick(t)) {
+        b.Lyra(kHideElement, Tr(L"Hide element\x2026", L"Скрыть элемент\x2026"));
+        if (const int n = PageCleanupCount(t))
+            b.Lyra(kShowHidden, Tr(L"Show hidden elements (", L"Показать скрытые элементы (") + std::to_wstring(n) + L")");
+    }
     b.Engine(kWKContextMenuItemTagInspectElement, Tr(L"Inspect element", L"Исследовать элемент"));
     (void)proposed;
     return b.Finish();
@@ -272,6 +283,7 @@ const wchar_t* IconFor(WKContextMenuItemTag tag, const std::wstring& title) {
     case kOpenLinkInNewTab: case kOpenImageInNewTab: return L"\uE8A7";
     case kOpenLinkInPrivateTab: return L"\uED1A";
     case kOpenLinkInSplit: return L"\uE8A0";
+    case kPreviewLink: return L"";
     case kCopyLinkText: return L"\uE8C8";
     case kCopyImageAddress: return L"\uE71B";
     case kSearchSelection: return L"\uE721";
@@ -282,6 +294,8 @@ const wchar_t* IconFor(WKContextMenuItemTag tag, const std::wstring& title) {
     case kTranslate: return L"\uE8C1";
     case kReader: return L"\uE736";
     case kPictureInPicture: return L"\uE8B9";
+    case kHideElement: return L"\uED1A";
+    case kShowHidden: return L"\uE7B3";
     case kWKContextMenuItemTagDownloadLinkToDisk: case kWKContextMenuItemTagDownloadImageToDisk:
     case kWKContextMenuItemTagDownloadMediaToDisk: return L"\uE74E";
     case kWKContextMenuItemTagCopyLinkToClipboard: case kWKContextMenuItemTagCopyImageURLToClipboard:
@@ -457,6 +471,7 @@ void ContextMenuCommand(WPARAM tag) {
     case kOpenLinkInNewTab:     OpenInNewTab(c.link, true, t->privateTab); break;
     case kOpenLinkInPrivateTab: OpenInNewTab(c.link, false, true); break;
     case kOpenLinkInSplit:      SplitOpenLink(t->id, c.link, t->privateTab); break;
+    case kPreviewLink:          PostMessageW(g_hWnd, WM_APP_LINK_PREVIEW, 0, (LPARAM)new std::wstring(c.link)); break;
     case kCopyLinkText:         CopyText(c.linkLabel); break;
     case kOpenImageInNewTab:    OpenInNewTab(c.image, true, t->privateTab); break;
     case kCopyImageAddress:     CopyText(c.image); break;
@@ -473,6 +488,8 @@ void ContextMenuCommand(WPARAM tag) {
     case kTranslate:            RunCommand(CMD_TRANSLATE); break;
     case kReader:               RunCommand(CMD_READER); break;
     case kPictureInPicture:     RunCommand(CMD_PIP); break;
+    case kHideElement:          PageCleanupStart(*t, true); break;
+    case kShowHidden:           PageCleanupReset(*t); break;
     default: break;
     }
 }

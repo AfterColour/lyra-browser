@@ -40,6 +40,8 @@ struct Prefs {
     int  warmTabs = 2;           // recently used tabs kept rendered for instant switching (0..4)
     bool spareTab = true;
     bool memorySaver = true;     // idle WebKit processes give their memory back (browser/MemorySaver.cpp)        // a start page is prepared in the background for the next new tab
+    bool linkPreview = true;       // Alt+click on a link opens it in a floating card (ui/LinkPreview)
+    bool mouseGestures = true;     // right button held + a stroke: back, forward, reload, close (ui/MouseGestures)
     bool swipeNav = true;          // two-finger swipe on a touchpad goes back / forward (ui/SwipeNav)
     bool pinchZoom = true;         // pinching on a touchpad zooms the page (browser/Touchpad)
     bool sidebar = true;           // the sidebar's strip of icons beside the page (ui/Sidebar)

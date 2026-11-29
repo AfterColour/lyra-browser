@@ -340,6 +340,15 @@ void BuildPages() {
               Tr(L"Auto-hide", L"Автоскрытие"), Tr(L"On hover", L"По наведению") },
             []() { return g_prefs.sidebarMode; },
             [](int i) { g_prefs.sidebarMode = i; SaveSettings(); SidebarSettingsChanged(); }));
+        p.rows.push_back(RHeader(Tr(L"Mouse", L"Мышь")));
+        p.rows.push_back(RToggle(Tr(L"Preview links with Alt+click", L"Предпросмотр ссылок по Alt+клику"),
+            Tr(L"The link opens in a card over the page. Esc closes it, the button at the top makes it a tab.",
+               L"Ссылка открывается в карточке поверх страницы. Esc закрывает её, кнопка сверху превращает её во вкладку."),
+            &g_prefs.linkPreview, save));
+        p.rows.push_back(RToggle(Tr(L"Mouse gestures", L"Жесты мышью"),
+            Tr(L"Hold the right button and draw: left — back, right — forward, up-down — reload, down — new tab, down-right — close tab, up-left — reopen closed tab.",
+               L"Зажмите правую кнопку и проведите: влево — назад, вправо — вперёд, вверх-вниз — обновить, вниз — новая вкладка, вниз-вправо — закрыть вкладку, вверх-влево — вернуть закрытую."),
+            &g_prefs.mouseGestures, save));
         p.rows.push_back(RHeader(Tr(L"Touchpad", L"Тачпад")));
         p.rows.push_back(RToggle(Tr(L"Swipe between pages", L"Листать страницы свайпом"),
             Tr(L"Two fingers to the right go back, to the left go forward.",

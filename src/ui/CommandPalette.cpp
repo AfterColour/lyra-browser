@@ -10,6 +10,7 @@
 #include "browser/TabSleep.h"
 #include "browser/Workspaces.h"
 #include "browser/SplitView.h"
+#include "browser/PageCleanup.h"
 #include "core/Constants.h"
 #include "core/Localization.h"
 #include "core/Settings.h"
@@ -91,6 +92,10 @@ const std::vector<CommandDef>& Commands() {
         { L"Report a problem", L"Сообщить о проблеме", L"bug issue crash freeze report ошибка баг зависает вылет", L"", [] { ReportProblem(g_hWnd); }, L"" },
         { L"Clear browsing data", L"Очистить данные браузера", L"cookies cache history кэш куки удалить", L"Ctrl+Shift+Del", [] { OpenClearDataSettings(); }, L"\uE74D" },
         { L"Reader view", L"Режим чтения", L"article статья читать", L"F9", [] { RunCommand(CMD_READER); }, L"\uE736" },
+        { L"Hide elements on this page", L"Скрыть элементы на странице", L"hide element banner popup clean distraction скрыть элемент баннер чистка",
+          L"", [] { if (Tab* t = ActiveTab()) PageCleanupStart(*t); }, L"\uED1A" },
+        { L"Show hidden elements on this site", L"Показать скрытые элементы сайта", L"restore hidden elements unhide вернуть скрытые",
+          L"", [] { if (Tab* t = ActiveTab()) PageCleanupReset(*t); }, L"\uE7B3" },
         { L"Translate page", L"Перевести страницу", L"translation перевод", L"", [] { RunCommand(CMD_TRANSLATE); }, L"\uF2B7" },
         { L"Picture in picture", L"Картинка в картинке", L"video pip видео", L"", [] { RunCommand(CMD_PIP); }, L"\uE8B9" },
         { L"Zoom in", L"Увеличить масштаб", L"bigger крупнее", L"Ctrl++", [] { RunCommand(CMD_ZOOMIN); }, L"\uE8A3" },

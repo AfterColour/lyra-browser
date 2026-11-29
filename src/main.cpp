@@ -20,6 +20,7 @@
 #include "browser/AdBlock.h"
 #include "browser/MediaControls.h"
 #include "browser/Passwords.h"
+#include "browser/PageCleanup.h"
 #include "browser/WebAuthn.h"
 #include "ui/Sidebar.h"
 #include "browser/PictureInPicture.h"
@@ -54,6 +55,7 @@
 #include "browser/TabSleep.h"
 #include "ui/Theme.h"
 #include "ui/WindowFrame.h"
+#include "ui/LinkPreview.h"
 #include "app/Updater.h"
 
 // ----------------------------------------------------------------------------
@@ -187,6 +189,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     ExtensionsInit();                                  // installed extensions: their content scripts
     MediaControlsInit();                               // media keys, Windows' media flyout
     PasswordsInit();
+    PageCleanupInit();                                 // hidden page elements per site
     WebAuthnInit();                                   // passkeys and security keys (Windows WebAuthn)                                   // saved passwords: offer to save, fill in
     PipInit();                                         // picture-in-picture
     TabSleepInit();                                    // sleeping tabs (typed-text check)
@@ -225,6 +228,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     QueryPerformanceFrequency(&qf);
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0)) {
+        if (LinkPreviewHandleKey(msg)) continue;
         if (HandleShortcut(msg)) continue;
         TranslateMessage(&msg);
         if (!msgProf) { DispatchMessageW(&msg); continue; }

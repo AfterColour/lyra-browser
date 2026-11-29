@@ -50,6 +50,7 @@ constexpr UINT WM_APP_TAB_PAINTED  = WM_APP + 6;   // a switched-to tab has draw
 constexpr UINT WM_APP_WALLPAPER    = WM_APP + 18;  // the picture of the day arrived: start pages show it
 constexpr UINT WM_APP_UPDATE       = WM_APP + 17;  // the update state changed (app/Updater.cpp)
 constexpr UINT WM_APP_WEBAUTHN     = WM_APP + 26;  // a passkey request finished; lParam see browser/WebAuthn.cpp
+constexpr UINT WM_APP_LINK_PREVIEW = WM_APP + 28;  // Alt+click on a link (ui/LinkPreview); lParam new std::wstring* (the link)
 constexpr UINT WM_APP_SCREEN_SHARE = WM_APP + 27;  // a page asked to share the screen: show the picker (Permissions.cpp)
 constexpr UINT WM_APP_SWIPE_PAINTED = WM_APP + 25; // swiping: the new page has drawn under the picture; wParam tab id (ui/SwipeNav)
 constexpr UINT WM_APP_PROXY        = WM_APP + 24;  // the Windows proxy setting changed; lParam see browser/SystemProxy.cpp

@@ -770,6 +770,7 @@ static const char kYouTubeAds[] = R"JS((function () {
 })();)JS";
 
 static std::vector<std::pair<std::string, bool>> s_userScripts;
+static std::map<std::string, std::pair<std::string, bool>> s_keyedScripts;
 static void (*s_extraUserScripts)(WKUserContentControllerRef) = nullptr;
 
 static void AddScript(const std::string& source, bool mainFrameOnly) {
@@ -785,6 +786,7 @@ static void ApplyUserScripts() {
     if (!s_controller) return;
     WKUserContentControllerRemoveAllUserScripts(s_controller);
     for (auto& [source, mainOnly] : s_userScripts) AddScript(source, mainOnly);
+    for (auto& [key, script] : s_keyedScripts) AddScript(script.first, script.second);
     if (s_extraUserScripts) s_extraUserScripts(s_controller);
     if (!g_prefs.adBlock) return;
     std::string allowed = "[";
@@ -810,6 +812,12 @@ void AdBlockRefreshUserScripts() { ApplyUserScripts(); }
 
 void AdBlockAddUserScript(const char* source, bool mainFrameOnly) {
     s_userScripts.emplace_back(source, mainFrameOnly);
+    ApplyUserScripts();
+}
+
+void AdBlockSetUserScript(const char* key, const std::string& source, bool mainFrameOnly) {
+    if (source.empty()) s_keyedScripts.erase(key);
+    else s_keyedScripts[key] = { source, mainFrameOnly };
     ApplyUserScripts();
 }
 

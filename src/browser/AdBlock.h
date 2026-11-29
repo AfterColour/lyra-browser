@@ -14,6 +14,8 @@ WKUserContentControllerRef AdBlockUserContentController();   // for new page con
 // Every script Lyra injects into pages goes through here (document start). The list is rebuilt
 // when blocking is switched or a site allowed, since YouTube's ads are handled by a script too.
 void AdBlockAddUserScript(const char* source, bool mainFrameOnly);
+// A user script that can be replaced: the same key replaces it, an empty source removes it.
+void AdBlockSetUserScript(const char* key, const std::string& source, bool mainFrameOnly);
 // Extensions add their content scripts (in worlds of their own) each time the list is rebuilt.
 void AdBlockSetExtraUserScripts(void (*add)(WKUserContentControllerRef));
 void AdBlockRefreshUserScripts();

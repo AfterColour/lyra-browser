@@ -901,3 +901,102 @@ void HandleTabCrashed(unsigned long long id, int reason) {
                      Tr(L"Something went wrong while displaying this page. Other tabs are not affected.",
                         L"При показе страницы произошёл сбой. Другие вкладки не пострадали."), L"", url);
 }
+
+// --- Link preview (ui/LinkPreview.cpp) ------------------------------------------------------
+// A page in a floating card: a full tab (page clients, ad blocking, extensions' scripts) that is
+// not in the tab list. Its context stays detached (callbacks find no tab) until it is adopted.
+std::unique_ptr<Tab> CreatePreviewTab(HWND parent, const RECT& r, bool privateTab) {
+    if (g_closing || g_tabOp || !g_context || !parent) return nullptr;
+    TabOpGuard guard;
+    if (privateTab && !s_privateStore) s_privateStore = WKWebsiteDataStoreCreateNonPersistentDataStore();
+    if (privateTab) SystemProxyApply(s_privateStore);
+    WKPageConfigurationRef conf = CreatePageConfiguration();
+    if (privateTab && s_privateStore) WKPageConfigurationSetWebsiteDataStore(conf, s_privateStore);
+    WKViewRef view = WKViewCreate(r, conf, parent);
+    WKRelease(conf);
+    if (!view) return nullptr;
+    WKViewSetUseDarkAppearance(view, g_dark);
+    WKPageRef page = WKViewGetPage(view);
+    ExtensionsSetupPage(page);
+    HWND viewWnd = WKViewGetWindow(view);
+    if (!page || !viewWnd) {
+        if (viewWnd && IsWindow(viewWnd)) DestroyWindow(viewWnd);
+        WKRelease(view);
+        return nullptr;
+    }
+    WKViewSetIsInWindow(view, true);
+    TouchpadAttach(viewWnd);
+    auto tab = std::make_unique<Tab>();
+    auto ctx = std::make_unique<TabCtx>();
+    ctx->id = g_nextTabId++;
+    ctx->tab = nullptr;
+    tab->id = ctx->id;
+    tab->ctx = ctx.get();
+    tab->view = view;
+    tab->page = page;
+    tab->hwnd = viewWnd;
+    tab->privateTab = privateTab;
+    SetPageClients(page, ctx.get());
+    WKStringRef appName = WKStringCreateWithUTF8CString(kUserAgentAppName);
+    WKPageSetApplicationNameForUserAgent(page, appName);
+    WKRelease(appName);
+    WKPageSetPageZoomFactor(page, g_zoom);
+    g_ctxs.push_back(std::move(ctx));
+    Log("preview tab#%llu created", tab->id);
+    return tab;
+}
+
+bool IsPreviewContext(const void* clientInfo, unsigned long long id) {
+    const TabCtx* c = (const TabCtx*)clientInfo;
+    return c && id && c->id == id && !c->tab;
+}
+
+Tab* AdoptPreviewTab(std::unique_ptr<Tab> tab) {
+    if (!tab) return nullptr;
+    if (g_closing || g_tabOp || (int)g_tabs.size() >= metrics::kMaxTabs || !tab->page || !tab->hwnd || !IsWindow(tab->hwnd)) {
+        if ((int)g_tabs.size() >= metrics::kMaxTabs) MessageBeep(MB_ICONWARNING);
+        DestroyPreviewTab(std::move(tab));
+        return nullptr;
+    }
+    Tab* raw = tab.get();
+    Tab* opener = ActiveTab();
+    WKViewSetParentWindow(raw->view, g_hWnd);
+    if (raw->ctx) raw->ctx->tab = raw;
+    raw->state = TabState::Live;
+    raw->workspace = ActiveWorkspace().id;
+    raw->openedByPage = false;
+    {
+        const unsigned long long activeId = opener ? opener->id : 0;
+        g_tabs.insert(g_tabs.begin() + WsTabEnd(), std::move(tab));
+        if (activeId) FindTab(activeId, &g_active);
+    }
+    if (opener && !raw->privateTab && !opener->privateTab) TabGroupsTabOpenedFrom(*raw, opener);
+    Log("tab#%llu CREATED from a link preview (tabs=%d)", raw->id, (int)g_tabs.size());
+    SyncTab(*raw);
+    ExtensionsOnTabCreated(raw);
+    RefreshLayout(true);
+    int at = -1;
+    if (FindTab(raw->id, &at)) SelectTab(at);
+    // In its new window the view shows nothing until its size changes once more (a repaint alone
+    // does not bring it back): a moment later it is made 1 px narrower, then the layout puts it back.
+    static unsigned long long s_nudgeId;
+    s_nudgeId = raw->id;
+    SetTimer(nullptr, 0, 60, [](HWND, UINT, UINT_PTR id, DWORD) {
+        KillTimer(nullptr, id);
+        Tab* t = FindTab(s_nudgeId);
+        if (!t || !t->hwnd || !IsWindowVisible(t->hwnd)) return;
+        RECT r;
+        GetWindowRect(t->hwnd, &r);
+        SetWindowPos(t->hwnd, nullptr, 0, 0, std::max<LONG>(1, r.right - r.left - 1), r.bottom - r.top,
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        SetTimer(nullptr, 0, 60, [](HWND, UINT, UINT_PTR id2, DWORD) { KillTimer(nullptr, id2); RefreshLayout(); });
+    });
+    return raw;
+}
+
+void DestroyPreviewTab(std::unique_ptr<Tab> tab) {
+    if (!tab) return;
+    Log("preview tab#%llu closed", tab->id);
+    DetachTab(*tab);
+    DestroyTab(*tab);
+}

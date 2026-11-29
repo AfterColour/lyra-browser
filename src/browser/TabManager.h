@@ -81,3 +81,10 @@ void PrepareSpareTab();
 void TabsApplyAppearance();          // page light/dark appearance = the browser theme
 void DiscardSpareTab();
 void ScheduleSpareTab(UINT delayMs = 1500);
+
+// Link preview (ui/LinkPreview.cpp): a page in its own window, not in the tab list; callbacks
+// reach no tab until it is adopted (then it is a normal tab, in front, after the open one).
+std::unique_ptr<Tab> CreatePreviewTab(HWND parent, const RECT& r, bool privateTab);
+Tab* AdoptPreviewTab(std::unique_ptr<Tab> tab);
+void DestroyPreviewTab(std::unique_ptr<Tab> tab);
+bool IsPreviewContext(const void* clientInfo, unsigned long long id);   // a callback of preview tab `id`

@@ -32,6 +32,8 @@
 #include "ui/Chrome.h"
 #include "ui/Dialogs.h"
 #include "ui/MainWindow.h"
+#include "ui/LinkPreview.h"
+#include "browser/PageCleanup.h"
 
 static void OnDidStart(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci);
 static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci);
@@ -108,6 +110,7 @@ static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     ExtensionsOnTabCommitted(t);
     SyncTab(*t);
     SiteZoomApply(*t);                   // the new page's site keeps its own zoom
+    PageCleanupCommitted(*t);            // picking ends; private tabs' hidden elements
     SwipeNavCommitted(t->id);            // swiped here: the picture waits for the page to draw
     ExtensionsOnTabUpdated(t);
     Log("tab#%llu didCommit +%lums %ls", t->id, t->navStart ? GetTickCount() - t->navStart : 0UL, HostOf(t->url).c_str());
@@ -298,7 +301,7 @@ static void OnStateChanged(const void* ci) {
 static WKPageRef OnCreateNewPage(WKPageRef, WKPageConfigurationRef conf, WKNavigationActionRef,
                                  WKWindowFeaturesRef, const void* ci) {
     Tab* opener = ResolveTab(ci, "createNewPage");
-    if (!opener) return nullptr;
+    if (!opener) return LinkPreviewNewPage(ci, conf);   // target=_blank in a previewed page: a normal tab
     const bool priv = opener->privateTab;     // the configuration carries the opener's data store
     Tab* t = CreateTabWithConfiguration(conf, true);
     if (!t) return nullptr;
@@ -478,6 +481,7 @@ void SetPageClients(WKPageRef page, TabCtx* ctx) {
             if (WKStringRef s = WKURLCopyString(link)) { url = WKStr(s); WKRelease(s); }
             WKRelease(link);
         }
+        t->hoverLink = url;
         LinkStatusUpdate(*t, url);                       // the link's address in the page's corner
     };
     ui.decidePolicyForNotificationPermissionRequest = [](WKPageRef page, WKSecurityOriginRef origin,

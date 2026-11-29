@@ -10,6 +10,8 @@
 #include "browser/Passwords.h"
 #include "browser/Permissions.h"
 #include "ui/PermissionPrompt.h"
+#include "ui/LinkPreview.h"
+#include "ui/MouseGestures.h"
 #include "browser/Session.h"
 #include "ui/FindBar.h"
 #include "ui/Print.h"
@@ -417,6 +419,8 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         RebuildResources();
         ApplyTheme(ResolveDark());
         SetTimer(hWnd, TIMER_UI, 30, nullptr);
+        LinkPreviewInit();
+        MouseGesturesInit();
         return 0;
     }
     case WM_GETMINMAXINFO: {
@@ -435,6 +439,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (wParam != SIZE_MINIMIZED) RefreshLayout();
         FindBarReposition();
         CustomizeReposition();
+        LinkPreviewReposition();
         return 0;
     case WM_MOVE:
         SuggestHide();
@@ -443,6 +448,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         TransitionCancel();
         FindBarReposition();
         CustomizeReposition();
+        LinkPreviewReposition();
         return 0;
 
     case WM_NCCALCSIZE:
@@ -972,6 +978,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (wParam != TIMER_UI) break;
         if (g_closing || g_tabOp) return 0;      // never poll tabs while one is being created/destroyed
         FindBarTabChanged();                     // the find panel follows the active tab
+        LinkPreviewTick();                       // a link preview belongs to the tab it was opened over
         PermissionPromptUpdate();                // so does the permission bubble
         MediaControlsTick();                     // Windows' media flyout follows the playing tab
         TranslateTick();                         // text that appeared on translated pages
@@ -1027,6 +1034,11 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         else if (!IsEditing()) FocusWebView();
         break;
 
+    case WM_APP_LINK_PREVIEW: {          // Alt+click on a link
+        std::unique_ptr<std::wstring> url((std::wstring*)lParam);
+        if (url && !g_closing) LinkPreviewOpen(*url);
+        return 0;
+    }
     case WM_APP_CLOSE_TAB: {             // window.close(), or an empty popup that became a download
         int index = -1;
         if (FindTab((unsigned long long)wParam, &index)) CloseTab(index);
@@ -1155,6 +1167,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         DownloadsPopupClose();
         BookmarkPopupClose();
         FindBarClose();
+        LinkPreviewClose();
         SessionSave(true);               // the tabs, for the next start
         CloseAllTabs();
         HistorySave();
