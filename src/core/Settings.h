@@ -10,6 +10,8 @@ extern std::wstring g_homePage;
 extern std::wstring g_searchEngine;
 extern std::wstring g_downloadDir;      // Settings > Downloads; empty = the Windows Downloads folder
 extern std::wstring g_activeTheme;     // the custom theme that is on (browser/CustomThemes.cpp); empty: Lyra's own look
+extern std::wstring g_preferredCamera;  // the camera / microphone chosen last in the permission bubble (device UIDs;
+extern std::wstring g_preferredMic;     // empty or missing: the system's default one)
 extern std::wstring g_printPrinter;     // the printer chosen last in the print preview (empty: the Windows default)
 
 struct Prefs {

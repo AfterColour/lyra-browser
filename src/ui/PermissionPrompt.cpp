@@ -10,6 +10,7 @@
 #include "ui/Chrome.h"
 #include "ui/Draw.h"
 #include "ui/MainWindow.h"
+#include "ui/Menu.h"
 #include "ui/Theme.h"
 
 static HWND s_popup = nullptr;
@@ -17,18 +18,30 @@ static unsigned long long s_seq = 0;          // the question shown
 static int s_source = 0;                      // 0 a site permission, 1 a password
 static std::wstring s_title, s_what, s_no, s_yes;
 static const wchar_t* s_icon = L"";
-static int s_hover = 0, s_down = 0;           // 1 block, 2 allow, 3 close
+// Camera / microphone asks: a device field per kind under the question (a menu when there are several).
+struct DeviceRow {
+    bool camera = false;
+    std::wstring name;
+    bool many = false;
+    bool operator==(const DeviceRow&) const = default;
+};
+static std::vector<DeviceRow> s_rows;
+static int s_hover = 0, s_down = 0;           // 1 block, 2 allow, 3 close, 10 + i device field i
 static bool s_tracking = false;
 static POINT s_pos = {};
 static std::unique_ptr<Font> s_fTitle, s_fText, s_fBold, s_fGlyph, s_fIcon;
 
 // Logical (96 DPI) layout
 constexpr float kW = 330, kPad = 16, kTitleY = 14, kRowY = 44, kButtonsY = 82, kBtnW = 100, kBtnH = 32, kH = 130;
+constexpr float kDevY = 76, kDevH = 30, kDevStep = 36;      // device fields push the buttons down
+static float ButtonsY() { return kButtonsY + kDevStep * (float)s_rows.size(); }
+static float PopupH() { return kH + kDevStep * (float)s_rows.size(); }
 
 static Color PopupBg() { return g_dark ? Color(37, 39, 44) : Color(255, 255, 255); }
 
-static RectF AllowRect() { return RectF(S(kW - kPad - kBtnW), S(kButtonsY), S(kBtnW), S(kBtnH)); }
-static RectF BlockRect() { return RectF(S(kW - kPad - kBtnW * 2 - 8), S(kButtonsY), S(kBtnW), S(kBtnH)); }
+static RectF AllowRect() { return RectF(S(kW - kPad - kBtnW), S(ButtonsY()), S(kBtnW), S(kBtnH)); }
+static RectF BlockRect() { return RectF(S(kW - kPad - kBtnW * 2 - 8), S(ButtonsY()), S(kBtnW), S(kBtnH)); }
+static RectF DeviceRect(size_t i) { return RectF(S(kPad + 30), S(kDevY + kDevStep * (float)i), S(kW - kPad * 2 - 30), S(kDevH)); }
 static RectF CloseRect() { return RectF(S(kW - 38), S(10), S(28), S(28)); }
 
 static int HitAt(int x, int y) {
@@ -36,6 +49,8 @@ static int HitAt(int x, int y) {
     if (BlockRect().Contains(fx, fy)) return 1;
     if (AllowRect().Contains(fx, fy)) return 2;
     if (CloseRect().Contains(fx, fy)) return 3;
+    for (size_t i = 0; i < s_rows.size(); ++i)
+        if (s_rows[i].many && DeviceRect(i).Contains(fx, fy)) return 10 + (int)i;
     return 0;
 }
 
@@ -79,6 +94,20 @@ static void Paint(HDC hdc) {
         DrawGlyph(g, s_icon, RectF(x, S(kRowY), S(20), S(24)), T.text2, s_fIcon.get());
         g.DrawString(s_what.c_str(), -1, s_fText.get(), RectF(x + S(30), S(kRowY), S(kW - kPad * 2 - 30), S(24)), &sf, &text);
 
+        for (size_t i = 0; i < s_rows.size(); ++i) {   // device fields
+            const RectF r = DeviceRect(i);
+            if (s_hover == 10 + (int)i) FillRound(g, T.hover, r, S(6));
+            GraphicsPath fp;
+            AddRound(fp, r, S(6));
+            Pen pen(T.fieldBorder, 1.f);
+            g.DrawPath(&pen, &fp);
+            DrawGlyph(g, s_rows[i].camera ? L"\uE714" : L"\uE720", RectF(x, r.Y, S(20), r.Height), T.text2, s_fGlyph.get());
+            const float chevron = s_rows[i].many ? S(24) : 0;
+            g.DrawString(s_rows[i].name.c_str(), -1, s_fText.get(), RectF(r.X + S(10), r.Y, r.Width - S(16) - chevron, r.Height), &sf, &text);
+            if (s_rows[i].many)
+                DrawGlyph(g, L"\uE70D", RectF(r.GetRight() - S(28), r.Y, S(24), r.Height), T.text2, s_fGlyph.get());
+        }
+
         {   // ×
             const RectF r = CloseRect();
             if (s_hover == 3) FillRound(g, T.hover, r, S(6));
@@ -104,6 +133,29 @@ static void Paint(HDC hdc) {
             g.DrawString(s_yes.c_str(), -1, s_fBold.get(), r, &cf, &white);
         }
     });
+}
+
+// The menu of a device field: every camera (or microphone) WebKit offers, the chosen one checked.
+static void ChooseDevice(size_t row) {
+    if (row >= s_rows.size()) return;
+    Tab* t = ActiveTab();
+    const PermissionAsk* ask = t ? PermissionsPendingForTab(t->id) : nullptr;
+    if (!ask || ask->seq != s_seq || s_source != 0) return;
+    const bool camera = s_rows[row].camera;
+    const std::vector<std::wstring> names = camera ? ask->cameraNames : ask->micNames;
+    const int current = camera ? ask->camera : ask->mic;
+    const unsigned long long seq = ask->seq;
+    HMENU m = CreatePopupMenu();
+    for (size_t i = 0; i < names.size(); ++i)
+        AppendMenuW(m, MF_STRING | ((int)i == current ? MF_CHECKED : 0), (UINT)i + 1, names[i].c_str());
+    const RectF r = DeviceRect(row);
+    POINT pt = { (LONG)r.X, (LONG)r.GetBottom() + (LONG)S(2) };
+    ClientToScreen(s_popup, &pt);
+    const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, g_hWnd);
+    DestroyMenu(m);
+    if (cmd <= 0) return;
+    PermissionsChooseDevice(seq, camera, cmd - 1);
+    PermissionPromptUpdate();                         // shows the new name
 }
 
 static void Answer(int answer) {
@@ -151,6 +203,12 @@ static LRESULT CALLBACK PopupProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam
         s_down = 0;
         if (GetCapture() == h) ReleaseCapture();
         if (!hit || hit != down) return 0;
+        if (hit >= 10) {
+            s_hover = 0;
+            InvalidateRect(h, nullptr, FALSE);
+            ChooseDevice((size_t)(hit - 10));
+            return 0;
+        }
         Answer(hit == 2 ? 1 : hit == 1 ? 0 : -1);
         return 0;
     }
@@ -198,6 +256,7 @@ struct PromptView {
     int source = 0;
     std::wstring title, what, no, yes;
     const wchar_t* icon = L"";
+    std::vector<DeviceRow> rows;
 };
 
 static void Open(const PromptView& v) {
@@ -222,9 +281,10 @@ static void Open(const PromptView& v) {
     s_no = v.no;
     s_yes = v.yes;
     s_icon = v.icon;
+    s_rows = v.rows;
     s_pos = PopupPosition();
     s_popup = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"LyraPermissionPrompt", L"", WS_POPUP,
-                              s_pos.x, s_pos.y, (int)S(kW), (int)S(kH), g_hWnd, nullptr, hi, nullptr);
+                              s_pos.x, s_pos.y, (int)S(kW), (int)S(PopupH()), g_hWnd, nullptr, hi, nullptr);
     if (!s_popup) { Log("prompt: window not created (%lu)", GetLastError()); s_seq = 0; return; }
     const DWORD round = 2;                               // DWMWCP_ROUND (Windows 11)
     DwmSetWindowAttribute(s_popup, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &round, sizeof(round));
@@ -260,6 +320,12 @@ void PermissionPromptUpdate() {
             }
             v.no = Tr(L"Block", L"Блокировать");
             v.yes = Tr(L"Allow", L"Разрешить");
+            auto row = [&](bool camera, const std::vector<std::wstring>& names, int chosen) {
+                if (names.empty()) return;
+                v.rows.push_back({ camera, names[(size_t)std::clamp(chosen, 0, (int)names.size() - 1)], names.size() > 1 });
+            };
+            if (ask->wantsCamera) row(true, ask->cameraNames, ask->camera);
+            if (ask->wantsMic) row(false, ask->micNames, ask->mic);
         } else if (const PasswordAsk* pw = PasswordsPendingForTab(t->id)) {
             v.seq = pw->seq;
             v.source = 1;
@@ -280,8 +346,9 @@ void PermissionPromptUpdate() {
         Open(v);
         return;
     }
-    if (v.what != s_what) {                              // the same sign-in typed again
+    if (v.what != s_what || v.rows != s_rows) {          // the same sign-in typed again; another device chosen
         s_what = v.what;
+        s_rows = v.rows;
         InvalidateRect(s_popup, nullptr, FALSE);
     }
     const POINT p = PopupPosition();                     // follows the window and the address field

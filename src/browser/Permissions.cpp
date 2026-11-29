@@ -82,11 +82,41 @@ void Remember(const std::string& kind, const std::string& origin, bool allowed) 
     s_answers[kind + " " + origin] = allowed;
 }
 
-// The first device of a kind WebKit offers (its list starts with the system's default one).
-WKStringRef FirstDevice(WKArrayRef list) {
-    if (!list || !WKArrayGetSize(list)) return nullptr;
-    WKTypeRef v = WKArrayGetItemAtIndex(list, 0);
-    return v && WKGetTypeID(v) == WKStringGetTypeID() ? (WKStringRef)v : nullptr;
+// The strings of a WebKit array (device UIDs or names); takes the array's reference.
+std::vector<std::string> Strings(WKArrayRef list) {
+    std::vector<std::string> out;
+    if (!list) return out;
+    for (size_t i = 0; i < WKArrayGetSize(list); ++i) {
+        WKTypeRef v = WKArrayGetItemAtIndex(list, i);
+        out.push_back(v && WKGetTypeID(v) == WKStringGetTypeID() ? WKStrUtf8((WKStringRef)v) : std::string());
+    }
+    WKRelease(list);
+    return out;
+}
+
+// The devices of a camera / microphone ask. WebKit's lists start with the system's default
+// device; the one chosen last in the bubble (settings.ini) is picked when it is still there.
+void FillDevices(PermissionAsk& ask, WKUserMediaPermissionRequestRef r) {
+    ask.wantsCamera = WKUserMediaPermissionRequestRequiresCameraCapture(r);
+    ask.wantsMic = WKUserMediaPermissionRequestRequiresMicrophoneCapture(r);
+    auto fill = [](std::vector<std::string> ids, std::vector<std::string> names, const std::wstring& preferred,
+                   std::vector<std::string>& outIds, std::vector<std::wstring>& outNames, int& chosen) {
+        outIds = std::move(ids);
+        outNames.clear();
+        for (size_t i = 0; i < outIds.size(); ++i) {
+            std::wstring n = i < names.size() ? ToWide(names[i]) : std::wstring();
+            outNames.push_back(n.empty() ? ToWide(outIds[i]) : n);
+        }
+        chosen = 0;
+        const std::string want = ToUtf8(preferred);
+        for (size_t i = 0; i < outIds.size(); ++i) if (!want.empty() && outIds[i] == want) chosen = (int)i;
+    };
+    if (ask.wantsCamera)
+        fill(Strings(WKUserMediaPermissionRequestVideoDeviceUIDs(r)), Strings(WKUserMediaPermissionRequestVideoDeviceLabels(r)),
+             g_preferredCamera, ask.cameraIds, ask.cameraNames, ask.camera);
+    if (ask.wantsMic)
+        fill(Strings(WKUserMediaPermissionRequestAudioDeviceUIDs(r)), Strings(WKUserMediaPermissionRequestAudioDeviceLabels(r)),
+             g_preferredMic, ask.micIds, ask.micNames, ask.mic);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -102,15 +132,18 @@ void Resolve(const Pending& p, bool allowed) {
         else WKGeolocationPermissionRequestDeny((WKGeolocationPermissionRequestRef)p.request);
     } else if (p.ask.kind == "camera" || p.ask.kind == "microphone" || p.ask.kind == "camera+microphone") {
         auto r = (WKUserMediaPermissionRequestRef)p.request;
-        WKArrayRef audio = WKUserMediaPermissionRequestAudioDeviceUIDs(r), video = WKUserMediaPermissionRequestVideoDeviceUIDs(r);
-        WKStringRef a = WKUserMediaPermissionRequestRequiresMicrophoneCapture(r) ? FirstDevice(audio) : nullptr;
-        WKStringRef v = WKUserMediaPermissionRequestRequiresCameraCapture(r) ? FirstDevice(video) : nullptr;
+        const PermissionAsk& k = p.ask;
+        const bool hasMic = k.wantsMic && k.mic >= 0 && k.mic < (int)k.micIds.size();
+        const bool hasCam = k.wantsCamera && k.camera >= 0 && k.camera < (int)k.cameraIds.size();
+        const std::string micId = hasMic ? k.micIds[k.mic] : std::string(), camId = hasCam ? k.cameraIds[k.camera] : std::string();
+        WKStringRef a = hasMic ? WKStringCreateWithUTF8CString(micId.c_str()) : nullptr;
+        WKStringRef v = hasCam ? WKStringCreateWithUTF8CString(camId.c_str()) : nullptr;
         if (allowed && (a || v)) WKUserMediaPermissionRequestAllow(r, a, v);
         else WKUserMediaPermissionRequestDeny(r, allowed ? kWKNoCaptureDevices : kWKPermissionDenied);
-        Log("permission %s %s: %s (audio %s, video %s)", p.ask.kind.c_str(), p.ask.origin.c_str(), allowed ? "allowed" : "denied",
-            a ? WKStrUtf8(a).c_str() : "-", v ? WKStrUtf8(v).c_str() : "-");
-        if (audio) WKRelease(audio);
-        if (video) WKRelease(video);
+        Log("permission %s %s: %s (audio %s, video %s)", k.kind.c_str(), k.origin.c_str(), allowed ? "allowed" : "denied",
+            hasMic ? micId.c_str() : "-", hasCam ? camId.c_str() : "-");
+        if (a) WKRelease(a);
+        if (v) WKRelease(v);
     } else {
         if (allowed) WKNotificationPermissionRequestAllow((WKNotificationPermissionRequestRef)p.request);
         else WKNotificationPermissionRequestDeny((WKNotificationPermissionRequestRef)p.request);
@@ -137,6 +170,8 @@ void Decide(const char* kind, WKPageRef page, WKSecurityOriginRef originRef, WKT
     p.ask.kind = kind;
     p.ask.origin = OriginKey(originRef);
     p.request = WKRetain(request);
+    if (p.ask.kind == "camera" || p.ask.kind == "microphone" || p.ask.kind == "camera+microphone")
+        FillDevices(p.ask, (WKUserMediaPermissionRequestRef)request);
     Tab* t = TabOfPage(page);
     const int known = p.ask.origin.empty() || p.ask.origin == "null" || !t ? 0 : Lookup(kind, p.ask.origin);
     if (known >= 0) { Resolve(p, known == 1); return; }
@@ -507,6 +542,14 @@ const PermissionAsk* PermissionsPendingForTab(unsigned long long tabId) {
     return nullptr;
 }
 
+void PermissionsChooseDevice(unsigned long long seq, bool camera, int index) {
+    for (auto& p : s_pending) {
+        if (p.ask.seq != seq) continue;
+        if (camera && index >= 0 && index < (int)p.ask.cameraIds.size()) p.ask.camera = index;
+        if (!camera && index >= 0 && index < (int)p.ask.micIds.size()) p.ask.mic = index;
+    }
+}
+
 void PermissionsAnswer(unsigned long long seq, int answer) {
     auto it = std::find_if(s_pending.begin(), s_pending.end(), [seq](const Pending& p) { return p.ask.seq == seq; });
     if (it == s_pending.end()) return;
@@ -524,10 +567,20 @@ void PermissionsAnswer(unsigned long long seq, int answer) {
         }
     }
     Log("permission %s %s: %s", ask.kind.c_str(), ask.origin.c_str(), answer == 1 ? "allow" : answer == 0 ? "block" : "not now");
+    // The devices chosen in the bubble become the preferred ones (later asks and sites already allowed).
+    const std::string camId = ask.wantsCamera && ask.camera < (int)ask.cameraIds.size() ? ask.cameraIds[ask.camera] : std::string();
+    const std::string micId = ask.wantsMic && ask.mic < (int)ask.micIds.size() ? ask.micIds[ask.mic] : std::string();
+    if (answer == 1 && (!camId.empty() || !micId.empty())) {
+        if (!camId.empty()) g_preferredCamera = ToWide(camId);
+        if (!micId.empty()) g_preferredMic = ToWide(micId);
+        SaveSettings();
+    }
     // The same question asked again by the page (or by its other frames) gets the same answer.
     for (size_t i = 0; i < s_pending.size();) {
-        const PermissionAsk& a = s_pending[i].ask;
+        PermissionAsk& a = s_pending[i].ask;
         if (a.tabId == ask.tabId && a.kind == ask.kind && a.origin == ask.origin) {
+            for (size_t d = 0; d < a.cameraIds.size(); ++d) if (a.cameraIds[d] == camId) a.camera = (int)d;
+            for (size_t d = 0; d < a.micIds.size(); ++d) if (a.micIds[d] == micId) a.mic = (int)d;
             Resolve(s_pending[i], answer == 1);
             s_pending.erase(s_pending.begin() + i);
         } else ++i;

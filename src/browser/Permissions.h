@@ -16,10 +16,18 @@ struct PermissionAsk {
     std::string kind;                // "notifications" | "geolocation" | "camera" | "microphone" | "camera+microphone"
     std::string origin;              // "https://example.com"
     std::wstring site;               // "example.com"
+    // Camera / microphone asks: the devices WebKit offers (UIDs and names, same order) and the
+    // chosen one of each (an index; the preferred device from settings.ini, else the first).
+    std::vector<std::string> cameraIds, micIds;
+    std::vector<std::wstring> cameraNames, micNames;
+    int camera = 0, mic = 0;
+    bool wantsCamera = false, wantsMic = false;
 };
 const PermissionAsk* PermissionsPendingForTab(unsigned long long tabId);
 // answer: 1 allow (remembered), 0 block (remembered), -1 not now (asked again next time)
 void PermissionsAnswer(unsigned long long seq, int answer);
+// The device menu in the bubble: picks the camera (camera true) or microphone of the ask `seq`.
+void PermissionsChooseDevice(unsigned long long seq, bool camera, int index);
 
 void PermissionsInit();                               // after g_context
 void PermissionsShutdown();

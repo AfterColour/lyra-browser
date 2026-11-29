@@ -9,6 +9,8 @@ double       g_zoom = 1.0;
 std::wstring g_homePage = L"lyra://start";
 std::wstring g_downloadDir;
 std::wstring g_printPrinter;
+std::wstring g_preferredCamera;
+std::wstring g_preferredMic;
 std::wstring g_activeTheme;
 
 std::wstring g_searchEngine = L"https://duckduckgo.com/?q=";
@@ -52,6 +54,10 @@ void LoadSettings() {
     g_downloadDir = buf;
     GetPrivateProfileStringW(L"Browser", L"Printer", L"", buf, 512, g_settingsFile.c_str());
     g_printPrinter = buf;
+    GetPrivateProfileStringW(L"Browser", L"Camera", L"", buf, 512, g_settingsFile.c_str());
+    g_preferredCamera = buf;
+    GetPrivateProfileStringW(L"Browser", L"Microphone", L"", buf, 512, g_settingsFile.c_str());
+    g_preferredMic = buf;
     GetPrivateProfileStringW(L"Browser", L"ActiveTheme", L"", buf, 512, g_settingsFile.c_str());
     g_activeTheme = buf;
 
@@ -131,6 +137,8 @@ void SaveSettings() {
     WritePrivateProfileStringW(L"Browser", L"SearchEngine", g_searchEngine.c_str(), g_settingsFile.c_str());
     WritePrivateProfileStringW(L"Browser", L"DownloadFolder", g_downloadDir.c_str(), g_settingsFile.c_str());
     WritePrivateProfileStringW(L"Browser", L"Printer", g_printPrinter.c_str(), g_settingsFile.c_str());
+    WritePrivateProfileStringW(L"Browser", L"Camera", g_preferredCamera.c_str(), g_settingsFile.c_str());
+    WritePrivateProfileStringW(L"Browser", L"Microphone", g_preferredMic.c_str(), g_settingsFile.c_str());
     WritePrivateProfileStringW(L"Browser", L"ActiveTheme", g_activeTheme.c_str(), g_settingsFile.c_str());
 
     auto puti = [&](const wchar_t* k, int v) {
