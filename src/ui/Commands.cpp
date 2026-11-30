@@ -24,6 +24,10 @@
 #include "browser/Workspaces.h"
 #include "ui/CommandPalette.h"
 #include "ui/Screenshot.h"
+#include "ui/QrPopup.h"
+#include "ui/Dialogs.h"
+#include "browser/Bookmarks.h"
+#include "app/Log.h"
 #include "ui/BookmarksBar.h"
 #include "ui/Sidebar.h"
 #include "browser/SplitView.h"
@@ -78,6 +82,37 @@ static void CopyToClipboard(const std::wstring& s) {
     CloseClipboard();
 }
 
+// Every tab of the open workspace that has a web address, into a new folder in Bookmarks.
+// Private tabs stay out: they leave nothing behind on purpose.
+static void BookmarkAllTabs() {
+    std::vector<std::pair<std::wstring, std::wstring>> pages;
+    for (int i = 0; i < WsTabEnd() && i < (int)g_tabs.size(); ++i) {
+        const Tab& t = *g_tabs[i];
+        if (t.privateTab) continue;
+        const std::wstring url = ReaderShownUrl(t.url);
+        if (!CanBookmark(url)) continue;
+        pages.push_back({ t.title.empty() ? url : t.title, url });
+    }
+    if (pages.empty()) { MessageBeep(MB_ICONWARNING); return; }
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    wchar_t date[32];
+    swprintf_s(date, L"%02u.%02u.%04u", st.wDay, st.wMonth, st.wYear);
+    PromptState ps;
+    ps.message = Tr(L"Folder name for the open tabs", L"Название папки для открытых вкладок");
+    ps.value = std::wstring(Tr(L"Tabs ", L"Вкладки ")) + date;
+    if (!PromptDialog(g_hWnd, Tr(L"Bookmark all tabs", L"Все вкладки в закладки"), ps) || !ps.ok) return;
+    std::wstring name = ps.value;
+    while (!name.empty() && iswspace(name.back())) name.pop_back();
+    while (!name.empty() && iswspace(name.front())) name.erase(name.begin());
+    if (name.empty()) name = std::wstring(Tr(L"Tabs ", L"Вкладки ")) + date;
+    const long long folder = BookmarkAddFolder(kBookmarksFolder, name);
+    if (!folder) return;
+    for (const auto& p : pages) BookmarkAdd(folder, p.first, p.second);
+    Log("bookmarks: %zu tabs into folder %lld", pages.size(), folder);
+    ShowToast(std::wstring(Tr(L"Bookmarked tabs: ", L"Вкладок добавлено в закладки: ")) + std::to_wstring(pages.size()));
+}
+
 void RunCommand(int cmd) {
     switch (cmd) {
     case CMD_NEWTAB:
@@ -116,6 +151,8 @@ void RunCommand(int cmd) {
     case CMD_BOOKMARKS: OpenBookmarks(); break;
     case CMD_DOWNLOADS: OpenDownloads(); break;
     case CMD_BOOKMARK_PAGE: BookmarkCurrentPage(); break;
+    case CMD_BOOKMARK_ALL: BookmarkAllTabs(); break;
+    case CMD_QRCODE:    QrPopupShow(); break;
     case CMD_FIND:      FindBarShow(); break;
     case CMD_PRINT:     PrintActivePage(); break;
     case CMD_PASSWORDS: OpenPasswordsSettings(); break;
@@ -174,6 +211,7 @@ void ShowMoreMenu() {
         AppendMenuW(m, MF_STRING | ((t && CanBookmark(t->url)) ? 0 : MF_GRAYED), CMD_BOOKMARK_PAGE,
                     (t && IsBookmarkedCached(t->url)) ? Tr(L"Edit Bookmark\tCtrl+D", L"Изменить закладку\tCtrl+D")
                                                       : Tr(L"Bookmark This Page\tCtrl+D", L"Добавить в закладки\tCtrl+D"));
+        AppendMenuW(m, MF_STRING, CMD_BOOKMARK_ALL, Tr(L"Bookmark All Tabs\x2026\tCtrl+Shift+D", L"Все вкладки в закладки\x2026\tCtrl+Shift+D"));
     }
     if (g_prefs.adBlock) {
         const Tab* t = ActiveTab();
@@ -184,6 +222,7 @@ void ShowMoreMenu() {
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, CMD_COPYURL,   Tr(L"Copy Address", L"Копировать адрес"));
     AppendMenuW(m, MF_STRING, CMD_SETHOME,   Tr(L"Set Current Page as Home Page", L"Сделать эту страницу домашней"));
+    AppendMenuW(m, MF_STRING | (QrPopupCanShow() ? 0 : MF_GRAYED), CMD_QRCODE, Tr(L"QR Code for This Page", L"QR-код страницы"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     {
         Tab* rt = ActiveTab();
@@ -221,7 +260,7 @@ void ShowMoreMenu() {
         { CMD_SETHOME, L"\uE80F" }, { CMD_READER, L"\uE736" }, { CMD_TRANSLATE, L"\uE8C1" }, { CMD_PIP, L"\uE8B9" },
         { CMD_SPLIT, L"\uE8A0" }, { CMD_PALETTE, L"\uE765" }, { CMD_TABSEARCH, L"\uE7C4" }, { CMD_SCREENSHOT, L"\uE722" }, { CMD_FIND, L"\uE721" }, { CMD_PRINT, L"\uE749" },
         { CMD_ZOOMIN, L"\uE8A3" }, { CMD_ZOOMOUT, L"\uE71F" }, { CMD_ZOOMRESET, L"\uE71E" }, { CMD_DEVTOOLS, L"\uE943" },
-        { CMD_CUSTOMIZE, L"\uE771" }, { CMD_SETTINGS, L"\uE713" },
+        { CMD_CUSTOMIZE, L"\uE771" }, { CMD_BOOKMARK_ALL, L"\uE8A4" }, { CMD_QRCODE, L"\uED14" }, { CMD_SETTINGS, L"\uE713" },
     };
     for (auto& i : icons) MenuSetIcon(m, i.id, i.glyph);
     const RectF anchor = ChromeMenuAnchor();
@@ -264,6 +303,7 @@ bool HandleShortcut(const MSG& m) {
         if (k == 'S') { RunCommand(CMD_SCREENSHOT); return true; }
         if (k == 'B') { RunCommand(CMD_BOOKMARKSBAR); return true; }
         if (k == 'E') { RunCommand(CMD_SIDEBAR); return true; }
+        if (k == 'D') { RunCommand(CMD_BOOKMARK_ALL); return true; }
         if (k == VK_DELETE) { OpenClearDataSettings(); return true; }
     }
     if (ctrl && alt && !shift && k >= '1' && k <= '9') { WorkspaceSwitchByIndex((int)(k - '1')); return true; }

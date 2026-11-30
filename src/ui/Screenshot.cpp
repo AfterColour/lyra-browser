@@ -215,6 +215,19 @@ void Take(int action) {
 
 }  // namespace
 
+bool ImageCopyToClipboard(std::vector<BYTE>& rows, uint32_t w, uint32_t h) { return CopyImage(rows, w, h); }
+
+bool ImageSavePng(std::vector<BYTE>& rows, uint32_t w, uint32_t h, const std::wstring& path) {
+    std::vector<BYTE> png = EncodePng(rows, w, h);
+    if (png.empty()) return false;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    DWORD wrote = 0;
+    const BOOL ok = WriteFile(f, png.data(), (DWORD)png.size(), &wrote, nullptr);
+    CloseHandle(f);
+    return ok && wrote == png.size();
+}
+
 void ShowToast(const std::wstring& text) {
     if (!g_hWnd) return;
     if (!s_toast) {

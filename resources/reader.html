@@ -51,12 +51,23 @@
   article table { border-collapse: collapse; display: block; overflow: auto; font-size: .85em; }
   article td, article th { border: 1px solid var(--rule); padding: 6px 8px; }
   article hr { border: 0; border-top: 1px solid var(--rule); margin: 2em 0; }
+  .right { display: flex; gap: 8px; }
+  .bar button.on { background: var(--accent); color: #fff; }
+  .bar button[hidden] { display: none; }
+  .speaking { background: var(--hl); border-radius: 6px; box-shadow: 0 0 0 6px var(--hl); }
+  :root { --hl: rgba(0, 103, 192, .12); }
+  :root[data-theme="sepia"] { --hl: rgba(138, 75, 18, .14); }
+  :root[data-theme="dark"] { --hl: rgba(125, 180, 255, .16); }
 </style>
 </head>
 <body>
 <div class="bar" id="bar">
   <button id="close" title=""><span aria-hidden="true">&#10005;</span><span id="closeText"></span></button>
+  <div class="right">
+  <button id="stop" hidden title=""><span aria-hidden="true">&#9632;</span></button>
+  <button id="listen" title=""><span aria-hidden="true" id="listenIcon">&#9654;</span><span id="listenText"></span></button>
   <button id="aa" aria-haspopup="true"><span style="font-family: Georgia, serif; font-size: 15px">Aa</span></button>
+  </div>
   <div class="panel" id="panel" hidden>
     <div class="label" id="lSize"></div>
     <div class="row"><button id="smaller">A&minus;</button><button id="larger" style="font-size:15px">A+</button></div>
@@ -66,6 +77,8 @@
     <div class="row" data-key="theme"><button data-v="0" id="tAuto"></button><button data-v="1" class="swatch" style="background:#fff;color:#1c1d20" id="tLight"></button><button data-v="2" class="swatch" style="background:#f4ecd8;color:#4b3a26" id="tSepia"></button><button data-v="3" class="swatch" style="background:#1c1c1f;color:#e6e6e8" id="tDark"></button></div>
     <div class="label" id="lWidth"></div>
     <div class="row" data-key="width"><button data-v="0" id="wNarrow"></button><button data-v="1" id="wNormal"></button><button data-v="2" id="wWide"></button></div>
+    <div class="label" id="lRate"></div>
+    <div class="row" id="rates"><button data-r="0.8">0,8&times;</button><button data-r="1">1&times;</button><button data-r="1.25">1,25&times;</button><button data-r="1.5">1,5&times;</button></div>
   </div>
 </div>
 <main>
@@ -84,11 +97,13 @@ const ru = !!P.ru;
 const T = ru ? {
   close: "Закрыть режим чтения", size: "Размер текста", font: "Шрифт", serif: "С засечками", sans: "Без засечек",
   theme: "Тема", auto: "Авто", light: "Светлая", sepia: "Сепия", dark: "Тёмная", width: "Ширина", narrow: "Узко", normal: "Обычно", wide: "Широко",
-  min: (n) => n + " мин чтения",
+  min: (n) => n + " мин чтения", listen: "Слушать", pause: "Пауза", resume: "Дальше", stop: "Остановить чтение",
+  rate: "Скорость чтения вслух",
 } : {
   close: "Close reader view", size: "Text size", font: "Font", serif: "Serif", sans: "Sans", theme: "Theme", auto: "Auto",
   light: "Light", sepia: "Sepia", dark: "Dark", width: "Width", narrow: "Narrow", normal: "Normal", wide: "Wide",
-  min: (n) => n + " min read",
+  min: (n) => n + " min read", listen: "Listen", pause: "Pause", resume: "Resume", stop: "Stop reading",
+  rate: "Reading aloud speed",
 };
 const $ = (id) => document.getElementById(id);
 const state = { size: P.size || 19, font: P.font ?? 1, theme: P.theme || 0, width: P.width ?? 1 };
@@ -138,6 +153,97 @@ $("larger").addEventListener("click", () => { state.size = Math.min(30, state.si
 document.querySelectorAll(".row[data-key] button").forEach((b) => b.addEventListener("click", () => {
   state[b.parentElement.dataset.key] = +b.dataset.v; save();
 }));
+// ---- Reading aloud (speechSynthesis; on Windows the system voices) ----------------------------
+// The article is read block by block; the block being read is highlighted and kept in view.
+// Pause stops the voice and remembers the block, so Resume starts that block again.
+const speech = window.speechSynthesis;
+const say = { blocks: [], at: -1, playing: false, token: 0, rate: 1 };
+function speechBlocks() {
+  const sel = "p, h2, h3, h4, h5, h6, li, blockquote, figcaption, dt, dd, pre";
+  const all = Array.from($("content").querySelectorAll(sel));
+  const list = [$("title")].concat(all.filter((el) => !el.querySelector(sel)));
+  return list.filter((el) => el.textContent.trim().length > 1);
+}
+function voiceFor(lang) {
+  const voices = speech.getVoices();
+  const want = (lang || "").toLowerCase().split("-")[0];
+  return voices.find((v) => v.lang.toLowerCase().startsWith(want) && v.localService) ||
+         voices.find((v) => v.lang.toLowerCase().startsWith(want)) || null;
+}
+function markBlock(i) {
+  document.querySelectorAll(".speaking").forEach((el) => el.classList.remove("speaking"));
+  const el = say.blocks[i];
+  if (!el) return;
+  el.classList.add("speaking");
+  const r = el.getBoundingClientRect();
+  if (r.top < 70 || r.bottom > innerHeight - 40) el.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+function speakFrom(i, next) {
+  const token = ++say.token;
+  if (!next) speech.cancel();              // (after an ended block there is nothing to cancel)
+  if (i >= say.blocks.length) { stopReading(); return; }
+  say.at = i;
+  say.playing = true;
+  markBlock(i);
+  updateListen();
+  const u = new SpeechSynthesisUtterance(say.blocks[i].textContent.replace(/\s+/g, " ").trim());
+  u.lang = A.lang || (ru ? "ru" : "en");
+  const v = voiceFor(u.lang);
+  if (v) u.voice = v;
+  u.rate = say.rate;
+  u.onend = u.onerror = () => { if (token === say.token && say.playing) speakFrom(i + 1, true); };
+  speech.speak(u);
+}
+function pauseReading() {
+  say.playing = false;
+  ++say.token;
+  speech.cancel();
+  updateListen();
+}
+function stopReading() {
+  say.playing = false;
+  ++say.token;
+  speech.cancel();
+  say.at = -1;
+  document.querySelectorAll(".speaking").forEach((el) => el.classList.remove("speaking"));
+  updateListen();
+}
+function updateListen() {
+  const active = say.at >= 0;
+  $("listenIcon").innerHTML = say.playing ? "&#10074;&#10074;" : "&#9654;";
+  $("listenText").textContent = say.playing ? T.pause : active ? T.resume : T.listen;
+  $("listen").classList.toggle("on", say.playing);
+  $("stop").hidden = !active;
+}
+if (speech && window.SpeechSynthesisUtterance) {
+  say.blocks = speechBlocks();
+  $("stop").title = T.stop;
+  $("lRate").textContent = T.rate;
+  $("listen").addEventListener("click", () => {
+    if (say.playing) pauseReading();
+    else speakFrom(say.at >= 0 ? say.at : 0);
+  });
+  $("stop").addEventListener("click", stopReading);
+  // A click on a paragraph while it reads jumps there.
+  $("content").addEventListener("click", (e) => {
+    if (!say.playing || e.target.closest("a") || String(getSelection())) return;
+    const i = say.blocks.findIndex((el) => el.contains(e.target));
+    if (i >= 0) speakFrom(i);
+  });
+  document.querySelectorAll("#rates button").forEach((b) => b.addEventListener("click", () => {
+    say.rate = +b.dataset.r;
+    document.querySelectorAll("#rates button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    if (say.playing) speakFrom(say.at);
+  }));
+  document.querySelector('#rates button[data-r="1"]').setAttribute("aria-pressed", "true");
+  window.addEventListener("pagehide", () => speech.cancel());
+  updateListen();
+} else {
+  $("listen").hidden = true;
+  $("lRate").hidden = true;
+  $("rates").style.display = "none";
+}
+
 window.addEventListener("scroll", () => $("bar").classList.toggle("scrolled", window.scrollY > 4), { passive: true });
 apply();
 </script>

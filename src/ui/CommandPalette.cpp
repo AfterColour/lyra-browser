@@ -1,6 +1,7 @@
 // Lyra — палитра команд (Ctrl+K): одно поле для вкладок, команд, закладок и истории.
 #include "ui/CommandPalette.h"
 #include "ui/SiteInfo.h"
+#include "ui/QrPopup.h"
 #include "app/Log.h"
 #include "browser/Bookmarks.h"
 #include "browser/Favicons.h"
@@ -76,6 +77,8 @@ const std::vector<CommandDef>& Commands() {
         { L"Print", L"Печать", L"pdf печать распечатать", L"Ctrl+P", [] { RunCommand(CMD_PRINT); }, L"\uE749" },
         { L"Screenshot", L"Снимок страницы", L"screenshot capture picture скриншот снимок картинка", L"Ctrl+Shift+S", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_SCREENSHOT, 0); }, L"\uE722" },
         { L"Bookmark this page", L"Добавить в закладки", L"star favorite избранное", L"Ctrl+D", [] { RunCommand(CMD_BOOKMARK_PAGE); }, L"\uE734" },
+        { L"Bookmark all tabs", L"\u0412\u0441\u0435 \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u0432 \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0438", L"bookmark all tabs folder save session \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0432\u0441\u0435 \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u043F\u0430\u043F\u043A\u0430", L"Ctrl+Shift+D", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_BOOKMARK_ALL, 0); }, L"\uE8A4" },
+        { L"QR code for this page", L"QR-\u043A\u043E\u0434 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u044B", L"qr code phone share \u0442\u0435\u043B\u0435\u0444\u043E\u043D \u043F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F \u043A\u043E\u0434", L"", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_QRCODE, 0); }, L"\uED14", [] { return QrPopupCanShow(); } },
         { L"Copy page address", L"Копировать адрес страницы", L"url link ссылка", L"", [] { RunCommand(CMD_COPYURL); }, L"\uE8C8" },
         { L"History", L"История", L"visited посещённые", L"Ctrl+H", [] { RunCommand(CMD_HISTORY); }, L"\uE81C" },
         { L"Bookmarks", L"Закладки", L"favorites избранное", L"Ctrl+Shift+O", [] { RunCommand(CMD_BOOKMARKS); }, L"\uE728" },

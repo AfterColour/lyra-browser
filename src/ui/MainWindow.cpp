@@ -598,7 +598,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             return 0;
         }
         // A command sent as a message (no control): the same as choosing it from the menu.
-        if (lParam == 0 && LOWORD(wParam) >= CMD_NEWTAB && LOWORD(wParam) <= CMD_CUSTOMIZE) {
+        if (lParam == 0 && LOWORD(wParam) >= CMD_NEWTAB && LOWORD(wParam) <= CMD_LAST) {
             RunCommand(LOWORD(wParam));
             return 0;
         }
