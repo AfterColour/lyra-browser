@@ -6,6 +6,7 @@
 #include "app/Log.h"
 #include "browser/PictureInPicture.h"
 #include "browser/Tab.h"
+#include "browser/VideoSpeed.h"
 #include "browser/TabManager.h"
 #include "core/CleanUrl.h"
 #include "core/Constants.h"
@@ -19,6 +20,7 @@
 #include "ui/settings/SettingsPages.h"
 
 #include <WebKit/WKContextMenuItem.h>
+#include <cmath>
 #include <WebKit/WKHitTestResultRef.h>
 #include <WebKit/WKPageContextMenuClient.h>
 
@@ -51,11 +53,14 @@ struct MenuContext {
     unsigned long long tabId = 0;
     std::wstring link, linkLabel, image, media, selectionText, pageUrl;
     bool editable = false, selection = false;
+    double speed = 1;           // the media element's playback speed (the Speed submenu)
 };
 MenuContext s_menu;
 
 // Extensions' items in the menu shown now: command id - kExtCommand = index.
 constexpr UINT kExtCommand = 0xA000;
+// The Speed submenu over media: command id - kSpeedCommand = index into kVideoSpeeds.
+constexpr UINT kSpeedCommand = 0x9F00;
 std::vector<std::pair<std::wstring, std::string>> s_extCommands;
 void RequestMenuSelection(Tab& t);
 
@@ -276,7 +281,18 @@ void OnGetMenu(WKPageRef, WKArrayRef proposed, WKArrayRef* newMenu, WKHitTestRes
     *newMenu = WKArrayCreate(nullptr, 0);               // WebKit adopts the array
     // Extensions' items may show the selected text ("Search for "%s"") and get it when chosen: the
     // menu waits for it (a few milliseconds).
-    if ((s_menu.selection || s_menu.editable) && ExtensionsHaveMenus()) RequestMenuSelection(*t);
+    const bool needSelection = (s_menu.selection || s_menu.editable) && ExtensionsHaveMenus();
+    if (!s_menu.media.empty()) {
+        // Over a video the Speed submenu marks the current speed: ask the page first (a few ms).
+        const unsigned long long tabId = t->id;
+        VideoSpeedQuery(*t, s_menu.media, [tabId, needSelection](double rate) {
+            if (s_menu.tabId != tabId) return;
+            s_menu.speed = rate;
+            Tab* tab = FindTab(tabId);
+            if (needSelection && tab) RequestMenuSelection(*tab);
+            else PostMessageW(g_hWnd, WM_APP_PAGE_MENU, 0, 0);
+        });
+    } else if (needSelection) RequestMenuSelection(*t);
     else PostMessageW(g_hWnd, WM_APP_PAGE_MENU, 0, 0);
 }
 
@@ -440,6 +456,27 @@ void ContextMenuShow() {
         AppendMenuW(m, flags, (UINT_PTR)tag, title.c_str());
         if (const wchar_t* icon = IconFor(tag, title)) MenuSetIcon(m, (UINT)tag, icon);
     }
+    // Over media: the Speed submenu, after Loop (or after the media items WebKit gave).
+    if (!s_menu.media.empty()) {
+        HMENU sub = CreatePopupMenu();
+        for (int i = 0; i < kVideoSpeedCount; ++i)
+            AppendMenuW(sub, MF_STRING | (std::fabs(kVideoSpeeds[i] - s_menu.speed) < 0.001 ? MF_CHECKED : 0),
+                        kSpeedCommand + i, VideoSpeedLabel(kVideoSpeeds[i]).c_str());
+        int at = -1;
+        const int count = GetMenuItemCount(m);
+        for (int i = 0; i < count && at < 0; ++i) {
+            const UINT id = GetMenuItemID(m, i);
+            if (id == (UINT)kWKContextMenuItemTagToggleMediaLoop || id == (UINT)kWKContextMenuItemTagMediaMute) {
+                int j = i + 1;   // past Mute / Loop, whichever comes last
+                while (j < count && (GetMenuItemID(m, j) == (UINT)kWKContextMenuItemTagToggleMediaLoop)) ++j;
+                at = j;
+            }
+        }
+        std::wstring title = Tr(L"Speed", L"Скорость");
+        if (std::fabs(s_menu.speed - 1) > 0.001) title += L" (" + VideoSpeedLabel(s_menu.speed) + L")";
+        if (at < 0) AppendMenuW(m, MF_POPUP, (UINT_PTR)sub, title.c_str());
+        else InsertMenuW(m, (UINT)at, MF_BYPOSITION | MF_POPUP, (UINT_PTR)sub, title.c_str());
+    }
     // Extensions' items: one item of an extension as it is, more in a submenu with its name.
     s_extCommands.clear();
     const ExtensionMenuContext ec = ExtContext();
@@ -454,7 +491,9 @@ void ContextMenuShow() {
     HMENU chosen = nullptr;
     int pos = -1;
     const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, s_pendingPt.x, s_pendingPt.y, g_hWnd, &chosen, &pos);
-    if (cmd >= (int)kExtCommand && cmd - kExtCommand < s_extCommands.size()) {
+    if (cmd >= (int)kSpeedCommand && cmd < (int)kSpeedCommand + kVideoSpeedCount) {
+        if (Tab* st = FindTab(tabId)) VideoSpeedSet(*st, s_menu.media, kVideoSpeeds[cmd - kSpeedCommand]);
+    } else if (cmd >= (int)kExtCommand && cmd - kExtCommand < s_extCommands.size()) {
         const auto [extId, itemId] = s_extCommands[cmd - kExtCommand];
         ExtensionMenuClicked(extId, itemId, ec, tabId);
     }

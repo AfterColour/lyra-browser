@@ -3,6 +3,7 @@
 #include "browser/PageClients.h"
 #include "ui/LinkStatus.h"
 #include "browser/SiteZoom.h"
+#include "browser/SiteMute.h"
 #include <WebKit/WKHitTestResultRef.h>
 #include "browser/CustomThemes.h"
 #include "browser/ExtensionStore.h"
@@ -111,6 +112,7 @@ static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     ExtensionsOnTabCommitted(t);
     SyncTab(*t);
     SiteZoomApply(*t);                   // the new page's site keeps its own zoom
+    SiteMuteApply(*t);                   // a muted site stays silent
     PageCleanupCommitted(*t);            // picking ends; private tabs' hidden elements
     SwipeNavCommitted(t->id);            // swiped here: the picture waits for the page to draw
     ExtensionsOnTabUpdated(t);

@@ -3,6 +3,7 @@
 #include "app/Log.h"
 #include "browser/AdBlock.h"
 #include "browser/SystemMedia.h"
+#include "browser/SiteMute.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "core/StringUtils.h"
@@ -188,6 +189,9 @@ void MediaToggleMute(int index) {
     if (index < 0 || index >= (int)g_tabs.size()) return;
     Tab& t = *g_tabs[index];
     if (!t.page) return;
+    // The speaker of a tab muted with its site unmutes the site (the menu item would be hard to find).
+    if (t.muted && t.siteMuted && SiteMuteIs(t)) { SiteMuteToggle(index); return; }
+    t.siteMuted = false;
     t.muted = !t.muted;
     WKPageSetMuted(t.page, t.muted ? kWKMediaAudioMuted : kWKMediaNoneMuted);
     InvalidateChrome();

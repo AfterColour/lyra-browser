@@ -31,6 +31,7 @@ struct Tab {
     bool  privateTab = false;       // private (incognito): own memory-only cookies/storage, no history, not in the session
     bool  audible = false;          // the page plays sound (speaker on the tab)
     bool  muted = false;            // muted with the tab's speaker
+    bool  siteMuted = false;        // muted because its site is muted (Mute site)
     unsigned capture = 0;           // what the page captures: kCapture* bits (MediaControls.h)
     std::wstring hoverLink;         // the link under the pointer (mouseDidMoveOverElement), for Alt+click
     bool  pointerLocked = false;    // the page holds the mouse (Pointer Lock); Esc goes to the view to release it

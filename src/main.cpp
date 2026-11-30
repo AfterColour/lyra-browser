@@ -18,6 +18,7 @@
 #include "common/Platform.h"
 #include <tlhelp32.h>
 #include "browser/AdBlock.h"
+#include "browser/VideoSpeed.h"
 #include "browser/MediaControls.h"
 #include "browser/Passwords.h"
 #include "browser/PageCleanup.h"
@@ -188,6 +189,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     AdBlockInit();                                     // compiled filter lists; updates them in the background
     ExtensionsInit();                                  // installed extensions: their content scripts
     MediaControlsInit();                               // media keys, Windows' media flyout
+    VideoSpeedInit();                                  // [ and ] change a video's speed
     PasswordsInit();
     PageCleanupInit();                                 // hidden page elements per site
     WebAuthnInit();                                   // passkeys and security keys (Windows WebAuthn)                                   // saved passwords: offer to save, fill in

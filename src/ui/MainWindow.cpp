@@ -27,6 +27,8 @@
 #include "browser/Tab.h"
 #include "browser/TabGroups.h"
 #include "browser/SiteZoom.h"
+#include "browser/SiteMute.h"
+#include "core/Url.h"
 #include "browser/TabManager.h"
 #include "core/Constants.h"
 #include "core/Settings.h"
@@ -794,13 +796,23 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (h.kind != Hit::TabBody && h.kind != Hit::TabClose && h.kind != Hit::TabAudio) break;
         if (h.index < 0 || h.index >= (int)g_tabs.size()) return 0;
         const unsigned long long id = g_tabs[h.index]->id;
-        enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kWorkspaces = 900, kGroups = 1000 };
+        enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kMuteTab, kMuteSite, kWorkspaces = 900, kGroups = 1000 };
         HMENU m = CreatePopupMenu();
         AppendMenuW(m, MF_STRING, kReload, h.index == g_active ? Tr(L"Reload\tCtrl+R", L"Обновить\tCtrl+R") : Tr(L"Reload", L"Обновить"));
         AppendMenuW(m, MF_STRING, kDuplicate, Tr(L"Duplicate", L"Дублировать"));
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
         MenuSetIcon(m, kReload, L"\uE72C");
         MenuSetIcon(m, kDuplicate, L"\uE8C8");
+        {
+            const Tab& target = *g_tabs[h.index];
+            const bool siteMuted = SiteMuteIs(target);
+            AppendMenuW(m, MF_STRING, kMuteTab, target.muted ? Tr(L"Unmute tab", L"\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0432\u043A\u043B\u0430\u0434\u043A\u0438") : Tr(L"Mute tab", L"\u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0432\u043A\u043B\u0430\u0434\u043A\u0438"));
+            if (!HostOf(target.lazyPending ? target.lazyUrl : target.url).empty())
+                AppendMenuW(m, MF_STRING, kMuteSite, siteMuted ? Tr(L"Unmute site", L"\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0441\u0430\u0439\u0442\u0430") : Tr(L"Mute site", L"\u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0441\u0430\u0439\u0442\u0430"));
+            AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+            MenuSetIcon(m, kMuteTab, target.muted ? L"\uE767" : L"\uE74F");
+            MenuSetIcon(m, kMuteSite, siteMuted ? L"\uE767" : L"\uE74F");
+        }
         {
             const Tab& target = *g_tabs[h.index];
             const bool split = SplitHas(target) && SplitPartnerOf(target);
@@ -863,6 +875,8 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             else if (t->page) WKPageReload(t->page);
         }
         else if (cmd == kDuplicate) DuplicateTab(index);
+        else if (cmd == kMuteTab) MediaToggleMute(index);
+        else if (cmd == kMuteSite) SiteMuteToggle(index);
         else if (cmd == kCloseOthers) CloseOtherTabs(index);
         else if (cmd == kCloseRight) CloseTabsToRight(index);
         else if (cmd >= kGroups) TabGroupsTabMenuCommand((UINT)cmd, index, kGroups);
@@ -886,6 +900,31 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             while (notches >= WHEEL_DELTA) { notches -= WHEEL_DELTA; SiteZoomStep(1); }
             while (notches <= -WHEEL_DELTA) { notches += WHEEL_DELTA; SiteZoomStep(-1); }
             return 0;
+        }
+        // The wheel over the tabs switches tabs: down (towards you) to the next one, up to the
+        // previous one, without wrapping around at the ends. A notch per tab.
+        if (!(GET_KEYSTATE_WPARAM(wParam) & (MK_SHIFT | MK_LBUTTON | MK_RBUTTON | MK_MBUTTON))) {
+            POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            ScreenToClient(hWnd, &pt);
+            const Hit h = HitTest(pt.x, pt.y);
+            if (h.kind == Hit::TabBody || h.kind == Hit::TabClose || h.kind == Hit::TabAudio || h.kind == Hit::GroupLabel) {
+                static int tabNotches = 0;
+                static DWORD lastWheel = 0;
+                const DWORD now = GetTickCount();
+                if (now - lastWheel > 400) tabNotches = 0;     // a new gesture starts from zero
+                lastWheel = now;
+                tabNotches += GET_WHEEL_DELTA_WPARAM(wParam);
+                const int n = WsTabEnd();
+                int target = g_active;
+                while (tabNotches >= WHEEL_DELTA) { tabNotches -= WHEEL_DELTA; --target; }
+                while (tabNotches <= -WHEEL_DELTA) { tabNotches += WHEEL_DELTA; ++target; }
+                target = std::clamp(target, 0, n - 1);
+                if (n > 0 && target != g_active) {
+                    TabHoverCardHide();
+                    SelectTab(target);
+                }
+                return 0;
+            }
         }
         break;
     case WM_DROPFILES: {

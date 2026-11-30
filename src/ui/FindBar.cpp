@@ -5,6 +5,8 @@
 // every match, selects the next one and scrolls to it, and reports how many there are. WebKit
 // does not say which match is the current one, so the panel counts along: the first search
 // shows 1, every step forward or back moves the number with wrap-around, as the search does.
+// Two toggles left of the arrows narrow the search: Aa matches case, ab whole words only
+// (Alt+C / Alt+W while typing); they stay as set for the rest of the session.
 #include "ui/FindBar.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
@@ -22,9 +24,11 @@ static HWND s_bar = nullptr, s_edit = nullptr;
 static WNDPROC s_oldEditProc = nullptr;
 static HFONT s_editFont = nullptr;
 static HBRUSH s_fieldBrush = nullptr;
-static std::unique_ptr<Font> s_fCount, s_fGlyph;
+static std::unique_ptr<Font> s_fCount, s_fGlyph, s_fToggle;
 static bool s_tracking = false;
-static int s_hover = 0, s_down = 0;               // 1 previous, 2 next, 3 close
+static int s_hover = 0, s_down = 0;               // 1 previous, 2 next, 3 close, 4 match case, 5 whole word
+static bool s_matchCase = false, s_wholeWord = false;
+static HWND s_tip = nullptr;
 
 static unsigned long long s_tabId = 0;            // the tab being searched
 static std::wstring s_query;                      // what was last searched for
@@ -37,20 +41,22 @@ constexpr unsigned kMaxMatches = 1000;
 constexpr int kMany = (int)kMaxMatches + 1;
 
 // Logical (96 DPI) layout
-constexpr float kW = 380, kH = 48, kPad = 8, kBtn = 30;
+constexpr float kW = 452, kH = 48, kPad = 8, kBtn = 30, kGap = 6;
+constexpr int kButtons = 5;
 
 static Color PanelBg() { return g_dark ? Color(37, 39, 44) : Color(255, 255, 255); }
 static Color FieldBg() { return g_dark ? Color(46, 48, 54) : Color(244, 245, 247); }
 
-static RectF FieldRect() { return RectF(S(kPad), S(kPad), S(kW - kPad * 2 - kBtn * 3 - 8), S(kH - kPad * 2)); }
-static RectF ButtonRect(int i) {   // 1 previous, 2 next, 3 close
-    const float x = S(kW - kPad) - S(kBtn) * (4 - i);
+static RectF FieldRect() { return RectF(S(kPad), S(kPad), S(kW - kPad * 2 - kBtn * 5 - kGap - 8), S(kH - kPad * 2)); }
+static RectF ButtonRect(int i) {   // 1 previous, 2 next, 3 close, then the toggles 4 match case, 5 whole word
+    static const int kFromRight[] = { 0, 3, 2, 1, 5, 4 };
+    const float x = S(kW - kPad) - S(kBtn) * kFromRight[i] - (i >= 4 ? S(kGap) : 0);
     return RectF(x, S((kH - kBtn) / 2), S(kBtn), S(kBtn));
 }
 static int CountWidth() { return (int)S(64); }
 
 static int HitAt(int x, int y) {
-    for (int i = 1; i <= 3; ++i)
+    for (int i = 1; i <= kButtons; ++i)
         if (ButtonRect(i).Contains((float)x, (float)y)) return i;
     return 0;
 }
@@ -75,6 +81,7 @@ static void MakeFonts() {
     };
     s_fCount = make(L"Segoe UI Variable Text", S(12), FontStyleRegular);
     s_fGlyph = MakeIconFont(S(11));
+    s_fToggle = make(L"Segoe UI Variable Text", S(12.5f), FontStyleBold);
     if (s_editFont) DeleteObject(s_editFont);
     s_editFont = CreateFontW(-(int)std::round(S(13)), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                              OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
@@ -121,6 +128,29 @@ static void Paint(HDC hdc) {
             if (enabled && (s_hover == i || s_down == i)) FillRound(g, s_down == i ? T.pressed : T.hover, b, S(6));
             DrawGlyph(g, kGlyphs[i], b, enabled ? T.icon : T.iconDis, s_fGlyph.get());
         }
+        // The toggles: "Aa" and "ab" over a bracket, in the accent while on.
+        for (int i = 4; i <= 5; ++i) {
+            const RectF b = ButtonRect(i);
+            const bool on = i == 4 ? s_matchCase : s_wholeWord;
+            if (on) {
+                const Color a = T.accent;
+                FillRound(g, Color(g_dark ? 70 : 40, a.GetR(), a.GetG(), a.GetB()), b, S(6));
+            } else if (s_hover == i || s_down == i) FillRound(g, s_down == i ? T.pressed : T.hover, b, S(6));
+            const Color ink = on ? T.accent : T.icon;
+            StringFormat sf(StringFormat::GenericTypographic());
+            sf.SetAlignment(StringAlignmentCenter);
+            sf.SetLineAlignment(StringAlignmentCenter);
+            SolidBrush br(ink);
+            RectF tr = b;
+            if (i == 5) tr.Y -= S(2);
+            g.DrawString(i == 4 ? L"Aa" : L"ab", -1, s_fToggle.get(), tr, &sf, &br);
+            if (i == 5) {   // a bracket under the letters: the match ends at word edges
+                Pen pen(ink, S(1.2f));
+                const float y = b.Y + b.Height / 2 + S(6.5f), l = b.X + S(8), r = b.GetRight() - S(8);
+                PointF pts[] = { PointF(l, y - S(2.5f)), PointF(l, y), PointF(r, y), PointF(r, y - S(2.5f)) };
+                g.DrawLines(&pen, pts, 4);
+            }
+        }
     });
 }
 
@@ -138,14 +168,24 @@ static void Search(int direction) {
         Repaint();
         return;
     }
-    WKFindOptions options = kWKFindOptionsCaseInsensitive | kWKFindOptionsWrapAround | kWKFindOptionsShowHighlight
-                          | kWKFindOptionsShowFindIndicator;
+    WKFindOptions options = kWKFindOptionsWrapAround | kWKFindOptionsShowHighlight | kWKFindOptionsShowFindIndicator;
+    if (!s_matchCase) options |= kWKFindOptionsCaseInsensitive;
+    if (s_wholeWord) options |= kWKFindOptionsAtWordStarts | kWKFindOptionsAtWordEnds;
     if (direction < 0) options |= kWKFindOptionsBackwards;
     s_pendingStep = true;
     s_pendingDir = direction;
     WKStringRef s = WKStringCreateWithUTF8CString(ToUtf8(s_query).c_str());
     WKPageFindString(t->page, s, options, kMaxMatches);
     WKRelease(s);
+}
+
+// A toggle changed: search again from the first match with the new rule.
+static void Toggle(int which) {
+    if (which == 4) s_matchCase = !s_matchCase;
+    else s_wholeWord = !s_wholeWord;
+    s_index = 0;
+    Repaint();
+    Search(0);
 }
 
 static void QueryChanged() {
@@ -186,6 +226,8 @@ static LRESULT CALLBACK EditProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         if (ctrl && (w == 'A' || w == 'F')) { SendMessageW(h, EM_SETSEL, 0, -1); return 0; }
         if (ctrl && w == 'G') { FindBarNext(shift); return 0; }
     }
+    if (msg == WM_SYSKEYDOWN && (w == 'C' || w == 'W')) { Toggle(w == 'C' ? 4 : 5); return 0; }
+    if (msg == WM_SYSCHAR && (w == 'c' || w == 'C' || w == 'w' || w == 'W' || w == 0x441 || w == 0x421 || w == 0x446 || w == 0x426)) return 0;
     if (msg == WM_CHAR && (w == VK_RETURN || w == VK_ESCAPE || w == 0x7F /* Ctrl+Backspace */)) return 0;
     if (msg == WM_SETFOCUS || msg == WM_KILLFOCUS) InvalidateRect(GetParent(h), nullptr, FALSE);
     return CallWindowProcW(s_oldEditProc, h, msg, w, l);
@@ -238,6 +280,7 @@ static LRESULT CALLBACK BarProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) 
         Repaint();
         if (hit != down || !hit) return 0;
         if (hit == 3) FindBarClose();
+        else if (hit >= 4) { Toggle(hit); if (s_edit) SetFocus(s_edit); }
         else FindBarNext(hit == 1);
         return 0;
     }
@@ -283,6 +326,7 @@ void FindBarClose() {
     HWND h = s_bar;
     s_bar = nullptr;
     s_edit = nullptr;
+    s_tip = nullptr;
     s_count = -1;
     s_index = 0;
     s_pendingStep = false;
@@ -384,6 +428,24 @@ void FindBarShow() {
             const std::wstring q = s_query;
             s_query.clear();
             SetWindowTextW(s_edit, q.c_str());          // EN_CHANGE searches it
+        }
+    }
+    // Tooltips for the toggles (the other buttons speak for themselves).
+    s_tip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+                            CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, s_bar, nullptr, hi, nullptr);
+    if (s_tip) {
+        static std::wstring tips[2];
+        tips[0] = Tr(L"Match case (Alt+C)", L"Учитывать регистр (Alt+C)");
+        tips[1] = Tr(L"Whole words (Alt+W)", L"Только целые слова (Alt+W)");
+        for (int i = 4; i <= 5; ++i) {
+            const RectF b = ButtonRect(i);
+            TOOLINFOW ti = { sizeof(ti) };
+            ti.uFlags = TTF_SUBCLASS;
+            ti.hwnd = s_bar;
+            ti.uId = (UINT_PTR)i;
+            ti.rect = { (LONG)b.X, (LONG)b.Y, (LONG)b.GetRight(), (LONG)b.GetBottom() };
+            ti.lpszText = (LPWSTR)tips[i - 4].c_str();
+            SendMessageW(s_tip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
         }
     }
     PopupShow(s_bar, true);
