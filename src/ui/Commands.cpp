@@ -25,6 +25,7 @@
 #include "ui/CommandPalette.h"
 #include "ui/Screenshot.h"
 #include "ui/QrPopup.h"
+#include "browser/DarkPages.h"
 #include "ui/Dialogs.h"
 #include "browser/Bookmarks.h"
 #include "app/Log.h"
@@ -153,6 +154,7 @@ void RunCommand(int cmd) {
     case CMD_BOOKMARK_PAGE: BookmarkCurrentPage(); break;
     case CMD_BOOKMARK_ALL: BookmarkAllTabs(); break;
     case CMD_QRCODE:    QrPopupShow(); break;
+    case CMD_DARKSITE:  if (Tab* t = ActiveTab()) DarkPagesToggle(*t); break;
     case CMD_FIND:      FindBarShow(); break;
     case CMD_PRINT:     PrintActivePage(); break;
     case CMD_PASSWORDS: OpenPasswordsSettings(); break;
@@ -219,6 +221,12 @@ void ShowMoreMenu() {
         AppendMenuW(m, MF_STRING | (web ? 0 : MF_GRAYED) | (web && AdBlockAllowedOn(t->url) ? MF_CHECKED : 0), CMD_ADBLOCK_SITE,
                     Tr(L"Block Ads on This Site", L"\u0411\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u0442\u044c \u0440\u0435\u043a\u043b\u0430\u043c\u0443 \u043d\u0430 \u044d\u0442\u043e\u043c \u0441\u0430\u0439\u0442\u0435"));
     }
+    {
+        const Tab* t = ActiveTab();
+        const bool web = t && DarkPagesCan(*t);
+        AppendMenuW(m, MF_STRING | (web ? 0 : MF_GRAYED) | (web && DarkPagesOn(*t) ? MF_CHECKED : 0), CMD_DARKSITE,
+                    Tr(L"Dark Theme on This Site", L"Тёмная тема на этом сайте"));
+    }
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, CMD_COPYURL,   Tr(L"Copy Address", L"Копировать адрес"));
     AppendMenuW(m, MF_STRING, CMD_SETHOME,   Tr(L"Set Current Page as Home Page", L"Сделать эту страницу домашней"));
@@ -260,7 +268,7 @@ void ShowMoreMenu() {
         { CMD_SETHOME, L"\uE80F" }, { CMD_READER, L"\uE736" }, { CMD_TRANSLATE, L"\uE8C1" }, { CMD_PIP, L"\uE8B9" },
         { CMD_SPLIT, L"\uE8A0" }, { CMD_PALETTE, L"\uE765" }, { CMD_TABSEARCH, L"\uE7C4" }, { CMD_SCREENSHOT, L"\uE722" }, { CMD_FIND, L"\uE721" }, { CMD_PRINT, L"\uE749" },
         { CMD_ZOOMIN, L"\uE8A3" }, { CMD_ZOOMOUT, L"\uE71F" }, { CMD_ZOOMRESET, L"\uE71E" }, { CMD_DEVTOOLS, L"\uE943" },
-        { CMD_CUSTOMIZE, L"\uE771" }, { CMD_BOOKMARK_ALL, L"\uE8A4" }, { CMD_QRCODE, L"\uED14" }, { CMD_SETTINGS, L"\uE713" },
+        { CMD_CUSTOMIZE, L"\uE771" }, { CMD_BOOKMARK_ALL, L"\uE8A4" }, { CMD_QRCODE, L"\uED14" }, { CMD_DARKSITE, L"\uE708" }, { CMD_SETTINGS, L"\uE713" },
     };
     for (auto& i : icons) MenuSetIcon(m, i.id, i.glyph);
     const RectF anchor = ChromeMenuAnchor();

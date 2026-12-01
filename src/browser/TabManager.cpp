@@ -18,6 +18,7 @@
 #include "browser/Session.h"
 #include "browser/SplitView.h"
 #include "browser/Tab.h"
+#include "browser/DarkPages.h"
 #include "browser/WebContext.h"
 #include "core/Constants.h"
 #include "ui/Commands.h"
@@ -424,6 +425,7 @@ void TabsApplyAppearance() {
     for (auto& t : g_tabs) if (t->view) WKViewSetUseDarkAppearance(t->view, g_dark);
     if (s_spare && s_spare->view) WKViewSetUseDarkAppearance(s_spare->view, g_dark);
     SidebarThemeChanged();
+    DarkPagesRefresh();                  // "with Lyra's dark theme" follows it
 }
 
 void PrepareSpareTab() {

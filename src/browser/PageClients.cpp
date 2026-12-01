@@ -14,6 +14,7 @@
 #include "browser/AdBlock.h"
 #include "browser/MediaControls.h"
 #include "browser/Permissions.h"
+#include "browser/DarkPages.h"
 #include <WebKit/WKPagePrivate.h>
 #include <WebKit/WKNumber.h>
 #include "ui/Screenshot.h"
@@ -114,6 +115,7 @@ static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     SiteZoomApply(*t);                   // the new page's site keeps its own zoom
     SiteMuteApply(*t);                   // a muted site stays silent
     PageCleanupCommitted(*t);            // picking ends; private tabs' hidden elements
+    DarkPagesCommitted(*t);              // private tabs' dark theme choices
     SwipeNavCommitted(t->id);            // swiped here: the picture waits for the page to draw
     ExtensionsOnTabUpdated(t);
     Log("tab#%llu didCommit +%lums %ls", t->id, t->navStart ? GetTickCount() - t->navStart : 0UL, HostOf(t->url).c_str());

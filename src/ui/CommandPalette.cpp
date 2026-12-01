@@ -2,6 +2,7 @@
 #include "ui/CommandPalette.h"
 #include "ui/SiteInfo.h"
 #include "ui/QrPopup.h"
+#include "browser/DarkPages.h"
 #include "app/Log.h"
 #include "browser/Bookmarks.h"
 #include "browser/Favicons.h"
@@ -79,6 +80,7 @@ const std::vector<CommandDef>& Commands() {
         { L"Bookmark this page", L"Добавить в закладки", L"star favorite избранное", L"Ctrl+D", [] { RunCommand(CMD_BOOKMARK_PAGE); }, L"\uE734" },
         { L"Bookmark all tabs", L"\u0412\u0441\u0435 \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u0432 \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0438", L"bookmark all tabs folder save session \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0432\u0441\u0435 \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u043F\u0430\u043F\u043A\u0430", L"Ctrl+Shift+D", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_BOOKMARK_ALL, 0); }, L"\uE8A4" },
         { L"QR code for this page", L"QR-\u043A\u043E\u0434 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u044B", L"qr code phone share \u0442\u0435\u043B\u0435\u0444\u043E\u043D \u043F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F \u043A\u043E\u0434", L"", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_QRCODE, 0); }, L"\uED14", [] { return QrPopupCanShow(); } },
+        { L"Dark theme on this site", L"Тёмная тема на этом сайте", L"dark mode night invert theme тёмный режим ночной затемнить", L"", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_DARKSITE, 0); }, L"\uE708", [] { const Tab* t = ActiveTab(); return t && DarkPagesCan(*t); } },
         { L"Copy page address", L"Копировать адрес страницы", L"url link ссылка", L"", [] { RunCommand(CMD_COPYURL); }, L"\uE8C8" },
         { L"History", L"История", L"visited посещённые", L"Ctrl+H", [] { RunCommand(CMD_HISTORY); }, L"\uE81C" },
         { L"Bookmarks", L"Закладки", L"favorites избранное", L"Ctrl+Shift+O", [] { RunCommand(CMD_BOOKMARKS); }, L"\uE728" },
@@ -93,7 +95,7 @@ const std::vector<CommandDef>& Commands() {
         { L"Downloads", L"Загрузки", L"files файлы", L"Ctrl+J", [] { RunCommand(CMD_DOWNLOADS); }, L"\uE896" },
         { L"Settings", L"Настройки", L"preferences options параметры", L"Ctrl+,", [] { RunCommand(CMD_SETTINGS); }, L"\uE713" },
         { L"Saved passwords", L"Сохранённые пароли", L"logins пароли логины", L"", [] { RunCommand(CMD_PASSWORDS); }, L"\uE8D7" },
-        { L"Report a problem", L"Сообщить о проблеме", L"bug issue crash freeze report ошибка баг зависает вылет", L"", [] { ReportProblem(g_hWnd); }, L"" },
+        { L"Report a problem", L"Сообщить о проблеме", L"bug issue crash freeze report ошибка баг зависает вылет", L"", [] { ReportProblem(g_hWnd); }, L"\uEBE8" },
         { L"Clear browsing data", L"Очистить данные браузера", L"cookies cache history кэш куки удалить", L"Ctrl+Shift+Del", [] { OpenClearDataSettings(); }, L"\uE74D" },
         { L"Reader view", L"Режим чтения", L"article статья читать", L"F9", [] { RunCommand(CMD_READER); }, L"\uE736" },
         { L"Hide elements on this page", L"Скрыть элементы на странице", L"hide element banner popup clean distraction скрыть элемент баннер чистка",

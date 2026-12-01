@@ -6,6 +6,7 @@
 #include "browser/ClearData.h"
 #include "browser/Passwords.h"
 #include "ui/Dialogs.h"
+#include "browser/DarkPages.h"
 #include "browser/Permissions.h"
 #include "browser/Downloads.h"
 #include "browser/History.h"
@@ -233,6 +234,12 @@ void BuildPages() {
             { Tr(L"As in Windows", L"Как в Windows"), Tr(L"Light", L"Светлая"), Tr(L"Dark", L"Тёмная") },
             []() { return g_prefs.themeMode; },
             [theme](int i) { g_prefs.themeMode = i; if (CustomThemeColorsOn()) CustomThemeActivate(L""); theme(); }));
+        p.rows.push_back(RSegmented(Tr(L"Dark theme for sites", L"Тёмная тема для сайтов"),
+            Tr(L"Light sites without a dark theme of their own are turned dark; photos and video stay as they are. Each site can differ: the lock in the address field.",
+               L"Светлые сайты без своей тёмной темы затемняются, а фото и видео остаются как есть. Для отдельного сайта можно иначе: замок в адресной строке."),
+            { Tr(L"Off", L"Выкл."), Tr(L"With dark Lyra", L"С тёмной Lyra"), Tr(L"Always", L"Всегда") },
+            []() { return g_prefs.darkPages; },
+            [](int i) { g_prefs.darkPages = i; SaveSettings(); DarkPagesRefresh(); }));
         p.rows.push_back(RHeader(Tr(L"Accent color", L"Акцентный цвет")));
         std::vector<Color> colors;
         colors.push_back(WindowsAccentColor());

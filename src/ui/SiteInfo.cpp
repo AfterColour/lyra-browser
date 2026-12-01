@@ -5,6 +5,7 @@
 // site's data asks for a second click.
 #include "ui/SiteInfo.h"
 #include "browser/AdBlock.h"
+#include "browser/DarkPages.h"
 #include "browser/PageCleanup.h"
 #include "browser/Passwords.h"
 #include "browser/Permissions.h"
@@ -38,7 +39,7 @@
 namespace {
 
 enum Item {
-    kNone, kConnection, kPermFirst, kPermLast = kPermFirst + 3, kAdBlock, kZoomOut, kZoomValue, kZoomIn,
+    kNone, kConnection, kPermFirst, kPermLast = kPermFirst + 3, kAdBlock, kDark, kZoomOut, kZoomValue, kZoomIn,
     kHidden, kHide, kPasswords, kDataDelete, kSettings,
 };
 const char* const kPermKinds[4] = { "camera", "microphone", "geolocation", "notifications" };
@@ -234,6 +235,7 @@ void Build() {
     y += S(9);                                             // separator
     s_rows.push_back({ kAdBlock, RectF(x, y, w, S(kRowH)) });
     y += S(kRowH);
+    if (t && DarkPagesCan(*t)) { s_rows.push_back({ kDark, RectF(x, y, w, S(kRowH)) }); y += S(kRowH); }
     {   // zoom: − 100% +
         const float bw = S(28), vw = S(52), right = x + w - S(8);
         s_rows.push_back({ kZoomIn, RectF(right - bw, y + S(4), bw, S(kRowH - 8)) });
@@ -367,12 +369,9 @@ void Paint(HDC hdc) {
             if (i == 3) separator(r->r.GetBottom() + S(4));
         }
 
-        // Ad blocking: a switch
-        if (const Row* r = RowOf(kAdBlock)) {
-            hoverBg(kAdBlock, r->r);
-            label(r->r, L"\uEA18", Tr(L"Block ads and trackers", L"Блокировать рекламу и трекеры"), T.icon);
-            const bool on = AdBlockAllowedOn(s_url);
-            const RectF track(r->r.GetRight() - S(48), r->r.Y + (r->r.Height - S(20)) / 2, S(38), S(20));
+        // Ad blocking and the dark theme: switches
+        auto drawSwitch = [&](const RectF& row, bool on) {
+            const RectF track(row.GetRight() - S(48), row.Y + (row.Height - S(20)) / 2, S(38), S(20));
             if (on) FillRound(g, T.accent, track, S(10));
             else {
                 GraphicsPath p;
@@ -383,6 +382,16 @@ void Paint(HDC hdc) {
             const float k = S(12), kx = on ? track.GetRight() - S(4) - k : track.X + S(4);
             SolidBrush knob(on ? Color(255, 255, 255) : T.text2);
             g.FillEllipse(&knob, kx, track.Y + (track.Height - k) / 2, k, k);
+        };
+        if (const Row* r = RowOf(kAdBlock)) {
+            hoverBg(kAdBlock, r->r);
+            label(r->r, L"\uEA18", Tr(L"Block ads and trackers", L"Блокировать рекламу и трекеры"), T.icon);
+            drawSwitch(r->r, AdBlockAllowedOn(s_url));
+        }
+        if (const Row* r = RowOf(kDark)) {
+            hoverBg(kDark, r->r);
+            label(r->r, L"\uE708", Tr(L"Dark theme", L"Тёмная тема"), T.icon);
+            drawSwitch(r->r, t && DarkPagesOn(*t));
         }
 
         // Zoom
@@ -502,6 +511,7 @@ void Act(int id) {
     switch (id) {
     case kConnection: SiteInfoClose(); ShowCertificate(); return;
     case kAdBlock: AdBlockSetAllowedOn(s_url, !AdBlockAllowedOn(s_url)); break;
+    case kDark: DarkPagesToggle(*t); break;
     case kZoomOut: SiteZoomStep(-1); break;
     case kZoomIn: SiteZoomStep(+1); break;
     case kZoomValue: SiteZoomReset(); break;

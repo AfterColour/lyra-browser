@@ -22,6 +22,7 @@
 #include "browser/MediaControls.h"
 #include "browser/Passwords.h"
 #include "browser/PageCleanup.h"
+#include "browser/DarkPages.h"
 #include "browser/WebAuthn.h"
 #include "ui/Sidebar.h"
 #include "browser/PictureInPicture.h"
@@ -94,7 +95,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     // One Lyra at a time: a second Lyra.exe (a link opened from another app, a shortcut, the
     // installer's "Launch") hands its URL to the running one, which opens it in a new tab and
     // comes to the front, and exits before touching the profile.
-    if (HWND running = FindWindowW(L"LyraWindowClass", nullptr)) {
+    // LYRA_SEPARATE_INSTANCE=1 (tests): own window class, so a test copy neither hands its URL to
+    // the user's Lyra nor receives links meant for it.
+    const wchar_t* CLASS_NAME = GetEnvironmentVariableW(L"LYRA_SEPARATE_INSTANCE", nullptr, 0)
+        ? L"LyraWindowClassSeparate" : L"LyraWindowClass";
+    if (HWND running = FindWindowW(CLASS_NAME, nullptr)) {
         std::wstring arg = lpCmdLine ? TrimWs(lpCmdLine) : std::wstring();
         if (arg.size() >= 2 && arg.front() == L'"' && arg.back() == L'"') arg = arg.substr(1, arg.size() - 2);
         COPYDATASTRUCT cds = { kOpenUrlCopyData, (DWORD)((arg.size() + 1) * sizeof(wchar_t)), (void*)arg.c_str() };
@@ -127,7 +132,6 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     ConfigureGStreamerEnvironment();
     ConfigureNetworkEnvironment();
 
-    const wchar_t CLASS_NAME[] = L"LyraWindowClass";
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = MainWndProc;
@@ -192,6 +196,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     VideoSpeedInit();                                  // [ and ] change a video's speed
     PasswordsInit();
     PageCleanupInit();                                 // hidden page elements per site
+    DarkPagesInit();                                   // dark theme for sites
     WebAuthnInit();                                   // passkeys and security keys (Windows WebAuthn)                                   // saved passwords: offer to save, fill in
     PipInit();                                         // picture-in-picture
     TabSleepInit();                                    // sleeping tabs (typed-text check)
