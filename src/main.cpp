@@ -17,6 +17,7 @@
 #include <WebKit/WKTextChecker.h>
 #include "common/Platform.h"
 #include <tlhelp32.h>
+#include <shlwapi.h>
 #include "browser/AdBlock.h"
 #include "browser/VideoSpeed.h"
 #include "browser/MediaControls.h"
@@ -91,6 +92,18 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
 
     // The installer: build the GStreamer plugin cache and exit (app/Environment.cpp).
     if (lpCmdLine && TrimWs(lpCmdLine) == L"--gst-registry") return BuildGStreamerRegistry();
+
+    // DLLs loaded by name come from Lyra's folder and System32 only (not the current directory or
+    // PATH), never from a network share or with a low integrity label, and a corrupted heap ends
+    // the process instead of being used. The engine's processes get the same (ProcessLauncherWin).
+    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    PROCESS_MITIGATION_IMAGE_LOAD_POLICY imageLoad = {};
+    wchar_t self[MAX_PATH] = {};
+    DWORD selfLen = GetModuleFileNameW(nullptr, self, MAX_PATH);
+    imageLoad.NoRemoteImages = selfLen && selfLen < MAX_PATH && !PathIsNetworkPathW(self);   // unless installed on a share
+    imageLoad.NoLowMandatoryLabelImages = 1;
+    SetProcessMitigationPolicy(ProcessImageLoadPolicy, &imageLoad, sizeof(imageLoad));
+    HeapSetInformation(nullptr, HeapEnableTerminationOnCorruption, nullptr, 0);
 
     // One Lyra at a time: a second Lyra.exe (a link opened from another app, a shortcut, the
     // installer's "Launch") hands its URL to the running one, which opens it in a new tab and
