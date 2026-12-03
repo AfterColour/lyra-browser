@@ -61,7 +61,7 @@ bool s_workerRunning = false;
 std::wstring Dir() { return g_settingsDir + L"\\AdBlock"; }
 std::wstring ListFile(const std::wstring& id) { return Dir() + L"\\" + id + L".txt"; }
 std::wstring AllowFile() { return Dir() + L"\\allowed-sites.txt"; }
-std::string RuleListId(const std::wstring& id) { return "lyra-" + ToUtf8(id); }
+std::string RuleListId(const std::wstring& id) { return "lyra2-" + ToUtf8(id); }   // new number: converted differently
 
 ULONGLONG FileAge(const std::wstring& path, bool* exists) {
     WIN32_FILE_ATTRIBUTE_DATA fa {};
@@ -277,6 +277,9 @@ public:
             ++n;
         };
         for (auto& r : m_blocks) add(r);
+        // Filters without a type cover what pages load, not the page the user opens. (After the
+        // blocks and before the hiding rules, which apply to that page.)
+        if (n) add("{\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"top-document\"]},\"action\":{\"type\":\"ignore-previous-rules\"}}");
         for (auto& sel : m_genericHide) {
             if (m_genericHideExceptions.count(sel)) continue;
             std::string r = "{\"trigger\":{\"url-filter\":\".*\"},\"action\":{\"type\":\"css-display-none\",\"selector\":";
@@ -702,6 +705,7 @@ void AdBlockInit() {
     WKRelease(path);
 
     for (auto& l : kLists) {
+        DeleteFileW((compiled + L"\\ContentRuleList-lyra-" + l.id).c_str());   // up to 0.6.7
         WKStringRef id = WKStringCreateWithUTF8CString(RuleListId(l.id).c_str());
         WKUserContentExtensionStoreLookup(s_store, id, new LookupContext { l.id }, OnLookup);
         WKRelease(id);
