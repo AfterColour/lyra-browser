@@ -393,6 +393,8 @@ static void OnRunOpenPanel(WKPageRef, WKFrameRef, WKOpenPanelParametersRef param
     const bool multiple = WKOpenPanelParametersGetAllowsMultipleFiles(params);
 
     std::vector<wchar_t> buf(multiple ? 64 * 1024 : MAX_PATH * 2, L'\0');
+    // Test hook: LYRA_TEST_PICK=<path> chooses that file or folder without showing the dialog.
+    const bool testPick = GetEnvironmentVariableW(L"LYRA_TEST_PICK", buf.data(), MAX_PATH) > 0;
     OPENFILENAMEW ofn = {};
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = g_hWnd;
@@ -402,7 +404,8 @@ static void OnRunOpenPanel(WKPageRef, WKFrameRef, WKOpenPanelParametersRef param
     ofn.Flags = OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR |
                 (multiple ? OFN_ALLOWMULTISELECT : 0);
     BOOL picked;
-    { ModalScope modal; picked = GetOpenFileNameW(&ofn); }
+    if (testPick) picked = TRUE;
+    else { ModalScope modal; picked = GetOpenFileNameW(&ofn); }
     if (!picked) { WKOpenPanelResultListenerCancel(listener); return; }
 
     // Single file: "C:\dir\a.txt\0". Multiple: "C:\dir\0a.txt\0b.txt\0\0".
@@ -425,7 +428,9 @@ static void OnRunOpenPanel(WKPageRef, WKFrameRef, WKOpenPanelParametersRef param
             WKRelease(u);
         }
     }
-    WKOpenPanelResultListenerChooseFiles(listener, (WKArrayRef)urls, nullptr);
+    WKMutableArrayRef anyType = WKMutableArrayCreate();   // the MIME types allowed: all; the engine does not take null
+    WKOpenPanelResultListenerChooseFiles(listener, (WKArrayRef)urls, (WKArrayRef)anyType);
+    WKRelease(anyType);
     WKRelease(urls);
 }
 

@@ -515,7 +515,10 @@ void PermissionsScreenSharePicker() {
 
         RECT rc = {};
         GetWindowRect(view, &rc);
-        cmd = MenuTrack(m, TPM_CENTERALIGN | TPM_TOPALIGN, (rc.left + rc.right) / 2, rc.top + 12, g_hWnd);
+        // Test hook: LYRA_TEST_SHARE=<n> shares the n-th source (screens first) without the menu.
+        wchar_t test[8];
+        if (GetEnvironmentVariableW(L"LYRA_TEST_SHARE", test, 8)) cmd = _wtoi(test);
+        else cmd = MenuTrack(m, TPM_CENTERALIGN | TPM_TOPALIGN, (rc.left + rc.right) / 2, rc.top + 12, g_hWnd);
         DestroyMenu(m);
         if (cmd != (int)kSystemAudio || !FindTab(ask.tabId)) break;
         shareAudio = !shareAudio;
