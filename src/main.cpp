@@ -37,6 +37,7 @@
 #include "browser/SystemProxy.h"
 #include "browser/History.h"
 #include "browser/StartPage.h"
+#include "app/CrashDump.h"
 #include "app/CrashHandler.h"
 #include "app/StallWatch.h"
 #include "browser/Extensions.h"
@@ -93,6 +94,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     // The installer: build the GStreamer plugin cache and exit (app/Environment.cpp).
     if (lpCmdLine && TrimWs(lpCmdLine) == L"--gst-registry") return BuildGStreamerRegistry();
 
+    // The helper that saves a crashed process' dump (app/CrashDump.cpp).
+    if (CrashDumpRun(lpCmdLine)) return 0;
+
     // DLLs loaded by name come from Lyra's folder and System32 only (not the current directory or
     // PATH), never from a network share or with a low integrity label, and a corrupted heap ends
     // the process instead of being used. The engine's processes get the same (ProcessLauncherWin).
@@ -135,6 +139,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     InitPaths();
     LogOpen();
     SetUnhandledExceptionFilter(CrashFilter);
+    CrashDumpInit();
     LoadSettings();
     UiLoad();
     HistoryLoad();

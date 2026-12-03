@@ -1,5 +1,6 @@
 // Lyra — последний рубеж: запись исключения и стека в журнал при падении.
 #include "app/CrashHandler.h"
+#include "app/CrashDump.h"
 #include "app/Log.h"
 #include "browser/TabManager.h"
 
@@ -21,5 +22,6 @@ LONG WINAPI CrashFilter(EXCEPTION_POINTERS* ep) {
         _snprintf_s(label, sizeof(label), _TRUNCATE, "!!! #%u", (unsigned)k);
         LogAddress(label, frames[k]);
     }
+    CrashDumpSelf(ep);
     return EXCEPTION_CONTINUE_SEARCH;
 }

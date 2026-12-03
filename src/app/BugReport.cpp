@@ -1,5 +1,6 @@
 // Lyra — «Сообщить о проблеме» (см. BugReport.h).
 #include "app/BugReport.h"
+#include "app/CrashDump.h"
 #include "app/Log.h"
 #include "browser/Extensions.h"
 #include "browser/TabManager.h"
@@ -201,6 +202,9 @@ std::wstring Build(Summary& sum) {
         o << text << L"\r\n\r\n";
     }
 
+    const std::wstring crashes = CrashDumpSummary();
+    o << L"== Crashes (the dumps are in %LOCALAPPDATA%\\Lyra\\Crashes)\r\n" << (crashes.empty() ? L"none\r\n" : crashes.c_str()) << L"\r\n";
+
     o << L"== tabs.log (the end; it names the sites that were open)\r\n";
     o << ToWide(ReadTail(g_settingsDir + L"\\tabs.log", kLogTailBytes));
     return Scrub(o.str());
@@ -216,11 +220,11 @@ std::wstring BugReportText() {
 void ReportProblem(HWND owner) {
     const int answer = MessageBoxW(owner,
         Tr(L"Lyra will save a text file with what helps to find the problem: Lyra's version, Windows, the graphics card and "
-           L"displays, your settings, extensions and Lyra's log. The log names the sites that were open.\n\n"
+           L"displays, your settings, extensions, the last crashes and Lyra's log. The log names the sites that were open.\n\n"
            L"Nothing is sent. The file opens in Explorer and a new issue on GitHub opens in a tab: describe what happened "
            L"and drag the file into it.",
            L"Lyra сохранит текстовый файл со сведениями, которые помогают найти ошибку: версия Lyra, Windows, видеокарта и "
-           L"мониторы, ваши настройки, расширения и журнал Lyra. В журнале есть названия сайтов, которые были открыты.\n\n"
+           L"мониторы, ваши настройки, расширения, последние сбои и журнал Lyra. В журнале есть названия сайтов, которые были открыты.\n\n"
            L"Ничего не отправляется. Файл откроется в Проводнике, а во вкладке откроется новое обращение на GitHub: опишите, "
            L"что случилось, и перетащите туда файл."),
         Tr(L"Report a problem", L"Сообщить о проблеме"), MB_OKCANCEL | MB_ICONINFORMATION);

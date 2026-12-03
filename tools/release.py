@@ -11,6 +11,7 @@ Steps:
     YouTube; --no-smoke skips it)
  3. dist\\lyra-<v>-lgpl-sources.zip: the source of the LGPL libraries in the install
     (GStreamer, FFmpeg, GLib, gettext, libiconv) exactly as built - the LGPL asks for it
+    and symbols\lyra-<v>.zip (kept here), for the crashes people report
  4. the engine: its branch and a tag lyra-v<v> go to github.com/AfterColour/lyra-webkit
  5. a GitHub release v<v> in AfterColour/lyra-browser with LyraSetup.exe and the sources;
     the notes come from release-notes\\<v>.md (written by you) if it exists
@@ -124,6 +125,20 @@ def lgpl_sources(ver):
     return out
 
 
+def save_symbols(ver):
+    """symbols\lyra-<v>.zip next to the checkouts (not published): what tools\symbolize-crash.py needs."""
+    out = os.path.join(os.path.dirname(LYRA), "symbols", "lyra-%s.zip" % ver)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    run_dir, bin_dir = os.path.join(LYRA, "run"), os.path.join(WEBKIT, "WebKitBuild", "ReleaseGst", "bin")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        for d, names in ((run_dir, ("Lyra",)), (bin_dir, ("WebKit2", "JavaScriptCore"))):
+            for n in names:
+                for ext in (".pdb", ".exe", ".dll"):
+                    f = os.path.join(d, n + ext)
+                    if os.path.exists(f): z.write(f, n + ext)
+    return out
+
+
 def main():
     dry = "--dry-run" in sys.argv
     ver = version()
@@ -175,6 +190,8 @@ def main():
         print("  manifest (dist\\update.json, not published):\n" + open(m, encoding="utf-8").read())
         step("dry run done: %s  SHA-256 %s" % (setup, sha))
         return
+
+    print("  symbols: " + save_symbols(ver))
 
     step("4/6 engine -> github.com/AfterColour/lyra-webkit")
     run(["git", "tag", "-f", "lyra-" + tag, ENGINE_BRANCH], cwd=WEBKIT)
