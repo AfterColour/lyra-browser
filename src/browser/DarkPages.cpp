@@ -86,6 +86,14 @@ const char kStartScript[] = R"JS((function (C) {
     }
     return -1;
   }
+  // The page's color scheme: the root's own, or the one its meta tag names (a text file, as the
+  // engine builds it, has nothing else).
+  function scheme(root) {
+    var s = getComputedStyle(root).colorScheme || 'normal';
+    if (s !== 'normal') return s;
+    var m = document.querySelector('meta[name="color-scheme" i]');
+    return (m && m.content || '').toLowerCase();
+  }
   // Is the page dark by itself? Measured without Lyra's own background rule.
   function measure() {
     if (style && style.isConnected) put(false);
@@ -94,7 +102,7 @@ const char kStartScript[] = R"JS((function (C) {
     var l = lum(rootBg);
     if (l < 0) l = lum(bodyBg);
     if (l < 0)                                // the canvas: dark when the page takes the dark scheme
-      l = /dark/.test(getComputedStyle(root).colorScheme || '') && matchMedia('(prefers-color-scheme: dark)').matches ? 0 : 1;
+      l = /dark/.test(scheme(root)) && matchMedia('(prefers-color-scheme: dark)').matches ? 0 : 1;
     // What fills the window can differ from html and body (an app's own panels): five points vote.
     var dark = 0, pts = [[.5, .5], [.5, .25], [.5, .75], [.25, .5], [.75, .5]];
     for (var i = 0; i < pts.length; i++) {
