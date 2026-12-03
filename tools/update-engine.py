@@ -138,8 +138,45 @@ def run_bat(bat, env, log_hint):
     return r.returncode == 0 and "FAILED" not in r.stdout, r.stdout, mins
 
 
+def sync_features():
+    """CMake keeps an option's old default in its cache: a default Lyra's branch turned on later (WebRTC,
+    pointer lock, ...) stayed off in WebKit-next. Use the main build's value of every feature."""
+    caches = [os.path.join(d, "WebKitBuild", "ReleaseGst", "CMakeCache.txt") for d in (ENGINE, NEXT)]
+    if not all(os.path.exists(c) for c in caches):
+        return
+    option = re.compile(r"^((?:ENABLE|USE)_\w+):BOOL=(\w+)", re.M)
+    want = dict(option.findall(open(caches[0], encoding="utf-8", errors="replace").read()))
+    text = open(caches[1], encoding="utf-8", errors="surrogateescape", newline="").read()
+    changed = []
+
+    def take(m):
+        name, value = m.groups()
+        if want.get(name, value) == value:
+            return m.group(0)
+        changed.append("%s=%s" % (name, want[name]))
+        return "%s:BOOL=%s" % (name, want[name])
+
+    # What the build script asks for wins: it may ask for more than the main build was configured with.
+    bat = open(os.path.join(ROOT, "build-webkit-gst.bat"), encoding="utf-8", errors="replace").read()
+    want.update(re.findall(r"-D((?:ENABLE|USE)_\w+)=(\w+)", bat))
+    text = option.sub(take, text)
+    features = re.search(r"-DVCPKG_MANIFEST_FEATURES=([^\"]+)", bat)
+    if features:
+        line = "VCPKG_MANIFEST_FEATURES:%s=" + features.group(1)
+        def take_features(m):
+            if m.group(0).rstrip() != line % m.group(1):
+                changed.append("libraries " + features.group(1))
+            return line % m.group(1)
+        text = re.sub(r"^VCPKG_MANIFEST_FEATURES:(\w+)=[^\r\n]*", take_features, text, flags=re.M)
+    if changed:
+        say("features as in the main build: " + ", ".join(changed))
+        with open(caches[1], "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+            f.write(text)
+
+
 def build():
     say("building the engine in %s (the first time: hours)" % NEXT)
+    sync_features()
     env = dict(os.environ, WEBKIT_SRC=NEXT)
     env.pop("VSINSTALLDIR", None)
     if "WEBKIT_JOBS" not in env:
