@@ -386,6 +386,27 @@ static void OnJsPrompt(WKPageRef, WKStringRef text, WKStringRef defaultValue, WK
     }
 }
 
+// The folder for <input type=file webkitdirectory>; empty if the user closed the dialog.
+static std::wstring PickFolder() {
+    std::wstring folder;
+    IFileOpenDialog* dialog = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return folder;
+    DWORD options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
+    IShellItem* item = nullptr;
+    if (SUCCEEDED(dialog->Show(g_hWnd)) && SUCCEEDED(dialog->GetResult(&item))) {
+        wchar_t* path = nullptr;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+            folder = path;
+            CoTaskMemFree(path);
+        }
+        item->Release();
+    }
+    dialog->Release();
+    return folder;
+}
+
 // <input type=file>
 static void OnRunOpenPanel(WKPageRef, WKFrameRef, WKOpenPanelParametersRef params,
                            WKOpenPanelResultListenerRef listener, const void* ci) {
@@ -405,7 +426,13 @@ static void OnRunOpenPanel(WKPageRef, WKFrameRef, WKOpenPanelParametersRef param
                 (multiple ? OFN_ALLOWMULTISELECT : 0);
     BOOL picked;
     if (testPick) picked = TRUE;
-    else { ModalScope modal; picked = GetOpenFileNameW(&ofn); }
+    else if (WKOpenPanelParametersGetAllowsDirectories(params)) {
+        ModalScope modal;
+        const std::wstring folder = PickFolder();
+        picked = !folder.empty();
+        buf.assign(folder.begin(), folder.end());
+        buf.insert(buf.end(), 2, L'\0');
+    } else { ModalScope modal; picked = GetOpenFileNameW(&ofn); }
     if (!picked) { WKOpenPanelResultListenerCancel(listener); return; }
 
     // Single file: "C:\dir\a.txt\0". Multiple: "C:\dir\0a.txt\0b.txt\0\0".

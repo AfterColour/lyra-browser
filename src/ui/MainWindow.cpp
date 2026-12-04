@@ -928,7 +928,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         }
         break;
     case WM_DROPFILES: {
-        // Files dragged from Explorer (WebKit's page window takes no drops, so they reach us):
+        // Files dragged from Explorer (the page window passes on those that the page does not take):
         // dropped on the page, the first one opens in the open tab, like in other browsers; on the
         // tab list (or the rest of them) in new tabs. PDFs, pictures, pages and videos show in
         // the tab, anything else downloads.

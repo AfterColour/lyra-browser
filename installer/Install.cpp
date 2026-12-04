@@ -4,6 +4,7 @@
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <tlhelp32.h>
+#include <userenv.h>
 #include <algorithm>
 #include <set>
 
@@ -376,7 +377,10 @@ bool Uninstall(const Options& o, Progress& pr, std::wstring& err) {
     RemoveLeftovers(o.dir);
     DeleteFileW((o.dir + L"\\" + kManifest).c_str());
     RemoveDirectoryW(o.dir.c_str());            // only if nothing else is left in it
-    if (o.registerApp) Unregister();
+    if (o.registerApp) {
+        Unregister();
+        DeleteAppContainerProfile(L"WebKit.WebContent");   // the sandbox of the pages; made anew when Lyra starts
+    }
     pr.done++;
     if (o.removeData) DeleteTree(UserDataDir());
     pr.done = pr.total.load();

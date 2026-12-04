@@ -131,7 +131,7 @@ set_target_properties(LyraSetup PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/installer$<0:>"
 )
 target_link_libraries(LyraSetup PRIVATE
-    cabinet gdiplus dwmapi user32 gdi32 shell32 shlwapi ole32 oleaut32 uuid advapi32)
+    cabinet gdiplus dwmapi user32 gdi32 shell32 shlwapi ole32 oleaut32 uuid advapi32 userenv)
 
 # ----------------------------------------------------------------------------
 #  WebKit runtime -> run/
