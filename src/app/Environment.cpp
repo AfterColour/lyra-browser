@@ -2,6 +2,7 @@
 #include "app/Environment.h"
 #include "app/Log.h"
 #include "core/Settings.h"
+#include "app/Profiles.h"
 
 // Debug switches are documented as LYRA_*; the WebKit side (GPU and web processes) still reads
 // them as MYBROWSER_*. Copy every LYRA_X to MYBROWSER_X (unless that is set already) before
@@ -46,7 +47,7 @@ void ConfigureGStreamerEnvironment() {
     if (GetFileAttributesW(scanner.c_str()) != INVALID_FILE_ATTRIBUTES)
         SetEnvironmentVariableW(L"GST_PLUGIN_SCANNER_1_0", scanner.c_str());
     // Plugin cache: rebuilt automatically when the plugin set changes.
-    const std::wstring registry = g_settingsDir + L"\\gstreamer-registry.bin";
+    const std::wstring registry = g_appDir + L"\\gstreamer-registry.bin";
     SetEnvironmentVariableW(L"GST_REGISTRY_1_0", registry.c_str());
     Log("GStreamer plugins: %ls", plugins.c_str());
 }
@@ -59,7 +60,7 @@ void ConfigureGStreamerEnvironment() {
 int BuildGStreamerRegistry() {
     InitPaths();
     LogOpen();
-    CreateDirectoryW(g_settingsDir.c_str(), nullptr);
+    CreateDirectoryW(g_appDir.c_str(), nullptr);
     ConfigureGStreamerEnvironment();
     wchar_t exe[MAX_PATH] = {};
     DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);

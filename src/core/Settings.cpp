@@ -1,5 +1,6 @@
 // Lyra — настройки браузера: значения, загрузка и сохранение settings.ini, пути профиля.
 #include "core/Settings.h"
+#include "app/Profiles.h"
 
 // Settings
 std::wstring g_settingsDir, g_settingsFile;
@@ -28,15 +29,23 @@ void InitPaths() {
     }
     std::wstring dir = base;
     while (!dir.empty() && (dir.back() == L'\\' || dir.back() == L'/')) dir.pop_back();
-    g_settingsDir = dir + L"\\Lyra";
-    g_settingsFile = g_settingsDir + L"\\settings.ini";
+    g_appDir = dir + L"\\Lyra";
 
     // The browser used to be called MyBrowser: take its profile (settings, cookies, history)
     // along the first time Lyra starts.
     std::wstring oldDir = dir + L"\\MyBrowser";
-    if (GetFileAttributesW(g_settingsDir.c_str()) == INVALID_FILE_ATTRIBUTES
+    if (GetFileAttributesW(g_appDir.c_str()) == INVALID_FILE_ATTRIBUTES
         && GetFileAttributesW(oldDir.c_str()) != INVALID_FILE_ATTRIBUTES)
-        MoveFileW(oldDir.c_str(), g_settingsDir.c_str());
+        MoveFileW(oldDir.c_str(), g_appDir.c_str());
+
+    // The profile's own folder (app/Profiles.h): the main profile keeps %LOCALAPPDATA%\Lyra.
+    g_settingsDir = ProfileDir(g_profileId);
+    g_settingsFile = g_settingsDir + L"\\settings.ini";
+    if (!g_profileId.empty()) {
+        CreateDirectoryW(g_appDir.c_str(), nullptr);
+        CreateDirectoryW((g_appDir + L"\\Profiles").c_str(), nullptr);
+        CreateDirectoryW(g_settingsDir.c_str(), nullptr);
+    }
 }
 
 void LoadSettings() {

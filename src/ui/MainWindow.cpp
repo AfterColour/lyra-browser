@@ -1,5 +1,7 @@
 // Lyra — главное окно: оконная процедура, размещение страниц.
 #include "ui/MainWindow.h"
+#include "app/Profiles.h"
+#include "ui/ProfilesUi.h"
 #include "ui/TabHoverCard.h"
 #include "ui/BookmarksBar.h"
 #include "browser/Translate.h"
@@ -409,6 +411,8 @@ static void PagesSeeMinimized(bool minimized) {
 //  Window procedure
 // ----------------------------------------------------------------------------
 LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == ProfileTaskbarCreatedMessage()) { ProfileTaskbarButtonCreated(hWnd); return 0; }   // the profile badge
+    if (msg == ProfilesChangedMessage()) { ProfilesChangedHere(); return 0; }   // another window renamed or added one
     if (g_fullScreenMsg && msg == g_fullScreenMsg)
         return OnFullScreenMessage(wParam != 0, (HWND)lParam);
     if (const UINT sbTest = SidebarTestMessage(); sbTest && msg == sbTest) { SidebarTestPointer(wParam, lParam); return 0; }   // (tests only)

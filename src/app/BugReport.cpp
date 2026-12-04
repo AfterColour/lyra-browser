@@ -8,6 +8,7 @@
 #include "core/Constants.h"
 #include "core/Localization.h"
 #include "core/Settings.h"
+#include "app/Profiles.h"
 #include "core/StringUtils.h"
 #include "ui/MainWindow.h"
 #include "LyraVersion.h"
@@ -177,7 +178,7 @@ std::wstring Build(Summary& sum) {
     o << L"\r\n";
 
     ULONGLONG regSize = 0;
-    const std::wstring reg = FileDate(g_settingsDir + L"\\gstreamer-registry.bin", &regSize);
+    const std::wstring reg = FileDate(g_appDir + L"\\gstreamer-registry.bin", &regSize);
     o << L"== Media\r\n  GStreamer plugin cache: " << reg;
     if (regSize) o << L", " << (regSize >> 10) << L" KB";
     o << L"\r\n\r\n";

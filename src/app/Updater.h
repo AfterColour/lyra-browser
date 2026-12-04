@@ -21,4 +21,5 @@ std::wstring UpdaterStatus();          // one line for Settings > About
 bool UpdaterBusy();                    // checking or downloading
 void UpdaterRestartAndInstall();       // closes Lyra, installs, starts Lyra again with the same tabs
 void UpdaterOnExit();                  // Lyra is closing: install a ready update quietly
+void UpdaterRelaunchProfiles();        // after an update restart: the other profiles that were open
 bool UpdaterJustRestarted();           // this start follows UpdaterRestartAndInstall (restore every tab)

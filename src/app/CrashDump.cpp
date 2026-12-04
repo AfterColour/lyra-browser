@@ -2,6 +2,7 @@
 #include "app/CrashDump.h"
 #include "app/Log.h"
 #include "core/Settings.h"
+#include "app/Profiles.h"
 #include "core/StringUtils.h"
 #include "LyraVersion.h"
 
@@ -15,7 +16,7 @@ constexpr size_t kKeepFiles = 20;                          // ten crashes
 constexpr ULONGLONG kKeepFor = 30ull * 24 * 3600 * 10000000;   // 30 days
 constexpr DWORD kMaxFrames = 64;
 
-std::wstring CrashDir() { return g_settingsDir + L"\\Crashes"; }
+std::wstring CrashDir() { return g_appDir + L"\\Crashes"; }
 
 std::wstring SelfPath() {
     wchar_t exe[MAX_PATH] = {};
@@ -249,7 +250,7 @@ void CrashDumpSelf(EXCEPTION_POINTERS* ep) {
     static LONG once = 0;
     if (!ep || InterlockedExchange(&once, 1)) return;
     const std::wstring exe = SelfPath();
-    if (exe.empty() || g_settingsDir.empty()) return;
+    if (exe.empty() || g_appDir.empty()) return;
     SYSTEMTIME t;
     GetLocalTime(&t);
     wchar_t stem[64];

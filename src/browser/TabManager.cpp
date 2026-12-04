@@ -1,5 +1,6 @@
 // Lyra — список вкладок: создание, закрытие, переключение, навигация, восстановление.
 #include "browser/TabManager.h"
+#include "app/Profiles.h"
 #include "browser/Touchpad.h"
 #include "ui/Sidebar.h"
 #include "ui/TabHoverCard.h"
@@ -33,7 +34,7 @@
 #include "ui/TabTransition.h"
 #include "ui/Theme.h"
 
-static void UpdateWindowTitle();
+void UpdateWindowTitle();
 static void Navigate(WKPageRef page, const std::string& utf8Url);
 static WKPageConfigurationRef CreatePageConfiguration();
 static void DetachTab(Tab& t);
@@ -82,10 +83,11 @@ Tab* ActiveTab() {
 // ----------------------------------------------------------------------------
 //  Tabs / WebKit
 // ----------------------------------------------------------------------------
-static void UpdateWindowTitle() {
+void UpdateWindowTitle() {
     if (!g_hWnd) return;
     Tab* t = ActiveTab();
     std::wstring title = (t && !t->title.empty()) ? t->title : std::wstring(kAppName);
+    title += ProfileTitleSuffix();                     // " (Work)": which profile's window this is
     SetWindowTextW(g_hWnd, title.c_str());
 }
 

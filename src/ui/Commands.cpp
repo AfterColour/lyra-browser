@@ -37,6 +37,7 @@
 #include "ui/Theme.h"
 #include "ui/settings/SettingsWindow.h"
 #include "app/Updater.h"
+#include "ui/ProfilesUi.h"
 
 static void ShowWebInspector();
 static void CopyToClipboard(const std::wstring& s);
@@ -259,6 +260,8 @@ void ShowMoreMenu() {
     AppendMenuW(m, MF_STRING, CMD_ZOOMRESET, Tr(L"Actual Size\tCtrl+0", L"Исходный размер\tCtrl+0"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     if (g_prefs.devExtras) AppendMenuW(m, MF_STRING, CMD_DEVTOOLS, Tr(L"Developer Tools\tF12", L"Инструменты разработчика\tF12"));
+    constexpr UINT kProfilesBase = 6100;            // the "Profiles" submenu (ui/ProfilesUi)
+    ProfilesMenuAppend(m, kProfilesBase);
     AppendMenuW(m, MF_STRING | (CustomizeActive() ? MF_CHECKED : 0), CMD_CUSTOMIZE, Tr(L"Customize Toolbar\x2026", L"Настроить интерфейс\x2026"));
     AppendMenuW(m, MF_STRING, CMD_SETTINGS,  Tr(L"Settings\x2026\tCtrl+,", L"Настройки\x2026\tCtrl+,"));
     static const struct { UINT id; const wchar_t* glyph; } icons[] = {
@@ -278,6 +281,7 @@ void ShowMoreMenu() {
     DestroyMenu(m);
     if (cmd >= (int)kClosedBase && cmd < (int)kClosedBase + closedShown)
         ReopenClosedTab((int)g_closedTabs.size() - 1 - (cmd - (int)kClosedBase));
+    else if (ProfilesMenuCommand(cmd, kProfilesBase)) {}
     else if (cmd) RunCommand(cmd);
 }
 

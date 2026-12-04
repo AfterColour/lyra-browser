@@ -1,4 +1,6 @@
 // Lyra — содержимое разделов настроек и сброс к значениям по умолчанию.
+#include "app/Profiles.h"
+#include "ui/ProfilesUi.h"
 #include "ui/settings/SettingsPages.h"
 #include <WebKit/WKTextChecker.h>
 #include "browser/Translate.h"
@@ -224,6 +226,52 @@ void BuildPages() {
                 SettingsLanguageChanged();
                 RefreshStartPages();
             }));
+        g_pages.push_back(std::move(p));
+    }
+    {   // Profiles: each with its own data and window (app/Profiles.h)
+        SPage p; p.name = Tr(L"Profiles", L"Профили"); p.icon = L"\uE77B"; p.tint = kTintBlue; p.group = 0;
+        p.rows.push_back(RHeader(Tr(L"This profile", L"Этот профиль")));
+        p.rows.push_back(RText(Tr(L"Name", L"Имя"),
+            Tr(L"Shown in the window title, the menu and on the taskbar button.", L"Видно в заголовке окна, в меню и на кнопке панели задач."),
+            []() { return ProfileCurrent().name; },
+            [](const std::wstring& s) {
+                std::wstring t = TrimWs(s);
+                if (t.empty()) return;
+                if (t.size() > 40) t.resize(40);
+                ProfileRename(g_profileId, t);
+                ProfilesChangedHere();
+                ProfilesTellOthers();
+            }));
+        std::vector<Color> colors;
+        std::vector<std::wstring> colorNames;
+        static const wchar_t* const kNames[][2] = { { L"Blue", L"Синий" }, { L"Purple", L"Фиолетовый" }, { L"Pink", L"Розовый" },
+            { L"Red", L"Красный" }, { L"Orange", L"Оранжевый" }, { L"Yellow", L"Жёлтый" }, { L"Green", L"Зелёный" }, { L"Graphite", L"Графит" } };
+        for (int i = 1; i < kAccentCount; ++i) {
+            colors.push_back(Color(kAccents[i].r, kAccents[i].g, kAccents[i].b));
+            colorNames.push_back(i - 1 < (int)(sizeof(kNames) / sizeof(kNames[0])) ? Tr(kNames[i - 1][0], kNames[i - 1][1]) : kAccents[i].name);
+        }
+        p.rows.push_back(RSwatches(Tr(L"Color", L"Цвет"), colors, colorNames,
+            []() { return ProfileCurrent().color - 1; },
+            [](int i) { ProfileSetColor(g_profileId, i + 1); ProfilesChangedHere(); ProfilesTellOthers(); }));
+        p.rows.back().noSystem = true;
+        p.rows.push_back(RButton(Tr(L"Desktop shortcut", L"Ярлык на рабочем столе"),
+            Tr(L"Starts Lyra with this profile.", L"Запускает Lyra с этим профилем."),
+            Tr(L"Create", L"Создать"), []() { ProfileCreateShortcut(g_profileId); }));
+        p.rows.push_back(RHeader(Tr(L"All profiles", L"Все профили")));
+        for (const Profile& pr : ProfilesList()) {
+            const std::wstring id = pr.id;
+            const bool current = id == g_profileId;
+            const std::wstring desc = current ? std::wstring(Tr(L"This window", L"Это окно"))
+                : ProfileFindWindow(id) ? std::wstring(Tr(L"Open in another window", L"Открыт в другом окне"))
+                : id.empty() ? std::wstring(Tr(L"The main profile", L"Основной профиль")) : std::wstring();
+            p.rows.push_back(RButton(pr.name.c_str(), desc.c_str(), Tr(L"Actions\x2026", L"Действия\x2026"),
+                [id]() { ProfileActionsMenu(id); }));
+        }
+        p.rows.push_back(RButton(Tr(L"New profile", L"Новый профиль"),
+            Tr(L"Its own cookies, history, bookmarks, passwords, extensions and settings, in a window of its own.",
+               L"Свои cookies, история, закладки, пароли, расширения и настройки, в отдельном окне."),
+            Tr(L"Add\x2026", L"Добавить\x2026"), []() { ProfileAddAsk(); }));
+        SettingsSetProfilesPage((int)g_pages.size());
         g_pages.push_back(std::move(p));
     }
     const int appearancePage = (int)g_pages.size();

@@ -32,6 +32,7 @@ struct TabOpGuard {
 
 Tab* ActiveTab();
 bool SyncTab(Tab& t);
+void UpdateWindowTitle();              // the active tab's title (and the profile's name) on the window
 void SelectTab(int i);
 Tab* ResolveTab(const void* clientInfo, const char* what);
 Tab* FindTab(unsigned long long id, int* index = nullptr);

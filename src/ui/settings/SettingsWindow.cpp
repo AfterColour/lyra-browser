@@ -84,6 +84,7 @@ static std::wstring RowJson(const SRow& r) {
         std::vector<std::wstring> colors;
         for (const Color& c : r.colors) colors.push_back(Hex(c));
         j += L",\"o\":" + Strings(r.options) + L",\"c\":" + Strings(colors) + L",\"v\":" + std::to_wstring(r.getInt ? r.getInt() : 0);
+        if (r.noSystem) j += L",\"nw\":1";
         break;
     }
     case SRow::Slider: {

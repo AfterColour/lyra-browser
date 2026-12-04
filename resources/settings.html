@@ -564,7 +564,7 @@ function swatchRow(p, ri, r, hl) {
   row.dataset.key = p + ":" + ri;
   const box = el("div", "sw"), sel = row.querySelector(".sel");
   const btns = r.c.map((c, i) => {
-    const b = el("button", i === 0 ? "win" : "");
+    const b = el("button", i === 0 && !r.nw ? "win" : "");
     b.style.background = c; b.style.color = c; b.title = r.o[i] || "";
     b.addEventListener("click", () => { mark(i); setRow(p, ri, i); });
     box.appendChild(b); return b;

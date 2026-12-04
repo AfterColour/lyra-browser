@@ -22,6 +22,7 @@ struct SRow {
     int  cardKind = 0;                    // Cards: 0 theme previews, 1 tab layout previews
     std::vector<std::wstring> options;    // Choice / Segmented / Cards labels, Swatches names
     std::vector<Color> colors;            // Swatches
+    bool noSystem = false;                // Swatches: the first circle is a colour too, not "the Windows accent"
     int minV = 0, maxV = 100, step = 1;
     std::function<int()> getInt;
     std::function<void(int)> setInt;

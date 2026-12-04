@@ -61,6 +61,7 @@
 #include "ui/WindowFrame.h"
 #include "ui/LinkPreview.h"
 #include "app/Updater.h"
+#include "app/Profiles.h"
 
 // ----------------------------------------------------------------------------
 //  Entry point
@@ -109,15 +110,27 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     SetProcessMitigationPolicy(ProcessImageLoadPolicy, &imageLoad, sizeof(imageLoad));
     HeapSetInformation(nullptr, HeapEnableTerminationOnCorruption, nullptr, 0);
 
-    // One Lyra at a time: a second Lyra.exe (a link opened from another app, a shortcut, the
+    // The profile (app/Profiles.h): "--profile=<id>" picks one; without it the main profile starts.
+    std::wstring cmdLine = lpCmdLine ? TrimWs(lpCmdLine) : std::wstring();
+    const bool profileAsked = cmdLine.find(L"--profile=") != std::wstring::npos;
+    std::wstring profileArg;
+    const bool profileValid = ProfileTakeArg(cmdLine, profileArg);
+    InitPaths();                                       // g_appDir, where the list of profiles is
+    if (profileValid && ProfileExists(profileArg)) g_profileId = profileArg;
+    else if (profileAsked) Log("profiles: no profile '%ls', the main one starts", profileArg.c_str());
+    lpCmdLine = cmdLine.data();
+
+    // One Lyra per profile: a second Lyra.exe (a link opened from another app, a shortcut, the
     // installer's "Launch") hands its URL to the running one, which opens it in a new tab and
-    // comes to the front, and exits before touching the profile.
+    // comes to the front, and exits before touching the profile. Without --profile the URL goes to
+    // the Lyra window used last, whichever profile it is.
     // LYRA_SEPARATE_INSTANCE=1 (tests): own window class, so a test copy neither hands its URL to
     // the user's Lyra nor receives links meant for it.
     const wchar_t* CLASS_NAME = GetEnvironmentVariableW(L"LYRA_SEPARATE_INSTANCE", nullptr, 0)
         ? L"LyraWindowClassSeparate" : L"LyraWindowClass";
-    if (HWND running = FindWindowW(CLASS_NAME, nullptr)) {
-        std::wstring arg = lpCmdLine ? TrimWs(lpCmdLine) : std::wstring();
+    g_lyraWindowClass = CLASS_NAME;
+    if (HWND running = profileAsked ? ProfileFindWindow(g_profileId) : ProfileFindTopWindow()) {
+        std::wstring arg = cmdLine;
         if (arg.size() >= 2 && arg.front() == L'"' && arg.back() == L'"') arg = arg.substr(1, arg.size() - 2);
         COPYDATASTRUCT cds = { kOpenUrlCopyData, (DWORD)((arg.size() + 1) * sizeof(wchar_t)), (void*)arg.c_str() };
         DWORD pid = 0;
@@ -136,8 +149,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     GdiplusStartup(&gdipToken, &gsi, nullptr);
 
     ForwardLyraEnvironment();
-    InitPaths();
+    InitPaths();                                       // again: now with the profile's own folder
     LogOpen();
+    if (!g_profileId.empty()) Log("profile %ls", g_profileId.c_str());
     SetUnhandledExceptionFilter(CrashFilter);
     CrashDumpInit();
     LoadSettings();
@@ -189,6 +203,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     }
     // Apply the custom frame (WM_NCCALCSIZE drops the system title bar) before the window shows.
     FrameApply(hwnd);
+    ProfileSetupWindow(hwnd);                          // whose window this is; its taskbar button
 
     // WebKit
     WKContextConfigurationRef contextConf = WKContextConfigurationCreate();
@@ -241,6 +256,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     if (!restored) CreateTab(startUrl);
     ScheduleSpareTab(3000);              // the next new tab, once the first page is up
     UpdaterInit();                       // installed copies look for updates (app/Updater.cpp)
+    UpdaterRelaunchProfiles();           // after an update: the other profiles that were open
+    ProfilesTestHook();                  // LYRA_TEST_PROFILES (tests)
     StallWatchStart();                   // notes in tabs.log where the window got stuck (app/StallWatch.cpp)
     DevProcessesStart();                 // LYRA_PROCS (developer)
 

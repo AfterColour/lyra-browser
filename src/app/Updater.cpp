@@ -6,6 +6,7 @@
 #include "core/Constants.h"
 #include "core/Localization.h"
 #include "core/Settings.h"
+#include "app/Profiles.h"
 #include "ui/MainWindow.h"
 #include "ui/settings/SettingsWindow.h"
 #include "LyraVersion.h"
@@ -32,8 +33,8 @@ std::wstring ExeDir() {
     std::wstring s = buf;
     return s.substr(0, s.find_last_of(L'\\'));
 }
-std::wstring UpdateDir() { return g_settingsDir + L"\\Update"; }
-std::wstring RestartMarker() { return g_settingsDir + L"\\update-restart"; }
+std::wstring UpdateDir() { return g_appDir + L"\\Update"; }        // one for every profile
+std::wstring RestartMarker() { return g_settingsDir + L"\\update-restart"; }   // per profile: its tabs come back
 bool FileExists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
 void Set(St st, const std::wstring& version = L"", const std::wstring& error = L"") {
@@ -233,7 +234,12 @@ void Work(bool manual) {
 void Start(bool manual) {
     if (!UpdaterSupported() || s_running.exchange(true)) return;
     std::thread([manual] {
+        // Every profile is a Lyra process of its own and may look at the same time: one at a time,
+        // so only the first downloads and the others find the download ready.
+        HANDLE m = CreateMutexW(nullptr, FALSE, L"Local\\LyraUpdaterWork");
+        if (m) WaitForSingleObject(m, 30 * 60 * 1000);
         Work(manual);
+        if (m) { ReleaseMutex(m); CloseHandle(m); }
         s_running = false;
     }).detach();
 }
@@ -282,7 +288,15 @@ void UpdaterInit() {
 
 void UpdaterTimer() {
     SetTimer(g_hWnd, TIMER_UPDATE, 3600 * 1000, nullptr);   // then every hour, checking once a day
-    if (g_prefs.autoUpdate && !UpdaterReady() && NowSec() - LastCheck() >= kCheckEvery) Start(false);
+    // Another profile may have checked today and downloaded the update: the first look in this
+    // process also goes when a download is waiting, so this Lyra knows it is ready too.
+    static bool lookedHere = false;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = lookedHere ? INVALID_HANDLE_VALUE : FindFirstFileW((UpdateDir() + L"\\LyraSetup-*.exe").c_str(), &fd);
+    const bool waiting = h != INVALID_HANDLE_VALUE;
+    if (waiting) FindClose(h);
+    lookedHere = true;
+    if (g_prefs.autoUpdate && !UpdaterReady() && (waiting || NowSec() - LastCheck() >= kCheckEvery)) Start(false);
 }
 
 void UpdaterCheckNow() { Start(true); }
@@ -324,11 +338,20 @@ std::wstring UpdaterStatus() {
 
 void UpdaterRestartAndInstall() {
     if (!UpdaterReady() || s_restarting.exchange(true)) return;
-    // The next start restores every tab, as if Lyra had never closed.
-    HANDLE m = CreateFileW(RestartMarker().c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
-    if (m != INVALID_HANDLE_VALUE) CloseHandle(m);
+    // The next start restores every tab, as if Lyra had never closed: in every profile that is
+    // open (the installer closes them all). The installer starts the main profile; it starts the
+    // others that were open (UpdaterRelaunchProfiles).
+    const std::vector<std::wstring> open = OpenProfiles();
+    std::wstring others;
+    for (const std::wstring& id : open) {
+        HANDLE m = CreateFileW((ProfileDir(id) + L"\\update-restart").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+        if (m != INVALID_HANDLE_VALUE) CloseHandle(m);
+        if (!id.empty()) others += (others.empty() ? L"" : L",") + id;
+    }
+    if (!others.empty()) WritePrivateProfileStringW(L"Restart", L"Profiles", others.c_str(), (UpdateDir() + L"\\state.ini").c_str());
     if (!RunSetup(true)) {
-        DeleteFileW(RestartMarker().c_str());
+        for (const std::wstring& id : open) DeleteFileW((ProfileDir(id) + L"\\update-restart").c_str());
+        WritePrivateProfileStringW(L"Restart", nullptr, nullptr, (UpdateDir() + L"\\state.ini").c_str());
         s_restarting = false;
         return;
     }
@@ -337,7 +360,29 @@ void UpdaterRestartAndInstall() {
 
 void UpdaterOnExit() {
     if (s_restarting || !UpdaterReady()) return;
+    // Another profile is still open: the installer would close it. The last Lyra to close installs.
+    if (OtherLyraWindows() > 0) {
+        Log("update: another profile is open - it installs the update when it closes");
+        return;
+    }
     RunSetup(false);
+}
+
+void UpdaterRelaunchProfiles() {
+    if (!g_profileId.empty()) return;                 // the installer starts the main profile
+    const std::wstring state = UpdateDir() + L"\\state.ini";
+    wchar_t buf[2048] = {};
+    GetPrivateProfileStringW(L"Restart", L"Profiles", L"", buf, 2048, state.c_str());
+    WritePrivateProfileStringW(L"Restart", nullptr, nullptr, state.c_str());
+    std::wstring list = buf, id;
+    for (size_t i = 0; i <= list.size(); ++i) {
+        if (i == list.size() || list[i] == L',') {
+            if (!id.empty() && ProfileExists(id)) ProfileOpen(id);
+            id.clear();
+        } else {
+            id += list[i];
+        }
+    }
 }
 
 bool UpdaterJustRestarted() {
