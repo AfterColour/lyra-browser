@@ -142,6 +142,26 @@ void HistoryVisit(const std::wstring& url, const std::wstring& title) {
     if (s_entries.size() > kMaxEntries + 500) Prune();
 }
 
+int HistoryAddImported(const std::vector<HistoryEntry>& list) {
+    HistoryLoad();
+    const long long cutoff = NowUnixMs() - kKeepMs;
+    int added = 0;
+    for (const HistoryEntry& in : list) {
+        if (in.url.size() >= 2048 || in.lastVisit < cutoff || in.lastVisit > NowUnixMs() + kDayMs) continue;
+        if (in.url.compare(0, 7, L"http://") != 0 && in.url.compare(0, 8, L"https://") != 0) continue;
+        HistoryEntry& e = s_entries[in.url];
+        if (e.url.empty()) { e.url = in.url; ++added; }
+        // Importing twice adds nothing: the larger count and the later visit win.
+        e.visits = std::max(e.visits, std::max(1, in.visits));
+        e.lastVisit = std::max(e.lastVisit, in.lastVisit);
+        if (e.title.empty() && !PlaceholderTitle(in.title)) e.title = in.title;
+    }
+    Prune();
+    s_dirty = true;
+    HistorySave();
+    return added;
+}
+
 void HistorySetTitle(const std::wstring& url, const std::wstring& title) {
     if (title.empty() || PlaceholderTitle(title)) return;
     auto it = s_entries.find(url);

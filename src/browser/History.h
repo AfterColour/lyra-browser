@@ -20,6 +20,10 @@ void HistoryVisit(const std::wstring& url, const std::wstring& title);
 void HistorySetTitle(const std::wstring& url, const std::wstring& title);
 bool HistoryRecordable(const std::wstring& url);
 
+// Visits from another browser (browser/HistoryImport): merged by address, older than half a year
+// left out. Returns how many addresses were new.
+int HistoryAddImported(const std::vector<HistoryEntry>& list);
+
 void HistoryRemove(const std::wstring& url);
 // Removes visits newer than `sinceMs` (Unix ms); 0 clears everything.
 void HistoryClearSince(long long sinceMs);

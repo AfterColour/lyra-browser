@@ -61,6 +61,7 @@
 #include "ui/WindowFrame.h"
 #include "ui/LinkPreview.h"
 #include "app/Updater.h"
+#include "browser/HistoryImport.h"
 #include "app/Profiles.h"
 
 // ----------------------------------------------------------------------------
@@ -258,6 +259,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     UpdaterInit();                       // installed copies look for updates (app/Updater.cpp)
     UpdaterRelaunchProfiles();           // after an update: the other profiles that were open
     ProfilesTestHook();                  // LYRA_TEST_PROFILES (tests)
+    HistoryImportTestHook();             // LYRA_TEST_HISTORYIMPORT (tests)
     StallWatchStart();                   // notes in tabs.log where the window got stuck (app/StallWatch.cpp)
     DevProcessesStart();                 // LYRA_PROCS (developer)
 

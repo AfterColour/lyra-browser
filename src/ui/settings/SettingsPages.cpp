@@ -12,6 +12,7 @@
 #include "browser/Permissions.h"
 #include "browser/Downloads.h"
 #include "browser/History.h"
+#include "browser/HistoryImport.h"
 #include "core/Url.h"
 #include "browser/StartPage.h"
 #include "browser/Tab.h"
@@ -137,6 +138,41 @@ static void PasswordActions(const std::string& origin, const std::wstring& usern
             SettingsLanguageChanged();                   // rebuilds the list
         }
     }
+}
+
+// Privacy > History > Import: a menu of the browsers found on this PC, then how many came in.
+static void ImportHistoryMenu() {
+    const auto list = HistoryImporters();
+    const wchar_t* title = Tr(L"Import history", L"Импорт истории");
+    if (list.empty()) {
+        MessageBoxW(g_setHwnd, Tr(L"No other browser with a history was found on this PC: Chrome, Edge, Yandex Browser, Brave, Opera, Vivaldi, Firefox.",
+                                  L"На этом компьютере не найден другой браузер с историей: Chrome, Edge, Яндекс Браузер, Brave, Opera, Vivaldi, Firefox."),
+                    title, MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    HMENU m = CreatePopupMenu();
+    for (size_t i = 0; i < list.size(); ++i) AppendMenuW(m, MF_STRING, 1 + i, list[i].second.c_str());
+    POINT pt;
+    GetCursorPos(&pt);
+    const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, g_setHwnd);
+    DestroyMenu(m);
+    if (cmd < 1 || cmd > (int)list.size()) return;
+    const auto& [key, name] = list[cmd - 1];
+    HCURSOR old = SetCursor(LoadCursor(nullptr, IDC_WAIT));
+    const int n = HistoryImportFrom(key);
+    SetCursor(old);
+    std::wstring msg;
+    if (n < 0)
+        msg = Tr(L"The history of ", L"Не удалось прочитать историю ") + name +
+              Tr(L" could not be read.", L".");
+    else if (n == 0)
+        msg = Tr(L"Everything from ", L"Всё из ") + name + Tr(L" is already in Lyra's history.", L" уже есть в истории Lyra.");
+    else
+        msg = Tr(L"New addresses from ", L"Новых адресов из ") + name + L": " + std::to_wstring(n) +
+              Tr(L"\n\nVisits older than half a year are left out, as in Lyra's own history.",
+                 L"\n\nПосещения старше полугода не переносятся, как и в собственной истории Lyra.");
+    MessageBoxW(g_setHwnd, msg.c_str(), title, MB_OK | (n < 0 ? MB_ICONWARNING : MB_ICONINFORMATION));
+    SettingsRebuild();
 }
 
 // Saved passwords > Import: a CSV from another browser or password manager.
@@ -629,6 +665,10 @@ void BuildPages() {
             &g_prefs.recordHistory, save));
         p.rows.push_back(RButton(Tr(L"History", L"История"), Tr(L"Ctrl+H", L"Ctrl+H"), Tr(L"Open", L"Открыть"),
             []() { OpenHistory(); }));
+        p.rows.push_back(RButton(Tr(L"Import history", L"Импорт истории"),
+            Tr(L"From Chrome, Edge, Yandex Browser, Brave, Opera, Vivaldi or Firefox on this PC.",
+               L"Из Chrome, Edge, Яндекс Браузера, Brave, Opera, Vivaldi или Firefox на этом компьютере."),
+            Tr(L"Choose\x2026", L"Выбрать\x2026"), []() { ImportHistoryMenu(); }));
         p.rows.push_back(RHeader(Tr(L"Clear browsing data", L"Очистка данных")));
         p.rows.push_back(RButton(Tr(L"Clear browsing data", L"Очистить данные браузера"),
             Tr(L"History, cookies and site data, cache\x2026 for a chosen period. Ctrl+Shift+Del",
