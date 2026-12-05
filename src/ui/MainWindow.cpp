@@ -739,6 +739,13 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 WorkspaceMenu(p);
                 break;
             }
+            case Hit::ProfileBtn: {                      // the profiles, under the button
+                const RectF& r = g_L.inField[kItemProfile] ? g_L.pill : g_L.profileBtn;
+                POINT p = { (LONG)r.GetRight(), (LONG)r.GetBottom() + 2 };
+                ClientToScreen(hWnd, &p);
+                ProfilesButtonMenu(p);
+                break;
+            }
             case Hit::TabClose: CloseTabWithMouse(hWnd, up.index); break;
             case Hit::TabAudio:
                 if (up.index >= 0 && up.index < (int)g_tabs.size() && g_tabs[up.index]->capture) {

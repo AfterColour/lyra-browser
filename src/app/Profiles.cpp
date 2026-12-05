@@ -181,6 +181,12 @@ std::wstring ProfileCreate(const std::wstring& name) {
     const int color = ClampColor(1 + (int)(ProfilesList().size() % (kAccentCount - 1)));
     WritePrivateProfileStringW(id.c_str(), L"Name", name.c_str(), IniPath().c_str());
     WritePrivateProfileStringW(id.c_str(), L"Color", std::to_wstring(color).c_str(), IniPath().c_str());
+    // The new profile starts with this profile's settings (language, look, search engine...)
+    // and skips the welcome page: those choices were made once already.
+    const std::wstring settings = ProfileDir(id) + L"\\settings.ini";
+    SaveSettings();
+    CopyFileW(g_settingsFile.c_str(), settings.c_str(), TRUE);
+    WritePrivateProfileStringW(L"Browser", L"Onboarded", L"1", settings.c_str());
     Log("profiles: made %ls (%s)", id.c_str(), ToUtf8(name).c_str());
     return id;
 }

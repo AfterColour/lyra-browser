@@ -8,10 +8,44 @@
 #include "ui/Dialogs.h"
 #include "ui/MainWindow.h"
 #include "ui/Menu.h"
+#include "ui/Chrome.h"
 #include "ui/settings/SettingsWindow.h"
 
 namespace {
 int s_profilesPage = -1;
+// The toolbar draws the profile button every frame: the list is read once and again when it changes.
+Profile s_current;
+size_t s_count = 0;
+bool s_cached = false;
+
+void CacheProfiles() {
+    s_current = ProfileCurrent();
+    s_count = ProfilesCount();
+    s_cached = true;
+}
+
+// The profiles (the current one checked), "New profile", "Manage profiles": ids base+10..., base+1, base+2.
+void FillProfilesMenu(HMENU sub, UINT base) {
+    const std::vector<Profile> list = ProfilesList();
+    for (size_t i = 0; i < list.size() && i < 90; ++i) {
+        std::wstring label = list[i].name;
+        for (auto& c : label) if (c == L'&') c = L'+';
+        AppendMenuW(sub, MF_STRING | (list[i].id == g_profileId ? MF_CHECKED : 0), base + 10 + (UINT)i, label.c_str());
+    }
+    AppendMenuW(sub, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(sub, MF_STRING, base + 1, Tr(L"New Profile\x2026", L"Новый профиль\x2026"));
+    AppendMenuW(sub, MF_STRING, base + 2, Tr(L"Manage Profiles\x2026", L"Управление профилями\x2026"));
+}
+}
+
+const Profile& ProfilesUiCurrent() {
+    if (!s_cached) CacheProfiles();
+    return s_current;
+}
+
+size_t ProfilesUiCount() {
+    if (!s_cached) CacheProfiles();
+    return s_count;
 }
 
 void SettingsSetProfilesPage(int index) { s_profilesPage = index; }
@@ -22,7 +56,11 @@ UINT ProfilesChangedMessage() {
 }
 
 void ProfilesChangedHere() {
+    const size_t before = s_cached ? s_count : 0;
+    CacheProfiles();
     if (g_hWnd) {
+        if ((before > 1) != (s_count > 1)) RefreshLayout();   // the toolbar's profile button comes or goes
+        InvalidateChrome();
         UpdateWindowTitle();
         ProfileTaskbarButtonCreated(g_hWnd);
     }
@@ -102,17 +140,9 @@ void ProfileActionsMenu(const std::wstring& id) {
 
 void ProfilesMenuAppend(HMENU menu, UINT base) {
     HMENU sub = CreatePopupMenu();
-    const std::vector<Profile> list = ProfilesList();
-    for (size_t i = 0; i < list.size() && i < 90; ++i) {
-        std::wstring label = list[i].name;
-        for (auto& c : label) if (c == L'&') c = L'+';
-        AppendMenuW(sub, MF_STRING | (list[i].id == g_profileId ? MF_CHECKED : 0), base + 10 + (UINT)i, label.c_str());
-    }
-    AppendMenuW(sub, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(sub, MF_STRING, base + 1, Tr(L"New Profile\x2026", L"Новый профиль\x2026"));
-    AppendMenuW(sub, MF_STRING, base + 2, Tr(L"Manage Profiles\x2026", L"Управление профилями\x2026"));
+    FillProfilesMenu(sub, base);
     const Profile cur = ProfileCurrent();
-    const std::wstring title = list.size() > 1 ? Tr(L"Profile: ", L"Профиль: ") + cur.name : std::wstring(Tr(L"Profiles", L"Профили"));
+    const std::wstring title = ProfilesCount() > 1 ? Tr(L"Profile: ", L"Профиль: ") + cur.name : std::wstring(Tr(L"Profiles", L"Профили"));
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)sub, title.c_str());
 }
 
@@ -126,4 +156,13 @@ bool ProfilesMenuCommand(int cmd, UINT base) {
         if (k - 10 < (int)list.size() && list[k - 10].id != g_profileId) ProfileOpen(list[k - 10].id);
     }
     return true;
+}
+
+void ProfilesButtonMenu(POINT pt) {
+    const UINT base = 1000;
+    HMENU m = CreatePopupMenu();
+    FillProfilesMenu(m, base);
+    const int cmd = MenuTrack(m, TPM_RIGHTALIGN | TPM_TOPALIGN, pt.x, pt.y, g_hWnd);
+    DestroyMenu(m);
+    if (cmd > 0) ProfilesMenuCommand(cmd, base);
 }

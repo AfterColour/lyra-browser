@@ -44,7 +44,7 @@ struct Layout {
     // with all its tabs (their L.tabs rectangles); the open one is stackActive.
     RectF stackRow, stackActive;
     // The layout's items (ui/UiLayout): where each went. Hidden ones have empty rectangles.
-    RectF home, sidebarBtn, workspacesBtn;
+    RectF home, sidebarBtn, workspacesBtn, profileBtn;
     bool  inField[kItemCount] = {};  // inside the address field (drawn small, not while typing)
     bool  fieldItems = false;        // any: they begin at fieldX
     float fieldX = 0;
@@ -59,7 +59,7 @@ extern Layout g_L;
 RectF SiteInfoAnchor();
 
 struct Hit {
-    enum Kind { None, Back, Forward, Reload, More, NewTab, Pill, TabBody, TabClose, CapMin, CapMax, CapClose, Star, Downloads, TabAudio, Key, Reader, Translate, ExtAction, GroupLabel, Zoom, BookmarkItem, SideItem, SideButton, SideResize, Home, SidebarBtn, WorkspacesBtn, SiteInfo };
+    enum Kind { None, Back, Forward, Reload, More, NewTab, Pill, TabBody, TabClose, CapMin, CapMax, CapClose, Star, Downloads, TabAudio, Key, Reader, Translate, ExtAction, GroupLabel, Zoom, BookmarkItem, SideItem, SideButton, SideResize, Home, SidebarBtn, WorkspacesBtn, SiteInfo, ProfileBtn };
     Kind kind = None;
     int  index = -1;
     bool operator==(const Hit& o) const { return kind == o.kind && index == o.index; }

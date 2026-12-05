@@ -58,6 +58,7 @@ const wchar_t* UiItemName(int item) {
     case kItemSidebar:    return Tr(L"Sidebar", L"Боковая панель");
     case kItemMenu:       return Tr(L"Menu", L"Меню");
     case kItemWorkspaces: return Tr(L"Workspaces", L"Пространства");
+    case kItemProfile:    return Tr(L"Profile", L"Профиль");
     }
     return L"";
 }
@@ -74,6 +75,7 @@ const wchar_t* UiItemGlyph(int item) {
     case kItemSidebar:    return L"";
     case kItemMenu:       return L"";
     case kItemWorkspaces: return L"\uE8A9";
+    case kItemProfile:    return L"\uE77B";
     }
     return L"";
 }
@@ -133,7 +135,7 @@ UiLayoutDef UiBuiltin(int mode) {
     s.bar = k[0]; s.strip = k[1]; s.btn = k[2]; s.tab = k[3]; s.icon = k[4]; s.font = k[5]; s.sideW = k[6];
     s.tabMaxW = mode == kLayoutSeparate ? 200.f : 150.f;
     s.fieldMaxW = mode == kLayoutCompact ? 860.f : mode == kLayoutVertical ? 640.f : 0.f;
-    d.zones[kZoneRight] = { kItemExtensions, kItemDownloads, kItemMenu };
+    d.zones[kZoneRight] = { kItemExtensions, kItemDownloads, kItemProfile, kItemMenu };
     d.zones[kZoneTabEnd] = { kItemNewTab };
     if (mode == kLayoutSeparate) {
         d.zones[kZoneLeft] = { kItemBack, kItemForward, kItemReload };
@@ -162,7 +164,7 @@ static Color ParseColor(const std::string& s) {
 }
 
 static const char* const kZoneKeys[kZoneCount] = { "left", "right", "field", "tabEnd", "stripLeft", "stripRight", "sideTop" };
-static const char* const kItemKeys[kItemCount] = { "back", "forward", "reload", "home", "newTab", "downloads", "extensions", "sidebar", "menu", "workspaces" };
+static const char* const kItemKeys[kItemCount] = { "back", "forward", "reload", "home", "newTab", "downloads", "extensions", "sidebar", "menu", "workspaces", "profile" };
 static const char* const kColorKeys[kColCount] = { "frame", "field", "fieldBorder", "tabActive", "text", "text2", "icon", "accent", "hover" };
 
 static int ItemByKey(const std::string& k) {

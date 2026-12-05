@@ -41,6 +41,8 @@
 #include "ui/Theme.h"
 #include "app/Updater.h"
 #include "ui/Customize.h"
+#include "ui/ProfilesUi.h"
+#include "app/Profiles.h"
 #include <intrin.h>
 
 Layout g_L;
@@ -208,13 +210,14 @@ static RectF* ItemRect(Layout& L, int item) {
     case kItemSidebar:   return &L.sidebarBtn;
     case kItemMenu:      return &L.more;
     case kItemWorkspaces: return &L.workspacesBtn;
+    case kItemProfile:   return &L.profileBtn;
     }
     return nullptr;                                      // the extensions: L.ext
 }
 static const RectF* ItemRect(const Layout& L, int item) { return ItemRect(const_cast<Layout&>(L), item); }
 
 static const Hit::Kind kItemHit[kItemCount] = {
-    Hit::Back, Hit::Forward, Hit::Reload, Hit::Home, Hit::NewTab, Hit::Downloads, Hit::ExtAction, Hit::SidebarBtn, Hit::More, Hit::WorkspacesBtn
+    Hit::Back, Hit::Forward, Hit::Reload, Hit::Home, Hit::NewTab, Hit::Downloads, Hit::ExtAction, Hit::SidebarBtn, Hit::More, Hit::WorkspacesBtn, Hit::ProfileBtn
 };
 
 static size_t ExtCount() { return std::min<size_t>(ExtensionButtons().size(), 8); }
@@ -224,6 +227,7 @@ static bool ItemShown(int item) {
     if (CustomizeActive()) return true;
     if (item == kItemDownloads) return !DownloadsList().empty();
     if (item == kItemExtensions) return ExtCount() > 0;
+    if (item == kItemProfile) return ProfilesUiCount() > 1;   // only once there are several
     return true;
 }
 
@@ -1244,6 +1248,7 @@ static bool HitDirtyRect(const Hit& h, RectF* out) {
     case Hit::Home:      *out = L.inField[kItemHome] ? L.pill : L.home; return true;
     case Hit::SidebarBtn: *out = L.inField[kItemSidebar] ? L.pill : L.sidebarBtn; return true;
     case Hit::WorkspacesBtn: *out = L.inField[kItemWorkspaces] ? L.pill : L.workspacesBtn; return true;
+    case Hit::ProfileBtn: *out = L.inField[kItemProfile] ? L.pill : L.profileBtn; return true;
     case Hit::CapMin:    *out = L.capMin; return true;
     case Hit::CapMax:    *out = L.capMax; return true;
     case Hit::CapClose:  *out = L.capClose; return true;
@@ -1469,6 +1474,27 @@ static void DrawChrome(Graphics& g, int w, int h) {
             toolButton(L.workspacesBtn, CustomizeActive() ? UiItemGlyph(item) : WorkspaceIconGlyph(ActiveWorkspace().icon),
                        true, Hit::WorkspacesBtn, f, itemInk(item));
             break;
+        case kItemProfile: {                             // a round badge: the profile's colour and initial
+            const RectF& r = L.profileBtn;
+            if (CustomizeActive()) { toolButton(r, UiItemGlyph(item), true, Hit::ProfileBtn, f, itemInk(item)); break; }
+            toolButton(r, L"", true, Hit::ProfileBtn, f, itemInk(item));
+            if (r.Width <= 0 || !InPaint(r, 2.f)) break;
+            const Profile& p = ProfilesUiCurrent();
+            const float d = std::floor(std::min(r.Width, r.Height) * (inField ? 0.62f : 0.68f));
+            const RectF c(std::floor(r.X + (r.Width - d) / 2), std::floor(r.Y + (r.Height - d) / 2), d, d);
+            SolidBrush fill(ProfileColor(p));
+            g.FillEllipse(&fill, c);
+            std::wstring letter = p.name.empty() ? L"?" : p.name.substr(0, IS_HIGH_SURROGATE(p.name[0]) ? 2 : 1);
+            CharUpperBuffW(letter.data(), (DWORD)letter.size());
+            FontFamily ff(L"Segoe UI");
+            Font font(&ff, d * 0.56f, FontStyleBold, UnitPixel);
+            StringFormat sf;
+            sf.SetAlignment(StringAlignmentCenter);
+            sf.SetLineAlignment(StringAlignmentCenter);
+            SolidBrush ink(Color(255, 255, 255, 255));
+            g.DrawString(letter.c_str(), -1, &font, RectF(c.X, c.Y + S(0.5f), c.Width, c.Height), &sf, &ink);
+            break;
+        }
         case kItemMenu:
             toolButton(L.more, L"\uE712", true, Hit::More, f, itemInk(item));
             if (UpdaterReady() && L.more.Width > 0) {    // an update is waiting: a small dot on the menu button
