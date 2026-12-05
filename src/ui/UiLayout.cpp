@@ -268,8 +268,21 @@ static bool ParseLayout(const JsonValue& o, UiLayoutDef& d) {
     return true;
 }
 
+// layouts.json versions: 2 added the profile button. Layouts saved before it get the button
+// once, before the menu (where the built-in layouts have it); removing it later sticks.
+static const int kLayoutsVersion = 2;
+
+static void AddNewItems(UiLayoutDef& d, int version) {
+    if (version < 2 && UiItemZone(d, kItemProfile, nullptr) < 0) {
+        int at = 0;
+        const int z = UiItemZone(d, kItemMenu, &at);
+        if (z >= 0) d.zones[z].insert(d.zones[z].begin() + at, kItemProfile);
+        else d.zones[kZoneRight].push_back(kItemProfile);
+    }
+}
+
 static void SaveNow() {
-    std::string j = "{\"active\":" + JsonQuote(ToUtf8(s_activeId)) + ",\"layouts\":[";
+    std::string j = "{\"version\":" + std::to_string(kLayoutsVersion) + ",\"active\":" + JsonQuote(ToUtf8(s_activeId)) + ",\"layouts\":[";
     for (size_t i = 0; i < s_custom.size(); ++i) {
         if (i) j += ",\n";
         j += LayoutJson(s_custom[i]);
@@ -300,15 +313,17 @@ void UiLoad() {
     JsonValue root;
     std::string err;
     if (!JsonParse(text, root, &err) || !root.isObject()) { Log("layouts.json: %s", err.c_str()); return; }
+    const int version = (int)NumOf(&root, "version", 1);
     if (const JsonValue* a = root.get("layouts"); a && a->isArray())
         for (const JsonValue& o : a->items) {
             UiLayoutDef d;
-            if (ParseLayout(o, d)) s_custom.push_back(std::move(d));
+            if (ParseLayout(o, d)) { AddNewItems(d, version); s_custom.push_back(std::move(d)); }
         }
     s_activeId = ToWide(root.str("active"));
     bool found = false;
     for (const UiLayoutDef& d : s_custom) if (d.id == s_activeId) found = true;
     if (!found) s_activeId.clear();
+    if (version < kLayoutsVersion && !s_custom.empty()) SaveNow();   // the new items are kept from now on
 }
 
 // ---- the active layout ---------------------------------------------------------------------------
