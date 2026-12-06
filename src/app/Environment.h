@@ -10,3 +10,5 @@ void ConfigureGStreamerEnvironment();
 int BuildGStreamerRegistry();
 // More parallel connections for the curl network backend (see Environment.cpp).
 void ConfigureNetworkEnvironment();
+// Persistent shader cache folder for the engine (see Environment.cpp).
+void ConfigureGraphicsEnvironment();

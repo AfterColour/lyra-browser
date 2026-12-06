@@ -92,3 +92,12 @@ void ConfigureNetworkEnvironment() {
     setDefault(L"WEBKIT_CURL_MAX_HOST_CONNECTIONS", L"6");
     setDefault(L"WEBKIT_CURL_MAXCONNECTS", L"128");      // idle connections kept for reuse
 }
+
+// The GPU process keeps the shader programs ANGLE compiles in this folder. Without it, every
+// start compiled each program again at its first draw (20-50 ms each), and pages such as
+// YouTube stuttered while scrolling until all of them were built.
+void ConfigureGraphicsEnvironment() {
+    if (GetEnvironmentVariableW(L"WEBKIT_SHADER_CACHE_DIR", nullptr, 0)) return;
+    const std::wstring dir = g_appDir + L"\\ShaderCache";
+    SetEnvironmentVariableW(L"WEBKIT_SHADER_CACHE_DIR", dir.c_str());
+}

@@ -164,6 +164,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
 
     ConfigureGStreamerEnvironment();
     ConfigureNetworkEnvironment();
+    ConfigureGraphicsEnvironment();
 
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
