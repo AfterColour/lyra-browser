@@ -5,6 +5,7 @@
 
 void ForwardLyraEnvironment();
 void ConfigureGStreamerEnvironment();
+void EnsureGStreamerRegistry();      // builds the plugin cache in the background when it is missing
 // Lyra.exe --gst-registry (run by the installer after copying the files): builds GStreamer's
 // plugin cache and exits. Returns the process exit code.
 int BuildGStreamerRegistry();

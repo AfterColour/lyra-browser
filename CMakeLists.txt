@@ -180,6 +180,9 @@ if (EXISTS "${WEBKIT_VCPKG_DIR}/plugins/gstreamer")
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${VCPKG_RUNTIME_DLLS} "${LYRA_RUN_DIR}"
         COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different
                 "${WEBKIT_VCPKG_DIR}/plugins/gstreamer" "${LYRA_RUN_DIR}/gstreamer-1.0"
+        # AMD HIP: not used for playback, and its plugin_init waits forever inside AMD's driver
+        # when a web process registers it (tools/package.py leaves it out too).
+        COMMAND "${CMAKE_COMMAND}" -E rm -f "${LYRA_RUN_DIR}/gstreamer-1.0/gsthip.dll"
     )
     if (EXISTS "${WEBKIT_VCPKG_DIR}/tools/gstreamer/gst-plugin-scanner.exe")
         list(APPEND _gst_commands

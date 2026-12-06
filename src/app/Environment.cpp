@@ -80,6 +80,28 @@ int BuildGStreamerRegistry() {
     return ok ? 0 : 1;
 }
 
+// Without the plugin cache (deleted, or the installer could not build it) the first page with media
+// scanned every plugin itself and stood still meanwhile. Build it the way the installer does, in a
+// process of its own, in the background: pages opened in the meantime may still scan for themselves.
+void EnsureGStreamerRegistry() {
+    const std::wstring registry = g_appDir + L"\\gstreamer-registry.bin";
+    if (GetFileAttributesW(registry.c_str()) != INVALID_FILE_ATTRIBUTES) return;
+    wchar_t exe[MAX_PATH] = {};
+    DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return;
+    std::wstring dir(exe, n);
+    dir.resize(dir.find_last_of(L"\\/"));
+    if (GetFileAttributesW((dir + L"\\gstreamer-1.0").c_str()) == INVALID_FILE_ATTRIBUTES) return;   // (Media Foundation build)
+    std::wstring cmd = L"\"" + std::wstring(exe) + L"\" --gst-registry";
+    STARTUPINFOW si = { sizeof(si) };
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessW(exe, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS,
+                        nullptr, dir.c_str(), &si, &pi)) return;
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    Log("GStreamer registry: missing, building it in the background");
+}
+
 // WebKit's curl network backend allows only 17 connections in total (6 per site) by default:
 // a heavy page with images, scripts and video from a dozen hosts waits in line for them.
 // Other browsers allow far more in total. The network process reads these at start-up; a

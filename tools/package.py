@@ -13,6 +13,10 @@ LYRA = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUN = os.path.join(LYRA, "run")
 PROGRAMS = ["Lyra.exe", "WebKitWebProcess.exe", "WebKitNetworkProcess.exe",
             "WebKitGPUProcess.exe", "gst-plugin-scanner.exe"]
+# GStreamer plugins not shipped. gsthip (AMD HIP) is not used for playback, and when a web process
+# registers it (a missing or outdated plugin cache) its plugin_init waits forever inside AMD's
+# driver: YouTube never finished loading on AMD graphics. CMakeLists.txt removes it from run\ too.
+SKIP_PLUGINS = {"gsthip.dll"}
 TOOL_PORTS = re.compile(r"^(vcpkg-.*|pkgconf|ffmpeg-bin2c|dirent|egl-registry|opengl-registry|opengl|openssl|zlib)$")
 
 
@@ -111,7 +115,8 @@ def main():
     crt = crt_dir()
     for f in os.listdir(crt):
         source.setdefault(f.lower(), os.path.join(crt, f))
-    plugins = sorted(f for f in os.listdir(os.path.join(vcpkg, "plugins", "gstreamer")) if f.endswith(".dll"))
+    plugins = sorted(f for f in os.listdir(os.path.join(vcpkg, "plugins", "gstreamer"))
+                     if f.endswith(".dll") and f.lower() not in SKIP_PLUGINS)
     todo = [os.path.join(RUN, p) for p in PROGRAMS] + [os.path.join(RUN, "gstreamer-1.0", p) for p in plugins]
     files = set(p.lower() for p in PROGRAMS)
     while todo:

@@ -163,6 +163,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     EnableDarkMenus();
 
     ConfigureGStreamerEnvironment();
+    EnsureGStreamerRegistry();
     ConfigureNetworkEnvironment();
     ConfigureGraphicsEnvironment();
 
