@@ -61,7 +61,7 @@ bool s_workerRunning = false;
 std::wstring Dir() { return g_settingsDir + L"\\AdBlock"; }
 std::wstring ListFile(const std::wstring& id) { return Dir() + L"\\" + id + L".txt"; }
 std::wstring AllowFile() { return Dir() + L"\\allowed-sites.txt"; }
-std::string RuleListId(const std::wstring& id) { return "lyra3-" + ToUtf8(id); }   // new number: converted differently
+std::string RuleListId(const std::wstring& id) { return "lyra4-" + ToUtf8(id); }   // new number: converted differently
 
 ULONGLONG FileAge(const std::wstring& path, bool* exists) {
     WIN32_FILE_ATTRIBUTE_DATA fa {};
@@ -276,13 +276,11 @@ public:
             out += rule;
             ++n;
         };
-        for (auto& r : m_blocks) add(r);
-        // Filters without a type cover what pages load, not the page the user opens, nor a window
-        // a page opens: WebKit checks window.open() as "popup", so a tracker list entry for a site
-        // stopped its share window. Only filters with $popup apply there; they follow this rule.
-        // (After the blocks and before the hiding rules, which apply to that page.)
-        if (n) add("{\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"top-document\",\"popup\"]},\"action\":{\"type\":\"ignore-previous-rules\"}}");
-        for (auto& r : m_popupBlocks) add(r);
+        // Hiding rules for every site first: WebKit compiles those before the first ignore rule into
+        // one style sheet that a page gets once. Placed after it (as before), all of them stayed
+        // separate actions that WebKit read again for every image and script a page loaded
+        // (~0.5 ms each, ~0.4 s of a YouTube load). The sheet is added at the page's first
+        // subresource and left out on sites with an @@...$document exception.
         for (auto& sel : m_genericHide) {
             if (m_genericHideExceptions.count(sel)) continue;
             std::string r = "{\"trigger\":{\"url-filter\":\".*\"},\"action\":{\"type\":\"css-display-none\",\"selector\":";
@@ -290,6 +288,13 @@ public:
             r += "}}";
             add(r);
         }
+        for (auto& r : m_blocks) add(r);
+        // Filters without a type cover what pages load, not the page the user opens, nor a window
+        // a page opens: WebKit checks window.open() as "popup", so a tracker list entry for a site
+        // stopped its share window. Only filters with $popup apply there; they follow this rule.
+        // (After the blocks and before the site-specific hiding rules, which apply to that page.)
+        if (n) add("{\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"top-document\",\"popup\"]},\"action\":{\"type\":\"ignore-previous-rules\"}}");
+        for (auto& r : m_popupBlocks) add(r);
         for (auto& [domains, selectors] : m_specificHide) {
             // A few selectors per rule: one the engine cannot parse only drops its own rule.
             for (size_t i = 0; i < selectors.size(); i += 20) {
@@ -298,7 +303,10 @@ public:
                     if (!joined.empty()) joined += ", ";
                     joined += selectors[j];
                 }
-                std::string r = "{\"trigger\":{\"url-filter\":\".*\"";
+                // Only the page's (or frame's) own load: a rule matching every URL made WebKit
+                // collect all of them (~3500 per list) for each image and script, then drop
+                // those for other sites (~0.4 ms per subresource).
+                std::string r = "{\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"document\"]";
                 r += domains;
                 r += "},\"action\":{\"type\":\"css-display-none\",\"selector\":";
                 JsonString(r, joined);
@@ -710,6 +718,7 @@ void AdBlockInit() {
     for (auto& l : kLists) {
         DeleteFileW((compiled + L"\\ContentRuleList-lyra-" + l.id).c_str());   // up to 0.6.7
         DeleteFileW((compiled + L"\\ContentRuleList-lyra2-" + l.id).c_str());  // up to 0.7.0
+        DeleteFileW((compiled + L"\\ContentRuleList-lyra3-" + l.id).c_str());  // (development builds)
         WKStringRef id = WKStringCreateWithUTF8CString(RuleListId(l.id).c_str());
         WKUserContentExtensionStoreLookup(s_store, id, new LookupContext { l.id }, OnLookup);
         WKRelease(id);
