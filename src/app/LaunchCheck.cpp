@@ -159,7 +159,7 @@ void LaunchWatchTimer() {
     CheckPrograms(dir, refused);
     if (loop) {
         CheckDlls(dir, L"", refused);
-        CheckDlls(dir + L"\gstreamer-1.0", L"gstreamer-1.0\\", refused);
+        CheckDlls(dir + L"\\gstreamer-1.0", L"gstreamer-1.0\\", refused);
     }
     Log("launch watch: %s; web process %s, network process %s; %zu file(s) refused%s", loop ? "page crash loop" : "20 s check",
         web ? "running" : "MISSING", net ? "running" : "MISSING", refused.size(),

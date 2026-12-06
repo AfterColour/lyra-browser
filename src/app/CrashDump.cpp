@@ -118,6 +118,20 @@ void WriteText(const DbgHelp& dbg, HANDLE process, DWORD threadId, EXCEPTION_POI
     }
     if (!walk) return;
 
+    DWORD first = 0;
+    DWORD64 caller = 0;
+    if (!dbg.moduleBase(process, context.Rip)) {
+        // A call through a bad pointer (often null): the walk cannot unwind from outside a module and
+        // stopped right there. The caller's return address is still on top of the stack.
+        if (ReadRemote(process, (const void*)context.Rsp, caller) && dbg.moduleBase(process, caller)) {
+            Write(file, "#0 " + AddressName(dbg, process, context.Rip) + "\r\n");
+            Write(file, "#1 " + AddressName(dbg, process, caller) + "\r\n");
+            context.Rip = caller;
+            context.Rsp += 8;
+            first = 2;
+        } else
+            caller = 0;
+    }
     STACKFRAME64 frame = {};
     frame.AddrPC = { context.Rip, 0, AddrModeFlat };
     frame.AddrFrame = { context.Rbp, 0, AddrModeFlat };
@@ -128,7 +142,8 @@ void WriteText(const DbgHelp& dbg, HANDLE process, DWORD threadId, EXCEPTION_POI
         if (!dbg.stackWalk(IMAGE_FILE_MACHINE_AMD64, process, thread, &frame, &context, nullptr, dbg.functionTable, dbg.moduleBase, nullptr)) break;
         if (!frame.AddrPC.Offset || (i && frame.AddrStack.Offset <= lastStack)) break;   // (a broken stack must not loop)
         lastStack = frame.AddrStack.Offset;
-        _snprintf_s(s, sizeof(s), _TRUNCATE, "#%lu ", i);
+        if (i == 0 && caller && frame.AddrPC.Offset == caller) { --first; continue; }   // (written above)
+        _snprintf_s(s, sizeof(s), _TRUNCATE, "#%lu ", i + first);
         Write(file, s + AddressName(dbg, process, frame.AddrPC.Offset) + "\r\n");
     }
     if (thread) CloseHandle(thread);

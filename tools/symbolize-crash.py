@@ -60,7 +60,9 @@ def main():
 
     if path.lower().endswith(".dmp"):
         out = cdb(["-z", path, "-c", ".symopt+0x40;.ecxr;kn 60;.echo ===== MAIN THREAD =====;~0kn 60;q"], paths)
-        print(out[out.find("0:"):] if "0:" in out else out)
+        # From the crash's registers on: cdb's banner and the symbol options are noise.
+        at = out.find("rax=")
+        print(out[at:] if at >= 0 else out)
         return
 
     # Text: each module is opened as a "dump" by cdb, which knows its functions.

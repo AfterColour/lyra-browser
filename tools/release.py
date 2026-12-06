@@ -131,7 +131,8 @@ def save_symbols(ver):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     run_dir, bin_dir = os.path.join(LYRA, "run"), os.path.join(WEBKIT, "WebKitBuild", "ReleaseGst", "bin")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        for d, names in ((run_dir, ("Lyra",)), (bin_dir, ("WebKit2", "JavaScriptCore"))):
+        for d, names in ((run_dir, ("Lyra",)), (bin_dir, ("WebKit2", "JavaScriptCore", "libGLESv2", "libEGL",
+                                                                  "WebKitWebProcess", "WebKitNetworkProcess", "WebKitGPUProcess"))):
             for n in names:
                 for ext in (".pdb", ".exe", ".dll"):
                     f = os.path.join(d, n + ext)
