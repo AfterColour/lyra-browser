@@ -61,7 +61,7 @@ bool s_workerRunning = false;
 std::wstring Dir() { return g_settingsDir + L"\\AdBlock"; }
 std::wstring ListFile(const std::wstring& id) { return Dir() + L"\\" + id + L".txt"; }
 std::wstring AllowFile() { return Dir() + L"\\allowed-sites.txt"; }
-std::string RuleListId(const std::wstring& id) { return "lyra2-" + ToUtf8(id); }   // new number: converted differently
+std::string RuleListId(const std::wstring& id) { return "lyra3-" + ToUtf8(id); }   // new number: converted differently
 
 ULONGLONG FileAge(const std::wstring& path, bool* exists) {
     WIN32_FILE_ATTRIBUTE_DATA fa {};
@@ -277,9 +277,12 @@ public:
             ++n;
         };
         for (auto& r : m_blocks) add(r);
-        // Filters without a type cover what pages load, not the page the user opens. (After the
-        // blocks and before the hiding rules, which apply to that page.)
-        if (n) add("{\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"top-document\"]},\"action\":{\"type\":\"ignore-previous-rules\"}}");
+        // Filters without a type cover what pages load, not the page the user opens, nor a window
+        // a page opens: WebKit checks window.open() as "popup", so a tracker list entry for a site
+        // stopped its share window. Only filters with $popup apply there; they follow this rule.
+        // (After the blocks and before the hiding rules, which apply to that page.)
+        if (n) add("{\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"top-document\",\"popup\"]},\"action\":{\"type\":\"ignore-previous-rules\"}}");
+        for (auto& r : m_popupBlocks) add(r);
         for (auto& sel : m_genericHide) {
             if (m_genericHideExceptions.count(sel)) continue;
             std::string r = "{\"trigger\":{\"url-filter\":\".*\"},\"action\":{\"type\":\"css-display-none\",\"selector\":";
@@ -358,7 +361,7 @@ private:
         }
 
         std::set<std::string> types, notTypes;
-        bool childFrameOnly = false, subdocument = false, document = false;
+        bool childFrameOnly = false, subdocument = false, document = false, popup = false;
         std::string loadType;
         bool caseSensitive = false;
         std::vector<std::string> ifDomains, unlessDomains;
@@ -381,7 +384,7 @@ private:
             else if (opt == "websocket") type = "websocket";
             else if (opt == "ping" || opt == "beacon") type = "ping";
             else if (opt == "other" || opt == "object" || opt == "object-subrequest") type = "other";
-            else if (opt == "popup") type = "popup";
+            else if (opt == "popup") { type = "popup"; if (!neg) popup = true; }
             else if (opt == "subdocument" || opt == "frame") { type = "document"; if (!neg) subdocument = true; }
             if (type) { (neg ? notTypes : types).insert(type); continue; }
 
@@ -433,10 +436,10 @@ private:
         if (!ifDomains.empty()) JsonList(r, "if-domain", ifDomains);
         else if (!unlessDomains.empty()) JsonList(r, "unless-domain", unlessDomains);
         r += exception ? "},\"action\":{\"type\":\"ignore-previous-rules\"}}" : "},\"action\":{\"type\":\"block\"}}";
-        (exception ? m_exceptions : m_blocks).push_back(std::move(r));
+        (exception ? m_exceptions : popup ? m_popupBlocks : m_blocks).push_back(std::move(r));
     }
 
-    std::vector<std::string> m_blocks, m_exceptions;
+    std::vector<std::string> m_blocks, m_popupBlocks, m_exceptions;
     std::set<std::string> m_genericHide, m_genericHideExceptions;
     std::map<std::string, std::vector<std::string>> m_specificHide;   // key: the domain condition (JSON)
 };
@@ -706,6 +709,7 @@ void AdBlockInit() {
 
     for (auto& l : kLists) {
         DeleteFileW((compiled + L"\\ContentRuleList-lyra-" + l.id).c_str());   // up to 0.6.7
+        DeleteFileW((compiled + L"\\ContentRuleList-lyra2-" + l.id).c_str());  // up to 0.7.0
         WKStringRef id = WKStringCreateWithUTF8CString(RuleListId(l.id).c_str());
         WKUserContentExtensionStoreLookup(s_store, id, new LookupContext { l.id }, OnLookup);
         WKRelease(id);
