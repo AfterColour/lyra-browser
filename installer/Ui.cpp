@@ -579,6 +579,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         else SetSub(S.err.empty() ? Tr(L"Something went wrong", L"Что-то пошло не так") : S.err, true);
         if (S.ok) FlashWindow(hwnd, TRUE);
         UpdateTimer(true);
+        if (S.ok && S.mode == Mode::Install && !LaunchProblem().empty())
+            MessageBoxW(hwnd, LaunchProblem().c_str(), Tr(L"Lyra may not work on this PC", L"Lyra может не работать на этом компьютере"),
+                        MB_OK | MB_ICONWARNING);
         return 0;
     case WM_DPICHANGED: {
         S.scale = HIWORD(wp) / 96.f;

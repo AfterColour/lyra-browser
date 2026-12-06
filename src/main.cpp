@@ -43,6 +43,7 @@
 #include "browser/Extensions.h"
 #include "app/Environment.h"
 #include "app/Log.h"
+#include "app/LaunchCheck.h"
 #include "browser/DevProbe.h"
 #include <algorithm>
 #include <map>
@@ -98,6 +99,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
 
     // The helper that saves a crashed process' dump (app/CrashDump.cpp).
     if (CrashDumpRun(lpCmdLine)) return 0;
+    if (int check = LaunchCheckRun(lpCmdLine); check >= 0) return check;   // installer: may Lyra start here?
 
     // DLLs loaded by name come from Lyra's folder and System32 only (not the current directory or
     // PATH), never from a network share or with a low integrity label, and a corrupted heap ends
@@ -259,6 +261,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     if (!restored) CreateTab(startUrl);
     ScheduleSpareTab(3000);              // the next new tab, once the first page is up
     UpdaterInit();                       // installed copies look for updates (app/Updater.cpp)
+    LaunchWatchStart();                  // no page process after 20 s: say what Windows blocks (app/LaunchCheck.cpp)
     UpdaterRelaunchProfiles();           // after an update: the other profiles that were open
     ProfilesTestHook();                  // LYRA_TEST_PROFILES (tests)
     HistoryImportTestHook();             // LYRA_TEST_HISTORYIMPORT (tests)

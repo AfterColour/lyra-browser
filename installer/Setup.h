@@ -69,6 +69,8 @@ bool Install(const Payload& p, const Options& o, Progress& pr, std::wstring& err
 bool Uninstall(const Options& o, Progress& pr, std::wstring& err);
 void LaunchLyra(const std::wstring& dir);
 void BuildMediaCache(const std::wstring& dir);   // Lyra.exe --gst-registry (GStreamer's plugin cache)
+void CheckLaunch(const std::wstring& dir);       // Lyra.exe --launch-check: does Windows let Lyra run here?
+const std::wstring& LaunchProblem();             // what it found, for the user; empty when all is allowed
 void OpenDefaultAppsSettings();
 
 // ---- window ------------------------------------------------------------------------

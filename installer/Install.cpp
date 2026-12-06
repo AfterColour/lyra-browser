@@ -1,5 +1,6 @@
 // Installing and removing Lyra: files, shortcuts, registry, closing a running Lyra.
 #include "Setup.h"
+#include "common/LaunchCheck.h"
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -342,6 +343,7 @@ bool Install(const Payload& p, const Options& o, Progress& pr, std::wstring& err
     WriteManifest(o.dir, now);
     if (o.registerApp) Register(o, p.version, p.totalSize);
     BuildMediaCache(o.dir);
+    CheckLaunch(o.dir);
     pr.done = pr.total.load();
     return true;
 }
@@ -359,6 +361,55 @@ void BuildMediaCache(const std::wstring& dir) {
     if (WaitForSingleObject(pi.hProcess, 180000) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 1);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
+}
+
+// Can Lyra start from here? On office and college PCs a policy may allow only some programs, and
+// Lyra then opened nothing, without a word. Lyra.exe --launch-check tries its engine programs and
+// DLLs and writes what was refused; the installer shows that text when it finishes.
+static std::wstring g_launchProblem;
+
+const std::wstring& LaunchProblem() { return g_launchProblem; }
+
+void CheckLaunch(const std::wstring& dir) {
+    g_launchProblem.clear();
+    const bool ru = UiRussian();
+    wchar_t tmp[MAX_PATH] = {}, file[MAX_PATH] = {};
+    if (!GetTempPathW(MAX_PATH, tmp) || !GetTempFileNameW(tmp, L"lyr", 0, file)) return;
+    const std::wstring exe = dir + L"\\Lyra.exe";
+    std::wstring cmd = L"\"" + exe + L"\" --launch-check \"" + file + L"\"" + (ru ? L" ru" : L"");
+    STARTUPINFOW si = { sizeof(si) };
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, dir.c_str(), &si, &pi)) {
+        const DWORD e = GetLastError();
+        g_launchProblem = std::wstring(ru ? L"Windows не даёт запустить Lyra.exe: " : L"Windows does not let Lyra.exe start: ") +
+                          LaunchErrorText(e, ru) + (ru ? L" (ошибка " : L" (error ") + LaunchErrorCode(e) + L").\n\n" +
+                          (ru ? L"Это решает администратор компьютера: попросите его разрешить Lyra (папка " + dir + L")."
+                              : L"Only the PC's administrator can change this: ask them to allow Lyra (folder " + dir + L").");
+        DeleteFileW(file);
+        return;
+    }
+    DWORD code = 0;
+    if (WaitForSingleObject(pi.hProcess, 60000) == WAIT_TIMEOUT) TerminateProcess(pi.hProcess, 0);
+    else GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    if (code == 2) {
+        std::string text;
+        HANDLE h = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (h != INVALID_HANDLE_VALUE) {
+            char buf[4096];
+            DWORD got = 0;
+            while (ReadFile(h, buf, sizeof(buf), &got, nullptr) && got) text.append(buf, got);
+            CloseHandle(h);
+        }
+        const int n = MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0);
+        g_launchProblem.resize(n);
+        if (n) MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), g_launchProblem.data(), n);
+    } else if (code >= 0xC0000000) {   // Lyra.exe was created but Windows stopped it before it ran
+        g_launchProblem = std::wstring(ru ? L"Lyra.exe не запускается: " : L"Lyra.exe does not start: ") + LaunchErrorText(code, ru) +
+                          (ru ? L" (ошибка " : L" (error ") + LaunchErrorCode(code) + L").";
+    }
+    DeleteFileW(file);
 }
 
 bool Uninstall(const Options& o, Progress& pr, std::wstring& err) {

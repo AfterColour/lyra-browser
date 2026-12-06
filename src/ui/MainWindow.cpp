@@ -24,6 +24,7 @@
 #include "ui/Suggestions.h"
 #include "browser/StartPage.h"
 #include "app/Log.h"
+#include "app/LaunchCheck.h"
 #include "browser/WebContext.h"
 #include "browser/ClearData.h"
 #include "browser/Tab.h"
@@ -997,6 +998,10 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     case WM_TIMER: {
         if (wParam == TIMER_UPDATE) {
             UpdaterTimer();
+            return 0;
+        }
+        if (wParam == TIMER_LAUNCH_WATCH) {
+            LaunchWatchTimer();
             return 0;
         }
         if (wParam == TIMER_TRANSITION) {

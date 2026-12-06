@@ -1,5 +1,6 @@
 // Lyra — список вкладок: создание, закрытие, переключение, навигация, восстановление.
 #include "browser/TabManager.h"
+#include "app/LaunchCheck.h"
 #include "app/Profiles.h"
 #include "browser/Touchpad.h"
 #include "ui/Sidebar.h"
@@ -895,6 +896,7 @@ void HandleTabCrashed(unsigned long long id, int reason) {
     Tab* t = FindTab(id);
     if (!t) return;
     StopLoadingIndicator(*t);
+    if (LaunchWatchCrashLoop(id)) return;   // page processes cannot start here (app/LaunchCheck.cpp)
     std::wstring url = t->url;
     if (reason == kWKProcessTerminationReasonExceededMemoryLimit)
         LoadInfoPage(*t, Tr(L"This page used too much memory", L"Странице не хватило памяти"),
