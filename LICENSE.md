@@ -1,5 +1,11 @@
 Required Notice: Copyright (c) 2026 AfterColour (https://github.com/AfterColour/lyra-browser)
 
+Licensor Line of Business: Web browsers (Lyra, https://github.com/AfterColour/lyra-browser)
+
+## Additional Permission for the LGPL Libraries
+
+Lyra uses libraries licensed under the GNU Lesser General Public License (WebKit, GStreamer, FFmpeg, GLib, gettext/libintl, libiconv) as separate DLLs. In addition to the license below, the licensor permits you to replace any of these libraries in your copy of Lyra with your own build or a modified version of the same library, to modify Lyra for your own use so that it works with such a replacement, and to reverse engineer Lyra to debug such modifications. This permission is not limited by the Noncompete section below. THIRD_PARTY_NOTICES.txt, installed with Lyra, says where the source code of these libraries is published.
+
 # PolyForm Shield License 1.0.0
 
 <https://polyformproject.org/licenses/shield/1.0.0>

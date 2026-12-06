@@ -8,8 +8,9 @@ own license; the full license texts follow this list.
 LGPL components (WebKit, GStreamer, FFmpeg, GLib, gettext/libintl, libiconv)
 ----------------------------------------------------------------------------
 These are used as separate DLLs. You are free to replace any of them with your own
-(modified) build of the same library, and Lyra's license does not forbid
-modifying or reverse-engineering Lyra to debug such a replacement.
+(modified) build of the same library, and to modify or reverse-engineer Lyra to
+debug such a replacement: LICENSE.md grants this explicitly ("Additional Permission
+for the LGPL Libraries").
 
 The complete source code of the WebKit engine as used in Lyra, including Lyra's
 changes and the vcpkg manifest that pins the exact versions of the libraries

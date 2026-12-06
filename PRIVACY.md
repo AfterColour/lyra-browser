@@ -1,0 +1,61 @@
+# Privacy · Конфиденциальность
+
+Lyra has no accounts, no telemetry and no ads. The project runs no servers of its own and
+collects nothing about you. Your history, bookmarks, passwords, settings and site data stay on
+your computer, in `%LOCALAPPDATA%\Lyra`.
+
+Sites you open see what any browser sends them. Apart from that, Lyra itself contacts these
+services:
+
+| What | Service | What it receives |
+|---|---|---|
+| Update check, once a day | GitHub Pages (`aftercolour.github.io`), then GitHub Releases for the download | a normal web request, as when you open the page |
+| Ad and tracker filter lists, when the ad blocker is on | `easylist.to`, `easylist-downloads.adblockplus.org` | a request for the list file |
+| Weather on the start page, when the widget is on | Open-Meteo (`open-meteo.com`) | the coordinates of the city you chose, or the name you type when searching for a city |
+| Picture of the day on the start page, when you choose it | Microsoft Bing (`bing.com`) | a request for the day's picture in your language |
+| Page translation, only when you ask for it | Google Translate, or DeepL with your own API key | the text of the page being translated |
+| Installing or updating an extension | Chrome Web Store (`google.com`), Firefox Add-ons (`mozilla.org`) | a request for that extension |
+| Installing a theme from the Vivaldi theme gallery | `themes.vivaldi.net` | a request for that theme |
+
+What you type in the address bar goes to the search engine you chose in Settings, as in any
+browser. Site icons are loaded from the sites themselves. Extensions you install, such as a
+password manager, work with their own services under their own privacy policies.
+
+**Crashes and problem reports.** Crash dumps are saved only on your computer. "Report a problem"
+saves a text file on your computer and opens a new GitHub issue; nothing is sent unless you attach
+the file yourself. The file lists Lyra's version, Windows, the graphics card, your settings,
+extensions, recent crashes and Lyra's log, which names the sites that were open: look through it
+before you share it.
+
+Questions: [Issues](https://github.com/AfterColour/lyra-browser/issues).
+
+---
+
+В Lyra нет аккаунтов, телеметрии и рекламы. У проекта нет своих серверов, и он ничего о вас не
+собирает. История, закладки, пароли, настройки и данные сайтов хранятся на вашем компьютере,
+в `%LOCALAPPDATA%\Lyra`.
+
+Открытые сайты видят то же, что им передаёт любой браузер. Кроме этого, Lyra сама обращается
+к таким сервисам:
+
+| Что | Сервис | Что он получает |
+|---|---|---|
+| Проверка обновлений, раз в день | GitHub Pages (`aftercolour.github.io`), для загрузки — GitHub Releases | обычный веб-запрос, как при открытии страницы |
+| Списки фильтров рекламы и трекеров, когда включён блокировщик | `easylist.to`, `easylist-downloads.adblockplus.org` | запрос файла списка |
+| Погода на стартовой странице, когда виджет включён | Open-Meteo (`open-meteo.com`) | координаты выбранного города или название, которое вы вводите при поиске города |
+| Картинка дня на стартовой странице, если вы её выбрали | Microsoft Bing (`bing.com`) | запрос картинки дня на вашем языке |
+| Перевод страницы, только по вашей команде | Google Переводчик или DeepL с вашим ключом API | текст переводимой страницы |
+| Установка или обновление расширения | Chrome Web Store (`google.com`), Firefox Add-ons (`mozilla.org`) | запрос этого расширения |
+| Установка темы из галереи тем Vivaldi | `themes.vivaldi.net` | запрос этой темы |
+
+То, что вы вводите в адресную строку, уходит выбранной в настройках поисковой системе, как в любом
+браузере. Значки сайтов загружаются с самих сайтов. Установленные вами расширения, например менеджер
+паролей, работают со своими сервисами по собственным правилам конфиденциальности.
+
+**Сбои и отчёты о проблемах.** Дампы сбоев сохраняются только на вашем компьютере. «Сообщить
+о проблеме» сохраняет текстовый файл на вашем компьютере и открывает новое обращение на GitHub;
+ничего не отправляется, пока вы сами не приложите файл. В файле есть версия Lyra, Windows,
+видеокарта, ваши настройки, расширения, последние сбои и журнал Lyra с названиями открытых сайтов:
+просмотрите его, прежде чем делиться.
+
+Вопросы: [Issues](https://github.com/AfterColour/lyra-browser/issues).
