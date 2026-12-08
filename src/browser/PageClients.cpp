@@ -195,6 +195,7 @@ static void OnWebProcessDidTerminate(WKPageRef, WKProcessTerminationReason reaso
     if (!t) return;
     Log("tab#%llu web process terminated, reason=%d", t->id, (int)reason);
     if (reason == kWKProcessTerminationReasonRequestedByClient) return;
+    if (!t->url.empty()) t->crashedUrl = t->url;
     // Do not restart the process from inside the termination notification.
     PostMessageW(g_hWnd, WM_APP_TAB_CRASHED, (WPARAM)t->id, (LPARAM)reason);
 }

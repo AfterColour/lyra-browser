@@ -102,6 +102,7 @@ bool SyncTab(Tab& t) {
         if (WKStringRef s = WKURLCopyString(u)) { url = WKStr(s); WKRelease(s); }
         WKRelease(u);
     }
+    if (url.empty() && !t.crashedUrl.empty()) url = t.crashedUrl;   // the page process died: keep its address
     const bool urlChanged = url != t.url;
     if (urlChanged) { t.url = url; changed = true; }
 
@@ -896,8 +897,9 @@ void HandleTabCrashed(unsigned long long id, int reason) {
     Tab* t = FindTab(id);
     if (!t) return;
     StopLoadingIndicator(*t);
+    std::wstring url = t->crashedUrl.empty() ? t->url : t->crashedUrl;
+    t->crashedUrl.clear();
     if (LaunchWatchCrashLoop(id)) return;   // page processes cannot start here (app/LaunchCheck.cpp)
-    std::wstring url = t->url;
     if (reason == kWKProcessTerminationReasonExceededMemoryLimit)
         LoadInfoPage(*t, Tr(L"This page used too much memory", L"Странице не хватило памяти"),
                      Tr(L"The page was stopped to keep the rest of the browser responsive.",

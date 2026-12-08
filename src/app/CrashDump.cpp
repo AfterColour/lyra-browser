@@ -244,7 +244,15 @@ bool CrashDumpRun(const wchar_t* commandLine) {
     const DbgHelp dbg;
     // The text first: it is small and needs less of the crashed process than the dump.
     WriteText(dbg, h, threadId, (EXCEPTION_POINTERS*)(ULONG_PTR)exception, (HANDLE)(ULONG_PTR)text, name);
-    if (dbg.writeDump) {
+    wchar_t full[4] = {};
+    if (dbg.writeDump && GetEnvironmentVariableW(L"LYRA_FULL_CRASH_DUMP", full, ARRAYSIZE(full)) && full[0] == L'1') {
+        // Debugging only (set by hand, never by Lyra): the whole memory of the process, uncleaned,
+        // straight into the file, for crashes that the stack alone does not explain.
+        MINIDUMP_EXCEPTION_INFORMATION info = { threadId, (EXCEPTION_POINTERS*)(ULONG_PTR)exception, TRUE };
+        const auto type = (MINIDUMP_TYPE)(MiniDumpWithFullMemory | MiniDumpWithHandleData | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules | MiniDumpWithFullMemoryInfo);
+        if (!dbg.writeDump(h, GetProcessId(h), (HANDLE)(ULONG_PTR)dump, type, &info, nullptr, nullptr))
+            Write((HANDLE)(ULONG_PTR)text, "no full dump\r\n");
+    } else if (dbg.writeDump) {
         MINIDUMP_EXCEPTION_INFORMATION info = { threadId, (EXCEPTION_POINTERS*)(ULONG_PTR)exception, TRUE };
         // Stacks without the data on them, module names without the paths (they name the user).
         const auto type = (MINIDUMP_TYPE)(MiniDumpNormal | MiniDumpFilterMemory | MiniDumpFilterModulePaths | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules);

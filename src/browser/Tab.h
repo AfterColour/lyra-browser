@@ -47,6 +47,9 @@ struct Tab {
     // Put to sleep (browser/TabSleep.cpp): unloaded like a restored tab (lazyPending), drawn faded.
     bool  sleeping = false;
     ULONGLONG hiddenSince = 0;      // GetTickCount64 when the tab stopped being the active one (0: active)
+    // The address when its page process died, until the crash page is shown: WebKit reports an empty
+    // address for a page without a process, and the crash page needs this one for "Try again".
+    std::wstring crashedUrl;
 };
 
 // Callback context handed to WebKit as `clientInfo`.
