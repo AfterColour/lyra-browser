@@ -1,0 +1,5 @@
+# CVEs that NVD matches to a shipped version but that do not affect Lyra: <CVE id> <reason>.
+# Re-check an entry when the package is updated.
+CVE-2025-25468 FFmpeg memory leak fixed in git in Feb 2025 (commit d5873b); NVD lists no version range, so every version matches. FFmpeg 9.1 contains the fix.
+CVE-2025-25469 Same as CVE-2025-25468 (libavutil/iamf leak, fixed before FFmpeg 8.0).
+CVE-2026-119586 SQLite command-line shell (.recover); Lyra links only the library and does not ship sqlite3.exe.
