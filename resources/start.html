@@ -20,6 +20,7 @@
   var d = t === 2 || (t === 0 && q.get("sysdark") === "1");
   document.documentElement.dataset.theme = d ? "dark" : "light";
   document.documentElement.style.colorScheme = d ? "dark" : "light";
+  if (/^[0-9a-fA-F]{6}$/.test(q.get("accent") || "")) document.documentElement.style.setProperty("--a1", "#" + q.get("accent"));
   var wp = "night";
   try { var c = JSON.parse(q.get("cfg") || "{}"); if (c.wallpaper && c.wallpaper.kind === "builtin") wp = c.wallpaper.id; else if (c.wallpaper) wp = ""; } catch (e) {}
   var bg = { night: d ? "#121626" : "#F3EEE4", nebula: "#141032", aurora: "#071a24", dusk: "#2b1b4f", ocean: "#04121f", morning: "#fbf3ea" }[wp];
@@ -33,9 +34,16 @@
     --priv: #8A4FBF;
     --page: #FAFBFC; --card: #FFFFFF; --border: #E2E5EA; --text: #1B1D21; --text2: #59606B;
     --hover: rgba(0,0,0,.05); --field: #FFFFFF; --accent: #0067C0; --shadow: 0 1px 3px rgba(0,0,0,.06);
-    --a1: #9E80FF; --a2: #6A4CE0; --gold: #FFD68C; --ease: cubic-bezier(.2, .8, .2, 1);
+    --a1: #7B61FF; --a2: color-mix(in srgb, var(--a1) 78%, #000); --gold: #FFD68C; --ease: cubic-bezier(.2, .8, .2, 1);
     --spring: cubic-bezier(.3, 1.3, .5, 1);   /* a small overshoot: things land, not stop */
   }
+  /* the Customize panel and the small cards: the Settings window's colours, light or dark */
+  :root { --p-bg: rgba(244,244,246,.97); --p-text: #1D1D1F; --p-text2: #6E6E73; --p-text3: #9A9AA1; --p-line: rgba(0,0,0,.08);
+          --p-fill: rgba(0,0,0,.05); --p-fill2: rgba(0,0,0,.08); --p-pill: #FFFFFF; --p-pill-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.05);
+          --p-shadow: -1px 0 0 rgba(0,0,0,.08), -20px 0 60px -24px rgba(0,0,0,.35); }
+  :root[data-theme="dark"] { --p-bg: rgba(28,28,31,.96); --p-text: #F2F2F5; --p-text2: rgba(235,235,245,.6); --p-text3: rgba(235,235,245,.4);
+          --p-line: rgba(255,255,255,.08); --p-fill: rgba(255,255,255,.06); --p-fill2: rgba(255,255,255,.1); --p-pill: rgba(255,255,255,.14);
+          --p-pill-shadow: none; --p-shadow: -1px 0 0 rgba(255,255,255,.08), -20px 0 60px -20px rgba(0,0,0,.6); }
   :root[data-theme="dark"] {
     --page: #18191C; --card: #25272C; --border: #34373E; --text: #ECEDEF; --text2: #A6ABB4;
     --hover: rgba(255,255,255,.06); --field: #2E3036; --shadow: 0 0 0 transparent;
@@ -246,71 +254,74 @@
 
   /* the panel on the right while editing */
   #panel { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; z-index: 6; display: flex; flex-direction: column;
-           background: rgba(22, 20, 38, .95); color: #F4F2FF;
-           box-shadow: -1px 0 0 rgba(255,255,255,.08), -20px 0 60px -20px rgba(0,0,0,.6);
+           background: var(--p-bg); color: var(--p-text); box-shadow: var(--p-shadow);
            transform: translateX(105%); transition: transform .45s var(--ease); will-change: transform; }
   body.editing #panel { transform: none; }
   #panel header { padding: 20px 20px 12px; }
   #panel h3 { margin: 0 0 14px; font: 300 22px/1.2 "Segoe UI Variable Display", "Segoe UI Light", "Segoe UI", sans-serif; }
-  .tabs, .seg { position: relative; display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.06); }
+  .tabs, .seg { position: relative; display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: var(--p-fill); }
   .tabs::before, .seg::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 5px); border-radius: 999px;
-                                background: rgba(255,255,255,.12); transition: left .45s var(--spring); }
+                                background: var(--p-pill); box-shadow: var(--p-pill-shadow); transition: left .45s var(--spring); }
   .tabs.second::before, .seg.second::before { left: calc(50% + 1px); }
-  .tabs button, .seg button { position: relative; flex: 1; height: 30px; border-radius: 999px; color: rgba(236,232,255,.66); font-size: 13px; transition: background .25s, color .25s; }
-  .tabs button[aria-pressed="true"], .seg button[aria-pressed="true"] { color: #fff; }
+  .tabs button, .seg button { position: relative; flex: 1; height: 30px; border-radius: 999px; color: var(--p-text2); font-size: 13px; transition: background .25s, color .25s; }
+  .tabs button[aria-pressed="true"], .seg button[aria-pressed="true"] { color: var(--p-text); }
   .seg button { height: 28px; font-size: 12.5px; }
-  .layout { padding: 6px 0 14px; margin-bottom: 8px; box-shadow: 0 1px 0 rgba(255,255,255,.07); }
-  .layout .cap { font-size: 12px; color: rgba(236,232,255,.6); margin: 0 0 8px; }
-  .layout .hint { font-size: 12px; color: rgba(236,232,255,.55); margin: 8px 2px 0; min-height: 17px; transition: opacity .2s; }
+  .layout, #widgetsTab .glass { padding: 6px 0 14px; margin-bottom: 8px; box-shadow: 0 1px 0 var(--p-line); }
+  .layout .cap { font-size: 12px; color: var(--p-text2); margin: 0 0 8px; }
+  .layout .hint { font-size: 12px; color: var(--p-text3); margin: 8px 2px 0; min-height: 17px; transition: opacity .2s; }
   #panel .scroll > div:not(.hidden) { animation: tabIn .4s var(--ease); }
   @keyframes tabIn { from { margin-top: 8px; color: transparent; } }
   #panel .scroll { flex: 1; overflow: auto; padding: 8px 20px 20px; }
   .wlist button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; text-align: left; transition: background .2s; }
-  .wlist button:hover { background: rgba(255,255,255,.06); }
+  .wlist button:hover { background: var(--p-fill); }
   .wlist button:disabled { opacity: .4; cursor: default; background: none; }
-  .wlist .ic { width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(135deg, rgba(158,128,255,.35), rgba(106,76,224,.35)); display: flex; align-items: center; justify-content: center; flex: none; }
+  .wlist .ic { width: 38px; height: 38px; border-radius: 11px; background: color-mix(in srgb, var(--a1) 22%, transparent); color: var(--a1); display: flex; align-items: center; justify-content: center; flex: none; }
   .wlist .ic svg { width: 20px; height: 20px; }
   .wlist b { display: block; font-size: 13.5px; font-weight: 600; }
-  .wlist span.d { font-size: 12px; color: rgba(236,232,255,.6); }
-  .wlist .plus { margin-left: auto; color: rgba(236,232,255,.6); font-size: 18px; }
+  .wlist span.d { font-size: 12px; color: var(--p-text2); }
+  .wlist .plus { margin-left: auto; color: var(--p-text2); font-size: 18px; }
   .walls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .walls button { position: relative; height: 84px; border-radius: 14px; overflow: hidden; background-size: cover; background-position: center;
-                  box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); top: 0; transition: top .25s var(--ease), box-shadow .25s; }
+                  box-shadow: inset 0 0 0 1px var(--p-line); top: 0; transition: top .25s var(--ease), box-shadow .25s; }
   .walls button:hover { top: -2px; }
-  .walls button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--a1), 0 10px 26px -12px rgba(140,110,255,.9); }
+  .walls button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--a1), 0 10px 26px -12px color-mix(in srgb, var(--a1) 80%, transparent); }
   .walls button span { position: absolute; left: 8px; bottom: 6px; font-size: 11.5px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
   .walls button.wp-morning span { color: #2a2440; text-shadow: none; }
-  .walls .file { display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.05); color: rgba(236,232,255,.7); font-size: 22px; }
+  .walls .file { display: flex; align-items: center; justify-content: center; background: var(--p-fill); color: var(--p-text2); font-size: 22px; }
   .walls .file svg { width: 26px; height: 26px; margin-top: -10px; }
+  .walls .file span { color: var(--p-text); text-shadow: none; }
   .slider { margin-top: 18px; }
-  .slider label { display: flex; justify-content: space-between; font-size: 12.5px; color: rgba(236,232,255,.7); margin-bottom: 6px; }
+  .slider label { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--p-text2); margin-bottom: 6px; }
   .slider input { width: 100%; accent-color: var(--a1); }
-  .glass { margin-top: 26px; padding-top: 18px; box-shadow: 0 -1px 0 rgba(255,255,255,.08); }
-  .glass .head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: rgba(236,232,255,.85); }
-  .glass .head button { font-size: 12px; font-weight: 400; color: rgba(190,175,255,.9); padding: 2px 6px; border-radius: 6px; }
-  .glass .head button:hover { color: #fff; background: rgba(255,255,255,.08); }
-  .glass .slider { margin-top: 14px; }
-  #panel footer { padding: 14px 20px 18px; display: flex; gap: 10px; box-shadow: 0 -1px 0 rgba(255,255,255,.08); }
+  .glass .head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--p-text2); }
+  .glass .head button { font-size: 12px; color: var(--a1); padding: 2px 6px; margin-right: -6px; border-radius: 6px; }
+  .glass .head button:hover { background: var(--p-fill); }
+  .glass .slider { margin-top: 12px; }
+  .glass .slider label { font-size: 12.5px; color: var(--p-text); margin-bottom: 4px; }
+  .glass .slider label span + span { color: var(--p-text2); }
+  #panel footer { padding: 14px 20px 18px; display: flex; gap: 10px; box-shadow: 0 -1px 0 var(--p-line); }
   #panel footer button { height: 38px; border-radius: 999px; padding: 0 16px; font-size: 13px; }
-  #panel footer .reset { color: rgba(236,232,255,.66); }
-  #panel footer .reset:hover { color: #fff; }
-  #panel footer .done { margin-left: auto; padding: 0 26px; color: #fff; font-weight: 600; background: linear-gradient(135deg, var(--a1), var(--a2)); }
+  #panel footer .reset { color: var(--p-text2); }
+  #panel footer .reset:hover { color: var(--p-text); background: var(--p-fill); }
+  #panel footer .done { margin-left: auto; padding: 0 26px; color: #fff; font-weight: 600; background: var(--a1);
+                        box-shadow: 0 6px 18px -8px var(--a1); }
+  #panel footer .done:hover { background: var(--a2); }
 
   /* small cards: widget settings, add a favorite */
-  .pop { position: fixed; z-index: 8; width: 300px; padding: 16px; border-radius: 16px; background: rgba(28, 26, 46, .97); color: #F4F2FF;
-         box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 24px 60px -16px rgba(0,0,0,.7); }
+  .pop { position: fixed; z-index: 8; width: 300px; padding: 16px; border-radius: 16px; background: var(--p-bg); color: var(--p-text);
+         box-shadow: 0 0 0 1px var(--p-line), 0 24px 60px -16px rgba(0,0,0,.5); }
   .pop h4 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
-  .pop input[type=text] { width: 100%; height: 34px; border-radius: 10px; border: 0; outline: none; padding: 0 12px; background: rgba(255,255,255,.08); }
-  .pop input[type=text]::placeholder { color: rgba(236,232,255,.45); }
+  .pop input[type=text] { width: 100%; height: 34px; border-radius: 10px; border: 0; outline: none; padding: 0 12px; background: var(--p-fill); }
+  .pop input[type=text]::placeholder { color: var(--p-text3); }
   .pop .opts { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; max-height: 200px; overflow: auto; }
   .pop .opts button { text-align: left; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
-  .pop .opts button:hover { background: rgba(255,255,255,.08); }
-  .pop .opts small { color: rgba(236,232,255,.55); }
+  .pop .opts button:hover { background: var(--p-fill); }
+  .pop .opts small { color: var(--p-text2); }
   .pop label.chk { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; cursor: pointer; }
   .pop label.chk input { accent-color: var(--a1); width: 16px; height: 16px; margin: 0; }
   .pop .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-  .pop .row button { height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; background: rgba(255,255,255,.08); }
-  .pop .row button.primary { background: linear-gradient(135deg, var(--a1), var(--a2)); font-weight: 600; }
+  .pop .row button { height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; background: var(--p-fill2); }
+  .pop .row button.primary { background: var(--a1); color: #fff; font-weight: 600; }
   .scrim { position: fixed; inset: 0; z-index: 7; }
 
   /* ---- private tab (unchanged look) ---------------------------------------------------- */
@@ -358,11 +369,6 @@
       <div class="layout"><p class="cap" id="layoutCap"></p>
         <div class="seg" id="layoutSeg"><button data-mode="auto" id="layoutAuto"></button><button data-mode="free" id="layoutFree"></button></div>
         <p class="hint" id="layoutHint"></p></div>
-      <div class="wlist" id="wlist"></div>
-    </div>
-    <div id="wallsTab" class="hidden">
-      <div class="walls" id="walls"></div>
-      <div class="slider"><label><span id="dimLabel"></span><span id="dimValue"></span></label><input type="range" id="dim" min="0" max="70" step="5"></div>
       <div class="glass">
         <div class="head"><span id="glassLabel"></span><button id="glassReset"></button></div>
         <div class="slider"><label><span id="gClearLabel"></span><span id="gClearValue"></span></label><input type="range" id="gClear" min="0" max="100" step="2"></div>
@@ -370,6 +376,11 @@
         <div class="slider"><label><span id="gSatLabel"></span><span id="gSatValue"></span></label><input type="range" id="gSat" min="100" max="220" step="5"></div>
         <div class="slider"><label><span id="gShineLabel"></span><span id="gShineValue"></span></label><input type="range" id="gShine" min="0" max="100" step="5"></div>
       </div>
+      <div class="wlist" id="wlist"></div>
+    </div>
+    <div id="wallsTab" class="hidden">
+      <div class="walls" id="walls"></div>
+      <div class="slider"><label><span id="dimLabel"></span><span id="dimValue"></span></label><input type="range" id="dim" min="0" max="70" step="5"></div>
     </div>
   </div>
   <footer><button class="reset" id="reset"></button><button class="done" id="done"></button></footer>
@@ -1183,6 +1194,7 @@ function renderPanel() {
   $("glassLabel").textContent = s.glass; $("glassReset").textContent = s.glassReset;
   $("gClearLabel").textContent = s.gClear; $("gBlurLabel").textContent = s.gBlur;
   $("gSatLabel").textContent = s.gSat; $("gShineLabel").textContent = s.gShine;
+  glassValues();
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === panelTab)));
   $("widgetsTab").classList.toggle("hidden", panelTab !== "widgets");
   document.querySelector(".tabs").classList.toggle("second", panelTab === "walls");
@@ -1245,7 +1257,6 @@ function renderPanel() {
   }
   $("dim").value = wp.dim || 0;
   $("dimValue").textContent = (wp.dim || 0) + "%";
-  glassValues();
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => { panelTab = b.dataset.tab; renderPanel(); }));
 document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
