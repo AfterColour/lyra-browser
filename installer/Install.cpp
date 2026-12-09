@@ -95,7 +95,7 @@ void Register(const Options& o, const std::wstring& version, uint64_t bytes) {
     SetStr(u, L"DisplayName", L"Lyra");
     SetStr(u, L"DisplayVersion", version);
     SetStr(u, L"DisplayIcon", icon);
-    SetStr(u, L"Publisher", L"AfterColour");
+    SetStr(u, L"Publisher", L"AfterColour Studios");
     SetStr(u, L"InstallLocation", o.dir);
     SetStr(u, L"UninstallString", uninst);
     SetStr(u, L"QuietUninstallString", uninst + L" /S");

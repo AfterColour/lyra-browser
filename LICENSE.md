@@ -1,4 +1,4 @@
-Required Notice: Copyright (c) 2026 AfterColour (https://github.com/AfterColour/lyra-browser)
+Required Notice: Copyright (c) 2026 AfterColour Studios (https://github.com/AfterColour/lyra-browser)
 
 Licensor Line of Business: Web browsers (Lyra, https://github.com/AfterColour/lyra-browser)
 
