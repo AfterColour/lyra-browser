@@ -30,6 +30,12 @@ the Open-Meteo geocoding API (data from GeoNames, CC BY 4.0).
 The "picture of the day" wallpaper is Microsoft Bing's daily image; each
 picture belongs to its author, who is credited on the start page.
 
+Fonts of the welcome page
+-------------------------
+Geist (Vercel), Fraunces (Undercase Type) and Literata (TypeTogether), Latin and
+Cyrillic subsets, under the SIL Open Font License 1.1; the license text is in
+resourcesonts\OFL.txt.
+
 Components
 ----------
 {COMPONENTS}
