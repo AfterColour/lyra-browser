@@ -1,33 +1,24 @@
 <!doctype html>
-<!--
-  Lyra's website (GitHub Pages, served from this docs/ folder of the main branch). Plain HTML/CSS,
-  no build step.
-  - update.json: the update manifest installed copies of Lyra read; this page shows its version.
-  - releases.json: every version's notes (release-notes/<v>.md, English, "---", Russian), written
-    by tools/release.py with each release; "What's new" shows them. GitHub's releases are asked
-    first, so a release shows here as soon as it is published.
-  - shots/: Lyra's looks for the switcher, theme x tab layout x sidebar panel closed/open
-    (tools: patches/set/shots3.ps1, a clean profile).
-  - fonts/: Geist (text), Fraunces italic and Literata italic for its Cyrillic (the accent words),
-    Latin and Cyrillic subsets from Google Fonts, served from here; OFL, see fonts/OFL.txt.
-  The look: a star chart drawn on paper. Cream paper and ink by day, night-blue paper and chalk
-  in the dark theme (Windows' theme until the switch in the corner is used), one indigo accent.
--->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  The website: Lyra's key features shown on a model of its real interface,
+  in light 3D, moved by springs. Nothing here is a video or a screenshot: every window,
+  tab and widget is HTML, so it follows the site's theme and language and stays sharp.
+  The springs run only while something moves; a page at rest costs nothing.
+-->
 <title>Lyra — a calm browser for Windows</title>
 <meta name="description" content="Lyra is a web browser for Windows on its own WebKit engine, with a built-in ad blocker, a sidebar and Chrome and Firefox extensions.">
-<link rel="icon" href="icon.png">
 <meta property="og:title" content="Lyra">
 <meta property="og:description" content="A web browser for Windows on its own WebKit engine, with a built-in ad blocker, a sidebar and Chrome and Firefox extensions.">
 <meta property="og:image" content="https://aftercolour.github.io/lyra-browser/shots/dark-compact-open.webp">
+<link rel="icon" href="icon.png">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script>
-  // The theme before anything paints: the saved choice, else Windows'.
   (function () {
-    let t = null;
+    var t = null;
     try { t = localStorage.getItem("lyra.theme"); } catch (e) {}
     document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   })();
@@ -47,11 +38,14 @@
     --ink: #1E2233; --ink2: rgba(30, 34, 51, .70); --ink3: rgba(30, 34, 51, .47); --line: rgba(30, 34, 51, .13);
     --accent: #3D4A9B; --accent-hover: #323F8A; --on-accent: #F7F3EA; --link: #3D4A9B;
     --shadow: 0 1px 0 rgba(30, 34, 51, .04), 0 10px 30px -18px rgba(60, 50, 30, .35);
-    --shadow-up: 0 1px 0 rgba(30, 34, 51, .04), 0 22px 44px -22px rgba(60, 50, 30, .45);
     --grain: .085; --grain-blend: multiply;
     --serif: "Fraunces", "Literata", Georgia, serif;
     --sans: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
     --ease: cubic-bezier(.22, .8, .2, 1);
+    /* Lyra's own window, light */
+    --l-chrome: #F1F1F4; --l-tab: #FFFFFF; --l-field: #FFFFFF; --l-fieldline: #E1E1E7; --l-text: #2B2B31; --l-text2: #77777F; --l-icon: #55555C;
+    --l-wall: #F3EEE4; --l-star: #1E2233; --l-glass: 255, 255, 255; --l-glass-a: .62; --l-wtext: #1E2233; --l-wtext2: rgba(30,34,51,.6); --l-gline: rgba(30,34,51,.1);
+    --l-stars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170' fill='%231E2233' opacity='.5'%3E%3Ccircle cx='12' cy='14' r='1'/%3E%3Ccircle cx='70' cy='8' r='.8' opacity='.7'/%3E%3Ccircle cx='140' cy='40' r='1.1'/%3E%3Ccircle cx='30' cy='92' r='.7' opacity='.6'/%3E%3Ccircle cx='100' cy='120' r='.9' opacity='.8'/%3E%3Ccircle cx='158' cy='150' r='.7' opacity='.6'/%3E%3Ccircle cx='58' cy='160' r='1'/%3E%3Cpath d='M92 58q.7 3 3.6 3.6-2.9.7-3.6 3.6-.7-2.9-3.6-3.6 2.9-.6 3.6-3.6z'/%3E%3Cpath d='M20 132h5M22.5 129.5v5' stroke='%231E2233' stroke-width='.8' fill='none'/%3E%3C/svg%3E");
     color-scheme: light;
   }
   html[data-theme="dark"] {
@@ -59,55 +53,262 @@
     --ink: #ECE6D8; --ink2: rgba(236, 230, 216, .70); --ink3: rgba(236, 230, 216, .46); --line: rgba(236, 230, 216, .12);
     --accent: #5462B5; --accent-hover: #6170C4; --on-accent: #F7F3EA; --link: #AEB7F2;
     --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 14px 34px -20px rgba(0, 0, 0, .7);
-    --shadow-up: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 26px 50px -24px rgba(0, 0, 0, .85);
     --grain: .05; --grain-blend: screen;
+    --l-chrome: #202023; --l-tab: #2E2E33; --l-field: #2A2A2F; --l-fieldline: rgba(255,255,255,.06); --l-text: #E8E8EC; --l-text2: #9A9AA2; --l-icon: #C9C9CF;
+    --l-wall: #121626; --l-star: #ECE6D8; --l-glass: 26, 32, 58; --l-glass-a: .42; --l-wtext: #F1EEF8; --l-wtext2: rgba(236,232,255,.62); --l-gline: rgba(255,255,255,.1);
+    --l-stars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170' fill='%23ECE6D8'%3E%3Ccircle cx='12' cy='14' r='1'/%3E%3Ccircle cx='70' cy='8' r='.8' opacity='.7'/%3E%3Ccircle cx='140' cy='40' r='1.1'/%3E%3Ccircle cx='30' cy='92' r='.7' opacity='.6'/%3E%3Ccircle cx='100' cy='120' r='.9' opacity='.8'/%3E%3Ccircle cx='158' cy='150' r='.7' opacity='.6'/%3E%3Ccircle cx='58' cy='160' r='1'/%3E%3Cpath d='M92 58q.7 3 3.6 3.6-2.9.7-3.6 3.6-.7-2.9-3.6-3.6 2.9-.6 3.6-3.6z'/%3E%3Cpath d='M20 132h5M22.5 129.5v5' stroke='%23ECE6D8' stroke-width='.8' fill='none'/%3E%3C/svg%3E");
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  html { background: var(--paper); color: var(--ink); scroll-behavior: smooth; transition: background-color .5s var(--ease), color .5s var(--ease); }
-  body { margin: 0; font: 16px/1.6 var(--sans); overflow-x: hidden; -webkit-font-smoothing: antialiased; font-feature-settings: "ss01"; }
-  a { color: inherit; }
+  html { background: var(--paper); color: var(--ink); transition: background-color .5s var(--ease), color .5s var(--ease); }
+  body { margin: 0; font: 16px/1.6 var(--sans); overflow-x: hidden; -webkit-font-smoothing: antialiased; }
   button { font: inherit; color: inherit; }
   em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.01em; }
-  ::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-
-  /* the paper: grain over everything, a soft darkening towards the edges */
-  body::before { content: ""; position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: var(--grain); mix-blend-mode: var(--grain-blend);
+  body::before { content: ""; position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: var(--grain); mix-blend-mode: var(--grain-blend);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .4 0 0 0 1.1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  nav { position: sticky; top: 0; z-index: 20; transition: background-color .4s, box-shadow .4s; }
+  nav.stuck { background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(14px); box-shadow: 0 1px 0 var(--line); }
+  nav .in { max-width: 1120px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 4px; }
+  nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -.01em; text-decoration: none; margin-right: auto; font-size: 17px; color: var(--ink); }
+  nav .brand img { width: 26px; height: 26px; }
+  nav a.link { color: var(--ink2); text-decoration: none; font-size: 14px; padding: 6px 11px; border-radius: 8px; transition: color .2s; }
+  nav a.link:hover { color: var(--ink); }
+  nav .seg { margin-left: 10px; }
+  .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button { font-size: 13px; color: var(--ink2); background: none; border: 0; height: 30px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+                transition: background-color .3s var(--ease), color .3s, box-shadow .3s; white-space: nowrap; }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line); }
+  .seg.small button { font-size: 12px; height: 26px; padding: 0 10px; }
+  .themeBtn { width: 34px; height: 34px; border-radius: 50%; border: 0; background: none; cursor: pointer; color: var(--ink2); display: grid; place-items: center; }
+  .themeBtn:hover { background: var(--sunk); color: var(--ink); }
+  .themeBtn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+
+  h2 { margin: 0 0 14px; font: 600 44px/1.06 var(--sans); letter-spacing: -.04em; }
+  h2 em { font-weight: 380; }
+  .eyebrow { font: italic 18px var(--serif); color: var(--link); margin-bottom: 8px; }
+  .head { max-width: 640px; margin: 0 auto 26px; text-align: center; }
+  .head p { margin: 0 auto; color: var(--ink2); font-size: 17px; }
+  section { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 90px 28px 30px; }
+  .controls { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 0 0 22px; }
+
+  /* ---- the model of Lyra's window ---------------------------------------------------------
+     Built at 1000 x 620 and scaled to the stage (--k). .cam carries the angle. */
+  .fit { position: relative; width: 100%; max-width: 1060px; margin: 0 auto; aspect-ratio: 1000 / 640; perspective: 2400px; }
+  .cam { position: absolute; left: 50%; top: 50%; width: 1000px; height: 620px; margin: -310px 0 0 -500px; transform-style: preserve-3d; will-change: transform;
+         font: 13px/1.3 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--l-text); }
+  .lw { position: absolute; inset: 0; border-radius: 12px; overflow: hidden; background: var(--l-chrome); color: var(--l-text);
+        font: 13px/1.3 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-user-select: none;
+        box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent), 0 50px 90px -40px rgba(30, 22, 8, .55), 0 22px 40px -26px rgba(30, 22, 8, .35); }
+  html[data-theme="dark"] .lw { box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 60px 100px -40px rgba(0,0,0,.95), 0 24px 44px -26px rgba(0,0,0,.8); }
+  .cam svg.i { width: 16px; height: 16px; fill: none; stroke: var(--l-icon); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .abs { position: absolute; left: 0; top: 0; }
+  .tab { display: flex; align-items: center; gap: 9px; padding: 0 10px; border-radius: 8px; font-size: 13px; white-space: nowrap; overflow: hidden; }
+  .tab.on { background: var(--l-tab); box-shadow: 0 1px 2px rgba(0,0,0,.08); font-weight: 600; }
+  .tab .x { margin-left: auto; opacity: .55; }
+  .tab span { overflow: hidden; text-overflow: ellipsis; }
+  .fav { width: 16px; height: 16px; border-radius: 4px; flex: none; display: grid; place-items: center; font: 700 11px/1 Georgia, serif; color: #fff; }
+  .fav.yt { background: #FF0000; } .fav.yt::after { content: ""; border-left: 6px solid #fff; border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; margin-left: 1px; }
+  .fav.wp { background: #fff; color: #111; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+  .fav.gh { background: #1F2328; border-radius: 50%; }
+  html[data-theme="dark"] .fav.gh { background: #E6EDF3; }
+  .fav.hn { background: #FF6600; font: 700 11px/1 var(--sans); }
+  .fav.nt { background: none; border: 1.5px solid var(--l-icon); border-radius: 50%; width: 15px; height: 15px; }
+  .navb { display: flex; gap: 18px; align-items: center; height: 46px; padding: 0 6px; }
+  .addr { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px; border-radius: 8px; background: var(--l-field);
+          box-shadow: inset 0 0 0 1px var(--l-fieldline); color: var(--l-text2); font-size: 13px; }
+  .addr .c { flex: 1; text-align: center; }
+  .winb { display: flex; gap: 26px; align-items: center; height: 40px; padding: 0 16px; right: 0; left: auto; }
+  .strip { width: 48px; display: flex; flex-direction: column; align-items: center; gap: 22px; padding-top: 16px; background: var(--l-chrome); }
+  .strip hr { width: 22px; border: 0; border-top: 1px solid color-mix(in srgb, var(--l-icon) 30%, transparent); margin: 0; }
+  /* the start page inside */
+  .sp { position: absolute; overflow: hidden; background: var(--l-stars) 0 0 / 170px 170px, radial-gradient(120% 90% at 50% 30%, transparent 55%, rgba(0,0,0,.16) 100%), var(--l-wall); color: var(--l-wtext); }
+  .clock { text-align: center; font: 200 64px/1 "Segoe UI Variable Display", "Segoe UI Light", "Segoe UI", sans-serif; letter-spacing: -.02em; }
+  .greet { text-align: center; font-size: 13px; color: var(--l-wtext2); margin-top: 8px; }
+  .glass { position: absolute; border-radius: 16px; background: rgba(var(--l-glass), var(--ga, var(--l-glass-a))); box-shadow: inset 0 0 0 1px var(--l-gline), 0 14px 30px -22px rgba(0,0,0,.6);
+           -webkit-backdrop-filter: blur(var(--gb, 16px)) saturate(140%); backdrop-filter: blur(var(--gb, 16px)) saturate(140%); color: var(--l-wtext); }
+  .glass.flat { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: var(--gs, 0);
+    background: linear-gradient(155deg, rgba(255,255,255,.26), rgba(255,255,255,.05) 34%, transparent 60%, rgba(255,255,255,.08));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 0 0 1px rgba(255,255,255,.18), inset 0 -14px 26px -20px rgba(255,255,255,.5); }
+  .search { display: flex; align-items: center; gap: 12px; padding: 0 18px; font-size: 14px; color: var(--l-wtext2); border-radius: 999px; }
+  .search svg { stroke: var(--l-wtext2) !important; }
+  .wt { padding: 14px 16px; }
+  .wt h5 { margin: 0 0 10px; font-size: 12.5px; font-weight: 600; }
+  .icons { display: flex; gap: 12px; }
+  .icons div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 10.5px; color: var(--l-wtext2); }
+  .icons i { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(var(--l-glass), .5); box-shadow: inset 0 0 0 1px var(--l-gline); }
+  .icons i .fav { transform: scale(1.15); }
+  .line { height: 7px; border-radius: 4px; background: currentColor; opacity: .16; margin: 0 0 9px; }
+  .todo div { display: flex; align-items: center; gap: 9px; font-size: 12px; margin-bottom: 9px; }
+  .todo b { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--l-wtext2); flex: none; }
+  .todo .done b { background: var(--accent); box-shadow: none; }
+  .todo .done { color: var(--l-wtext2); text-decoration: line-through; }
+  .weather { display: flex; align-items: center; gap: 14px; }
+  .weather .deg { font: 200 40px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  .weather svg { width: 40px; height: 40px; fill: none; stroke: var(--l-wtext); stroke-width: 1.4; stroke-linecap: round; }
+  .freq div { display: flex; align-items: center; gap: 9px; font-size: 12px; margin-bottom: 9px; color: var(--l-wtext); }
+
+  /* ---- 1. Lyra, piece by piece -------------------------------------------------------------- */
+  .x { max-width: none; padding: 0; height: 330vh; }
+  .x .sticky { position: sticky; top: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .x .head { position: absolute; top: calc(66px + 3vh); left: 0; right: 0; z-index: 2; }
+  .x .fit { width: min(1000px, 86vw); }
+  .layer { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; will-change: transform; }
+  .layer > .sheet { position: absolute; border-radius: 12px; }
+  .anchor { position: absolute; width: 2px; height: 2px; }
+  .leads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 3; }
+  .leads path { fill: none; stroke: var(--ink2); stroke-width: 1.1; stroke-linecap: round; }
+  .leads circle { fill: var(--paper); stroke: var(--ink); stroke-width: 1.4; }
+  .call { position: absolute; left: 0; top: 0; z-index: 3; width: 250px; pointer-events: none; }
+  .call b { display: block; font: 600 18px/1.15 var(--sans); letter-spacing: -.02em; color: var(--ink); }
+  .call small { display: block; font: italic 15px/1.3 var(--serif); color: var(--ink2); }
+  .engine { background: var(--raised); box-shadow: 0 0 0 1px var(--line), 0 40px 80px -40px rgba(0,0,0,.5); display: flex; flex-direction: column; justify-content: center; gap: 26px; padding: 40px 60px; }
+  .engine h4 { margin: 0; font: italic 30px var(--serif); color: var(--ink); text-align: center; }
+  .cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+  .cell { height: 150px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 35%, transparent); display: grid; place-items: center; text-align: center;
+          font-size: 17px; color: var(--ink2); background: repeating-linear-gradient(-45deg, transparent 0 9px, color-mix(in srgb, var(--ink) 6%, transparent) 9px 10px); }
+  .cell b { display: block; color: var(--ink); font-size: 20px; }
+  .scrollhint { position: absolute; bottom: 4vh; left: 0; right: 0; text-align: center; font: italic 16px var(--serif); color: var(--ink3); transition: opacity .4s; }
+
+  /* ---- 2. tabs ---------------------------------------------------------------------------- */
+  .stage { touch-action: pan-y; }
+  /* ---- 3. widgets --------------------------------------------------------------------------- */
+  .card { position: absolute; left: 0; top: 0; cursor: grab; will-change: transform; }
+  .card.drag { cursor: grabbing; z-index: 5; }
+  .slotg { position: absolute; border-radius: 16px; box-shadow: inset 0 0 0 1.5px var(--l-gline); opacity: 0; transition: opacity .3s; }
+  .slotg.show { opacity: 1; }
+  .ghost { position: absolute; left: 0; top: 0; width: 22px; height: 22px; z-index: 9; pointer-events: none; opacity: 0; transition: opacity .3s; }
+  .ghost svg { width: 22px; height: 22px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+  .sliders { display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; margin-top: 30px; }
+  .sliders label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink2); width: 200px; }
+  .sliders label span { display: flex; justify-content: space-between; }
+  .sliders input { accent-color: var(--accent); width: 100%; }
+  .hint2 { text-align: center; font: italic 16px var(--serif); color: var(--ink3); margin-top: 14px; }
+
+  /* ---- 4. ad blocker ------------------------------------------------------------------------ */
+  .news { position: absolute; left: 0; top: 0; width: 952px; height: 538px; overflow: hidden; background: #FBFAF6; color: #1D1D1F;
+          font: 13px/1.45 Georgia, "Times New Roman", serif; will-change: transform; }
+  .news .mast { position: absolute; left: 40px; right: 40px; top: 14px; display: flex; align-items: baseline; justify-content: space-between; border-bottom: 2px solid #1D1D1F; padding-bottom: 8px; }
+  .news .mast b { font: 700 27px/1 Georgia, serif; letter-spacing: -.02em; }
+  .news .mast span { font: 600 10.5px/1 "Segoe UI", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #77756F; }
+  .news .art { position: absolute; left: 40px; top: 66px; width: 566px; }
+  .news .kick { font: 700 10.5px/1 "Segoe UI", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #B4442E; margin-bottom: 7px; }
+  .news h3 { margin: 0 0 8px; font: 700 25px/1.13 Georgia, serif; letter-spacing: -.01em; height: 56px; overflow: hidden; }
+  .news .by { font: 11.5px "Segoe UI", sans-serif; color: #77756F; margin-bottom: 10px; }
+  .news .hero { height: 142px; border-radius: 6px; background: radial-gradient(1.3px 1.3px at 20% 30%, #fff 60%, transparent), radial-gradient(1px 1px at 60% 22%, #fff 60%, transparent),
+    radial-gradient(1.5px 1.5px at 82% 62%, #fff 60%, transparent), radial-gradient(1px 1px at 36% 72%, #fff 60%, transparent), radial-gradient(1px 1px at 50% 48%, #fff 60%, transparent),
+    linear-gradient(200deg, transparent 40%, rgba(255,255,255,.5) 41.5%, transparent 44%) 70% 30% / 60% 60% no-repeat, radial-gradient(90% 120% at 70% 20%, #3E4D9E, #141A33 70%); }
+  .news .lines { position: relative; margin-top: 14px; }
+  .news .lt { will-change: transform; }
+  .news .ln { height: 7px; border-radius: 4px; background: #1D1D1F; opacity: .13; margin-bottom: 10px; }
+  .news .side { position: absolute; left: 636px; top: 66px; width: 276px; }
+  .news h6 { margin: 0 0 12px; font: 700 10.5px/1 "Segoe UI", sans-serif; letter-spacing: .1em; text-transform: uppercase; padding-bottom: 8px; border-bottom: 1px solid #DDD8CC; }
+  .news .mr { display: flex; gap: 12px; margin-bottom: 14px; }
+  .news .mr b { font: 700 22px/1 Georgia, serif; color: #C9C3B5; width: 16px; }
+  .news .mr > div { flex: 1; padding-top: 3px; }
+  .flow { position: absolute; inset: 0; will-change: transform; }
+  .ad { position: absolute; font-family: "Segoe UI", sans-serif; overflow: hidden; will-change: transform, opacity; opacity: 0; }
+  .ad .tag { position: absolute; right: 6px; top: 5px; font: 600 9px/1 "Segoe UI", sans-serif; padding: 2px 5px; border-radius: 3px; background: rgba(255,255,255,.85); color: #555; }
+  .ad u { text-decoration: none; display: inline-block; padding: 7px 14px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+  .ad.top { left: 40px; right: 40px; top: 8px; height: 70px; border-radius: 6px; display: flex; align-items: center; gap: 18px; padding: 0 22px;
+            background: repeating-linear-gradient(-45deg, #FFD23F 0 14px, #FFC71A 14px 28px); color: #1A1A1A; }
+  .ad.top b { font: 900 26px/1 "Segoe UI", sans-serif; letter-spacing: -.03em; color: #D7261E; }
+  .ad.top span { font-size: 14px; font-weight: 600; flex: 1; }
+  .ad.top u { background: #D7261E; color: #fff; }
+  .ad.sky { left: 0; top: 0; width: 276px; height: 300px; border-radius: 8px; background: linear-gradient(160deg, #1FAE5B, #0B6B36); color: #fff; padding: 26px 20px; }
+  .ad.sky b { display: block; font: 800 26px/1.1 "Segoe UI", sans-serif; margin-bottom: 10px; }
+  .ad.sky span { display: block; font-size: 13px; opacity: .9; margin-bottom: 18px; }
+  .ad.sky u { background: #fff; color: #0B6B36; }
+  .ad.sky i { position: absolute; right: -30px; bottom: -30px; width: 150px; height: 150px; border-radius: 50%; border: 14px solid rgba(255,255,255,.18); }
+  .ad.vid { left: 0; top: 0; width: 566px; height: 104px; border-radius: 6px; background: #111; color: #fff; display: flex; align-items: center; gap: 16px; padding: 0 20px; }
+  .ad.vid .play { width: 42px; height: 42px; border-radius: 50%; background: rgba(255,255,255,.16); display: grid; place-items: center; }
+  .ad.vid .play::after { content: ""; border-left: 13px solid #fff; border-top: 8px solid transparent; border-bottom: 8px solid transparent; margin-left: 4px; }
+  .ad.vid span { flex: 1; font-size: 12.5px; opacity: .8; }
+  .ad.vid em { font: 600 11px "Segoe UI", sans-serif; font-style: normal; padding: 6px 10px; border-radius: 4px; background: rgba(255,255,255,.14); }
+  .ad.vid .bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #FFC71A; transform-origin: left; transform: scaleX(.1); }
+  .ad.stick { left: 0; right: 0; bottom: 0; height: 52px; background: #2B2F8F; color: #fff; display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 14px; font-weight: 600; }
+  .ad.stick u { background: #FFC71A; color: #1A1A1A; }
+  .ad.stick .tag { top: 50%; margin-top: -8px; }
+  .dim { position: absolute; inset: 0; background: #0D0F18; opacity: 0; pointer-events: none; }
+  .ad.pop { left: 296px; top: 140px; width: 360px; height: 214px; border-radius: 14px; background: #fff; color: #1A1A1A; text-align: center; padding: 26px 30px;
+            box-shadow: 0 30px 60px -20px rgba(0,0,0,.6); }
+  .ad.pop b { display: block; font: 900 28px/1.1 "Segoe UI", sans-serif; color: #7B2FF2; margin-bottom: 8px; }
+  .ad.pop span { display: block; font-size: 13.5px; color: #444; margin-bottom: 18px; }
+  .ad.pop u { background: linear-gradient(90deg, #7B2FF2, #F23F8C); color: #fff; padding: 10px 26px; font-size: 14px; }
+  .ad.pop .tag { right: 10px; top: 10px; font-size: 13px; background: #EEE; }
+  .trk { position: absolute; left: 0; top: 0; font: 600 11px/1 ui-monospace, Consolas, monospace; padding: 5px 8px 5px 18px; border-radius: 999px; background: #1D1D1F; color: #FFD9CF; opacity: 0; white-space: nowrap; will-change: transform, opacity; }
+  .trk::before { content: ""; position: absolute; left: 7px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #FF5A3C; }
+  .wipeO { position: absolute; left: 0; top: 0; width: 952px; height: 538px; overflow: hidden; will-change: transform; }
+  .handle { position: absolute; left: 0; top: 0; width: 0; height: 538px; will-change: transform; z-index: 4; }
+  .handle::before { content: ""; position: absolute; left: -1.5px; top: 0; bottom: 0; width: 3px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.18), 0 0 18px rgba(0,0,0,.35); }
+  .handle b { position: absolute; left: -22px; top: 247px; width: 44px; height: 44px; border-radius: 50%; background: #fff; box-shadow: 0 6px 18px -4px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.1);
+              display: grid; place-items: center; cursor: ew-resize; }
+  .handle b svg { width: 22px; height: 22px; fill: none; stroke: #1D1D1F; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #apage { cursor: ew-resize; touch-action: pan-y; }
+  .sides { display: flex; justify-content: space-between; max-width: 900px; margin: 8px auto 0; font: italic 17px var(--serif); color: var(--ink2); }
+  .race { max-width: 820px; margin: 46px auto 0; }
+  .race h4 { margin: 0 0 16px; font: 600 15px var(--sans); color: var(--ink); text-align: center; }
+  .lane { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .lane span { font: italic 16px var(--serif); color: var(--ink2); text-align: right; }
+  .track { position: relative; height: 34px; border-radius: 8px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
+  .rq { position: absolute; left: 0; top: 7px; height: 20px; border-radius: 4px; opacity: 0; will-change: transform, opacity; }
+  .rq.p { background: color-mix(in srgb, var(--ink) 62%, transparent); }
+  .rq.a { background: repeating-linear-gradient(-45deg, #D9573C 0 4px, #B8432C 4px 8px); }
+  .rq.t { background: #E0A030; height: 12px; top: 11px; border-radius: 6px; }
+  .track { transition: opacity .45s var(--ease); }
+  .flag { position: absolute; top: -9px; left: 0; font: 600 12px/1 var(--sans); padding: 6px 10px; border-radius: 999px; background: var(--accent); color: var(--on-accent); opacity: 0; white-space: nowrap; will-change: transform; }
+  .legend { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; font-size: 13px; color: var(--ink2); margin-top: 8px; align-items: center; }
+  .legend i { display: inline-block; width: 18px; height: 10px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+  .racefoot { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 16px; }
+  .count { font: 600 16px var(--sans); color: var(--ink); display: inline-block; will-change: transform; }
+  .btn2 { border: 0; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); border-radius: 999px; height: 32px; padding: 0 16px; font-size: 13px; cursor: pointer; color: var(--ink2); }
+  .btn2:hover { color: var(--ink); }
+  .note { text-align: center; font: italic 14px var(--serif); color: var(--ink3); margin-top: 10px; }
+  .paused .ad.vid .bar { animation-play-state: paused; }
+  .ad.vid .bar { animation: vbar 15s linear infinite; }
+  @keyframes vbar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+  /* ---- 5. extensions -------------------------------------------------------------------------- */
+  .store3d { position: absolute; border-radius: 14px; background: var(--l-tab); color: var(--l-text); padding: 18px; will-change: transform;
+             box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent), 0 40px 70px -40px rgba(0,0,0,.6); }
+  .store3d .sth { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+  .store3d .sth svg { width: 22px; height: 22px; fill: none; stroke: var(--l-icon); stroke-width: 1.5; }
+  .store3d .sts { height: 30px; border-radius: 999px; background: var(--l-chrome); margin-bottom: 18px; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--l-text2); font-size: 12px; }
+  .xr { display: grid; grid-template-columns: 40px 1fr; gap: 6px 12px; padding: 14px 0; border-top: 1px solid var(--l-fieldline); }
+  .xi { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; transition: transform .35s var(--ease); }
+  .xi.home { transform: scale(1.18); transition-duration: .12s; }
+  .xi svg, .flyer svg, .eslot svg { width: 62%; height: 62%; fill: none; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .xn { font-weight: 600; font-size: 14px; } .xd { font-size: 12px; color: var(--l-text2); }
+  .xb { grid-column: 2; justify-self: start; border: 0; border-radius: 999px; height: 30px; padding: 0 14px; font: 600 12.5px "Segoe UI", sans-serif; cursor: pointer;
+        background: var(--accent); color: #fff; transition: background-color .3s, color .3s; }
+  .xb.done { background: var(--l-chrome); color: var(--l-text2); cursor: default; }
+  #efit { aspect-ratio: 1000 / 560; }
+  .flyer { position: absolute; left: 0; top: 0; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 11px; display: grid; place-items: center;
+           z-index: 6; will-change: transform; box-shadow: 0 16px 30px -12px rgba(0,0,0,.6); pointer-events: none; }
+  .eslot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 6px; display: grid; place-items: center; transform: scale(0); will-change: transform;
+           cursor: grab; touch-action: none; }
+  .eslot svg { stroke-width: 2.3; }
+  .ewin { position: absolute; border-radius: 12px; overflow: hidden; background: var(--l-chrome); will-change: transform;
+          box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent), 0 50px 90px -40px rgba(0,0,0,.7); }
+
+  /* ---- the old site's paper sky, its hero and its last sections ------------------------------ */
   body::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
     background: radial-gradient(120% 90% at 50% 30%, transparent 55%, color-mix(in srgb, var(--ink) 7%, transparent) 100%); }
-  #sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-
-  header, main, footer { position: relative; z-index: 1; }
-
-  /* nav: sticks to the top, turns into a strip of paper once the page scrolls */
-  nav { position: sticky; top: 0; z-index: 5; transition: background-color .4s, box-shadow .4s, backdrop-filter .4s; }
-  nav.stuck { background: color-mix(in srgb, var(--paper) 80%, transparent); backdrop-filter: blur(14px) saturate(1.1); box-shadow: 0 1px 0 var(--line); }
-  nav .in { max-width: 1120px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 4px; }
-  nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -.01em; text-decoration: none; margin-right: auto; font-size: 17px; }
-  nav .brand img { width: 26px; height: 26px; }
-  nav a.link { color: var(--ink2); text-decoration: none; font-size: 14px; padding: 6px 11px; border-radius: 8px; transition: color .2s; position: relative; }
-  nav a.link::after { content: ""; position: absolute; left: 11px; right: 11px; bottom: 3px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .35s var(--ease); }
-  nav a.link:hover { color: var(--ink); }
-  nav a.link:hover::after { transform: scaleX(1); }
-  .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
-  .seg button { font-size: 13px; color: var(--ink2); background: none; border: 0; height: 30px; padding: 0 14px; white-space: nowrap; border-radius: 999px; cursor: pointer; transition: background-color .3s var(--ease), color .3s, box-shadow .3s; }
-  .seg button:hover { color: var(--ink); }
-  .seg button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .08), 0 0 0 1px var(--line); }
-  .lang { margin-left: 10px; }
-  .lang button { font-size: 12px; height: 26px; padding: 0 10px; }
-  .themeBtn { margin-left: 6px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: none; cursor: pointer; color: var(--ink2); display: grid; place-items: center; transition: color .2s, background-color .2s; }
-  .themeBtn:hover { color: var(--ink); background: var(--sunk); }
-  .themeBtn svg { width: 19px; height: 19px; overflow: visible; }
-  .themeBtn .sun, .themeBtn .moon { transition: opacity .4s, transform .6s var(--ease); transform-origin: 12px 12px; }
-  html[data-theme="dark"] .themeBtn .sun { opacity: 0; transform: rotate(-60deg) scale(.6); }
-  html[data-theme="light"] .themeBtn .moon { opacity: 0; transform: rotate(40deg) scale(.6); }
-
+  #sky, #skyshot { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  /* while a demonstration is on screen the sky steps back, softer and out of focus. The live canvas
+     makes way for a still picture of it: a moving 3D scene composites over a picture far more
+     cheaply than over a canvas. */
+  #sky { transition: opacity .7s var(--ease), visibility 0s; }
+  #skyshot { background: 0 0 / 100% 100% no-repeat; filter: blur(3px); opacity: 0; visibility: hidden; transition: opacity .7s var(--ease), visibility 0s .7s; }
+  body.calm #sky { opacity: 0; visibility: hidden; transition: opacity .7s var(--ease), visibility 0s .7s; }
+  body.calm #skyshot.ready { opacity: .55; visibility: visible; transition: opacity .7s var(--ease), visibility 0s; }
   /* hand-drawn lines: every stroke has pathLength 1, so one dash is the whole stroke */
   .drawn path, .drawn circle, .drawn rect { stroke-dasharray: 1; }
 
   /* hero */
-  .hero { max-width: 900px; margin: 0 auto; padding: 34px 28px 20px; text-align: center; }
+  .hero { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 34px 28px 20px; text-align: center; min-height: calc(100vh - 62px); display: flex; flex-direction: column; justify-content: center; }
   /* the wordmark: Lyra written as a constellation. The stars come out, a bold L is drawn
      through the bright ones, then faint background stars light up and join into "yra". */
   .lyra { width: 400px; max-width: 82vw; margin: 0 auto 18px; display: block; overflow: visible; color: var(--ink); will-change: transform; }
@@ -132,7 +333,7 @@
   h1 em { font-weight: 360; letter-spacing: -.03em; }
   h2 { margin: 0 0 12px; font: 600 42px/1.08 var(--sans); letter-spacing: -.038em; }
   h2 em { font-weight: 380; }
-  .tag { margin: 22px auto 0; max-width: 600px; font-size: 19px; line-height: 1.55; color: var(--ink2); letter-spacing: -.005em; }
+  .lede { margin: 22px auto 0; max-width: 600px; font-size: 19px; line-height: 1.55; color: var(--ink2); letter-spacing: -.005em; }
   .cta { margin-top: 34px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
   .btns { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
   .dl { display: inline-flex; align-items: center; gap: 11px; height: 52px; padding: 0 28px 0 24px; border-radius: 999px; text-decoration: none;
@@ -144,20 +345,16 @@
   .dl svg { width: 19px; height: 19px; }
   .dl:hover svg .arrow { animation: nudge .9s var(--ease) infinite; }
   @keyframes nudge { 0%, 100% { transform: none; } 45% { transform: translateY(2.5px); } }
-  .ghost { display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 18px; color: var(--ink); text-decoration: none; font-size: 15.5px; border-radius: 999px; transition: background-color .25s; }
-  .ghost:hover { background: var(--sunk); }
-  .ghost span.ar { transition: transform .35s var(--ease); display: inline-block; }
-  .ghost:hover span.ar { transform: translateX(3px); }
+  .later { display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 18px; color: var(--ink); text-decoration: none; font-size: 15.5px; border-radius: 999px; transition: background-color .25s; }
+  .later:hover { background: var(--sunk); }
+  .later span.ar { transition: transform .35s var(--ease); display: inline-block; }
+  .later:hover span.ar { transform: translateX(3px); }
   .meta { color: var(--ink3); font-size: 13px; }
 
   /* things come in as they scroll into view */
   .reveal { opacity: 0; transform: translateY(22px); filter: blur(4px); transition: opacity .9s var(--ease), transform 1.1s var(--ease), filter .9s var(--ease); }
   .reveal.in { opacity: 1; transform: none; filter: none; }
   .hero .reveal { transition-delay: calc(var(--d, 0) * 1s); }
-
-  section { max-width: 1120px; margin: 0 auto; padding: 60px 28px 20px; }
-  .head { text-align: center; margin-bottom: 34px; }
-  .head p { margin: 0 auto; max-width: 600px; color: var(--ink2); font-size: 17px; }
 
   /* a little drawn mark between sections */
   .divider { display: block; width: 120px; height: 24px; margin: 40px auto 0; color: var(--ink3); overflow: visible; }
@@ -166,109 +363,18 @@
   .divider.in path, .divider.in circle { animation: draw 1.2s cubic-bezier(.5, .1, .25, 1) forwards; }
   .divider.in .dot { opacity: 1; }
 
-  /* looks: Lyra's own screenshots, theme x tab layout */
-  .looks .controls { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 30px; }
-  .stage { max-width: 1060px; margin: 0 auto; transform-origin: 50% 0; will-change: transform; }
-  .frame { position: relative; aspect-ratio: 1662 / 1041; border-radius: 12px; overflow: hidden; background: var(--sunk);
-           box-shadow: 0 0 0 1px var(--line), 0 2px 4px rgba(0, 0, 0, .04), 0 40px 80px -40px rgba(40, 30, 10, .45), 0 18px 36px -24px rgba(40, 30, 10, .3); }
-  html[data-theme="dark"] .frame { box-shadow: 0 0 0 1px var(--line), 0 40px 90px -40px rgba(0, 0, 0, .9), 0 18px 40px -24px rgba(0, 0, 0, .7); }
-  .frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.015); transition: opacity .7s var(--ease), transform 1s var(--ease); }
-  .frame img.on { opacity: 1; transform: none; }
-  .caption { text-align: center; margin: 22px auto 0; max-width: 720px; color: var(--ink2); font-size: 15px; min-height: 48px; transition: opacity .3s; }
-
-  /* the pitch sections: a line on one side, its demonstration on the other */
-  .eyebrow { font: italic 18px var(--serif); color: var(--link); margin-bottom: 10px; }
-  .pitch { display: grid; grid-template-columns: 1fr 1.08fr; gap: 72px; align-items: center; padding-top: 90px; padding-bottom: 40px; }
-  .pitch.flip .txt { order: 2; }
-  .pitch h2 { font-size: 46px; }
-  .pitch p { margin: 0; color: var(--ink2); font-size: 17.5px; max-width: 470px; }
-  .demo { position: relative; }
-  .demo .win { border-radius: 14px; background: var(--raised); box-shadow: 0 0 0 1px var(--line), var(--shadow-up); overflow: hidden; }
-  .demo:not(.in) * { animation-play-state: paused !important; }
-
-  /* privacy: the ads get crossed out and fold away, the tracker never shows */
-  .d-priv .bar { display: flex; align-items: center; gap: 6px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
-  .d-priv .bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
-  .d-priv .url { margin-left: 10px; flex: 1; height: 24px; line-height: 24px; padding: 0 12px; border-radius: 999px; background: var(--sunk); font-size: 12px; color: var(--ink3); }
-  .d-priv .shield { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 550; color: var(--link); opacity: 0; transform: scale(.8); animation: shield 8s var(--ease) infinite; }
-  .d-priv .shield svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .d-priv .page { position: relative; padding: 22px 24px 26px; }
-  .d-priv .hl { height: 16px; width: 62%; border-radius: 4px; background: var(--ink); opacity: .78; margin: 0 0 14px; }
-  .d-priv .tx { height: 8px; border-radius: 4px; background: var(--ink); opacity: .16; margin: 0 0 10px; }
-  .w60 { width: 60%; } .w75 { width: 75%; } .w85 { width: 85%; } .w90 { width: 90%; } .w95 { width: 95%; } .w55 { width: 55%; } .w70 { width: 70%; } .w80 { width: 80%; }
-  .d-priv .ad { position: relative; height: 54px; margin: 0 0 14px; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line);
-                background: repeating-linear-gradient(-45deg, transparent 0 7px, color-mix(in srgb, var(--ink) 9%, transparent) 7px 8px); animation: adfold 8s var(--ease) infinite; }
-  .d-priv .ad2 { animation-delay: .25s; }
-  .d-priv .ad span { position: absolute; left: 10px; top: 8px; font-size: 10px; font-weight: 700; letter-spacing: .08em; color: var(--ink3); }
-  .d-priv .ad::after { content: ""; position: absolute; left: 3%; right: 3%; top: 50%; height: 2px; border-radius: 2px; background: var(--ink); opacity: .8;
-                       transform: rotate(-1.6deg) scaleX(0); transform-origin: left; animation: strike 8s cubic-bezier(.5, .1, .25, 1) infinite; }
-  .d-priv .ad2::after { transform: rotate(1.2deg) scaleX(0); animation-name: strike2; animation-delay: .25s; }
-  .d-priv .pop { position: absolute; right: 18px; bottom: 18px; padding: 8px 12px; border-radius: 8px; background: var(--raised); box-shadow: 0 0 0 1px var(--line), var(--shadow);
-                 font-size: 10px; font-weight: 700; letter-spacing: .08em; color: var(--ink3); animation: popgone 8s var(--ease) infinite; }
-  @keyframes strike { 0%, 14% { transform: rotate(-1.6deg) scaleX(0); } 26%, 100% { transform: rotate(-1.6deg) scaleX(1); } }
-  @keyframes strike2 { 0%, 14% { transform: rotate(1.2deg) scaleX(0); } 26%, 100% { transform: rotate(1.2deg) scaleX(1); } }
-  @keyframes adfold { 0%, 30% { height: 54px; margin-bottom: 14px; opacity: 1; } 42%, 88% { height: 0; margin-bottom: 0; opacity: 0; } 96%, 100% { height: 54px; margin-bottom: 14px; opacity: 1; } }
-  @keyframes popgone { 0%, 8% { opacity: 0; transform: translateY(8px); } 14%, 30% { opacity: 1; transform: none; } 38%, 92% { opacity: 0; transform: scale(.9); } 100% { opacity: 0; } }
-  @keyframes shield { 0%, 34% { opacity: 0; transform: scale(.8); } 42%, 88% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: scale(.8); } }
-
-  /* speed: tabs fall asleep one by one and the memory they held goes back */
-  .d-fast .win { padding: 18px; }
-  .d-fast .tabs { display: flex; flex-direction: column; gap: 6px; }
-  .d-fast .tab { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 14px; border-radius: 9px; }
-  .d-fast .tab.on { background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
-  .d-fast .tab i { width: 16px; height: 16px; border-radius: 5px; background: var(--ink); opacity: .55; flex: none; }
-  .d-fast .tab span { height: 8px; border-radius: 4px; background: var(--ink); opacity: .22; }
-  .d-fast .tab .moon { width: 15px; height: 15px; margin-left: auto; fill: none; stroke: var(--link); stroke-width: 1.8; stroke-linejoin: round; opacity: 0; }
-  .d-fast .tab:not(.on) { animation: sleep 9s var(--ease) infinite; }
-  .d-fast .tab:not(.on) .moon { animation: moon 9s var(--ease) infinite; }
-  .d-fast .t2, .d-fast .t2 .moon { animation-delay: .5s !important; } .d-fast .t3, .d-fast .t3 .moon { animation-delay: 1s !important; } .d-fast .t4, .d-fast .t4 .moon { animation-delay: 1.5s !important; }
-  .d-fast .mem { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 14px 14px 4px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink3); }
-  .d-fast .track { flex: 1; height: 8px; border-radius: 4px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
-  .d-fast .fill { height: 100%; width: 86%; border-radius: 4px; background: var(--accent); animation: mem 9s var(--ease) infinite; }
-  @keyframes sleep { 0%, 15% { opacity: 1; } 25%, 85% { opacity: .42; } 95%, 100% { opacity: 1; } }
-  @keyframes moon { 0%, 15% { opacity: 0; transform: rotate(-30deg) scale(.6); } 25%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; } }
-  @keyframes mem { 0%, 15% { width: 86%; } 22% { width: 72%; } 28% { width: 58%; } 34% { width: 46%; } 42%, 85% { width: 34%; } 97%, 100% { width: 86%; } }
-
-  /* independence: extensions from both stores, dragged (or clicked) into Lyra's toolbar.
-     It installs a few by itself until the visitor touches it. */
-  .d-own { text-align: center; user-select: none; }
-  .d-own .stores { display: flex; justify-content: space-around; gap: 10px; }
-  .d-own .store { width: 50%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-  .d-own .sname { padding: 10px 18px; border-radius: 999px; font-size: 14px; background: var(--raised); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
-  .d-own .shelf { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; min-height: 28px; }
-  .ext { font: 12px/1 var(--sans); font-size: 12px; line-height: 1; padding: 7px 11px; border: 0; border-radius: 999px; color: var(--ink); background: var(--raised);
-                box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); white-space: nowrap; cursor: grab; touch-action: none;
-                transition: opacity .3s, box-shadow .3s, transform .3s var(--ease), background-color .3s; }
-  .ext:hover { transform: translateY(-1px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 34%, transparent), var(--shadow); }
-  .ext:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .d-own .shelf .ext.used { opacity: .3; pointer-events: none; background: transparent; }
-  .d-own .slots .ext { cursor: pointer; background: var(--sunk); }
-  .slots .ext::after, .ext.flying.inslot::after { content: "×"; margin-left: 6px; color: var(--ink3); }
-  .ext.flying { position: fixed; z-index: 20; margin: 0; pointer-events: none; cursor: grabbing; transform: scale(1.06); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent), var(--shadow-up) !important; }
-  .d-own .flow { display: block; width: 100%; height: auto; overflow: visible; }
-  .d-own .flow path { fill: none; stroke: var(--ink3); stroke-width: 1.4; stroke-dasharray: 1; stroke-dashoffset: 0; opacity: .35; filter: url(#rough-s); }
-  .d-own .flow path.hot { animation: zap 1s cubic-bezier(.5, .1, .25, 1); }
-  @keyframes zap { 0% { stroke-dashoffset: 1; opacity: 1; } 55% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: .35; } }
-  .d-own .tb { display: flex; align-items: center; gap: 8px; padding: 10px 12px; min-height: 52px; transition: box-shadow .3s; }
-  .d-own .tb.target { box-shadow: 0 0 0 2px var(--accent), var(--shadow-up); }
-  .d-own .tb img { width: 22px; height: 22px; }
-  .d-own .addr { flex: 1; height: 26px; border-radius: 999px; background: var(--sunk); min-width: 30px; }
-  .d-own .slots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-  .d-own .hint { margin-top: 14px; font-size: 13px; color: var(--ink3); }
-  .d-own .engine { margin-top: 4px; font: italic 15px var(--serif); color: var(--ink3); }
-
   /* features */
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
-  .card { position: relative; padding: 22px 20px 20px; border-radius: 14px; background: var(--raised); box-shadow: 0 0 0 1px var(--line), var(--shadow);
+  .fcard { position: relative; padding: 22px 20px 20px; border-radius: 14px; background: var(--raised); box-shadow: 0 0 0 1px var(--line), var(--shadow);
           transition: transform .5s var(--ease), box-shadow .5s var(--ease), opacity .9s var(--ease), filter .9s var(--ease); }
-  .card:hover { transform: translateY(-4px); box-shadow: 0 0 0 1px var(--line), var(--shadow-up); }
-  .card svg { width: 28px; height: 28px; color: var(--ink); margin-bottom: 14px; overflow: visible; }
-  .card svg * { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; stroke-dashoffset: 1; }
-  .card.in svg * { animation: draw 1.3s cubic-bezier(.5, .1, .25, 1) forwards; animation-delay: calc(var(--dl, 0s) + .2s); }
-  .card.in:hover svg * { animation: draw2 .9s cubic-bezier(.5, .1, .25, 1) forwards; }
-  .card h3 { margin: 0 0 6px; font-size: 15.5px; font-weight: 600; letter-spacing: -.015em; }
-  .card p { margin: 0; color: var(--ink2); font-size: 13.8px; line-height: 1.55; }
-  .card .new { margin-left: 8px; font: italic 14px var(--serif); color: var(--link); letter-spacing: 0; }
+  .fcard:hover { transform: translateY(-4px); box-shadow: 0 0 0 1px var(--line), var(--shadow-up); }
+  .fcard svg { width: 28px; height: 28px; color: var(--ink); margin-bottom: 14px; overflow: visible; }
+  .fcard svg * { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; stroke-dashoffset: 1; }
+  .fcard.in svg * { animation: draw 1.3s cubic-bezier(.5, .1, .25, 1) forwards; animation-delay: calc(var(--dl, 0s) + .2s); }
+  .fcard.in:hover svg * { animation: draw2 .9s cubic-bezier(.5, .1, .25, 1) forwards; }
+  .fcard h3 { margin: 0 0 6px; font-size: 15.5px; font-weight: 600; letter-spacing: -.015em; }
+  .fcard p { margin: 0; color: var(--ink2); font-size: 13.8px; line-height: 1.55; }
+  .fcard .new { margin-left: 8px; font: italic 14px var(--serif); color: var(--link); letter-spacing: 0; }
 
   /* what's new */
   .notes { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
@@ -303,44 +409,121 @@
           box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); transition: background-color .25s, transform .35s var(--ease), box-shadow .25s; }
   .chip:hover { background: var(--raised); transform: translateY(-2px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent), var(--shadow); }
 
-  footer { max-width: 1120px; margin: 40px auto 0; padding: 30px 28px 44px; color: var(--ink3); font-size: 13px; display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; border-top: 1px solid var(--line); }
+  footer { position: relative; z-index: 1; max-width: 1120px; margin: 40px auto 0; padding: 30px 28px 44px; color: var(--ink3); font-size: 13px; display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; border-top: 1px solid var(--line); }
   footer a { color: var(--ink2); text-decoration: none; }
   footer a:hover { color: var(--ink); }
 
+  .grid { margin-top: 10px; }
   @media (max-width: 1000px) { .grid { grid-template-columns: repeat(3, 1fr); } }
-  @media (max-width: 860px) { .grid { grid-template-columns: 1fr 1fr; } .pitch { grid-template-columns: 1fr; gap: 36px; padding-top: 64px; } .pitch.flip .txt { order: 0; } .pitch h2 { font-size: 36px; } h1 { font-size: 52px; } h2 { font-size: 34px; } nav a.link { display: none; } }
-  @media (max-width: 560px) { .looks .seg button { padding: 0 10px; font-size: 12px; } .grid { grid-template-columns: 1fr; } h1 { font-size: 42px; } h2 { font-size: 30px; } .rel .date { display: none; } .tag { font-size: 17px; } }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr 1fr; } h1 { font-size: 52px; } nav a.link { display: none; } }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } h1 { font-size: 42px; } .rel .date { display: none; } }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation: none !important; transition: none !important; }
     .reveal { opacity: 1; transform: none; filter: none; }
-    .lyra .st, .lyra .st.faint { transform: none; opacity: 1; } .lyra .ln, .divider path, .divider circle, .card svg * { stroke-dashoffset: 0; }
-    .d-priv .shield, .d-fast .tab .moon, .d-priv .ad, .d-priv .pop { display: none; } .d-fast .tab:not(.on) { opacity: .42; } .d-fast .fill { width: 34%; }
+    .lyra .st, .lyra .st.faint { transform: none; opacity: 1; } .lyra .ln, .divider path, .divider circle, .fcard svg * { stroke-dashoffset: 0; }
   }
+
+  /* ---- 6. customizing: a window and its appearance panel; a cursor goes on changing things ---- */
+  @property --acc { syntax: "<color>"; inherits: true; initial-value: #0A7CFF; }
+  .cw { --acc: #0A7CFF; transition: --acc .5s var(--ease); }
+  .cw.lt { --l-chrome: #F1F1F4; --l-tab: #FFFFFF; --l-field: #FFFFFF; --l-fieldline: #E1E1E7; --l-text: #2B2B31; --l-text2: #77777F; --l-icon: #55555C;
+           --l-wall: #F3EEE4; --l-glass: 255, 255, 255; --l-wtext: #1E2233; --l-wtext2: rgba(30,34,51,.6); --l-gline: rgba(30,34,51,.1); }
+  .cw.dk { --l-chrome: #202023; --l-tab: #2E2E33; --l-field: #2A2A2F; --l-fieldline: rgba(255,255,255,.07); --l-text: #E8E8EC; --l-text2: #9A9AA2; --l-icon: #C9C9CF;
+           --l-wall: #121626; --l-glass: 26, 32, 58; --l-wtext: #F1EEF8; --l-wtext2: rgba(236,232,255,.62); --l-gline: rgba(255,255,255,.1); }
+  .cw .cwin, .cw .cwin .tab, .cw .addr, .cw .strip, .cw .cbm, .cw .cpanel, .cw .cseg, .cw .cseg i, .cw .ctog, .cw .glass, .cw .sp
+    { transition: background-color .5s var(--ease), color .5s var(--ease), box-shadow .5s var(--ease); }
+  .cwin { position: absolute; border-radius: 12px; overflow: hidden; background: var(--l-chrome); color: var(--l-text);
+          box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent), 0 50px 90px -40px rgba(0,0,0,.6); }
+  .cwin > .abs { will-change: transform; }
+  .cwin .tab.on { background: var(--l-tab); box-shadow: inset 0 -2px 0 var(--acc); }
+  .cwin .cgrid { display: inline-flex; }
+  .cbm { display: flex; align-items: center; gap: 16px; padding: 0 14px; font-size: 12px; color: var(--l-text2); overflow: hidden; white-space: nowrap; }
+  .cbm span { display: flex; align-items: center; gap: 7px; }
+  .cwin .strip i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; }
+  .cwin .strip i.on { background: color-mix(in srgb, var(--acc) 22%, transparent); }
+  .cwin .strip i.on svg { stroke: var(--acc); }
+  .ccontent .wpl { position: absolute; inset: 0; opacity: 0; transition: opacity .8s var(--ease); background: var(--wp); }
+  .ccontent .wpl.on { opacity: 1; }
+  .wp-nebula  { --wp: radial-gradient(ellipse 70% 55% at 50% 40%, rgba(120,90,230,.30), transparent 70%), linear-gradient(160deg, #141032, #2C1A58); }
+  .wp-aurora  { --wp: radial-gradient(ellipse 60% 45% at 18% 0%, rgba(60,220,160,.42), transparent 70%), radial-gradient(ellipse 55% 50% at 85% 15%, rgba(120,90,255,.45), transparent 70%), linear-gradient(180deg, #071a24, #0b0f2a); }
+  .wp-dusk    { --wp: linear-gradient(180deg, #2b1b4f 0%, #5d2b68 42%, #c45f62 78%, #f0a874 100%); }
+  .wp-ocean   { --wp: radial-gradient(ellipse 80% 50% at 50% 115%, rgba(40,140,200,.75), transparent 70%), linear-gradient(180deg, #04121f, #0a2a45); }
+  .wp-morning { --wp: radial-gradient(ellipse 60% 50% at 80% 0%, rgba(255,214,170,.7), transparent 70%), linear-gradient(160deg, #fdf6ec, #f3e3f1 50%, #dfe9fb); }
+  .wp-night   { --wp: none; }
+  .ccontent .cin { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; transition: color .6s; }
+  .ccontent.onlight .cin { --l-wtext: #1E2233; --l-wtext2: rgba(30,34,51,.62); }
+  .ccontent.ondark .cin { --l-wtext: #F1EEF8; --l-wtext2: rgba(236,232,255,.66); }
+  .ccontent .cin { color: var(--l-wtext); }
+  .ccontent .clock { font-size: 54px; }
+  .ccontent .clock { line-height: 1; }
+  .ccontent .greet { margin-top: 10px; }
+  .ccontent .search { position: relative; width: min(330px, 74%); height: 38px; }
+  .ccontent .cards { display: flex; gap: 12px; }
+  .ccontent .cards .glass { position: relative; }
+  .cpanel { position: absolute; border-radius: 14px; padding: 14px 15px; background: var(--l-tab); color: var(--l-text); font: 12px/1.3 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+            box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent), 0 40px 70px -34px rgba(0,0,0,.65); transform: translateZ(6px); user-select: none; -webkit-user-select: none;
+            display: flex; flex-direction: column; justify-content: space-between; }
+  .cpanel .crow { margin: 0; }
+  .cpanel h6 { margin: 0 0 12px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .cpanel h6 svg { width: 16px; height: 16px; fill: none; stroke: var(--acc); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .crow { margin-bottom: 10px; }
+  .crow > b { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: var(--l-text2); margin-bottom: 5px; }
+  .cseg { display: flex; padding: 2px; border-radius: 8px; background: var(--l-chrome); box-shadow: inset 0 0 0 1px var(--l-fieldline); }
+  .cseg i { flex: 1; font-style: normal; text-align: center; font-size: 11.5px; padding: 4px 0; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+  .cseg i.on { background: var(--acc); color: #fff; }
+  .cdots { display: flex; gap: 7px; padding: 2px 1px; }
+  .cdots i { width: 19px; height: 19px; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 0 var(--l-tab), 0 0 0 0 transparent; transition: box-shadow .3s var(--ease); }
+  .cdots i.on { box-shadow: 0 0 0 2px var(--l-tab), 0 0 0 3.6px currentColor; }
+  .cwalls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .cwalls i { height: 34px; border-radius: 7px; cursor: pointer; background: var(--wp); box-shadow: inset 0 0 0 1px var(--l-fieldline); transition: box-shadow .3s var(--ease); }
+  .cwalls i.wp-night { background: var(--l-stars) 0 0 / 90px 90px, var(--l-wall); }
+  .cwalls i.on { box-shadow: 0 0 0 2px var(--l-tab), 0 0 0 3.6px var(--acc); }
+  .ctog { width: 32px; height: 18px; border-radius: 999px; background: var(--l-fieldline); position: relative; cursor: pointer; }
+  .ctog::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .3s var(--ease); }
+  .ctog.on { background: var(--acc); } .ctog.on::after { transform: translateX(14px); }
+  .cslide { position: relative; height: 18px; cursor: pointer; }
+  .cslide::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: var(--l-fieldline); }
+  .cslide .fill { position: absolute; left: 0; top: 7px; height: 4px; border-radius: 2px; background: var(--acc); }
+  .cslide .thumb { position: absolute; top: 1px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35), 0 0 0 1px rgba(0,0,0,.06); }
+  .ccur { position: absolute; left: 0; top: 0; width: 22px; height: 26px; z-index: 9; pointer-events: none; will-change: transform; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+  .ccur svg { width: 22px; height: 26px; display: block; }
+  .crip { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; pointer-events: none; z-index: 8;
+          border: 2px solid var(--acc); opacity: 0; }
+  .crip.go { animation: crip .55s var(--ease); }
+  @keyframes crip { from { opacity: .9; transform: translateZ(8px) scale(.3); } to { opacity: 0; transform: translateZ(8px) scale(1.4); } }
+  /* off screen the constellation stops breathing and twinkling */
+  .hero.away .lyra, .hero.away .lyra * { animation-play-state: paused !important; }
+  .hero.away .lyra { visibility: hidden; }
+  /* short windows (a laptop, or a large zoom): smaller titles leave the room to the demonstrations */
+  @media (max-height: 760px) {
+    h2 { font-size: 36px; margin-bottom: 10px; } .eyebrow { font-size: 16px; margin-bottom: 4px; }
+    .head { margin-bottom: 16px; } .head p { font-size: 15.5px; } .hint2 { margin-top: 8px; }
+    .x .head { top: 62px; }
+  }
+  /* a light pull towards each demonstration as the page scrolls */
+  html { scroll-snap-type: y proximity; }
+  .snap { scroll-snap-align: start; scroll-margin-top: 74px; }
+  .x .snapmark { position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; }
+  @media (max-width: 700px) { h2 { font-size: 32px; } .x .head p { display: none; } }
 </style>
 </head>
 <body>
-<canvas id="sky" aria-hidden="true"></canvas>
+
+<canvas id="sky" aria-hidden="true"></canvas><div id="skyshot" aria-hidden="true"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <!-- a slight wobble, as if drawn by hand -->
   <filter id="rough" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
   <filter id="rough-s" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="1.1"/></filter>
 </svg>
-<header>
-  <nav id="nav"><div class="in">
-    <a class="brand" href="#"><img src="icon.png" alt=""><span>Lyra</span></a>
-    <a class="link" href="#looks" data-t="navLooks"></a>
-    <a class="link" href="#features" data-t="navFeatures"></a>
-    <a class="link" href="#news" data-t="navNews"></a>
-    <a class="link" href="https://github.com/AfterColour/lyra-browser" data-t="source"></a>
-    <div class="seg lang" id="lang"><button data-l="en">EN</button><button data-l="ru">RU</button></div>
-    <button class="themeBtn" id="themeBtn" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-        <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g>
-        <g class="moon"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></g>
-      </svg>
-    </button>
-  </div></nav>
-  <div class="hero">
+<nav id="nav"><div class="in">
+  <a class="brand" href="#"><img src="icon.png" alt=""><span>Lyra</span></a>
+  <a class="link" href="#more" data-t="navFeatures"></a>
+  <a class="link" href="#news" data-t="navNews"></a>
+  <a class="link" href="https://github.com/AfterColour/lyra-browser" data-t="source"></a>
+  <div class="seg small" id="lang"><button data-l="en">EN</button><button data-l="ru">RU</button></div>
+  <button class="themeBtn" id="themeBtn" aria-label="Theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></button>
+</div></nav>
+
+<header class="hero snap" id="top">
     <svg class="lyra drawn" id="lyra" viewBox="0 0 394 210" role="img" aria-label="Lyra">
       <g filter="url(#rough-s)">
         <path class="ln big" style="--t:.7;--d:1.3" pathLength="1" d="M86 72 C97 52 98 22 84 22 C71 22 68 58 62 96 C57 128 38 147 24 147 C13 147 14 135 29 138 C54 143 82 151 106 150 C119 149 128 143 134 135"/>
@@ -373,106 +556,106 @@
         <circle class="st faint" style="--t:5.0" cx="352" cy="154" r="3.3"/>
       </g>
     </svg>
-    <h1 class="reveal" style="--d:.1" data-t="title"></h1>
-    <p class="tag reveal" style="--d:.25" data-t="tag"></p>
-    <div class="cta reveal" style="--d:.4">
-      <div class="btns">
-        <a class="dl" href="https://github.com/AfterColour/lyra-browser/releases/latest/download/LyraSetup.exe">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="arrow"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/></g><path d="M5 20h14"/></svg>
-          <span data-t="download"></span>
-        </a>
-        <a class="ghost" href="#news"><span id="newsLink"></span><span class="ar">→</span></a>
-      </div>
-      <div class="meta" id="meta"></div>
-      <div class="meta" data-t="smartscreen"></div>
+  <h1 class="reveal" style="--d:.1" data-t="title"></h1>
+  <p class="lede reveal" style="--d:.25" data-t="tag"></p>
+  <div class="cta reveal" style="--d:.4">
+    <div class="btns">
+      <a class="dl" href="https://github.com/AfterColour/lyra-browser/releases/latest/download/LyraSetup.exe">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="arrow"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/></g><path d="M5 20h14"/></svg>
+        <span data-t="download"></span>
+      </a>
+      <a class="later" href="#news"><span id="newsLink"></span><span class="ar">→</span></a>
     </div>
+    <div class="meta" id="meta"></div>
+    <div class="meta" data-t="smartscreen"></div>
   </div>
 </header>
 
-<main>
-  <!-- the four ideas, each a line and a small drawn demonstration of it -->
-  <section class="pitch" id="private">
-    <div class="txt reveal"><div class="eyebrow" data-t="privEyebrow"></div><h2 data-t="privTitle"></h2><p data-t="privText"></p></div>
-    <div class="demo d-priv reveal" aria-hidden="true">
-      <div class="win">
-        <div class="bar"><i></i><i></i><i></i><span class="url">news.example</span><span class="shield"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4 3 7.5 7 9 4-1.5 7-5 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg><b data-t="privBadge"></b></span></div>
-        <div class="page">
-          <div class="ad ad1"><span>AD</span></div>
-          <div class="hl"></div><div class="tx w90"></div><div class="tx w75"></div>
-          <div class="ad ad2"><span>AD</span></div>
-          <div class="tx w95"></div><div class="tx w60"></div><div class="tx w85"></div>
-          <div class="pop"><span>TRACKER</span></div>
-        </div>
-      </div>
-    </div>
-  </section>
+<!-- 1. the window comes apart into its layers as the page scrolls, and goes back together -->
+<section class="x" id="x"><i class="snapmark" style="top:0"></i><i class="snapmark" style="top:150vh"></i>
+  <div class="sticky">
+    <div class="head"><div class="eyebrow" data-t="xEyebrow"></div><h2 data-t="xTitle"></h2><p data-t="xText"></p></div>
+    <div class="fit"><div class="cam" id="xcam"></div></div>
+    <svg class="leads" id="xleads"></svg><div id="xcalls"></div>
+    <div class="scrollhint" id="xhint" data-t="xHint"></div>
+  </div>
+</section>
 
-  <section class="pitch flip" id="fast">
-    <div class="txt reveal"><div class="eyebrow" data-t="fastEyebrow"></div><h2 data-t="fastTitle"></h2><p data-t="fastText"></p></div>
-    <div class="demo d-fast reveal" aria-hidden="true">
-      <div class="win">
-        <div class="tabs">
-          <div class="tab on"><i></i><span class="w70"></span></div>
-          <div class="tab t1"><i></i><span class="w55"></span><svg class="moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg></div>
-          <div class="tab t2"><i></i><span class="w80"></span><svg class="moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg></div>
-          <div class="tab t3"><i></i><span class="w60"></span><svg class="moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg></div>
-          <div class="tab t4"><i></i><span class="w75"></span><svg class="moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg></div>
-        </div>
-        <div class="mem"><span data-t="fastMem"></span><div class="track"><div class="fill"></div></div></div>
-      </div>
-    </div>
-  </section>
+<!-- 2. the three tab layouts, morphing into each other -->
+<section id="tabs">
+  <div class="head snap"><div class="eyebrow" data-t="tEyebrow"></div><h2 data-t="tTitle"></h2><p data-t="tText"></p></div>
+  <div class="controls"><div class="seg" id="tseg"><button data-m="compact"></button><button data-m="row"></button><button data-m="side"></button></div>
+    <div class="seg" id="tpanel"><button data-p="right"></button><button data-p="left"></button><button data-p="off"></button></div></div>
+  <div class="fit stage" id="tfit"><div class="cam" id="tcam"></div></div>
+</section>
 
-  <section class="pitch" id="own">
-    <div class="txt reveal"><div class="eyebrow" data-t="ownEyebrow"></div><h2 data-t="ownTitle"></h2><p data-t="ownText"></p></div>
-    <div class="demo d-own reveal" id="own-demo">
-      <div class="stores">
-        <div class="store"><span class="sname">Chrome Web Store</span><div class="shelf"><button class="ext" type="button" data-s="0">Dark Reader</button><button class="ext" type="button" data-s="0">Bitwarden</button></div></div>
-        <div class="store"><span class="sname">Firefox Add-ons</span><div class="shelf"><button class="ext" type="button" data-s="1">uBlock Origin</button><button class="ext" type="button" data-s="1">Proton Pass</button></div></div>
-      </div>
-      <svg class="flow" viewBox="0 0 400 80" aria-hidden="true"><path pathLength="1" d="M100 4 C100 44 200 34 200 76"/><path pathLength="1" d="M300 4 C300 44 200 34 200 76"/></svg>
-      <div class="win tb" id="own-tb"><img src="icon.png" alt=""><span class="addr"></span><div class="slots" id="own-slots"></div></div>
-      <div class="hint" data-t="ownHint"></div>
-      <div class="engine" data-t="ownEngine"></div>
-    </div>
-  </section>
+<!-- 3. the start page: widgets you can pick up and throw into place, and their glass -->
+<section id="widgets">
+  <div class="head snap"><div class="eyebrow" data-t="wEyebrow"></div><h2 data-t="wTitle"></h2><p data-t="wText"></p></div>
+  <div class="fit stage" id="wfit"><div class="cam" id="wcam"></div></div>
+  <div class="hint2" id="whint" data-t="wHint"></div>
+  <div class="sliders" id="wsliders">
+    <label><span><i data-t="gClear"></i><i id="vClear"></i></span><input type="range" id="gClear" min="0" max="100" value="58"></label>
+    <label><span><i data-t="gBlur"></i><i id="vBlur"></i></span><input type="range" id="gBlur" min="0" max="40" value="16"></label>
+    <label><span><i data-t="gShine"></i><i id="vShine"></i></span><input type="range" id="gShine" min="0" max="100" value="0"></label>
+  </div>
+</section>
 
-  <section class="looks" id="looks">
-    <div class="head reveal"><div class="eyebrow" data-t="looksEyebrow"></div><h2 data-t="looksTitle"></h2><p data-t="looksText"></p></div>
-    <div class="controls reveal">
-      <div class="seg" id="themeSeg"><button data-v="dark" data-t="dark"></button><button data-v="light" data-t="light"></button></div>
-      <div class="seg" id="layoutSeg"><button data-v="compact" data-t="compact"></button><button data-v="row" data-t="row"></button><button data-v="side" data-t="side"></button></div>
-      <div class="seg" id="panelSeg"><button data-v="closed" data-t="panelClosed"></button><button data-v="open" data-t="panelOpen"></button></div>
-    </div>
-    <div class="stage" id="stage"><div class="frame reveal" id="frame"></div></div>
-    <div class="caption" id="caption"></div>
-  </section>
+<!-- 4. the ad blocker: the same page as usual and in Lyra, with a divider; then the same page loading -->
+<section id="ads">
+  <div class="head snap"><div class="eyebrow" data-t="aEyebrow"></div><h2 data-t="aTitle"></h2><p data-t="aText"></p></div>
+  <div class="fit stage" id="afit"><div class="cam" id="acam"></div></div>
+  <div class="sides" id="asides"><span data-t="aUsual"></span><span data-t="aLyra"></span></div>
+  <div class="hint2" id="ahint" data-t="aHint"></div>
+  <div class="race snap" id="race">
+    <h4 data-t="raceTitle"></h4>
+    <div class="lane"><span data-t="aUsual"></span><div class="track" id="trA"></div></div>
+    <div class="lane"><span data-t="aLyra"></span><div class="track" id="trB"></div></div>
+    <div class="legend"><span><i style="background:color-mix(in srgb,var(--ink) 62%,transparent)"></i><b data-t="lgPage" style="font-weight:400"></b></span>
+      <span><i style="background:repeating-linear-gradient(-45deg,#D9573C 0 4px,#B8432C 4px 8px)"></i><b data-t="lgAds" style="font-weight:400"></b></span>
+      <span><i style="background:#E0A030;height:8px;border-radius:4px"></i><b data-t="lgTrk" style="font-weight:400"></b></span></div>
+    <div class="racefoot"><span class="count" id="blockedN"></span></div>
+  </div>
+</section>
 
-  <svg class="divider drawn reveal" viewBox="0 0 120 24" aria-hidden="true"><g filter="url(#rough-s)"><path pathLength="1" d="M4 13 Q30 9 52 12"/><path pathLength="1" d="M68 12 Q92 15 116 11"/><path class="dot" d="M60 5 Q61 11 67 12 Q61 13 60 19 Q59 13 53 12 Q59 11 60 5Z"/></g></svg>
+<!-- 5. extensions from both stores fly into one toolbar -->
+<section id="ext">
+  <div class="head snap"><div class="eyebrow" data-t="eEyebrow"></div><h2 data-t="eTitle"></h2><p data-t="eText"></p></div>
+  <div class="fit stage" id="efit"><div class="cam" id="ecam"></div></div>
+  <div class="racefoot" id="efoot"><span class="hint2" style="margin:0" data-t="eHint"></span></div>
+</section>
 
-  <section id="features">
-    <div class="head reveal"><h2 data-t="featuresTitle"></h2></div>
-    <div class="grid" id="grid"></div>
-  </section>
+<!-- 6. making it yours: a cursor keeps changing the look; any control can be taken over -->
+<section id="custom">
+  <div class="head snap"><div class="eyebrow" data-t="cEyebrow"></div><h2 data-t="cTitle"></h2><p data-t="cText"></p></div>
+  <div class="fit stage" id="cfit"><div class="cam" id="ccam"></div></div>
+  <div class="hint2" id="chint" data-t="cHint"></div>
+</section>
+<svg class="divider drawn reveal" viewBox="0 0 120 24" aria-hidden="true"><g filter="url(#rough-s)"><path pathLength="1" d="M4 13 Q30 9 52 12"/><path pathLength="1" d="M68 12 Q92 15 116 11"/><path class="dot" d="M60 5 Q61 11 67 12 Q61 13 60 19 Q59 13 53 12 Q59 11 60 5Z"/></g></svg>
 
-  <svg class="divider drawn reveal" viewBox="0 0 120 24" aria-hidden="true"><g filter="url(#rough-s)"><path pathLength="1" d="M4 12 Q30 15 52 12"/><path pathLength="1" d="M68 12 Q92 9 116 13"/><path class="dot" d="M60 5 Q61 11 67 12 Q61 13 60 19 Q59 13 53 12 Q59 11 60 5Z"/></g></svg>
+<!-- what the demonstrations leave out -->
+<section id="more">
+  <div class="head reveal"><h2 data-t="moreTitle"></h2><p data-t="moreText"></p></div>
+  <div class="grid" id="grid"></div>
+</section>
 
-  <section id="news">
-    <div class="head reveal"><h2 data-t="newsTitle"></h2><p data-t="newsText"></p></div>
-    <div class="notes" id="notes"></div>
-    <div class="all"><a href="https://github.com/AfterColour/lyra-browser/releases" data-t="allReleases"></a></div>
-  </section>
+<svg class="divider drawn reveal" viewBox="0 0 120 24" aria-hidden="true"><g filter="url(#rough-s)"><path pathLength="1" d="M4 12 Q30 15 52 12"/><path pathLength="1" d="M68 12 Q92 9 116 13"/><path class="dot" d="M60 5 Q61 11 67 12 Q61 13 60 19 Q59 13 53 12 Q59 11 60 5Z"/></g></svg>
 
-  <section class="open reveal">
-    <h2 data-t="openTitle"></h2>
-    <p data-t="openText"></p>
-    <div class="links">
-      <a class="chip" href="https://github.com/AfterColour/lyra-browser" data-t="chipLyra"></a>
-      <a class="chip" href="https://github.com/AfterColour/lyra-webkit" data-t="chipEngine"></a>
-      <a class="chip" href="https://github.com/AfterColour/lyra-browser/blob/main/LICENSE.md" data-t="chipLicense"></a>
-    </div>
-  </section>
-</main>
+<section id="news">
+  <div class="head reveal"><h2 data-t="newsTitle"></h2><p data-t="newsText"></p></div>
+  <div class="notes" id="notes"></div>
+  <div class="all"><a href="https://github.com/AfterColour/lyra-browser/releases" data-t="allReleases"></a></div>
+</section>
+
+<section class="open reveal">
+  <h2 data-t="openTitle"></h2>
+  <p data-t="openText"></p>
+  <div class="links">
+    <a class="chip" href="https://github.com/AfterColour/lyra-browser" data-t="chipLyra"></a>
+    <a class="chip" href="https://github.com/AfterColour/lyra-webkit" data-t="chipEngine"></a>
+    <a class="chip" href="https://github.com/AfterColour/lyra-browser/blob/main/LICENSE.md" data-t="chipLicense"></a>
+  </div>
+</section>
 
 <footer>
   <span>&copy; 2026 AfterColour Studios</span>
@@ -483,6 +666,999 @@
 
 <script>
 "use strict";
+const $ = (id) => document.getElementById(id);
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---- text -------------------------------------------------------------------------------
+const T = {
+  en: {
+    title: "A calm browser<br><em>for Windows</em>", tag: "Private, fast and independent. Lyra blocks ads and trackers from the first launch and stays out of your way.",
+    download: "Download for Windows", smartscreen: "Windows may ask about an unknown publisher the first time: More info → Run anyway.",
+    meta: (v, mb) => "Version " + v + " · Windows 10 and 11, 64-bit · " + mb + " MB · updates itself", metaNone: "Windows 10 and 11, 64-bit · updates itself",
+    newsLink: (v) => v ? "What's new in " + v : "What's new",
+    navFeatures: "Features", navNews: "What's new", source: "Source", releases: "Releases", feedback: "Feedback",
+    moreTitle: "That's <em>not all…</em>", moreText: "The rest of Lyra, the smaller things that make a day with it easier.",
+    features: [
+      ["profiles", "Profiles", "Separate windows for work and home, each with its own history, passwords and logins."],
+      ["import", "Easy move", "Bring your history over from the browser you used before."],
+      ["sleep", "Sleeping tabs", "Tabs you haven't opened for a while fall asleep and give their memory back."],
+      ["split", "Split view", "Two pages side by side: drop one tab onto another."],
+      ["palette", "Command palette", "Ctrl+K finds any tab, bookmark or command."],
+      ["theme", "Themes", "Thousands of themes from themes.vivaldi.net, and sites turn dark along with Lyra."],
+      ["key", "Passwords and passkeys", "Kept encrypted on this computer or in Bitwarden or Proton Pass. Sign in with Windows Hello."],
+      ["sidebar", "Web panels", "Any site, Telegram for example, in the sidebar beside the page."],
+      ["gesture", "Touchpad gestures", "Swipe back and forward with two fingers, pinch to zoom."],
+      ["read", "Read, translate, watch", "Reader view, page translation, PDFs right in the tab and picture-in-picture."],
+      ["video", "Smooth video", "Hardware decoding for YouTube and every other site."],
+      ["quiet", "Private tabs", "History, cookies and logins from them are gone once you close them."],
+    ],
+    newsTitle: "What's <em>new</em>", newsText: "The notes of every version, the same as on GitHub.",
+    latest: "latest", allReleases: "All releases on GitHub →", notesFail: "The notes could not be loaded here. They are on GitHub.",
+    openTitle: "Source <em>code</em>", openText: "The engine is open source. Lyra's own code is public to read, so you can see what runs on your computer.",
+    privacy: "Privacy", chipLyra: "Lyra on GitHub", chipEngine: "The WebKit engine", chipLicense: "License",
+    date: (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+    xEyebrow: "Piece by piece", xTitle: "One window,<br><em>five layers</em>",
+    xText: "Scroll, and Lyra comes apart into what it is made of.", xHint: "scroll",
+    lChrome: ["Toolbar and tabs", "in a row, at the side or tucked away"], lSide: ["Sidebar", "bookmarks, history, split view, notes"],
+    lWidgets: ["Widgets", "glass you arrange and tune yourself"], lWall: ["Night sky", "the website's star chart, light and dark"],
+    lEngine: ["WebKit engine", "every part in a sandbox of its own"],
+    engine: "WebKit, rebuilt for Windows", cells: [["Pages", "one sandbox per site"], ["Graphics", "GPU process"], ["Network", "its own process"], ["Media", "GStreamer"]],
+    tEyebrow: "Tabs your way", tTitle: "In a row, at the side,<br><em>or out of sight</em>",
+    tText: "Three layouts and a sidebar on either side, or none. Switched in a click; everything moves to its new place.", modes: { row: "Row", side: "Side", compact: "Compact" }, panels: { right: "Panel right", left: "Panel left", off: "No panel" },
+    wEyebrow: "The start page", wTitle: "Widgets that<br><em>stay where you put them</em>",
+    wText: "Pick a widget up and throw it: the others make room. The glass is yours to tune.", wHint: "drag a widget",
+    gClear: "Transparency", gBlur: "Blur", gShine: "Edge light",
+    tabs: ["New Tab", "AfterColour/lyra-browser", "Lyra - Wikipedia", "YouTube", "Hacker News"], addr: "Search or enter address",
+    greet: "Good evening · Wednesday 9 December", search: "Search or enter address",
+    fav: "Favorites", freq: "Frequently visited", notes: "A thought, a list, a number…", todo: "To-do", weather: "Lisbon", cloudy: "Clear, 12° tonight",
+    todos: ["Pack the camera", "Call the bank", "Book the tickets"], newtab: "New tab",
+    aEyebrow: "Ad blocker", aTitle: "The same page,<br><em>minus the noise</em>",
+    aText: "On the left, a news site the way most browsers show it. On the right, the same site in Lyra: ads and trackers are blocked before they load, so there is less to download and nothing jumps around.",
+    aHint: "drag the divider", aUsual: "As usual", aLyra: "In Lyra",
+    raceTitle: "The same page, loading", lgPage: "the page itself", lgAds: "ads", lgTrk: "trackers", ready: "Ready",
+    blocked: (n) => "Blocked on this page: " + n, again: "Again",
+    raceNote: "A made-up page, drawn to show the idea. Not a measurement.",
+    news: { tab: "The Daily Orbit", addr: "dailyorbit.example/space", site: "The Daily Orbit", date: "Wednesday, 9 December", kick: "Space",
+            head: "A new comet will be visible over Europe this weekend", by: "By the science desk · 6 min read", most: "Most read" },
+    adTop: ["MEGA SALE", "−90% on everything*", "Shop now"], adSky: ["Your PC is slow!", "Download the free cleaner and make it fly again.", "Download"],
+    adVid: ["Ad · 0:15", "Skip in 5"], adStick: ["Get our app and save 5%", "Install"],
+    adPop: ["Congratulations!", "You are our 1,000,000th visitor. Claim your prize now.", "Claim"],
+    cEyebrow: "Appearance", cTitle: "Make it yours,<br><em>down to the last detail</em>",
+    cText: "Light or dark, an accent colour, a wallpaper, the toolbar's size, where the tabs and the sidebar go, how much glass the widgets have, a bookmarks bar. Each a click away, and the window changes as you click.",
+    cHint: "the cursor carries on by itself; take any control to try it yourself",
+    cp: { title: "Appearance", theme: "Theme", light: "Light", dark: "Dark", accent: "Accent colour", wall: "Wallpaper", dens: "Toolbar", densV: ["Compact", "Normal", "Large"],
+          tabs: "Tabs", tabsV: ["Compact", "Row", "Side"], side: "Sidebar", sideV: ["Left", "Right", "Off"], bm: "Bookmarks bar", glass: "Widget glass" },
+    bms: ["GitHub", "Wikipedia", "YouTube", "Hacker News"],
+    eEyebrow: "Extensions", eTitle: "Chrome or Firefox?<br><em>What if you didn't have to pick</em>",
+    eText: "Lyra puts its own “Add to Lyra” button on extension pages in the Chrome Web Store and on Firefox Add-ons. Underneath, it is neither Chromium nor Gecko, but WebKit.",
+    eHint: "press “Add to Lyra” in either store; drag a button off the toolbar to remove it", install: "Add to Lyra", added: "Added", storeSearch: "Search extensions",
+    exts: [["Dark mode for every website"], ["Password manager"], ["Wide-spectrum content blocker"], ["Password manager"]],
+    foot: "A prototype. Nothing here is a screenshot: it is Lyra's interface, rebuilt in HTML.",
+  },
+  ru: {
+    title: "Спокойный браузер<br><em>для Windows</em>", tag: "Приватный, быстрый и независимый. Lyra блокирует рекламу и трекеры с первого запуска и не отвлекает от главного.",
+    download: "Скачать для Windows", smartscreen: "При первом запуске Windows может спросить о неизвестном издателе: «Подробнее» → «Выполнить в любом случае».",
+    meta: (v, mb) => "Версия " + v + " · Windows 10 и 11, 64-бит · " + mb + " МБ · обновляется сама", metaNone: "Windows 10 и 11, 64-бит · обновляется сама",
+    newsLink: (v) => v ? "Что нового в " + v : "Что нового",
+    navFeatures: "Возможности", navNews: "Что нового", source: "Исходники", releases: "Версии", feedback: "Обратная связь",
+    moreTitle: "Это ещё <em>не всё…</em>", moreText: "Остальное в Lyra: мелочи, с которыми день за компьютером проходит проще.",
+    features: [
+      ["profiles", "Профили", "Отдельные окна для работы и дома, у каждого своя история, пароли и входы на сайты."],
+      ["import", "Лёгкий переезд", "Историю можно перенести из браузера, которым вы пользовались раньше."],
+      ["sleep", "Спящие вкладки", "Вкладки, которые давно не открывали, засыпают и отдают память."],
+      ["split", "Разделённый экран", "Две страницы рядом: перетащите вкладку на вкладку."],
+      ["palette", "Палитра команд", "Ctrl+K находит любую вкладку, закладку или команду."],
+      ["theme", "Темы", "Тысячи тем из themes.vivaldi.net, а сайты темнеют вместе с Lyra."],
+      ["key", "Пароли и ключи доступа", "Хранятся зашифрованными на компьютере или в Bitwarden и Proton Pass. Вход через Windows Hello."],
+      ["sidebar", "Веб-панели", "Любой сайт, например Telegram, в боковой панели рядом со страницей."],
+      ["gesture", "Жесты тачпада", "Двумя пальцами назад и вперёд, щипком масштаб."],
+      ["read", "Читать, переводить, смотреть", "Режим чтения, перевод страниц, PDF прямо во вкладке и «картинка в картинке»."],
+      ["video", "Плавное видео", "Аппаратное декодирование для YouTube и любых других сайтов."],
+      ["quiet", "Приватные вкладки", "История, cookies и входы из них исчезают, как только вы их закрываете."],
+    ],
+    newsTitle: "Что <em>нового</em>", newsText: "Заметки к каждой версии, те же, что на GitHub.",
+    latest: "последняя", allReleases: "Все версии на GitHub →", notesFail: "Заметки не загрузились. Они есть на GitHub.",
+    openTitle: "Исходный <em>код</em>", openText: "У движка открытый исходный код. Код самой Lyra открыт для чтения: видно, что работает на вашем компьютере.",
+    privacy: "Конфиденциальность", chipLyra: "Lyra на GitHub", chipEngine: "Движок WebKit", chipLicense: "Лицензия",
+    date: (d) => d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }),
+    xEyebrow: "По частям", xTitle: "Одно окно,<br><em>пять слоёв</em>",
+    xText: "Прокрутите, и Lyra разложится на то, из чего она сделана.", xHint: "прокрутите",
+    lChrome: ["Панель и вкладки", "в ряд, сбоку или спрятаны"], lSide: ["Боковая панель", "закладки, история, разделение, заметки"],
+    lWidgets: ["Виджеты", "стекло, которое вы расставляете и настраиваете"], lWall: ["Ночное небо", "звёздная карта с сайта, светлая и тёмная"],
+    lEngine: ["Движок WebKit", "каждая часть в своей песочнице"],
+    engine: "WebKit, пересобранный для Windows", cells: [["Страницы", "песочница на сайт"], ["Графика", "процесс GPU"], ["Сеть", "свой процесс"], ["Медиа", "GStreamer"]],
+    tEyebrow: "Вкладки как удобно", tTitle: "В ряд, сбоку<br><em>или с глаз долой</em>",
+    tText: "Три вида вкладок и боковая панель слева, справа или вовсе без неё. Один щелчок, и всё переезжает на новое место.", modes: { row: "В ряд", side: "Сбоку", compact: "Компактно" }, panels: { right: "Панель справа", left: "Панель слева", off: "Без панели" },
+    wEyebrow: "Стартовая страница", wTitle: "Виджеты<br><em>остаются там, где вы их оставили</em>",
+    wText: "Возьмите виджет и бросьте: остальные подвинутся. Стекло настраивается под вас.", wHint: "перетащите виджет",
+    gClear: "Прозрачность", gBlur: "Размытие", gShine: "Блик по краям",
+    tabs: ["Новая вкладка", "AfterColour/lyra-browser", "Lyra — Википедия", "YouTube", "Hacker News"], addr: "Поиск или адрес",
+    greet: "Добрый вечер · среда, 9 декабря", search: "Поиск или адрес",
+    fav: "Избранное", freq: "Часто посещаемые", notes: "Мысль, список, номер…", todo: "Дела", weather: "Лиссабон", cloudy: "Ясно, ночью 12°",
+    todos: ["Взять фотоаппарат", "Позвонить в банк", "Купить билеты"], newtab: "Новая вкладка",
+    aEyebrow: "Блокировщик рекламы", aTitle: "Та же страница,<br><em>только без шума</em>",
+    aText: "Слева новостной сайт, каким его показывает большинство браузеров. Справа тот же сайт в Lyra: реклама и трекеры блокируются ещё до загрузки, поэтому качать приходится меньше и ничего не прыгает.",
+    aHint: "потяните разделитель", aUsual: "Как обычно", aLyra: "В Lyra",
+    raceTitle: "Та же страница, загрузка", lgPage: "сама страница", lgAds: "реклама", lgTrk: "трекеры", ready: "Готово",
+    blocked: (n) => "Заблокировано на странице: " + n, again: "Ещё раз",
+    raceNote: "Страница выдуманная, схема показывает идею. Это не замер.",
+    news: { tab: "Орбита — новости", addr: "orbita.example/kosmos", site: "Орбита", date: "Среда, 9 декабря", kick: "Космос",
+            head: "На выходных над Европой будет видна новая комета", by: "Отдел науки · 6 минут чтения", most: "Самое читаемое" },
+    adTop: ["РАСПРОДАЖА", "−90% на всё*", "Купить"], adSky: ["Ваш ПК тормозит!", "Скачайте бесплатный чистильщик, и он снова полетит.", "Скачать"],
+    adVid: ["Реклама · 0:15", "Пропустить через 5"], adStick: ["Скачайте приложение и получите скидку 5%", "Установить"],
+    adPop: ["Поздравляем!", "Вы наш 1 000 000-й посетитель. Заберите приз прямо сейчас.", "Забрать"],
+    cEyebrow: "Внешний вид", cTitle: "Под себя<br><em>до последней мелочи</em>",
+    cText: "Светлая или тёмная, цвет акцента, обои, размер панели инструментов, где вкладки и боковая панель, сколько стекла у виджетов, панель закладок. Всё в один щелчок, и окно меняется прямо на глазах.",
+    cHint: "курсор меняет всё сам, а можно взять любой переключатель и попробовать",
+    cp: { title: "Внешний вид", theme: "Тема", light: "Светлая", dark: "Тёмная", accent: "Цвет акцента", wall: "Обои", dens: "Панель инструментов", densV: ["Компактная", "Обычная", "Крупная"],
+          tabs: "Вкладки", tabsV: ["Компактно", "В ряд", "Сбоку"], side: "Боковая панель", sideV: ["Слева", "Справа", "Нет"], bm: "Панель закладок", glass: "Стекло виджетов" },
+    bms: ["GitHub", "Википедия", "YouTube", "Hacker News"],
+    eEyebrow: "Расширения", eTitle: "Chrome или Firefox?<br><em>А если не выбирать?</em>",
+    eText: "На страницах расширений в Chrome Web Store и Firefox Add-ons Lyra показывает свою кнопку «Установить в Lyra». А внутри не Chromium и не Gecko, а WebKit.",
+    eHint: "нажмите «Установить в Lyra» в любом магазине, а чтобы удалить, утащите значок с панели", install: "Установить в Lyra", added: "Установлено", storeSearch: "Поиск расширений",
+    exts: [["Тёмная тема для любого сайта"], ["Менеджер паролей"], ["Блокировщик контента"], ["Менеджер паролей"]],
+    foot: "Прототип. Здесь нет скриншотов: это интерфейс Lyra, пересобранный на HTML.",
+  },
+};
+let lang = "en";
+try { lang = localStorage.getItem("lyra.lang") || ((navigator.language || "").toLowerCase().startsWith("ru") ? "ru" : "en"); } catch (e) {}
+const t = () => T[lang];
+
+// ---- springs ------------------------------------------------------------------------------
+// One loop for the whole page. A spring is a value pulled towards its target; the loop runs
+// only while some spring is still moving, then stops until something sets a new target.
+const live = new Set();
+let raf = 0, last = 0;
+class Spring {
+  constructor(v, k = 170, c = 22) { this.v = v; this.to = v; this.vel = 0; this.k = k; this.c = c; this.owner = null; }
+  set(to, kick) { this.to = to; if (kick) this.vel += kick; if (still) { this.v = to; this.vel = 0; } wake(this.owner); }
+  jump(v) { this.v = this.to = v; this.vel = 0; wake(this.owner); }
+}
+// a thing that moves: its springs and how to draw them
+class Body {
+  constructor(springs, draw) { this.s = springs; this.draw = draw; for (const k in springs) springs[k].owner = this; bodiesAll.push(this); }
+}
+function wake(body) {
+  if (!body) return;
+  live.add(body);
+  if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+}
+function tick(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const n = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / n;
+  for (const b of live) {
+    let moving = false;
+    try {
+    for (const k in b.s) {
+      const s = b.s[k];
+      for (let i = 0; i < n; i++) { s.vel += (-s.k * (s.v - s.to) - s.c * s.vel) * h; s.v += s.vel * h; }
+      if (Math.abs(s.v - s.to) < .002 && Math.abs(s.vel) < .002) { s.v = s.to; s.vel = 0; } else moving = true;
+    }
+    b.draw(b.s);
+    } catch (e) { console.error(e); moving = false; }
+    if (!moving) live.delete(b);
+  }
+  raf = live.size ? requestAnimationFrame(tick) : 0;
+}
+const sp = (v, k, c) => new Spring(v, k, c);
+const lerp = (a, b, f) => a + (b - a) * f;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---- pieces of Lyra's interface ------------------------------------------------------------
+const I = {
+  back: '<svg class="i" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg>',
+  fwd: '<svg class="i" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg>',
+  reload: '<svg class="i" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5"/></svg>',
+  grid: '<svg class="i" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="9" width="4.5" height="4.5" rx="1.2"/></svg>',
+  search: '<svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>',
+  plus: '<svg class="i" viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11"/></svg>',
+  dl: '<svg class="i" viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg>',
+  more: '<svg class="i" viewBox="0 0 16 16"><path d="M3 8h.01M8 8h.01M13 8h.01" stroke-width="2.4"/></svg>',
+  min: '<svg class="i" viewBox="0 0 16 16"><path d="M3 8h10"/></svg>',
+  max: '<svg class="i" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>',
+  close: '<svg class="i" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></svg>',
+  x: '<svg class="i x" viewBox="0 0 16 16" style="width:12px;height:12px"><path d="m4 4 8 8M12 4l-8 8"/></svg>',
+  star: '<svg class="i" viewBox="0 0 16 16"><path d="m6.5 2 1.4 3 3.2.4-2.4 2.2.6 3.2-2.8-1.6-2.8 1.6.6-3.2L2 5.4l3.2-.4z"/><path d="M11 9.5h3.5M11 12h3.5"/></svg>',
+  hist: '<svg class="i" viewBox="0 0 16 16"><path d="M2.7 8a5.3 5.3 0 1 0 1.6-3.8M2.5 2.5v2.3h2.3M8 5v3l2 1.5"/></svg>',
+  split: '<svg class="i" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M8 3v10"/></svg>',
+  note: '<svg class="i" viewBox="0 0 16 16"><path d="M3 3h10v6l-4 4H3z"/><path d="M9 13V9h4"/></svg>',
+};
+const FAV = ["nt", "gh", "wp", "yt", "hn"];
+const favHtml = (k) => '<i class="fav ' + k + '">' + (k === "wp" ? "W" : k === "hn" ? "Y" : "") + "</i>";
+const strip = () => '<div class="strip">' + I.star + I.hist + I.split + I.dl + I.note + "<hr>" + I.plus + "</div>";
+function startPage(withWidgets) {
+  const s = t();
+  return '<div class="clock">21:40</div><div class="greet">' + s.greet + "</div>" + (withWidgets ? "" : "");
+}
+// the widgets' inner parts
+const W = {
+  fav: () => '<div class="wt"><h5>' + t().fav + '</h5><div class="icons">' + ["yt", "wp", "gh", "hn"].map((k, i) => "<div><i>" + favHtml(k) + "</i>" + ["YouTube", "Wikipedia", "GitHub", "HN"][i] + "</div>").join("") + "</div></div>",
+  freq: () => '<div class="wt freq"><h5>' + t().freq + "</h5>" + [["gh", "github.com"], ["wp", "wikipedia.org"], ["hn", "news.ycombinator.com"]].map(([k, u]) => "<div>" + favHtml(k) + u + "</div>").join("") + "</div>",
+  notes: () => '<div class="wt"><h5>' + t().notes + '</h5><div class="line" style="width:90%"></div><div class="line" style="width:70%"></div><div class="line" style="width:80%"></div><div class="line" style="width:45%"></div></div>',
+  todo: () => '<div class="wt todo"><h5>' + t().todo + "</h5>" + t().todos.map((x, i) => '<div class="' + (i === 0 ? "done" : "") + '"><b></b>' + x + "</div>").join("") + "</div>",
+  weather: () => '<div class="wt"><h5>' + t().weather + '</h5><div class="weather"><svg viewBox="0 0 40 40"><path d="M26 25a9 9 0 1 1-9-15 7 7 0 0 0 9 15z"/><path d="M30 8v3M28.5 9.5h3"/></svg><div><div class="deg">16°</div><div style="font-size:11.5px;opacity:.7">' + t().cloudy + "</div></div></div></div>",
+};
+
+// fit a 1000 x 620 model into its stage
+const fits = [];
+const bodiesAll = [];
+// Each demonstration, from its title to the last line under it, has to fit on the screen below
+// the nav, whatever the window's size or the zoom the visitor reads at: the stage gives way.
+const NAV = 74;
+function fitStages() {
+  for (const [fit, last] of [["tfit", "tfit"], ["wfit", "whint"], ["afit", "ahint"], ["efit", "efoot"], ["cfit", "chint"]]) {
+    const f = $(fit), head = f.parentNode.querySelector(".head");
+    f.style.maxWidth = "";
+    const ar = f.clientWidth / f.clientHeight;
+    const other = $(last).getBoundingClientRect().bottom - head.getBoundingClientRect().top - f.clientHeight;
+    const room = innerHeight - NAV - 22 - other;
+    f.style.maxWidth = Math.round(clamp(room * ar, 360, 1060)) + "px";
+    if (fit === "afit") $("asides").style.maxWidth = Math.round(f.clientWidth * .85) + "px"; // "As usual" and "In Lyra" stay under its two halves
+  }
+  // the window coming apart: its title at the top, the window in the room left below
+  const sticky = $("x").querySelector(".sticky"), head = sticky.querySelector(".head"), f = sticky.querySelector(".fit");
+  const top = head.offsetTop + head.offsetHeight, room = innerHeight - top - 46;
+  const w = Math.min(1000, innerWidth * .86, room * .9 * 1000 / 640);
+  f.style.width = Math.round(w) + "px";
+  f.style.marginTop = Math.round(top - 46 + 8) + "px";
+}
+function fitAll() { fitStages(); for (const f of fits) f(); for (const b of bodiesAll) wake(b); }
+addEventListener("resize", fitAll);
+function fitter(fitEl, cam, extra) {
+  const f = () => { cam.dataset.k = fitEl.clientWidth / 1000 * (extra || 1); };
+  fits.push(f); f();
+  return () => +cam.dataset.k;
+}
+
+// the tilt: a stage leans a little, follows the pointer, and turns to face you when you reach in
+function tilter(fitEl, cam, base, draw) {
+  const b = new Body({ rx: sp(base.rx, 90, 16), ry: sp(base.ry, 90, 16), face: sp(0, 120, 20) }, draw);
+  fitEl.addEventListener("pointermove", (e) => {
+    const r = fitEl.getBoundingClientRect(), dx = (e.clientX - r.left) / r.width - .5, dy = (e.clientY - r.top) / r.height - .5;
+    b.s.rx.set(base.rx - dy * 5); b.s.ry.set(base.ry + dx * 7);
+  });
+  fitEl.addEventListener("pointerenter", () => b.s.face.set(1));
+  fitEl.addEventListener("pointerleave", () => { b.s.rx.set(base.rx); b.s.ry.set(base.ry); b.s.face.set(0); });
+  wake(b);
+  return b;
+}
+
+// ---- 1. piece by piece ------------------------------------------------------------------
+function buildX() {
+  const cam = $("xcam"), s = t();
+  // each layer has an anchor point; its callout is drawn flat, over the scene, at the side
+  const L = (z, html, tag, at) => '<div class="layer" data-z="' + z + '">' + html + '<div class="anchor" style="' + at + '"></div></div>';
+  const calls = [];
+  const C = (tag) => { calls.push(tag); return tag; };
+  const glass = "glass flat";
+  cam.innerHTML =
+    L(-2, '<div class="sheet engine" style="inset:0"><h4>' + s.engine + '</h4><div class="cells">' + s.cells.map((c) => '<div class="cell"><div><b>' + c[0] + "</b>" + c[1] + "</div></div>").join("") + "</div></div>", C(s.lEngine), "left:980px;top:420px") +
+    L(-1, '<div class="sheet sp" style="inset:0;box-shadow:0 0 0 1px var(--line),0 30px 60px -30px rgba(0,0,0,.5)"></div>', C(s.lWall), "left:930px;top:560px") +
+    L(0, '<div class="sheet" style="inset:0"><div class="abs" style="left:0;top:118px;width:952px">' + startPage() + '</div>' +
+      '<div class="' + glass + ' search" style="left:276px;top:240px;width:400px;height:48px">' + I.search + t().search + "</div>" +
+      '<div class="' + glass + '" style="left:150px;top:318px;width:330px;height:150px">' + W.fav() + "</div>" +
+      '<div class="' + glass + '" style="left:496px;top:318px;width:306px;height:150px">' + W.todo() + "</div>" +
+      '<div class="' + glass + '" style="left:150px;top:484px;width:240px;height:110px">' + W.weather() + "</div>" +
+      '<div class="' + glass + '" style="left:406px;top:484px;width:396px;height:110px">' + W.notes() + "</div></div>", C(s.lWidgets), "left:802px;top:400px") +
+    L(1, '<div class="sheet lw" style="left:952px;top:82px;width:48px;height:538px;border-radius:0 0 12px 0;box-shadow:none">' + strip() + "</div>", C(s.lSide), "left:976px;top:300px") +
+    L(2, '<div class="sheet lw" style="left:0;top:0;width:1000px;height:82px;border-radius:12px 12px 0 0;box-shadow:none">' + rowChrome() + "</div>", C(s.lChrome), "left:900px;top:60px");
+  const layers = [...cam.querySelectorAll(".layer")], anchors = [...cam.querySelectorAll(".anchor")];
+  $("xcalls").innerHTML = calls.map((c) => '<div class="call"><b>' + c[0] + "</b><small>" + c[1] + "</small></div>").join("");
+  const callEls = [...$("xcalls").children], leads = $("xleads"), sticky = cam.closest(".sticky");
+  const fit = fitter(cam.parentNode, cam);
+  // e: 0 = together, 1 = apart. The camera swings from a slight lean to a view from above.
+  const b = new Body({ e: sp(0, 60, 13), mx: sp(0, 60, 14), my: sp(0, 60, 14) }, (s) => {
+    const e = clamp(s.e.v, -.05, 1.15), k = fit() * lerp(1, .5, clamp(e, 0, 1));
+    const rx = lerp(10, 62, e) + s.my.v * 4, ry = lerp(-12, 0, e) + s.mx.v * 6, rz = lerp(0, -32, e);
+    cam.style.transform = "translate(" + lerp(0, -110, e) + "px," + lerp(0, 60, e) + "px) scale(" + k + ") rotateX(" + rx + "deg) rotateY(" + ry + "deg) rotateZ(" + rz + "deg)";
+    layers.forEach((l, i) => {
+      const z = +l.dataset.z;
+      l.style.transform = "translateZ(" + z * 270 * e + "px)";
+      l.style.opacity = z === -2 ? clamp(e * 1.6 - .3, 0, 1) : 1;
+    });
+    callouts(e);
+    $("xhint").style.opacity = e < .1 ? 1 : 0;
+  });
+  // the callouts: where each anchor lands on screen, a line out to a column of labels
+  function callouts(e) {
+    const box = sticky.getBoundingClientRect(), fitR = cam.parentNode.getBoundingClientRect();
+    const colX = Math.min(box.width - 270, fitR.right - box.left - 40);
+    const pts = anchors.map((a) => { const r = a.getBoundingClientRect(); return { x: r.left - box.left, y: r.top - box.top }; });
+    // labels in the order of their anchors from the top, at least 64 px apart
+    const idx = pts.map((p, i) => i).sort((a, b) => pts[a].y - pts[b].y);
+    const ys = []; let prev = -1e9;
+    idx.forEach((i) => { const y = Math.max(pts[i].y - 18, prev + 76); ys[i] = y; prev = y; });
+    let svg = "";
+    anchors.forEach((a, i) => {
+      const o = clamp((e - .55 - (anchors.length - 1 - i) * .05) * 5, 0, 1), p = pts[i], ly = ys[i] + 12;
+      callEls[i].style.transform = "translate(" + (colX + 18) + "px," + ys[i] + "px)"; callEls[i].style.opacity = o;
+      if (o > 0) {
+        const mid = colX - 30;
+        svg += '<g opacity="' + o + '"><path d="M' + p.x + " " + p.y + " L" + mid + " " + ly + " H" + (colX + 10) + '" pathLength="1" stroke-dasharray="1" stroke-dashoffset="' + (1 - o) + '"/><circle cx="' + p.x + '" cy="' + p.y + '" r="3.5"/></g>';
+      }
+    });
+    leads.innerHTML = svg;
+  }
+  const onScroll = () => {
+    const sec = $("x"), r = sec.getBoundingClientRect(), span = sec.offsetHeight - innerHeight;
+    const p = clamp(-r.top / span, 0, 1);
+    // apart over the first half, held, then back together at the end
+    const target = p < .12 ? 0 : p < .45 ? (p - .12) / .33 : p < .78 ? 1 : 1 - (p - .78) / .2;
+    b.s.e.set(clamp(target, 0, 1));
+  };
+  addEventListener("scroll", onScroll, { passive: true });
+  $("x").addEventListener("pointermove", (e) => { b.s.mx.set(e.clientX / innerWidth - .5); b.s.my.set(.5 - e.clientY / innerHeight); });
+  onScroll(); wake(b);
+  return b;
+}
+function rowChrome() {
+  const s = t();
+  return '<div class="abs" style="display:flex;gap:4px;padding:5px 8px;width:800px">' + s.tabs.map((n, i) =>
+    '<div class="tab' + (i === 0 ? " on" : "") + '" style="width:170px;height:30px">' + favHtml(FAV[i]) + "<span>" + n + "</span>" + (i === 0 ? I.x : "") + "</div>").join("") + "</div>" +
+    '<div class="abs winb">' + I.plus + I.min + I.max + I.close + "</div>" +
+    '<div class="abs navb" style="top:38px;left:6px">' + I.back + I.fwd + I.reload + "</div>" +
+    '<div class="abs addr" style="top:44px;left:118px;width:820px">' + I.search + '<span class="c">' + s.addr + "</span></div>" +
+    '<div class="abs" style="top:52px;left:958px">' + I.more + "</div>";
+}
+
+// ---- 2. tabs ------------------------------------------------------------------------------
+let tabMode = "compact", tabPanel = "right", tabAuto = true;
+function buildTabs() {
+  const cam = $("tcam"), s = t();
+  cam.innerHTML = '<div class="lw" id="tw">' +
+    '<div class="sp abs" id="tcontent"><div class="abs" id="tsp" style="width:100%;top:0">' + startPage() + "</div>" +
+    '<div class="glass flat search abs" id="tsearch" style="height:44px">' + I.search + s.search + "</div></div>" +
+    s.tabs.map((n, i) => '<div class="tab abs' + (i === 0 ? " on" : "") + '" data-i="' + i + '">' + favHtml(FAV[i]) + "<span>" + n + "</span>" + (i === 0 ? I.x : "") + "</div>").join("") +
+    '<div class="tab abs" id="tnew" style="color:var(--l-text2)">' + I.plus + "<span>" + s.newtab + "</span></div>" +
+    '<div class="abs navb" id="tnav">' + I.back + I.fwd + '<span id="tgrid">' + I.grid + "</span></div>" +
+    '<div class="abs addr" id="taddr">' + I.search + '<span class="c">' + s.addr + "</span>" + I.reload + "</div>" +
+    '<div class="abs winb">' + I.min + I.max + I.close + "</div>" + '<div class="abs" id="tmore">' + I.more + "</div>" +
+    '<div class="abs" id="tstrip" style="height:620px">' + strip() + "</div></div>";
+  const fit = fitter($("tfit"), cam);
+  const tilt = tilter($("tfit"), cam, { rx: 9, ry: -13 }, (s) => {
+    const f = s.face.v;
+    cam.style.transform = "scale(" + fit() * .94 + ") rotateX(" + s.rx.v * (1 - f * .85) + "deg) rotateY(" + s.ry.v * (1 - f * .85) + "deg)";
+  });
+  // every moving part: tabs, the new-tab line, the toolbar, the page
+  const tabs = [...cam.querySelectorAll(".tab[data-i]")].concat($("tnew"));
+  const tb = tabs.map((el, i) => new Body({ x: sp(0, 210, 21), y: sp(0, 210, 21), w: sp(170, 210, 23), o: sp(1, 160, 24), sc: sp(1, 210, 20) }, (s) => {
+    el.style.transform = "translate(" + s.x.v + "px," + s.y.v + "px) scale(" + s.sc.v + ")";
+    el.style.width = Math.max(30, s.w.v) + "px"; el.style.height = "30px"; el.style.opacity = clamp(s.o.v, 0, 1);
+  }));
+  const tbar = new Body({ y: sp(38, 200, 22), ax: sp(118, 200, 22), aw: sp(800, 200, 23), cx: sp(0, 170, 22), cy: sp(82, 170, 22), g: sp(0, 200, 20),
+                          ol: sp(0, 190, 22), rw: sp(48, 190, 22), sx: sp(952, 190, 22), so: sp(1, 190, 24) }, (s) => {
+    $("tnav").style.transform = "translate(6px," + s.y.v + "px)";
+    $("taddr").style.transform = "translate(" + s.ax.v + "px," + (s.y.v + 6) + "px)"; $("taddr").style.width = s.aw.v + "px";
+    $("tmore").style.transform = "translate(" + (s.ax.v + s.aw.v + 18) + "px," + (s.y.v + 14) + "px)";
+    const cw = 1000 - s.ol.v - s.rw.v - s.cx.v;
+    const c = $("tcontent"); c.style.transform = "translate(" + (s.cx.v + s.ol.v) + "px," + s.cy.v + "px)"; c.style.width = cw + "px"; c.style.height = (620 - s.cy.v) + "px";
+    $("tstrip").style.transform = "translate(" + s.sx.v + "px," + s.cy.v + "px)"; $("tstrip").style.opacity = clamp(s.so.v, 0, 1);
+    $("tsp").style.top = (s.cy.v > 60 ? 96 : 120) + "px";
+    const sw = Math.min(400, cw - 80);
+    $("tsearch").style.cssText = "height:44px;width:" + sw + "px;left:" + (cw - sw) / 2 + "px;top:" + (s.cy.v > 60 ? 236 : 260) + "px";
+    $("tgrid").style.cssText = "display:inline-flex;opacity:" + clamp(s.g.v, 0, 1) + ";transform:scale(" + (.6 + .4 * s.g.v) + ")";
+  });
+  // where everything goes in each layout
+  const layout = (m) => {
+    tabs.forEach((el, i) => {
+      const s = tb[i].s, last = i === tabs.length - 1, d = still ? 0 : i * 45;
+      setTimeout(() => {
+        if (m === "row") {
+          if (last) { s.x.set(8 + 5 * 168 + 6); s.y.set(5); s.w.set(30); s.o.set(1); s.sc.set(1); el.querySelector("span").style.display = "none"; }
+          else { s.x.set(8 + i * 168); s.y.set(5); s.w.set(164); s.o.set(1); s.sc.set(1); }
+        } else if (m === "side") {
+          s.x.set(8 + (tabPanel === "left" ? 48 : 0)); s.y.set(50 + i * 36); s.w.set(222); s.o.set(1); s.sc.set(1);
+          if (last) el.querySelector("span").style.display = "";
+        } else {   // compact: the tabs fold into the grid button
+          s.x.set(78); s.y.set(8); s.w.set(30); s.o.set(0); s.sc.set(.4);
+        }
+      }, d);
+    });
+    const b = tbar.s;
+    if (m === "row") { b.y.set(38); b.ax.set(118); b.aw.set(820); b.cx.set(0); b.cy.set(82); b.g.set(0); }
+    else if (m === "side") { b.y.set(0); b.ax.set(250); b.aw.set(540); b.cx.set(240); b.cy.set(46); b.g.set(0); }
+    else { b.y.set(0); b.ax.set(130); b.aw.set(660); b.cx.set(0); b.cy.set(46); b.g.set(1, 6); }
+    // the sidebar's strip: beside the page on the right or the left, or away
+    const P = tabPanel;
+    b.ol.set(P === "left" ? 48 : 0); b.rw.set(P === "right" ? 48 : 0); b.so.set(P === "off" ? 0 : 1);
+    if (P === "off") b.sx.set(b.sx.to < 400 ? -30 : 982); else b.sx.set(P === "left" ? 0 : 952);
+  };
+  const setMode = (m, user, p) => {
+    tabMode = m; if (p) tabPanel = p; if (user) tabAuto = false;
+    document.querySelectorAll("#tseg button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.m === m)));
+    document.querySelectorAll("#tpanel button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.p === tabPanel)));
+    layout(m);
+  };
+  document.querySelectorAll("#tseg button").forEach((x) => x.onclick = () => setMode(x.dataset.m, true));
+  document.querySelectorAll("#tpanel button").forEach((x) => x.onclick = () => setMode(tabMode, true, x.dataset.p));
+  // start in place, without the flight
+  setMode(tabMode); for (const b of tb.concat(tbar)) for (const k in b.s) b.s[k].jump(b.s[k].to);
+  setTimeout(() => { for (const b of tb.concat(tbar)) for (const k in b.s) b.s[k].jump(b.s[k].to); }, 300);
+  // by itself, while it is on screen and nobody has touched it
+  let seen = false;
+  new IntersectionObserver((en) => { seen = en[0].isIntersecting; }, { threshold: .5 }).observe($("tfit"));
+  const order = [["compact", "right"], ["row", "right"], ["side", "right"], ["side", "left"], ["compact", "left"], ["compact", "off"], ["row", "off"]];
+  let step = 0;
+  setInterval(() => { if (tabAuto && seen && !document.hidden && !still) { step = (step + 1) % order.length; setMode(order[step][0], false, order[step][1]); } }, 3000);
+}
+
+// ---- 3. widgets -----------------------------------------------------------------------------
+function buildWidgets() {
+  const cam = $("wcam"), s = t();
+  // the page: 952 x 538 under the toolbar; the clock and search on top, then a 3 x 2 grid
+  const CW = 952, PAD = 34, GAP = 18, TOP = 168, cw = (CW - PAD * 2 - GAP * 2) / 3, ch = (538 - TOP - PAD - GAP) / 2;
+  const slot = (i) => ({ x: PAD + (i % 3) * (cw + GAP), y: TOP + Math.floor(i / 3) * (ch + GAP) });
+  const kinds = ["fav", "todo", "weather", "notes", "freq", null];
+  cam.innerHTML = '<div class="lw">' + rowChrome() +
+    '<div class="sp abs" id="wpage" style="top:82px;width:952px;height:538px"><div class="abs" style="width:100%;top:26px">' + startPage() + "</div>" +
+    '<div class="glass search abs" style="left:276px;top:104px;width:400px;height:42px">' + I.search + s.search + "</div>" +
+    [0, 1, 2, 3, 4, 5].map((i) => { const p = slot(i); return '<div class="slotg" style="left:' + p.x + "px;top:" + p.y + "px;width:" + cw + "px;height:" + ch + 'px"></div>'; }).join("") +
+    kinds.filter(Boolean).map((k) => '<div class="glass card" data-k="' + k + '" style="width:' + cw + "px;height:" + ch + 'px">' + W[k]() + "</div>").join("") +
+    '<div class="ghost" id="ghost"><svg viewBox="0 0 22 22"><path d="M4 2v16l4.5-4 3 6.5 2.6-1.2-3-6.3H17z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/></svg></div>' +
+    "</div>" + '<div class="abs" style="left:952px;top:82px;height:538px">' + strip() + "</div></div>";
+  const fit = fitter($("wfit"), cam);
+  tilter($("wfit"), cam, { rx: 7, ry: 11 }, (s) => {
+    const f = s.face.v;
+    cam.style.transform = "scale(" + fit() * .94 + ") rotateX(" + s.rx.v * (1 - f) + "deg) rotateY(" + s.ry.v * (1 - f) + "deg)";
+  });
+  const page = $("wpage"), cards = [...page.querySelectorAll(".card")], guides = [...page.querySelectorAll(".slotg")];
+  let order = kinds.slice();   // slot -> widget kind (null: the empty slot)
+  const bodies = {};
+  cards.forEach((el) => {
+    const k = el.dataset.k, p = slot(order.indexOf(k));
+    bodies[k] = new Body({ x: sp(p.x, 190, 19), y: sp(p.y, 190, 19), r: sp(0, 260, 18), sc: sp(1, 300, 22) }, (s) => {
+      el.style.transform = "translate(" + s.x.v + "px," + s.y.v + "px) rotate(" + s.r.v + "deg) scale(" + s.sc.v + ")";
+      el.style.boxShadow = s.sc.v > 1.005 ? "inset 0 0 0 1px var(--l-gline), 0 " + (30 * (s.sc.v - 1) * 20) + "px 50px -24px rgba(0,0,0,.7)" : "";
+    });
+    wake(bodies[k]);
+  });
+  const place = (except) => order.forEach((k, i) => { if (k && k !== except) { const p = slot(i); bodies[k].s.x.set(p.x); bodies[k].s.y.set(p.y); } });
+  // pointer -> page coordinates (the stage faces you while the pointer is in it)
+  const toPage = (cx, cy) => { const r = page.getBoundingClientRect(); return { x: (cx - r.left) * 952 / r.width, y: (cy - r.top) * 538 / r.height }; };
+  let drag = null;
+  const down = (k, p) => {
+    const b = bodies[k].s;
+    drag = { k, dx: p.x - b.x.v, dy: p.y - b.y.v, lx: p.x, ly: p.y, lt: performance.now(), vx: 0, vy: 0 };
+    cards.find((c) => c.dataset.k === k).classList.add("drag");
+    b.sc.set(1.05); b.x.k = b.y.k = 600; b.x.c = b.y.c = 40;   // stiff while held: it follows the hand
+    guides.forEach((g) => g.classList.add("show"));
+  };
+  const move = (p) => {
+    if (!drag) return;
+    const b = bodies[drag.k].s, now = performance.now(), dt = Math.max(1, now - drag.lt);
+    drag.vx = lerp(drag.vx, (p.x - drag.lx) / dt * 1000, .4); drag.vy = lerp(drag.vy, (p.y - drag.ly) / dt * 1000, .4);
+    drag.lx = p.x; drag.ly = p.y; drag.lt = now;
+    b.x.set(p.x - drag.dx); b.y.set(p.y - drag.dy);
+    b.r.set(clamp(drag.vx / 220, -7, 7));   // it leans into the motion
+    // the slot under the widget's middle: the others make room
+    const cx = p.x - drag.dx + cw / 2, cy = p.y - drag.dy + ch / 2;
+    const col = clamp(Math.floor((cx - PAD + GAP / 2) / (cw + GAP)), 0, 2), row = clamp(Math.floor((cy - TOP + GAP / 2) / (ch + GAP)), 0, 1), to = row * 3 + col;
+    const from = order.indexOf(drag.k);
+    if (to !== from) { order.splice(from, 1); order.splice(to, 0, drag.k); place(drag.k); }
+  };
+  const up = () => {
+    if (!drag) return;
+    const b = bodies[drag.k].s, p = slot(order.indexOf(drag.k));
+    b.x.k = b.y.k = 170; b.x.c = b.y.c = 17;   // let go: it flies on with the hand's speed and settles
+    b.x.vel = drag.vx * .6; b.y.vel = drag.vy * .6;
+    b.x.set(p.x); b.y.set(p.y); b.r.set(0, -drag.vx / 120); b.sc.set(1);
+    cards.find((c) => c.dataset.k === drag.k).classList.remove("drag");
+    guides.forEach((g) => g.classList.remove("show"));
+    drag = null;
+  };
+  let touched = false;
+  cards.forEach((el) => el.addEventListener("pointerdown", (e) => {
+    touched = true; el.setPointerCapture(e.pointerId); down(el.dataset.k, toPage(e.clientX, e.clientY)); e.preventDefault();
+  }));
+  page.addEventListener("pointermove", (e) => { if (drag) move(toPage(e.clientX, e.clientY)); });
+  page.addEventListener("pointerup", up); page.addEventListener("pointercancel", up);
+  // the first time it comes into view, a hand shows how: it carries the favorites to the end
+  const ghost = $("ghost");
+  const showHow = () => {
+    if (touched || still) return;
+    const k = order[0]; if (!k) return;
+    const from = slot(order.indexOf(k)), to = slot(5);
+    const g = new Body({ x: sp(from.x + cw + 60, 70, 15), y: sp(from.y + ch + 40, 70, 15) }, (s) => {
+      ghost.style.transform = "translate(" + s.x.v + "px," + s.y.v + "px)";
+      if (drag && drag.k === k && !touched) move({ x: s.x.v, y: s.y.v });
+    });
+    ghost.style.opacity = 1; wake(g);
+    const at = (ms, f) => setTimeout(() => { if (!touched) f(); }, ms);
+    at(200, () => { g.s.x.set(from.x + cw * .45); g.s.y.set(from.y + ch * .4); });
+    at(1300, () => down(k, { x: g.s.x.v, y: g.s.y.v }));
+    at(1600, () => { g.s.x.k = g.s.y.k = 40; g.s.x.c = g.s.y.c = 12; g.s.x.set(to.x + cw * .45); g.s.y.set(to.y + ch * .4); });
+    at(3300, () => { up(); });
+    at(3600, () => { ghost.style.opacity = 0; });
+    setTimeout(() => { if (touched) { ghost.style.opacity = 0; if (drag && drag.k === k) up(); } }, 3700);
+  };
+  let shown = false;
+  new IntersectionObserver((en) => { if (en[0].isIntersecting && !shown) { shown = true; setTimeout(showHow, 900); } }, { threshold: .6 }).observe($("wfit"));
+  // the glass sliders
+  const glass = () => {
+    const c = +$("gClear").value, b = +$("gBlur").value, sh = +$("gShine").value, dark = document.documentElement.dataset.theme === "dark";
+    const a = (100 - c) / 100 * (dark ? 1 : .62 / .42);
+    page.style.setProperty("--ga", clamp(a, 0, .95).toFixed(3)); page.style.setProperty("--gb", b + "px"); page.style.setProperty("--gs", (sh / 100).toFixed(2));
+    $("vClear").textContent = c + "%"; $("vBlur").textContent = b + " px"; $("vShine").textContent = sh + "%";
+  };
+  ["gClear", "gBlur", "gShine"].forEach((id) => $(id).addEventListener("input", glass));
+  glass(); buildWidgets.glass = glass;
+}
+
+// a toolbar with any tabs and address, 1000 px wide (the ad and extension windows)
+function chromeFor(tabs, addr, w) {
+  w = w || 1000;
+  return '<div class="abs" style="display:flex;gap:4px;padding:5px 8px">' + tabs.map(([f, n], i) =>
+    '<div class="tab' + (i === 0 ? " on" : "") + '" style="width:' + (i === 0 ? 210 : 170) + 'px;height:30px">' + favHtml(f) + "<span>" + n + "</span>" + (i === 0 ? I.x : "") + "</div>").join("") + "</div>" +
+    '<div class="abs winb">' + I.plus + I.min + I.max + I.close + "</div>" +
+    '<div class="abs navb" style="top:38px;left:6px">' + I.back + I.fwd + I.reload + "</div>" +
+    '<div class="abs addr" style="top:44px;left:118px;width:' + (w - 180) + 'px">' + I.search + '<span class="c" style="text-align:left">' + addr + "</span></div>" +
+    '<div class="abs" style="top:52px;left:' + (w - 42) + 'px">' + I.more + "</div>";
+}
+
+// ---- 4. the ad blocker ----------------------------------------------------------------------------
+function newsHtml(dirty) {
+  const s = t(), n = s.news;
+  const ln = (ws) => ws.map((w) => '<div class="ln" style="width:' + w + '%"></div>').join("");
+  const art = '<div class="art"><div class="kick">' + n.kick + "</div><h3>" + n.head + '</h3><div class="by">' + n.by + '</div><div class="hero"></div>' +
+    '<div class="lines">' + (dirty ? '<div class="ad vid" id="adVid"><div class="play"></div><span>' + s.adVid[0] + "</span><em>" + s.adVid[1] + '</em><div class="bar"></div></div>' : "") +
+    '<div class="lt"' + (dirty ? ' id="alines"' : "") + ">" + ln([100, 96, 99, 88, 97, 100, 93, 60, 0, 98, 95, 100, 84]) + "</div></div></div>";
+  const side = '<div class="side"><h6>' + n.most + "</h6>" + [1, 2, 3, 4, 5].map((i) => '<div class="mr"><b>' + i + "</b><div>" + ln([100 - i * 3, 70 + (i * 13) % 25]) + "</div></div>").join("") +
+    (dirty ? '<div class="ad sky" id="adSky"><span class="tag">Ad ⓘ ✕</span><b>' + s.adSky[0] + "</b><span>" + s.adSky[1] + "</span><u>" + s.adSky[2] + "</u><i></i></div>" : "") + "</div>";
+  const mast = '<div class="mast"><b>' + n.site + "</b><span>" + n.date + "</span></div>";
+  if (!dirty) return '<div class="news">' + mast + art + side + "</div>";
+  return '<div class="news" id="dirty"><div class="ad top" id="adTop"><span class="tag">Ad ⓘ ✕</span><b>' + s.adTop[0] + "</b><span>" + s.adTop[1] + "</span><u>" + s.adTop[2] + "</u></div>" +
+    '<div class="flow" id="aflow">' + mast + art + side + "</div>" +
+    '<div class="ad stick" id="adStick"><span class="tag">Ad ⓘ ✕</span>' + s.adStick[0] + "<u>" + s.adStick[1] + "</u></div>" +
+    '<div class="dim" id="adDim"></div><div class="ad pop" id="adPop"><span class="tag">✕</span><b>' + s.adPop[0] + "</b><span>" + s.adPop[1] + "</span><u>" + s.adPop[2] + "</u></div>" +
+    ["pixel.example", "metrics.example", "ad-sync.example"].map((d) => '<div class="trk">' + d + "</div>").join("") + "</div>";
+}
+function buildAds() {
+  const cam = $("acam"), s = t(), PW = 952;
+  cam.innerHTML = '<div class="lw">' + chromeFor([["nt", s.news.tab], ["yt", "YouTube"], ["wp", "Wikipedia"]], s.news.addr, 952) +
+    '<div class="abs" id="apage" style="top:82px;width:952px;height:538px;overflow:hidden">' + newsHtml(false) +
+    '<div class="wipeO" id="wipeO">' + newsHtml(true) + "</div>" +
+    '<div class="handle" id="handle"><b><svg viewBox="0 0 22 22"><path d="M8 6 3 11l5 5M14 6l5 5-5 5"/></svg></b></div></div>' +
+    '<div class="abs" style="left:952px;top:82px;height:538px">' + strip() + "</div></div>";
+  const fit = fitter($("afit"), cam);
+  tilter($("afit"), cam, { rx: 8, ry: -10 }, (st) => {
+    const f = st.face.v;
+    cam.style.transform = "scale(" + fit() * .94 + ") rotateX(" + st.rx.v * (1 - f) + "deg) rotateY(" + st.ry.v * (1 - f) + "deg)";
+  });
+  // the divider: the page as usual on its left, Lyra's on its right
+  const wipeO = $("wipeO"), dirty = $("dirty"), handle = $("handle");
+  const div = new Body({ x: sp(PW * .46, 120, 15) }, (st) => {
+    const x = clamp(st.x.v, 0, PW);
+    wipeO.style.transform = "translateX(" + (x - PW) + "px)"; dirty.style.transform = "translateX(" + (PW - x) + "px)";
+    handle.style.transform = "translateX(" + x + "px)";
+  });
+  wake(div);
+  const page = $("apage");
+  const px = (e) => { const r = page.getBoundingClientRect(); return (e.clientX - r.left) * PW / r.width; };
+  let drag = null, touched = false;
+  page.addEventListener("pointerdown", (e) => {
+    touched = true; page.setPointerCapture(e.pointerId); e.preventDefault();
+    drag = { lx: px(e), lt: performance.now(), v: 0 };
+    div.s.x.k = 900; div.s.x.c = 60; div.s.x.set(px(e));
+  });
+  page.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const x = px(e), now = performance.now();
+    drag.v = lerp(drag.v, (x - drag.lx) / Math.max(1, now - drag.lt) * 1000, .4); drag.lx = x; drag.lt = now;
+    div.s.x.set(clamp(x, 0, PW));
+  });
+  const up = () => {
+    if (!drag) return;
+    div.s.x.k = 120; div.s.x.c = 15; div.s.x.vel = drag.v * .5;
+    div.s.x.set(clamp(div.s.x.to + drag.v * .12, PW * .04, PW * .96)); drag = null;
+  };
+  page.addEventListener("pointerup", up); page.addEventListener("pointercancel", up);
+
+  // the page as usual: it loads, and the ads arrive one by one, pushing the text around
+  const A = (id) => $(id);
+  const adTop = A("adTop"), flow = A("aflow"), adVid = A("adVid"), lines = A("alines"), adSky = A("adSky"), adStick = A("adStick"), dim = A("adDim"), pop = A("adPop");
+  const ads = new Body({ top: sp(0, 230, 15), vid: sp(0, 230, 16), sky: sp(0, 200, 14), stick: sp(0, 200, 16), pop: sp(0, 260, 13), wob: sp(0, 300, 8) }, (st) => {
+    const o = (v) => clamp(v, 0, 1);
+    adTop.style.opacity = o(st.top.v * 1.5); adTop.style.transform = "translateY(" + (1 - st.top.v) * -40 + "px)";
+    flow.style.transform = "translateY(" + 82 * st.top.v + "px)";
+    adVid.style.opacity = o(st.vid.v * 1.5); adVid.style.transform = "scale(" + (.85 + .15 * st.vid.v) + ")";
+    lines.style.transform = "translateY(" + 118 * st.vid.v + "px)";
+    adSky.style.opacity = o(st.sky.v * 1.5); adSky.style.transform = "translateX(" + (1 - st.sky.v) * 60 + "px) rotate(" + (1 - st.sky.v) * 4 + "deg)";
+    adStick.style.opacity = o(st.stick.v * 3); adStick.style.transform = "translateY(" + (1 - st.stick.v) * 60 + "px)";
+    dim.style.opacity = o(st.pop.v) * .42;
+    pop.style.opacity = o(st.pop.v * 1.6); pop.style.transform = "scale(" + (.5 + .5 * st.pop.v) + ") rotate(" + st.wob.v + "deg)";
+  });
+  wake(ads);
+  // trackers: little pings leaving the page
+  const trks = [...dirty.querySelectorAll(".trk")].map((el, i) => {
+    const sx = [520, 300, 700][i], sy = [300, 420, 200][i];
+    return new Body({ p: sp(0, 14, 6) }, (st) => {
+      const q = st.p.v;
+      el.style.transform = "translate(" + (sx - 380 * q) + "px," + (sy - 90 * q * q) + "px)";
+      el.style.opacity = q <= 0 || q >= .98 ? 0 : q < .12 ? q / .12 : 1 - (q - .12) / .86;
+    });
+  });
+  const ping = (i) => { const b = trks[i]; b.s.p.jump(0); b.s.p.set(1); };
+  let timers = [], running = false;
+  const at = (ms, f) => timers.push(setTimeout(f, ms));
+  const cycle = () => {
+    const a = ads.s;
+    at(400, () => a.top.set(1));
+    at(900, () => ping(0));
+    at(1300, () => a.sky.set(1));
+    at(2100, () => a.vid.set(1));
+    at(2500, () => ping(1));
+    at(3000, () => a.stick.set(1));
+    at(3600, () => ping(2));
+    at(4100, () => a.pop.set(1));
+    for (let k = 0; k < 4; k++) at(5300 + k * 1300, () => a.wob.set(0, (k % 2 ? -1 : 1) * 160));
+    at(10500, () => { for (const k in a) if (k !== "wob") a[k].set(0); });
+    at(11600, cycle);
+    // the divider wanders a little while nobody holds it
+    if (!touched) { at(2600, () => { if (!touched) div.s.x.set(PW * .66); }); at(6500, () => { if (!touched) div.s.x.set(PW * .3); }); at(9800, () => { if (!touched) div.s.x.set(PW * .46); }); }
+  };
+  new IntersectionObserver((en) => {
+    const vis = en[0].isIntersecting;
+    $("ads").classList.toggle("paused", !vis);
+    if (vis && !running) { running = true; cycle(); }
+    if (!vis && running) { running = false; timers.forEach(clearTimeout); timers = []; for (const k in ads.s) ads.s[k].jump(0); }
+  }, { threshold: .25 }).observe($("afit"));
+  buildRace();
+}
+
+// the same page loading: as usual every request comes in; in Lyra the ads and trackers are
+// knocked off before they load, so the page is ready sooner
+function buildRace() {
+  const REQ = [["p", 30], ["p", 18], ["a", 46], ["p", 22], ["t", 10], ["p", 26], ["a", 60], ["t", 8], ["p", 14], ["a", 38], ["p", 30], ["t", 10],
+               ["a", 52], ["p", 20], ["t", 9], ["a", 34], ["p", 16], ["a", 44], ["p", 24], ["t", 8], ["p", 12]];
+  const trA = $("trA"), trB = $("trB"), count = $("blockedN");
+  let timers = [], bodies = [];
+  const cBody = new Body({ sc: sp(1, 500, 14) }, (st) => { count.style.transform = "scale(" + st.sc.v + ")"; });
+  let visible = false, waiting = false;
+  const run = () => {
+    timers.forEach(clearTimeout); timers = []; bodies = []; waiting = false;
+    trA.style.opacity = trB.style.opacity = 1;
+    trA.innerHTML = trB.innerHTML = ""; let blocked = 0; count.textContent = t().blocked(0);
+    const total = REQ.reduce((a, r) => a + r[1] + 3, 0), unit = (trA.clientWidth - 90) / total, MS = 13;
+    let xa = 6, xb = 6, ta = 300, tb = 300;
+    const block = (tr, type, x, w) => {
+      const el = document.createElement("div"); el.className = "rq " + type; el.style.width = w + "px"; tr.appendChild(el);
+      const b = new Body({ y: sp(-26, 380, 17), o: sp(0, 300, 30), r: sp(0, 60, 6) }, (st) => {
+        el.style.transform = "translate(" + x + "px," + st.y.v + "px) rotate(" + st.r.v + "deg)"; el.style.opacity = clamp(st.o.v, 0, 1);
+      });
+      wake(b); return b;
+    };
+    const flag = (tr, x, ms) => timers.push(setTimeout(() => {
+      const el = document.createElement("div"); el.className = "flag"; el.textContent = "✓ " + t().ready; tr.appendChild(el);
+      const b = new Body({ sc: sp(0, 420, 13) }, (st) => { el.style.transform = "translate(" + x + "px,0) scale(" + st.sc.v + ")"; el.style.opacity = clamp(st.sc.v * 2, 0, 1); });
+      b.s.sc.set(1);
+    }, ms));
+    for (const [type, w0] of REQ) {
+      const w = w0 * unit;
+      const xA = xa; timers.push(setTimeout(() => { const b = block(trA, type, xA, w); b.s.y.set(0); b.s.o.set(1); }, ta));
+      xa += w + 3 * unit; ta += w0 * MS;
+      if (type === "p") {
+        const xB = xb; timers.push(setTimeout(() => { const b = block(trB, type, xB, w); b.s.y.set(0); b.s.o.set(1); }, tb));
+        xb += w + 3 * unit; tb += w0 * MS;
+      } else {
+        // it shows up, and is knocked off the track before it loads
+        const xB = xb; timers.push(setTimeout(() => {
+          const b = block(trB, type, xB, w); b.s.o.jump(1); b.s.y.jump(-26);
+          b.s.y.k = 40; b.s.y.c = 3; b.s.y.set(40, 90); b.s.r.set((Math.random() - .5) * 90, (Math.random() - .5) * 400); b.s.o.k = 70; b.s.o.c = 16; b.s.o.set(0);
+          blocked++; count.textContent = t().blocked(blocked); cBody.s.sc.jump(1.18); cBody.s.sc.set(1);
+        }, tb));
+        tb += 40;
+      }
+    }
+    flag(trA, xa + 6, ta + 200); flag(trB, xb + 6, tb + 200);
+    // a pause on the result, the tracks fade, and again from the start, as long as it is on screen
+    timers.push(setTimeout(() => { trA.style.opacity = trB.style.opacity = 0; }, ta + 3400));
+    timers.push(setTimeout(() => { if (visible && !document.hidden) run(); else waiting = true; }, ta + 3900));
+  };
+  let shown = false;
+  new IntersectionObserver((en) => {
+    visible = en[0].isIntersecting;
+    if (visible && (!shown || waiting)) { shown = true; run(); }
+  }, { threshold: .5 }).observe($("race"));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && visible && waiting) run(); });
+  count.textContent = t().blocked(0);
+}
+
+// ---- 5. extensions from both stores -------------------------------------------------------------
+function buildExt() {
+  const cam = $("ecam"), s = t();
+  // simple drawn marks in each extension's colour (not their logos)
+  const G = {
+    moon: '<svg viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></svg>',
+    shield: '<svg viewBox="0 0 24 24"><path d="M12 3 5 5.5V11c0 4.5 3 8 7 10 4-2 7-5.5 7-10V5.5z"/><path d="M12 3v18"/></svg>',
+    block: '<svg viewBox="0 0 24 24"><path d="M12 3 5 5.5V11c0 4.5 3 8 7 10 4-2 7-5.5 7-10V5.5z"/><path d="m9 9 6 6M15 9l-6 6"/></svg>',
+    key: '<svg viewBox="0 0 24 24"><circle cx="8.5" cy="15.5" r="4"/><path d="m11.5 12.5 8-8"/><path d="m16.5 7.5 2.5 2.5"/></svg>',
+  };
+  const EXT = [
+    { n: "Dark Reader", c: "#2B3640", g: G.moon, st: 0 }, { n: "Bitwarden", c: "#175DDC", g: G.shield, st: 0 },
+    { n: "uBlock Origin", c: "#8A1C1C", g: G.block, st: 1 }, { n: "Proton Pass", c: "#6D4AFF", g: G.key, st: 1 },
+  ];
+  const STORE = [{ name: "Chrome Web Store", x: 0, ox: 270 }, { name: "Firefox Add-ons", x: 730, ox: 730 }];
+  const SW = 270, ST = 70, WX = 288, WY = 104, WW = 424, WH = 400;
+  const storeIcon = '<svg viewBox="0 0 22 22"><path d="M4 8h14l-1 10H5z"/><path d="M8 8V6a3 3 0 0 1 6 0v2"/></svg>';
+  cam.innerHTML = STORE.map((st, i) => '<div class="store3d" id="st' + i + '" style="left:' + st.x + "px;top:" + ST + "px;width:" + SW + 'px;height:440px;transform-origin:' + (i ? "0" : "100%") + ' 50%">' +
+      '<div class="sth">' + storeIcon + st.name + '</div><div class="sts">' + I.search + s.storeSearch + "</div>" +
+      EXT.map((e, k) => e.st !== i ? "" : '<div class="xr"><div class="xi" id="xi' + k + '" style="background:' + e.c + '">' + e.g + '</div><div><div class="xn">' + e.n + '</div><div class="xd">' + s.exts[k][0] +
+        '</div></div><button class="xb" data-k="' + k + '">' + s.install + "</button></div>").join("") + "</div>").join("") +
+    '<div class="ewin" id="ewin" style="left:' + WX + "px;top:" + WY + "px;width:" + WW + "px;height:" + WH + 'px">' +
+      '<div class="abs" style="display:flex;padding:5px 8px"><div class="tab on" style="width:190px;height:30px">' + favHtml("nt") + "<span>" + s.newtab + "</span>" + I.x + "</div></div>" +
+      '<div class="abs navb" style="top:38px;left:4px;gap:14px">' + I.back + I.fwd + "</div>" +
+      '<div class="abs addr" id="eaddr" style="top:44px;left:74px">' + I.search + '<span class="c" style="text-align:left;white-space:nowrap;overflow:hidden">' + s.addr + "</span></div>" +
+      '<div class="abs" style="top:52px;left:' + (WW - 28) + 'px">' + I.more + "</div>" +
+      EXT.map((e, k) => '<div class="eslot" id="es' + k + '" style="background:' + e.c + '">' + e.g + "</div>").join("") +
+      '<div class="sp abs" style="top:82px;width:' + WW + "px;height:" + (WH - 82) + 'px"><div class="abs" style="width:100%;top:60px;transform:scale(.8)">' + startPage() + "</div></div></div>" +
+    EXT.map((e, k) => '<div class="flyer" id="fl' + k + '" style="background:' + e.c + ';opacity:0">' + e.g + "</div>").join("");
+  const fit = fitter($("efit"), cam), SC = .94;
+  const tilt = tilter($("efit"), cam, { rx: 9, ry: 0 }, (st) => {
+    const f = st.face.v;
+    cam.style.transform = "scale(" + fit() * SC + ") rotateX(" + st.rx.v * (1 - f * .7) + "deg) rotateY(" + st.ry.v * (1 - f * .7) + "deg)";
+  });
+  // the stores swing round to face the window; the window comes forward
+  const stores = [$("st0"), $("st1")], win = $("ewin");
+  const scene = new Body({ a0: sp(75, 70, 11), a1: sp(-75, 70, 11), wz: sp(-260, 80, 14), wy: sp(50, 80, 14) }, (st) => {
+    stores[0].style.transform = "rotateY(" + st.a0.v + "deg)"; stores[1].style.transform = "rotateY(" + st.a1.v + "deg)";
+    stores.forEach((el, i) => el.style.opacity = clamp(1 - (Math.abs(i ? st.a1.v : st.a0.v) - 24) / 60, 0, 1));
+    win.style.transform = "translate3d(0," + st.wy.v + "px," + st.wz.v + "px)"; win.style.opacity = clamp(1 + st.wz.v / 300, 0, 1);
+  });
+  wake(scene);
+  // the toolbar: the address field gives up room for each extension's button; the buttons slide
+  // along when one leaves
+  let installed = [];
+  const addr = $("eaddr"), slots = EXT.map((e, k) => $("es" + k));
+  const bar = new Body({ n: sp(0, 200, 18) }, (st) => { addr.style.width = (WW - 74 - 40 - st.n.v * 28) + "px"; });
+  wake(bar);
+  const slotX = (i, n) => 74 + (WW - 74 - 40 - n * 28) + 18 + i * 28;
+  const pops = EXT.map((e, k) => new Body({ sc: sp(0, 420, 12), x: sp(0, 260, 22) }, (st) => {
+    slots[k].style.transform = "scale(" + st.sc.v + ")"; slots[k].style.left = st.x.v + "px"; slots[k].style.top = "59px";
+  }));
+  const layout = (jumpK) => installed.forEach((k, i) => { const x = slotX(i, installed.length); k === jumpK ? pops[k].s.x.jump(x) : pops[k].s.x.set(x); wake(pops[k]); });
+  const flyers = EXT.map((e, k) => { const el = $("fl" + k);
+    return new Body({ x: sp(0, 60, 11), y: sp(0, 60, 11), z: sp(0, 60, 11), sc: sp(1, 90, 12), r: sp(0, 90, 10) }, (st) => {
+      el.style.transform = "translate3d(" + st.x.v + "px," + st.y.v + "px," + st.z.v + "px) rotate(" + st.r.v + "deg) scale(" + st.sc.v + ")";
+    }); });
+  const buttons = [...cam.querySelectorAll(".xb")];
+  const btnOf = (k) => buttons.find((b) => +b.dataset.k === k);
+  // where a store's icon is, in the scene: the store is turned about its inner edge
+  const storePoint = (k) => {
+    const e = EXT[k], st = STORE[e.st], row = btnOf(k).closest(".xr"), ly = ST + row.offsetTop + 14 + 20;
+    const a = (e.st ? scene.s.a1.v : scene.s.a0.v) * Math.PI / 180, dx = st.x + 18 + 20 - st.ox;
+    return { x: st.ox + dx * Math.cos(a), y: ly, z: -dx * Math.sin(a) };
+  };
+  const timers = [];
+  const add = (k) => {
+    if (installed.includes(k)) return;
+    const e = EXT[k], btn = btnOf(k);
+    btn.classList.add("done"); btn.textContent = "✓ " + s.added;
+    const from = storePoint(k);
+    installed.push(k); bar.s.n.set(installed.length);
+    layout();
+    const tx = slotX(installed.length - 1, installed.length), ty = WY + 59;
+    const f = flyers[k], el = $("fl" + k);
+    f.s.x.jump(from.x); f.s.y.jump(from.y); f.s.z.jump(from.z); f.s.sc.jump(1); f.s.r.jump(0); el.style.opacity = 1;
+    f.s.x.set(WX + tx); f.s.y.set(ty, -900); f.s.z.set(0, 700); f.s.sc.set(.55); f.s.r.set(0, (e.st ? -1 : 1) * 500);
+    timers[k] = setTimeout(() => { el.style.opacity = 0; pops[k].s.x.jump(slotX(installed.indexOf(k), installed.length)); pops[k].s.sc.jump(.3); pops[k].s.sc.set(1, 6); wake(pops[k]); }, 780);
+  };
+  // taking one out: the button is picked up off the toolbar; let go away from it, and it arcs back
+  // to its store (which offers to install it again); let go near it, and it drops back in its place
+  const local = (cx, cy) => { const r = $("efit").getBoundingClientRect(), k = fit() * SC;
+    return { x: 500 + (cx - r.left - r.width / 2) / k, y: 310 + (cy - r.top - r.height / 2) / k }; };
+  slots.forEach((slot, k) => slot.addEventListener("pointerdown", (ev) => {
+    if (!installed.includes(k) || ev.button) return;
+    ev.preventDefault(); touched = true; clearTimeout(timers[k]);
+    const f = flyers[k], el = $("fl" + k), home = { x: WX + slotX(installed.indexOf(k), installed.length), y: WY + 59 };
+    const p0 = local(ev.clientX, ev.clientY), off = { x: home.x - p0.x, y: home.y - p0.y };
+    pops[k].s.sc.jump(0); wake(pops[k]);
+    f.s.x.jump(home.x); f.s.y.jump(home.y); f.s.z.jump(0); f.s.r.jump(0); f.s.sc.jump(.55); f.s.sc.set(.85);
+    el.style.opacity = 1; wake(f);
+    let last = { x: home.x, y: home.y, t: performance.now() }, vx = 0, vy = 0;
+    const move = (e) => {
+      const p = local(e.clientX, e.clientY), x = p.x + off.x, y = p.y + off.y, now = performance.now(), dt = Math.max(8, now - last.t);
+      vx = (x - last.x) / dt * 1000; vy = (y - last.y) / dt * 1000; last = { x, y, t: now };
+      f.s.x.set(x); f.s.y.set(y); f.s.r.set(clamp(vx / 60, -25, 25)); wake(f);
+    };
+    const up = () => {
+      removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+      f.s.r.set(0);
+      if (Math.hypot(last.x - home.x, last.y - home.y) < 44) { // back into its place
+        f.s.x.set(home.x); f.s.y.set(home.y); f.s.sc.set(.55);
+        setTimeout(() => { el.style.opacity = 0; pops[k].s.sc.jump(.7); pops[k].s.sc.set(1, 4); wake(pops[k]); }, 260);
+        return;
+      }
+      installed = installed.filter((x) => x !== k); bar.s.n.set(installed.length); layout();
+      const to = storePoint(k);
+      f.s.x.set(to.x, vx * .4); f.s.y.set(to.y, Math.min(vy * .4, 0) - 700); f.s.z.set(to.z, 500); f.s.sc.set(1); f.s.r.set(0, (EXT[k].st ? 1 : -1) * 400);
+      setTimeout(() => {
+        el.style.opacity = 0;
+        const btn = btnOf(k), ic = $("xi" + k);
+        btn.classList.remove("done"); btn.textContent = s.install;
+        ic.classList.add("home"); setTimeout(() => ic.classList.remove("home"), 140);
+      }, 820);
+    };
+    addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  }));
+  let touched = false;
+  buttons.forEach((b) => b.addEventListener("click", () => { touched = true; add(+b.dataset.k); }));
+  let shown = false;
+  new IntersectionObserver((en) => {
+    if (en[0].isIntersecting && !shown) {
+      shown = true; const c = scene.s;
+      c.a0.set(24); setTimeout(() => c.a1.set(-24), 120); c.wz.set(0); c.wy.set(0);
+      if (!still) [0, 2, 1, 3].forEach((k, i) => setTimeout(() => { if (!touched) add(k); }, 1300 + i * 950));
+    }
+  }, { threshold: .45 }).observe($("efit"));
+}
+
+// ---- 6. making it yours --------------------------------------------------------------------------
+// A window (730 x 560) and its appearance panel beside it. Everything in the window is a box on
+// springs, so a change of layout is a movement, not a jump. A cursor goes from control to control;
+// a visitor's own click takes over for a while.
+const WIDG = W;
+function buildCustom() {
+  const gen = buildCustom.gen = (buildCustom.gen || 0) + 1;
+  const cam = $("ccam"), s = t(), P = s.cp;
+  const W = 724, H = 560, WY = 30, PX = 740, PW = 260;
+  const ACC = ["#0A7CFF", "#7A52CC", "#C2389E", "#D13438", "#C25E0A", "#9A7B00", "#2C8A3E", "#69707A"]; // Lyra's own accents
+  const WALLS = ["night", "nebula", "aurora", "dusk", "ocean", "morning"];
+  const LIGHTWALL = { morning: true };
+  const st = { theme: document.documentElement.dataset.theme === "dark" ? "dk" : "lt", acc: 0, wall: "night", dens: 1, tabs: "compact", side: "right", bm: false, glass: .55 };
+  const seg = (key, vals, labels) => '<div class="cseg" data-key="' + key + '">' + vals.map((v, i) => '<i data-v="' + v + '">' + labels[i] + "</i>").join("") + "</div>";
+  const gear = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>';
+  cam.innerHTML = '<div class="cw ' + st.theme + '" id="cw" style="position:absolute;inset:0;transform-style:preserve-3d">' +
+    '<div class="cwin" id="cwin" style="left:0;top:' + WY + "px;width:" + W + "px;height:" + H + 'px">' +
+      '<div class="abs sp ccontent" id="ccont">' + WALLS.map((w) => '<div class="wpl wp-' + w + '" data-w="' + w + '"></div>').join("") +
+        '<div class="cin"><div><div class="clock">21:40</div><div class="greet">' + s.greet + '</div></div>' +
+        '<div class="glass flat search">' + I.search + s.search + '</div>' +
+        '<div class="cards"><div class="glass">' + WIDG.fav() + '</div><div class="glass">' + WIDG.weather() + "</div></div></div></div>" +
+      [0, 1, 2].map((i) => '<div class="abs tab' + (i ? "" : " on") + '" id="ct' + i + '">' + favHtml(FAV[i]) + "<span>" + s.tabs[i] + "</span>" + (i ? "" : I.x) + "</div>").join("") +
+      '<div class="abs tab" id="ct3" style="color:var(--l-text2)">' + I.plus + "<span>" + s.newtab + "</span></div>" +
+      '<div class="abs navb" id="cnav">' + I.back + I.fwd + '<span class="cgrid" id="cgrid">' + I.grid + "</span></div>" +
+      '<div class="abs addr" id="caddr">' + I.search + '<span class="c">' + s.addr + "</span>" + I.reload + "</div>" +
+      '<div class="abs winb" id="cwinb" style="left:0;right:auto">' + I.min + I.max + I.close + "</div>" +
+      '<div class="abs cbm" id="cbm">' + s.bms.map((b, i) => "<span>" + favHtml(["gh", "wp", "yt", "hn"][i]) + b + "</span>").join("") + "</div>" +
+      '<div class="abs strip" id="cstrip"><i class="on">' + I.star + "</i><i>" + I.hist + "</i><i>" + I.split + "</i><i>" + I.dl + "</i><i>" + I.note + "</i><hr><i>" + I.plus + "</i></div>" +
+    "</div>" +
+    '<div class="cpanel" id="cpanel" style="left:' + PX + "px;top:" + WY + "px;width:" + PW + "px;height:" + H + 'px">' +
+      "<h6>" + gear + P.title + "</h6>" +
+      '<div class="crow"><b>' + P.theme + "</b>" + seg("theme", ["lt", "dk"], [P.light, P.dark]) + "</div>" +
+      '<div class="crow"><b>' + P.accent + '</b><div class="cdots">' + ACC.map((c, i) => '<i data-v="' + i + '" style="background:' + c + ";color:" + c + '"></i>').join("") + "</div></div>" +
+      '<div class="crow"><b>' + P.wall + '</b><div class="cwalls">' + WALLS.map((w) => '<i class="wp-' + w + '" data-v="' + w + '"></i>').join("") + "</div></div>" +
+      '<div class="crow"><b>' + P.dens + "</b>" + seg("dens", [0, 1, 2], P.densV) + "</div>" +
+      '<div class="crow"><b>' + P.tabs + "</b>" + seg("tabs", ["compact", "row", "side"], P.tabsV) + "</div>" +
+      '<div class="crow"><b>' + P.side + "</b>" + seg("side", ["left", "right", "off"], P.sideV) + "</div>" +
+      '<div class="crow"><b>' + P.bm + '<span class="ctog" id="cbmt"></span></b></div>' +
+      '<div class="crow" style="margin:0"><b>' + P.glass + '</b><div class="cslide" id="cslide"><div class="fill"></div><div class="thumb"></div></div></div>' +
+    "</div>" +
+    '<div class="crip" id="crip"></div>' +
+    '<div class="ccur" id="ccur"><svg viewBox="0 0 22 26"><path d="M2 2v19l5-4.6 3.4 7.4 3.4-1.5-3.3-7.3H17z" fill="#fff" stroke="#16161C" stroke-width="1.5" stroke-linejoin="round"/></svg></div>' +
+  "</div>";
+  const root = $("cw"), panel = $("cpanel");
+  const fit = fitter($("cfit"), cam);
+  tilter($("cfit"), cam, { rx: 7, ry: -5 }, (q) => {
+    const f = q.face.v;
+    cam.style.transform = "scale(" + fit() * .94 + ") rotateX(" + q.rx.v * (1 - f * .75) + "deg) rotateY(" + q.ry.v * (1 - f * .75) + "deg)";
+  });
+  // boxes on springs
+  const box = (id, extra) => { const el = $(id);
+    return new Body({ x: sp(0, 190, 22), y: sp(0, 190, 22), w: sp(100, 190, 23), h: sp(30, 190, 23), o: sp(1, 170, 24) }, (q) => {
+      el.style.transform = "translate(" + q.x.v + "px," + q.y.v + "px)"; el.style.width = Math.max(0, q.w.v) + "px"; el.style.height = Math.max(0, q.h.v) + "px";
+      el.style.opacity = clamp(q.o.v, 0, 1); if (extra) extra(q);
+    }); };
+  const B = {};
+  ["ct0", "ct1", "ct2", "ct3", "cnav", "caddr", "cwinb", "cbm", "cstrip", "ccont"].forEach((id) => B[id] = box(id));
+  B.grid = new Body({ g: sp(1, 200, 20) }, (q) => { $("cgrid").style.cssText = "opacity:" + clamp(q.g.v, 0, 1) + ";transform:scale(" + (.6 + .4 * q.g.v) + ")"; });
+  const put = (b, x, y, w, h, o) => { const q = b.s; q.x.set(x); q.y.set(y); q.w.set(w); q.h.set(h); q.o.set(o === undefined ? 1 : o); };
+  function relayout() {
+    const th = [38, 44, 52][st.dens], row = st.tabs === "row", side = st.tabs === "side", compact = st.tabs === "compact";
+    const tbY = row ? 36 : 0, top = tbY + th, cTop = top + (st.bm ? 28 : 0);
+    const offL = st.side === "left" ? 44 : 0, offR = st.side === "right" ? 44 : 0, cX = offL + (side ? 176 : 0);
+    put(B.ccont, cX, cTop, W - cX - offR, H - cTop);
+    const sx = st.side === "left" ? 0 : st.side === "right" ? W - 44 : (B.cstrip.s.x.to < W / 2 ? -50 : W + 6);
+    put(B.cstrip, sx, cTop, 44, H - cTop, st.side === "off" ? 0 : 1);
+    put(B.cbm, 0, st.bm ? top : top - 14, W, 28, st.bm ? 1 : 0);
+    put(B.cwinb, W - 124, 0, 124, row ? 36 : th);
+    put(B.cnav, 4, tbY, compact ? 112 : 84, th);
+    B.grid.s.g.set(compact ? 1 : 0);
+    const ah = th - 12, ax = compact ? 120 : 92;
+    put(B.caddr, ax, tbY + (th - ah) / 2, (row ? W - 14 : W - 128) - ax, ah);
+    for (let i = 0; i < 4; i++) {
+      const b = B["ct" + i], d = still ? 0 : i * 40;
+      setTimeout(() => {
+        if (row) put(b, 6 + i * 146, 4, i === 3 ? 30 : 142, 28);
+        else if (side) put(b, offL + 8, cTop + 10 + i * 34, 160, 28);
+        else put(b, 84, tbY + th / 2 - 14, 28, 28, 0);
+        $("ct3").querySelector("span").style.display = row ? "none" : "";
+      }, d);
+    }
+  }
+  // the controls
+  const mark = (sel, v) => panel.querySelectorAll(sel).forEach((el) => el.classList.toggle("on", el.dataset.v === String(v)));
+  const textOn = () => { const light = st.wall === "night" ? st.theme === "lt" : !!LIGHTWALL[st.wall];
+    $("ccont").classList.toggle("onlight", light); $("ccont").classList.toggle("ondark", !light); };
+  const slide = $("cslide");
+  const A = {
+    theme: (v) => { st.theme = v; root.classList.toggle("lt", v === "lt"); root.classList.toggle("dk", v === "dk"); mark('[data-key="theme"] i', v); textOn(); },
+    acc: (v) => { st.acc = +v; root.style.setProperty("--acc", ACC[st.acc]); mark(".cdots i", st.acc); },
+    wall: (v) => { st.wall = v; $("ccont").querySelectorAll(".wpl").forEach((el) => el.classList.toggle("on", el.dataset.w === v)); mark(".cwalls i", v); textOn(); },
+    dens: (v) => { st.dens = +v; mark('[data-key="dens"] i', st.dens); relayout(); },
+    tabs: (v) => { st.tabs = v; mark('[data-key="tabs"] i', v); relayout(); },
+    side: (v) => { st.side = v; mark('[data-key="side"] i', v); relayout(); },
+    bm: (v) => { st.bm = !!v; $("cbmt").classList.toggle("on", st.bm); relayout(); },
+    glass: (v) => { st.glass = clamp(v, 0, 1); slide.querySelector(".fill").style.width = st.glass * 100 + "%"; slide.querySelector(".thumb").style.left = st.glass * 100 + "%";
+      $("ccont").style.setProperty("--ga", (.9 - st.glass * .8).toFixed(3)); },
+  };
+  for (const k in A) A[k](st[k]);
+  relayout(); for (const k in B) for (const n in B[k].s) B[k].s[n].jump(B[k].s[n].to);
+  setTimeout(() => { for (const k in B) for (const n in B[k].s) B[k].s[n].jump(B[k].s[n].to); }, 300);
+  // a visitor's own hand: it takes over, and the cursor steps aside for a while
+  let holdUntil = 0;
+  const own = () => { holdUntil = performance.now() + 7000; cur.s.o.set(0); };
+  panel.querySelectorAll(".cseg i").forEach((el) => el.addEventListener("click", () => { own(); A[el.parentNode.dataset.key](el.dataset.v); }));
+  panel.querySelectorAll(".cdots i").forEach((el) => el.addEventListener("click", () => { own(); A.acc(el.dataset.v); }));
+  panel.querySelectorAll(".cwalls i").forEach((el) => el.addEventListener("click", () => { own(); A.wall(el.dataset.v); }));
+  $("cbmt").addEventListener("click", () => { own(); A.bm(!st.bm); });
+  slide.addEventListener("pointerdown", (e) => {
+    own(); e.preventDefault();
+    const set = (ev) => { const r = slide.getBoundingClientRect(); A.glass((ev.clientX - r.left) / r.width); holdUntil = performance.now() + 7000; };
+    set(e);
+    const up = () => { removeEventListener("pointermove", set); removeEventListener("pointerup", up); };
+    addEventListener("pointermove", set); addEventListener("pointerup", up);
+  });
+  // the cursor: two springs make its path a curve; it presses, and a ring spreads from the click
+  const curEl = $("ccur"), rip = $("crip");
+  const cur = new Body({ x: sp(PX + 120, 64, 13), y: sp(WY + 520, 64, 13), p: sp(1, 500, 18), o: sp(0, 120, 20) }, (q) => {
+    curEl.style.transform = "translate3d(" + q.x.v + "px," + q.y.v + "px,10px) scale(" + q.p.v + ")"; curEl.style.opacity = clamp(q.o.v, 0, 1);
+  });
+  wake(cur);
+  const centre = (el) => { let x = el.offsetWidth / 2, y = el.offsetHeight / 2;
+    for (let n = el; n && n !== cam; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return { x, y }; };
+  const goTo = (p) => { const q = cur.s; q.o.set(1); q.x.set(p.x - 3, (Math.random() - .5) * 300); q.y.set(p.y - 2, -120 - Math.random() * 160); };
+  const press = (p) => { cur.s.p.jump(.82); cur.s.p.set(1); rip.style.left = p.x + "px"; rip.style.top = p.y + "px";
+    rip.classList.remove("go"); void rip.offsetWidth; rip.classList.add("go"); };
+  // what it does, over and over: something different each time
+  const ctl = (key, v) => () => key === "acc" ? panel.querySelector('.cdots i[data-v="' + v + '"]') : key === "wall" ? panel.querySelector('.cwalls i[data-v="' + v + '"]')
+    : key === "bm" ? $("cbmt") : panel.querySelector('[data-key="' + key + '"] i[data-v="' + v + '"]');
+  const PLAN = [["acc", 1], ["wall", "aurora"], ["theme", "flip"], ["tabs", "side"], ["side", "left"], ["glass", .9], ["dens", 2], ["wall", "morning"], ["acc", 6],
+    ["bm", 1], ["tabs", "row"], ["side", "off"], ["theme", "flip"], ["wall", "dusk"], ["glass", .3], ["dens", 0], ["acc", 2], ["tabs", "compact"], ["side", "right"],
+    ["wall", "ocean"], ["bm", 0], ["acc", 4], ["theme", "flip"], ["wall", "nebula"], ["dens", 1], ["glass", .6], ["acc", 0], ["theme", "flip"], ["wall", "night"]];
+  let step = 0, visible = false;
+  function next() {
+    if (gen !== buildCustom.gen) return;   // the page was rebuilt (another language): a newer loop runs
+    const now = performance.now();
+    if (!visible || document.hidden || still || now < holdUntil) { setTimeout(next, 600); return; }
+    let [key, v] = PLAN[step++ % PLAN.length];
+    if (key === "theme") v = st.theme === "lt" ? "dk" : "lt";
+    if (key === "glass") { // pick up the slider's thumb and draw it along
+      const th = slide.querySelector(".thumb"), from = st.glass, a = centre(th);
+      goTo(a);
+      setTimeout(() => {
+        if (performance.now() < holdUntil) return next();
+        press(a); cur.s.p.set(.9);
+        const t0 = performance.now(), w = slide.offsetWidth;
+        const drag = () => { const f = Math.min(1, (performance.now() - t0) / 700), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2, g = from + (v - from) * e;
+          A.glass(g); cur.s.x.jump(a.x - 3 + (g - from) * w); cur.s.y.jump(a.y - 2);
+          if (f < 1 && performance.now() >= holdUntil) requestAnimationFrame(drag); else { cur.s.p.set(1); setTimeout(next, 900); } };
+        requestAnimationFrame(drag);
+      }, 800);
+      return;
+    }
+    const el = ctl(key, v)(), p = centre(el);
+    goTo(p);
+    setTimeout(() => {
+      if (performance.now() < holdUntil) return next();
+      press(p); A[key](key === "bm" ? !!v : v);
+      setTimeout(next, key === "tabs" || key === "side" || key === "theme" ? 1300 : 950);
+    }, 820);
+  }
+  new IntersectionObserver((en) => { visible = en[0].isIntersecting; if (!visible) cur.s.o.set(0); }, { threshold: .4 }).observe($("cfit"));
+  setTimeout(next, 600);
+}
+
+// ---- the old site's parts: the sky, the hero, everything else, release notes ----------------------
+const reduced = still, siteTheme = () => document.documentElement.dataset.theme;
 const ICON = {
   tabs: '<path d="M3 7h6l2-3h10v16H3z"/><path d="M3 11h18"/>',
   split: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
@@ -497,155 +1673,10 @@ const ICON = {
   gesture: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5V10a1.5 1.5 0 0 1 3 0v2"/><path d="M14 11a1.5 1.5 0 0 1 3 0v3a6 6 0 0 1-6 6h-1a5 5 0 0 1-4-2l-2.5-3.3a1.5 1.5 0 0 1 2.3-1.9L8 15"/><path d="M3 5h3M3 5l1.5-1.5M3 5l1.5 1.5"/>',
   leaf: '<path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15"/><path d="M5 19 13 11"/>',
   profiles: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4"/><path d="M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+  sleep: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/><path d="M15 4h4l-4 5h4"/>',
   import: '<path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
 };
-// Strings. The titles may hold <em> (the serif accent words); they are set as HTML.
-const T = {
-  en: {
-    title: "A calm browser<br><em>for Windows</em>", tag: "Private, fast and independent. Lyra blocks ads and trackers from the first launch and stays out of your way.",
-    download: "Download for Windows", smartscreen: "Windows may ask about an unknown publisher the first time: More info → Run anyway.",
-    meta: (v, mb) => "Version " + v + " · Windows 10 and 11, 64-bit · " + mb + " MB · updates itself",
-    metaNone: "Windows 10 and 11, 64-bit · updates itself",
-    newsLink: (v) => v ? "What's new in " + v : "What's new",
-    navLooks: "Looks", navFeatures: "Features", navNews: "What's new", source: "Source", releases: "Releases", feedback: "Feedback",
-    themeDark: "Dark theme", themeLight: "Light theme",
-    privEyebrow: "Privacy", privTitle: "No ads.<br><em>No one watching.</em>", privBadge: "Blocked",
-    privText: "Ads and trackers are blocked from the first launch, with nothing to set up. Passwords stay on your computer, and you always see which sites may use your camera, microphone or location.",
-    fastEyebrow: "Speed", fastTitle: "Quick, and <em>light on your laptop</em>", fastMem: "Memory",
-    fastText: "Tabs you haven't opened for a while fall asleep and give their memory back. Video plays on the graphics card, and a minimised Lyra barely touches the processor.",
-    ownEyebrow: "Independence", ownTitle: "A third way.<br><em>Both stores.</em>", ownEngine: "Neither Chromium nor Gecko: WebKit", ownHint: "Drag an extension from either store into Lyra",
-    ownText: "Almost every browser today is either Chromium or Firefox's Gecko underneath. Lyra takes a third way: it runs on WebKit, the engine behind Safari, and installs extensions from both the Chrome and the Firefox stores.",
-    looksEyebrow: "Design", looksTitle: "Make it <em>yours</em>", looksText: "Light or dark, tabs on top or down the side, a sidebar for everything else. These are screenshots of Lyra itself.",
-    dark: "Dark", light: "Light", compact: "Compact", row: "Tabs in a row", side: "Tabs on the side", panelClosed: "Panel closed", panelOpen: "Panel open",
-    captions: {
-      compact: "Compact: the tabs sit next to the address, which leaves the most room for the page.",
-      row: "A row of tabs above the address, the classic way.",
-      side: "Tabs down the side: long titles stay readable, lots of tabs stay tidy.",
-    },
-    panelCaption: "On the right, the Bookmarks panel; the strip beside it also opens history, the reading list, downloads, notes and web panels.",
-    featuresTitle: "And <em>everything else</em>",
-    features: [
-      ["profiles", "Profiles", "Separate windows for work and home, each with its own history, passwords and logins.", true],
-      ["import", "Easy move", "Bring your history over from the browser you used before.", true],
-      ["tabs", "Tabs your way", "Next to the address, in a row or down the side. Pin them, group them, give groups a colour."],
-      ["sidebar", "Sidebar", "Bookmarks, history, downloads, notes and any site, Telegram for example, beside the page."],
-      ["split", "Split view", "Two pages side by side: drop one tab onto another."],
-      ["palette", "Command palette", "Ctrl+K finds any tab, bookmark or command."],
-      ["theme", "Themes", "Thousands of themes from themes.vivaldi.net, and sites turn dark along with Lyra."],
-      ["key", "Passwords and passkeys", "Kept encrypted on this computer or in Bitwarden or Proton Pass. Sign in with Windows Hello."],
-      ["gesture", "Touchpad gestures", "Swipe back and forward with two fingers, pinch to zoom."],
-      ["read", "Read, translate, watch", "Reader view, page translation, PDFs right in the tab and picture-in-picture."],
-      ["video", "Smooth video", "Hardware decoding for YouTube and every other site."],
-      ["quiet", "Private tabs", "History, cookies and logins from them are gone once you close them."],
-    ],
-    newsTitle: "What's <em>new</em>", newsText: "The notes of every version, the same as on GitHub.",
-    latest: "latest", allReleases: "All releases on GitHub →", notesFail: "The notes could not be loaded here. They are on GitHub.",
-    openTitle: "Source <em>code</em>", openText: "The engine is open source. Lyra's own code is public to read, so you can see what runs on your computer.",
-    privacy: "Privacy", chipLyra: "Lyra on GitHub", chipEngine: "The WebKit engine", chipLicense: "License",
-    date: (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
-  },
-  ru: {
-    title: "Спокойный браузер<br><em>для Windows</em>", tag: "Приватный, быстрый и независимый. Lyra блокирует рекламу и трекеры с первого запуска и не отвлекает от главного.",
-    download: "Скачать для Windows", smartscreen: "При первом запуске Windows может спросить о неизвестном издателе: «Подробнее» → «Выполнить в любом случае».",
-    meta: (v, mb) => "Версия " + v + " · Windows 10 и 11, 64-бит · " + mb + " МБ · обновляется сама",
-    metaNone: "Windows 10 и 11, 64-бит · обновляется сама",
-    newsLink: (v) => v ? "Что нового в " + v : "Что нового",
-    navLooks: "Внешний вид", navFeatures: "Возможности", navNews: "Что нового", source: "Исходники", releases: "Версии", feedback: "Обратная связь",
-    themeDark: "Тёмная тема", themeLight: "Светлая тема",
-    privEyebrow: "Приватность", privTitle: "Без рекламы.<br><em>Без слежки.</em>", privBadge: "Заблокировано",
-    privText: "Реклама и трекеры блокируются с первого запуска, настраивать ничего не нужно. Пароли остаются на вашем компьютере, а в настройках всегда видно, каким сайтам можно камеру, микрофон и местоположение.",
-    fastEyebrow: "Скорость", fastTitle: "Быстрый и <em>лёгкий для ноутбука</em>", fastMem: "Память",
-    fastText: "Вкладки, которые давно не открывали, засыпают и отдают память. Видео играет на видеокарте, а свёрнутая Lyra почти не трогает процессор.",
-    ownEyebrow: "Независимость", ownTitle: "Третий путь.<br><em>Оба магазина.</em>", ownEngine: "Не Chromium и не Gecko, а WebKit", ownHint: "Перетащите расширение из любого магазина в Lyra",
-    ownText: "Почти любой браузер сегодня внутри либо Chromium, либо Gecko от Firefox. Lyra идёт третьим путём: она работает на WebKit, движке Safari, и ставит расширения из обоих магазинов, Chrome и Firefox.",
-    looksEyebrow: "Дизайн", looksTitle: "Настройте <em>под себя</em>", looksText: "Светлая или тёмная, вкладки сверху или сбоку, боковая панель для всего остального. Это снимки самой Lyra.",
-    dark: "Тёмная", light: "Светлая", compact: "Компактно", row: "Вкладки строкой", side: "Вкладки сбоку", panelClosed: "Панель закрыта", panelOpen: "Панель открыта",
-    captions: {
-      compact: "Компактно: вкладки рядом с адресом, и странице остаётся больше всего места.",
-      row: "Строка вкладок над адресом, по-классически.",
-      side: "Вкладки сбоку: длинные названия видно целиком, а много вкладок не превращается в кашу.",
-    },
-    panelCaption: "Справа открыта панель закладок; полоса значков рядом открывает ещё историю, список для чтения, загрузки, заметки и веб-панели.",
-    featuresTitle: "И <em>всё остальное</em>",
-    features: [
-      ["profiles", "Профили", "Отдельные окна для работы и дома, у каждого своя история, пароли и входы на сайты.", true],
-      ["import", "Лёгкий переезд", "Историю можно перенести из браузера, которым вы пользовались раньше.", true],
-      ["tabs", "Вкладки как удобно", "Рядом с адресом, строкой или сбоку. Закрепляйте их, собирайте в группы с цветом."],
-      ["sidebar", "Боковая панель", "Закладки, история, загрузки, заметки и любой сайт, например Telegram, рядом со страницей."],
-      ["split", "Разделённый экран", "Две страницы рядом: перетащите вкладку на вкладку."],
-      ["palette", "Палитра команд", "Ctrl+K находит любую вкладку, закладку или команду."],
-      ["theme", "Темы", "Тысячи тем из themes.vivaldi.net, а сайты темнеют вместе с Lyra."],
-      ["key", "Пароли и ключи доступа", "Хранятся зашифрованными на компьютере или в Bitwarden и Proton Pass. Вход через Windows Hello."],
-      ["gesture", "Жесты тачпада", "Двумя пальцами назад и вперёд, щипком масштаб."],
-      ["read", "Читать, переводить, смотреть", "Режим чтения, перевод страниц, PDF прямо во вкладке и «картинка в картинке»."],
-      ["video", "Плавное видео", "Аппаратное декодирование для YouTube и любых других сайтов."],
-      ["quiet", "Приватные вкладки", "История, cookies и входы из них исчезают, как только вы их закрываете."],
-    ],
-    newsTitle: "Что <em>нового</em>", newsText: "Заметки к каждой версии, те же, что на GitHub.",
-    latest: "последняя", allReleases: "Все версии на GitHub →", notesFail: "Заметки не загрузились. Они есть на GitHub.",
-    openTitle: "Исходный <em>код</em>", openText: "У движка открытый исходный код. Код самой Lyra открыт для чтения: видно, что работает на вашем компьютере.",
-    privacy: "Конфиденциальность", chipLyra: "Lyra на GitHub", chipEngine: "Движок WebKit", chipLicense: "Лицензия",
-    date: (d) => d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }),
-  },
-};
-const NEW_LABEL = { en: "new", ru: "новое" };
-let lang = "en";
-try { lang = localStorage.getItem("lyra.lang") || ((navigator.language || "").toLowerCase().startsWith("ru") ? "ru" : "en"); } catch (e) {}
 let manifest = null, releases = null, notesFailed = false;
-const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-function $(id) { return document.getElementById(id); }
-const siteTheme = () => document.documentElement.dataset.theme;
-
-// ---- the site's theme ------------------------------------------------------------------------
-// Windows' theme until the switch is used; then the choice is kept.
-let themeChosen = false;
-try { themeChosen = !!localStorage.getItem("lyra.theme"); } catch (e) {}
-function setTheme(t, save) {
-  document.documentElement.dataset.theme = t;
-  if (save) { themeChosen = true; try { localStorage.setItem("lyra.theme", t); } catch (e) {} }
-  $("themeBtn").setAttribute("aria-label", t === "dark" ? T[lang].themeLight : T[lang].themeDark);
-  if (!lookTouched) { look.theme = t; showLook(); }
-  sky.recolor();
-}
-$("themeBtn").addEventListener("click", () => setTheme(siteTheme() === "dark" ? "light" : "dark", true));
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => { if (!themeChosen) setTheme(e.matches ? "dark" : "light", false); });
-
-// ---- the looks switcher ----------------------------------------------------------------------
-const frame = $("frame");
-const imgs = {};
-const look = { theme: siteTheme(), layout: "compact", panel: "closed" };
-let lookTouched = false;
-const lookKey = () => look.theme + "-" + look.layout + "-" + look.panel;
-for (const th of ["dark", "light"]) for (const ly of ["compact", "row", "side"]) for (const pn of ["closed", "open"]) {
-  const im = new Image();
-  im.src = "shots/" + th + "-" + ly + "-" + pn + ".webp";
-  im.alt = "Lyra: " + th + ", " + ly + ", sidebar panel " + pn;
-  im.decoding = "async";
-  frame.appendChild(im);
-  imgs[th + "-" + ly + "-" + pn] = im;
-}
-function showLook() {
-  for (const k in imgs) imgs[k].classList.toggle("on", k === lookKey());
-  for (const [seg, key] of [["themeSeg", "theme"], ["layoutSeg", "layout"], ["panelSeg", "panel"]])
-    document.querySelectorAll("#" + seg + " button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === look[key])));
-  $("caption").textContent = T[lang].captions[look.layout] + (look.panel === "open" ? " " + T[lang].panelCaption : "");
-}
-for (const [seg, key] of [["themeSeg", "theme"], ["layoutSeg", "layout"], ["panelSeg", "panel"]])
-  document.querySelectorAll("#" + seg + " button").forEach((b) => b.addEventListener("click", () => { lookTouched = true; look[key] = b.dataset.v; showLook(); }));
-// Until it is touched, it goes through the layouts by itself (while it is on screen), in the
-// site's own theme: each layout, then the same with the sidebar's panel open.
-let lookVisible = false;
-const order = [["compact", "closed"], ["compact", "open"], ["row", "closed"], ["row", "open"], ["side", "closed"], ["side", "open"]];
-let step = 0;
-setInterval(() => {
-  if (lookTouched || !lookVisible || document.hidden || reduced) return;
-  step = (step + 1) % order.length;
-  [look.layout, look.panel] = order[step];
-  look.theme = siteTheme();
-  showLook();
-}, 3500);
-if ("IntersectionObserver" in window) new IntersectionObserver((es) => { lookVisible = es[0].isIntersecting; }, { threshold: .4 }).observe(frame);
-
 // ---- release notes ---------------------------------------------------------------------------
 function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function inline(s) {
@@ -683,10 +1714,10 @@ function renderNotes(md) {
 const CHEV = '<svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5l3 3 3-3"/></svg>';
 const openVersions = new Set();
 function renderReleases() {
-  const t = T[lang], box = $("notes");
+  const tt = T[lang], box = $("notes");
   box.textContent = "";
   if (!releases) {
-    if (notesFailed) { const p = document.createElement("p"); p.className = "head"; p.style.color = "var(--ink3)"; p.textContent = t.notesFail; box.appendChild(p); }
+    if (notesFailed) { const p = document.createElement("p"); p.className = "head"; p.style.color = "var(--ink3)"; p.textContent = tt.notesFail; box.appendChild(p); }
     return;
   }
   releases.forEach((r, i) => {
@@ -698,8 +1729,8 @@ function renderReleases() {
     el.innerHTML = '<button type="button"><span class="ver"></span>' + (i === 0 ? '<span class="latest"></span>' : "") +
                    '<span class="date"></span>' + CHEV + '</button><div class="body"><div><div class="md"></div></div></div>';
     el.querySelector(".ver").textContent = "Lyra " + r.version;
-    if (i === 0) el.querySelector(".latest").textContent = t.latest;
-    el.querySelector(".date").textContent = d && !isNaN(d) ? t.date(d) : "";
+    if (i === 0) el.querySelector(".latest").textContent = tt.latest;
+    el.querySelector(".date").textContent = d && !isNaN(d) ? tt.date(d) : "";
     el.querySelector(".md").innerHTML = renderNotes(r.notes || "");
     el.querySelector("button").addEventListener("click", () => {
       const open = !el.classList.contains("open");
@@ -726,50 +1757,6 @@ function loadReleases() {
     renderReleases();
   }).catch(() => { notesFailed = true; renderReleases(); });
 }
-
-// ---- the page --------------------------------------------------------------------------------
-function render() {
-  const t = T[lang];
-  document.documentElement.lang = lang;
-  document.querySelectorAll("[data-t]").forEach((el) => {
-    if (/title$/i.test(el.dataset.t)) el.innerHTML = t[el.dataset.t]; else el.textContent = t[el.dataset.t];
-  });
-  document.querySelectorAll("#lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.l === lang)));
-  $("themeBtn").setAttribute("aria-label", siteTheme() === "dark" ? t.themeLight : t.themeDark);
-  $("meta").textContent = manifest ? t.meta(manifest.version, Math.round(manifest.size / 1048576)) : t.metaNone;
-  $("newsLink").textContent = t.newsLink(manifest && manifest.version);
-  const grid = $("grid"), wasIn = grid.dataset.shown === "1";
-  grid.textContent = "";
-  t.features.forEach(([icon, h, p, isNew], i) => {
-    const c = document.createElement("div");
-    c.className = "card reveal" + (wasIn ? " in" : "");
-    c.style.transitionDelay = (i % 3) * 0.08 + "s";
-    c.style.setProperty("--dl", (i % 3) * 0.12 + "s");
-    c.innerHTML = '<svg viewBox="0 0 24 24" filter="url(#rough-s)">' + ICON[icon] + '</svg><h3></h3><p></p>';
-    c.querySelectorAll("svg *").forEach((e) => e.setAttribute("pathLength", "1"));
-    c.querySelector("h3").textContent = h;
-    if (isNew) { const n = document.createElement("span"); n.className = "new"; n.textContent = NEW_LABEL[lang]; c.querySelector("h3").appendChild(n); }
-    c.querySelector("p").textContent = p;
-    grid.appendChild(c);
-  });
-  showLook();
-  renderReleases();
-  observe();
-}
-document.querySelectorAll("#lang button").forEach((b) => b.addEventListener("click", () => {
-  lang = b.dataset.l;
-  try { localStorage.setItem("lyra.lang", lang); } catch (e) {}
-  render();
-}));
-
-// Things come in as they scroll into view
-const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => {
-  if (!e.isIntersecting) return;
-  e.target.classList.add("in");
-  if (e.target.classList.contains("card")) $("grid").dataset.shown = "1";
-  io.unobserve(e.target);
-}), { threshold: .12, rootMargin: "0px 0px -6% 0px" }) : null;
-function observe() { document.querySelectorAll(".reveal:not(.in)").forEach((el) => io ? io.observe(el) : el.classList.add("in")); }
 
 // ---- the sky: stars drawn in ink (chalk at night), three layers that drift at different speeds
 // as the page scrolls, a few twinkling, and now and then a pencilled shooting star.
@@ -852,6 +1839,7 @@ const sky = (function () {
     requestAnimationFrame(loop);
     if (document.hidden || now - last < 40) return; // ~25 frames a second is plenty for this
     last = now;
+    if (document.body.classList.contains("calm")) return;   // behind a demonstration the sky holds still
     if (!meteor && now > nextMeteor) {
       meteor = { t0: now, x: rnd(.45, .95) * W, y: rnd(.04, .3) * H, ang: rnd(.25, .45), dist: rnd(220, 340), len: rnd(90, 150) };
       nextMeteor = now + rnd(7000, 14000);
@@ -863,107 +1851,96 @@ const sky = (function () {
   return { recolor, draw, start() { if (!reduced) requestAnimationFrame(loop); } };
 })();
 
-// ---- the extensions demo: drag (or click) a chip from a store into the toolbar; click it there
-// to take it out. Until the visitor touches it, it installs them one by one by itself.
-(function () {
-  const demo = $("own-demo"), tb = $("own-tb"), slots = $("own-slots"), flows = demo.querySelectorAll(".flow path");
-  const chips = [...demo.querySelectorAll(".shelf .ext")];
-  let touched = false, visible = false;
-  function fly(from, toEl, done) { // a copy of the chip glides from one place to the other
-    const a = from.getBoundingClientRect ? from.getBoundingClientRect() : from, b = toEl.getBoundingClientRect();
-    if (reduced || !Element.prototype.animate) { done(); return; }
-    const f = toEl.cloneNode(true);
-    f.classList.add("flying");
-    if (toEl.parentNode === slots) f.classList.add("inslot");
-    Object.assign(f.style, { left: b.left + "px", top: b.top + "px", width: b.width + "px" });
-    document.body.appendChild(f);
-    toEl.style.visibility = "hidden";
-    f.animate([{ transform: "translate(" + (a.left - b.left) + "px," + (a.top - b.top) + "px) scale(1.06)" }, { transform: "none" }],
-              { duration: 560, easing: "cubic-bezier(.22,.8,.2,1)" }).onfinish = () => { f.remove(); toEl.style.visibility = ""; done(); };
-  }
-  function install(chip, fromRect) {
-    if (chip.classList.contains("used")) return;
-    const p = flows[+chip.dataset.s];
-    p.classList.remove("hot"); void p.getBoundingClientRect(); p.classList.add("hot");
-    const got = document.createElement("button");
-    got.type = "button"; got.className = "ext"; got.textContent = chip.textContent; got.chip = chip;
-    got.setAttribute("aria-label", chip.textContent + " ×");
-    got.addEventListener("click", () => { touched = true; remove(chip, got); });
-    slots.appendChild(got);
-    const start = fromRect || chip.getBoundingClientRect();
-    chip.classList.add("used");
-    fly(start, got, () => {});
-  }
-  function remove(chip, got) {
-    const r = got.getBoundingClientRect();
-    got.remove();
-    chip.classList.remove("used");
-    fly(r, chip, () => {});
-  }
-  // dragging: a floating copy follows the pointer; dropped on the toolbar, it installs
-  chips.forEach((chip) => {
-    chip.addEventListener("pointerdown", (e) => {
-      if (chip.classList.contains("used") || e.button) return;
-      touched = true;
-      const r = chip.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
-      let f = null, moved = false;
-      const over = (x, y) => { const t = tb.getBoundingClientRect(); return x > t.left - 20 && x < t.right + 20 && y > t.top - 24 && y < t.bottom + 24; };
-      const move = (ev) => {
-        if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
-        if (!f) { moved = true; f = chip.cloneNode(true); f.classList.add("flying"); f.style.width = r.width + "px"; document.body.appendChild(f); chip.classList.add("used"); }
-        f.style.left = ev.clientX - dx + "px"; f.style.top = ev.clientY - dy + "px";
-        tb.classList.toggle("target", over(ev.clientX, ev.clientY));
-      };
-      const up = (ev) => {
-        removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
-        tb.classList.remove("target");
-        if (!f) { install(chip); return; } // a plain click installs too
-        const fr = f.getBoundingClientRect();
-        f.remove();
-        chip.classList.remove("used");
-        if (ev.type === "pointerup" && over(ev.clientX, ev.clientY)) install(chip, fr);
-        else fly(fr, chip, () => {});
-      };
-      addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
-      e.preventDefault();
-    });
+const io = new IntersectionObserver((es) => es.forEach((e) => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add("in");
+  if (e.target.classList.contains("fcard")) $("grid").dataset.shown = "1";
+  io.unobserve(e.target);
+}), { threshold: .12, rootMargin: "0px 0px -6% 0px" });
+function observe() { document.querySelectorAll(".reveal:not(.in)").forEach((el) => io.observe(el)); }
+function renderGrid() {
+  const grid = $("grid"), wasIn = grid.dataset.shown === "1";
+  grid.textContent = "";
+  t().features.forEach(([icon, h, p], i) => {
+    const c = document.createElement("div");
+    c.className = "fcard reveal" + (wasIn ? " in" : "");
+    c.style.transitionDelay = (i % 4) * 0.07 + "s"; c.style.setProperty("--dl", (i % 4) * 0.1 + "s");
+    c.innerHTML = '<svg viewBox="0 0 24 24" filter="url(#rough-s)">' + ICON[icon] + "</svg><h3></h3><p></p>";
+    c.querySelectorAll("svg *").forEach((e) => e.setAttribute("pathLength", "1"));
+    c.querySelector("h3").textContent = h; c.querySelector("p").textContent = p;
+    grid.appendChild(c);
   });
-  if ("IntersectionObserver" in window) new IntersectionObserver((es) => { visible = es[0].isIntersecting; }, { threshold: .5 }).observe(demo);
-  let order = [1, 2, 0, 3], k = 0, pause = 0;
-  setInterval(() => {
-    if (touched || !visible || document.hidden || reduced) return;
-    if (pause) { pause--; return; }
-    if (k < order.length) { install(chips[order[k++]]); if (k === order.length) pause = 3; return; }
-    [...slots.children].forEach((g) => remove(g.chip, g)); // and back to the stores
-    k = 0; pause = 1;
-  }, 1300);
-})();
-
-// ---- scroll: the nav's paper strip, the constellation drifting up, the screenshot settling in
+}
+function heroMeta() {
+  const s = t();
+  $("meta").textContent = manifest ? s.meta(manifest.version, Math.round(manifest.size / 1048576)) : s.metaNone;
+  $("newsLink").textContent = s.newsLink(manifest && manifest.version);
+}
+// while a demonstration fills the middle of the screen, the sky steps back
 (function () {
-  const nav = $("nav"), lyra = $("lyra"), stage = $("stage");
-  let ticking = false;
-  function update() {
-    ticking = false;
-    const y = scrollY;
-    nav.classList.toggle("stuck", y > 8);
-    if (reduced) return;
-    lyra.style.transform = "translateY(" + (y * .22).toFixed(1) + "px)";
-    const r = stage.getBoundingClientRect(), p = Math.max(0, Math.min(1, (innerHeight - r.top) / (innerHeight * .85)));
-    const e = 1 - Math.pow(1 - p, 3);
-    stage.style.transform = "perspective(1600px) rotateX(" + ((1 - e) * 9).toFixed(2) + "deg) scale(" + (.93 + .07 * e).toFixed(4) + ")";
+  const on = new Set(), shot = $("skyshot");
+  let url = null;
+  function snapshot() { // the sky as it is now, as a picture, made off the main path
+    shot.classList.remove("ready");
     sky.draw(performance.now());
+    $("sky").toBlob((b) => {
+      if (!b) return;
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(b);
+      shot.style.backgroundImage = "url(" + url + ")";
+      shot.classList.add("ready");
+    });
   }
+  const ob = new IntersectionObserver((es) => {
+    es.forEach((e) => e.isIntersecting ? on.add(e.target) : on.delete(e.target));
+    const calm = on.size > 0, was = document.body.classList.contains("calm");
+    if (calm === was) return;
+    if (calm) snapshot(); else sky.draw(performance.now()); // catch up with the scroll
+    document.body.classList.toggle("calm", calm);
+  }, { rootMargin: "-30% 0px -30% 0px" });
+  ["xcam", "tfit", "wfit", "afit", "race", "efit", "cfit"].forEach((id) => ob.observe(id === "xcam" ? $("x") : $(id)));
+})();
+new IntersectionObserver((es) => $("top").classList.toggle("away", !es[0].isIntersecting)).observe($("top"));
+// scroll: the nav's paper strip, the constellation drifting up, the sky's layers
+(function () {
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    $("nav").classList.toggle("stuck", scrollY > 8);
+    if (reduced) return;
+    // the constellation drifts only while it can be seen: its drawn lines are costly to move
+    if (scrollY < innerHeight * 1.2) $("lyra").style.transform = "translateY(" + (scrollY * .22).toFixed(1) + "px)";
+    if (!document.body.classList.contains("calm")) sky.draw(performance.now());
+  };
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
   update();
 })();
 
-render();
-sky.recolor();
-sky.start();
+// ---- the page --------------------------------------------------------------------------------
+function texts() {
+  const s = t();
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach((el) => { const v = s[el.dataset.t]; if (typeof v === "string") el.innerHTML = v; });
+  document.querySelectorAll("#tseg button").forEach((b) => b.textContent = s.modes[b.dataset.m]);
+  document.querySelectorAll("#tpanel button").forEach((b) => b.textContent = s.panels[b.dataset.p]);
+  document.querySelectorAll("#lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.l === lang)));
+}
+function build() { texts(); heroMeta(); renderGrid(); renderReleases(); buildX(); buildTabs(); buildWidgets(); buildAds(); buildExt(); buildCustom(); fitAll(); observe(); }
+document.querySelectorAll("#lang button").forEach((b) => b.onclick = () => {
+  lang = b.dataset.l; try { localStorage.setItem("lyra.lang", lang); } catch (e) {}
+  location.reload();
+});
+$("themeBtn").onclick = () => {
+  const n = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = n; try { localStorage.setItem("lyra.theme", n); } catch (e) {}
+  if (buildWidgets.glass) buildWidgets.glass();
+  sky.recolor();
+};
+build();
+sky.recolor(); sky.start();
 requestAnimationFrame(() => $("lyra").classList.add("go"));
 loadReleases();
-fetch("update.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).then((m) => { if (m && m.version) { manifest = m; render(); } }).catch(() => {});
+fetch("update.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).then((m) => { if (m && m.version) { manifest = m; heroMeta(); } }).catch(() => {});
 </script>
 </body>
 </html>
