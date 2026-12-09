@@ -75,9 +75,11 @@
 
   /* the sky: stars drawn in ink (chalk at night) once, on a few canvases; the twinkle changes
      only each canvas's opacity, and the whole sky drifts a little with every step */
-  #sky { position: absolute; left: 0; top: 0; width: calc(100% + 280px); height: 100%; pointer-events: none;
+  /* as big as the screen, not the page: trying toolbar sizes and tab layouts resizes the page
+     many times, and the sky stays as it is through all of them */
+  #sky { position: absolute; left: 0; top: 0; width: calc(var(--sw, 100vw) + 280px); height: var(--sh, 100vh); pointer-events: none;
          transition: transform 1.6s var(--ease); will-change: transform; }
-  #sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; will-change: opacity; }
+  #sky > div { position: absolute; inset: 0; background-repeat: repeat; will-change: opacity; }
   .shoot { position: absolute; width: 130px; height: 6px; pointer-events: none; transform-origin: left center;
            animation: shoot 1.1s cubic-bezier(.2, .7, .3, 1) forwards; }
   /* a pencilled line rather than a glow: two thin strokes, a little apart */
@@ -282,26 +284,22 @@
 <body>
 <div id="paper"></div>
 <div id="sky"></div>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <!-- a slight wobble, as if drawn by hand -->
-  <filter id="rough-s" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="1.1"/></filter>
-</svg>
 <div class="seg lang" id="lang"></div>
 
 <main>
   <section class="step" data-step="0">
     <svg class="lyra drawn" id="lyra" viewBox="0 0 394 210" aria-hidden="true">
-      <g filter="url(#rough-s)">
+      <g>
         <path class="ln big" style="--t:.7;--d:1.3" pathLength="1" d="M86 72 C97 52 98 22 84 22 C71 22 68 58 62 96 C57 128 38 147 24 147 C13 147 14 135 29 138 C54 143 82 151 106 150 C119 149 128 143 134 135"/>
       </g>
-      <g filter="url(#rough-s)">
+      <g>
         <path class="ln thin" style="--t:2.0;--d:.35" pathLength="1" d="M152 76 L179 132"/>
         <path class="ln thin" style="--t:2.3;--d:.5" pathLength="1" d="M208 76 L179 132 L162 194"/>
         <path class="ln thin" style="--t:3.0;--d:.35" pathLength="1" d="M236 154 L236 76"/>
         <path class="ln thin" style="--t:3.3;--d:.35" pathLength="1" d="M236 100 L254 79 L276 81"/>
         <path class="ln thin" style="--t:3.8;--d:.9" pathLength="1" d="M348 80 L318 78 L300 113 L314 152 L344 146 L348 80 L352 154"/>
       </g>
-      <g filter="url(#rough-s)">
+      <g>
         <path class="st vega" style="--t:0" d="M110 14.8 Q113.2 27.6 126 30.8 Q113.2 34 110 46.8 Q106.8 34 94 30.8 Q106.8 27.6 110.0 14.8Z"/>
         <circle class="st" style="--t:.15" cx="62" cy="96" r="5"/>
         <circle class="st" style="--t:.3" cx="24" cy="147" r="5.5"/>
@@ -643,6 +641,10 @@ function render() {
   renderCards("layouts", 3, state.layout, (i) => mockHtml(["compact", "row", "side"][i], lightNow()), t.layouts,
               (i) => { state.layout = i; render(); setup("&live=1"); });
   renderSeg("sidebar", t.sidebar, state.sidebar, (i) => { state.sidebar = i; render(); setup("&live=1"); });
+  // The search-engine, password and import lists change only with the language: picking a toolbar
+  // size or a tab layout rebuilt them all, icons included, while the page was being resized.
+  if (render.lang === ru()) return;
+  render.lang = ru();
   // Search engine: the same order as in Settings, each with a plain description
   const engBox = $("engines");
   const openNow = new Set([...engBox.querySelectorAll(".eng.open")].map((e) => +e.dataset.i));
@@ -755,78 +757,100 @@ $("dBtn").addEventListener("click", () => setup("&live=1&defaultBrowser=1"));
 
 // ---- the sky ------------------------------------------------------------------------
 // The website's star chart: uneven ink dots, a few four-pointed sparks and pencilled crosses,
-// chalk on the dark paper. Drawn once per theme and size on four canvases; a quarter of the stars
-// sit on three of them, and the twinkle changes only those canvases' opacity, a few times a
-// second, so nothing is drawn or sent to the graphics card again. Now and then a shooting star.
+// chalk on the dark paper. Each of three layers is a small tile of stars repeated over the sky,
+// each layer with a tile of its own size so the repeats do not line up. Window-sized canvases
+// were costly: every time the page changed size (each toolbar size or tab layout tried here)
+// those big layers were handled again, 40-90 ms frames. The tiles are drawn once per theme; a
+// quarter of the stars sit on the two twinkling layers, and the twinkle changes only their
+// opacity, a few times a second. Now and then a shooting star.
 const sky = (function () {
-  const box = $("sky"), GROUPS = [null, { d: 3100, w: 0 }, { d: 4700, w: .37 }, { d: 6300, w: .71 }];
-  box.innerHTML = GROUPS.map(() => "<canvas></canvas>").join("");
-  const cvs = [...box.querySelectorAll("canvas")];
+  const box = $("sky");
+  const fit = () => {   // the screen's size, never smaller than the page
+    box.style.setProperty("--sw", Math.max(innerWidth, screen.width || 0) + "px");
+    box.style.setProperty("--sh", Math.max(innerHeight, screen.height || 0) + "px");
+  };
+  fit();
+  // tile size in CSS pixels, the share of all stars, the twinkle's period and phase
+  const LAYERS = [{ t: 683, share: .75 }, { t: 829, share: .125, d: 3700, w: 0 }, { t: 977, share: .125, d: 5900, w: .5 }];
+  box.innerHTML = LAYERS.map(() => "<div></div>").join("");
+  const divs = [...box.children];
   const rnd = (a, b) => a + Math.random() * (b - a);
-  let stars = [], key = "", timer = 0;
+  let tiles = null, theme = "", timer = 0, urls = [];
   function blob(r) { // an uneven dot, the way a pen leaves it
     const pts = [];
     for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, rr = r * rnd(.78, 1.15); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
     return pts;
   }
-  function make(W, H, dark) {
-    const n = Math.round(W * H / (dark ? 5200 : 7400));
-    stars = [];
-    for (let i = 0; i < n; i++) {
-      const kind = Math.random() < .07 ? "spark" : Math.random() < .12 ? "cross" : "dot";
-      const r = kind === "spark" ? rnd(3, 5.5) : kind === "cross" ? rnd(2, 3) : rnd(.6, 1.6);
-      stars.push({ x: Math.random() * W, y: Math.random() * H, kind, r, a: rnd(.35, 1), rot: rnd(-.4, .4),
-                   g: Math.random() < .25 ? 1 + (i % 3) : 0, pts: kind === "dot" ? blob(r) : null });
+  function make(dark) {
+    const per = dark ? 5200 : 7400;   // one star per this many square pixels, as on the website
+    tiles = LAYERS.map((L) => {
+      const n = Math.round(L.t * L.t / per * L.share), stars = [];
+      for (let i = 0; i < n; i++) {
+        const kind = Math.random() < .07 ? "spark" : Math.random() < .12 ? "cross" : "dot";
+        const r = kind === "spark" ? rnd(3, 5.5) : kind === "cross" ? rnd(2, 3) : rnd(.6, 1.6);
+        stars.push({ x: Math.random() * L.t, y: Math.random() * L.t, kind, r, a: rnd(.35, 1), rot: rnd(-.4, .4), pts: kind === "dot" ? blob(r) : null });
+      }
+      return stars;
+    });
+  }
+  function star(cx, s) {
+    if (s.kind === "spark") {
+      const r = s.r, q = r * .2;
+      cx.beginPath();
+      cx.moveTo(0, -r); cx.quadraticCurveTo(q, -q, r, 0); cx.quadraticCurveTo(q, q, 0, r);
+      cx.quadraticCurveTo(-q, q, -r, 0); cx.quadraticCurveTo(-q, -q, 0, -r);
+      cx.fill();
+    } else if (s.kind === "cross") {
+      cx.lineWidth = .9; cx.beginPath(); cx.moveTo(-s.r, 0); cx.lineTo(s.r, .3); cx.moveTo(.2, -s.r); cx.lineTo(0, s.r); cx.stroke();
+    } else {
+      cx.beginPath(); s.pts.forEach(([px, py], i) => (i ? cx.lineTo(px, py) : cx.moveTo(px, py))); cx.closePath(); cx.fill();
     }
   }
   function draw() {
     const dark = document.documentElement.dataset.theme === "dark";
-    const W = box.clientWidth, H = box.clientHeight, dpr = Math.min(1.5, devicePixelRatio || 1);
-    const k = W + "x" + H + "x" + dpr + (dark ? "d" : "l");
-    if (k === key || !W || !H) return;
-    const sizeChanged = !key.startsWith(W + "x" + H + "x" + dpr);
-    key = k;
-    if (sizeChanged || !stars.length) make(W, H, dark);
+    const t = dark ? "d" : "l";
+    if (t === theme) return;
+    // the light theme has fewer stars: a new set for each theme, as the website does
+    theme = t; make(dark);
     const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#1E2233";
-    const alphaMax = dark ? .85 : .5;
-    const cxs = cvs.map((c) => {
-      c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    const alphaMax = dark ? .85 : .5, dpr = Math.min(2, devicePixelRatio || 1);
+    LAYERS.forEach((L, li) => {
+      const c = document.createElement("canvas"), T = L.t;
+      c.width = c.height = Math.round(T * dpr);
       const cx = c.getContext("2d");
       cx.setTransform(dpr, 0, 0, dpr, 0, 0);
       cx.fillStyle = ink; cx.strokeStyle = ink;
-      return cx;
-    });
-    for (const s of stars) {
-      const cx = cxs[s.g];
-      cx.globalAlpha = s.a * alphaMax;
-      cx.save(); cx.translate(s.x, s.y); cx.rotate(s.rot);
-      if (s.kind === "spark") {
-        const r = s.r, q = r * .2;
-        cx.beginPath();
-        cx.moveTo(0, -r); cx.quadraticCurveTo(q, -q, r, 0); cx.quadraticCurveTo(q, q, 0, r);
-        cx.quadraticCurveTo(-q, q, -r, 0); cx.quadraticCurveTo(-q, -q, 0, -r);
-        cx.fill();
-      } else if (s.kind === "cross") {
-        cx.lineWidth = .9; cx.beginPath(); cx.moveTo(-s.r, 0); cx.lineTo(s.r, .3); cx.moveTo(.2, -s.r); cx.lineTo(0, s.r); cx.stroke();
-      } else {
-        cx.beginPath(); s.pts.forEach(([px, py], i) => (i ? cx.lineTo(px, py) : cx.moveTo(px, py))); cx.closePath(); cx.fill();
+      for (const s of tiles[li]) {
+        cx.globalAlpha = s.a * alphaMax;
+        // a star near an edge is drawn again on the other side, so the tiles join without a seam
+        for (const ox of [0, -T, T]) for (const oy of [0, -T, T]) {
+          const x = s.x + ox, y = s.y + oy;
+          if (x < -8 || y < -8 || x > T + 8 || y > T + 8) continue;
+          cx.save(); cx.translate(x, y); cx.rotate(s.rot); star(cx, s); cx.restore();
+        }
       }
-      cx.restore();
-    }
+      c.toBlob((b) => {
+        if (!b || theme !== t) return;
+        if (urls[li]) URL.revokeObjectURL(urls[li]);
+        urls[li] = URL.createObjectURL(b);
+        divs[li].style.backgroundImage = "url(" + urls[li] + ")";
+        divs[li].style.backgroundSize = T + "px " + T + "px";
+      });
+    });
     twinkle();
   }
   function twinkle() {
     clearTimeout(timer);
     const now = performance.now();
-    for (let i = 1; i < GROUPS.length; i++) {
-      const ph = still ? .5 : (now / GROUPS[i].d + GROUPS[i].w) % 1;
-      cvs[i].style.opacity = (.35 + .65 * (.5 - .5 * Math.cos(ph * 2 * Math.PI))).toFixed(3);
+    for (let i = 1; i < LAYERS.length; i++) {
+      const ph = still ? .5 : (now / LAYERS[i].d + LAYERS[i].w) % 1;
+      divs[i].style.opacity = (.35 + .65 * (.5 - .5 * Math.cos(ph * 2 * Math.PI))).toFixed(3);
     }
     if (!still && !document.hidden) timer = setTimeout(twinkle, 83);
   }
   document.addEventListener("visibilitychange", twinkle);
   let rt = 0;
-  addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(draw, 120); });
+  addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(fit, 200); });
   function shoot() {
     if (!document.hidden) {
       const el = document.createElement("div");
