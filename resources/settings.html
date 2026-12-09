@@ -224,7 +224,11 @@
   .wall.light span { color: #2a2440; text-shadow: none; }
   .wall.empty { background: var(--field); display: flex; align-items: center; justify-content: center; color: var(--text2); font-size: 20px; }
   .wall.empty span { color: var(--text2); text-shadow: none; }
-  .wp-night   { background-image: radial-gradient(ellipse 70% 55% at 50% 40%, rgba(120,90,230,.30), transparent 70%), linear-gradient(160deg, #141032, #2C1A58); }
+  /* the night sky: the website's paper and stars, night-blue or cream as the theme (start.html) */
+  .wp-night   { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84' fill='%23ECE6D8'%3E%3Ccircle cx='12' cy='14' r='1'/%3E%3Ccircle cx='50' cy='8' r='.8' opacity='.7'/%3E%3Ccircle cx='70' cy='40' r='1.1'/%3E%3Ccircle cx='30' cy='52' r='.7' opacity='.6'/%3E%3Ccircle cx='60' cy='70' r='.9' opacity='.8'/%3E%3Cpath d='M22 28q.6 2.4 3 3-2.4.6-3 3-.6-2.4-3-3 2.4-.6 3-3z'/%3E%3C/svg%3E"), radial-gradient(120% 90% at 50% 30%, transparent 55%, rgba(0,0,0,.22) 100%); background-color: #121626; background-size: 84px 84px, cover; }
+  :root:not([data-theme="dark"]) .wp-night { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84' fill='%231E2233' opacity='.55'%3E%3Ccircle cx='12' cy='14' r='1'/%3E%3Ccircle cx='50' cy='8' r='.8' opacity='.7'/%3E%3Ccircle cx='70' cy='40' r='1.1'/%3E%3Ccircle cx='30' cy='52' r='.7' opacity='.6'/%3E%3Ccircle cx='60' cy='70' r='.9' opacity='.8'/%3E%3Cpath d='M22 28q.6 2.4 3 3-2.4.6-3 3-.6-2.4-3-3 2.4-.6 3-3z'/%3E%3C/svg%3E"), radial-gradient(120% 90% at 50% 30%, transparent 55%, rgba(30,34,51,.08) 100%); background-color: #F3EEE4; }
+  :root:not([data-theme="dark"]) .wall.wp-night span { color: #2a2440; text-shadow: none; }
+  .wp-nebula  { background-image: radial-gradient(ellipse 70% 55% at 50% 40%, rgba(120,90,230,.30), transparent 70%), linear-gradient(160deg, #141032, #2C1A58); }
   .wp-aurora  { background-image: radial-gradient(ellipse 60% 45% at 18% 0%, rgba(60,220,160,.42), transparent 70%), radial-gradient(ellipse 55% 50% at 85% 15%, rgba(120,90,255,.45), transparent 70%), linear-gradient(180deg, #071a24, #0b0f2a); }
   .wp-dusk    { background-image: linear-gradient(180deg, #2b1b4f 0%, #5d2b68 42%, #c45f62 78%, #f0a874 100%); }
   .wp-ocean   { background-image: radial-gradient(ellipse 80% 50% at 50% 115%, rgba(40,140,200,.75), transparent 70%), linear-gradient(180deg, #04121f, #0a2a45); }
@@ -285,11 +289,11 @@ const q0 = new URLSearchParams(location.search);
 
 const STR = {
   en: { search: "Search settings", results: "Search results", none: "Nothing matches", noneHint: "Try other words.", back: "Back", open: "Open",
-        night: "Night sky", aurora: "Aurora", dusk: "Dusk", ocean: "Ocean", morning: "Morning", plain: "Plain", bing: "Picture of the day", file: "Your picture", theme: "Theme", lyraLook: "No theme", lyraLookD: "Lyra's own look", themeDetails: "What the theme changes",
+        night: "Night sky", nebula: "Nebula", aurora: "Aurora", dusk: "Dusk", ocean: "Ocean", morning: "Morning", plain: "Plain", bing: "Picture of the day", file: "Your picture", theme: "Theme", lyraLook: "No theme", lyraLookD: "Lyra's own look", themeDetails: "What the theme changes",
         dim: "Darken", dimD: "Makes the wallpaper darker so the widgets stand out.", auto: "Automatic", free: "Free",
         autoD: "Widgets line up by themselves and close the gaps.", freeD: "Widgets stay exactly where you put them.", details: "Details" },
   ru: { search: "Поиск настроек", results: "Результаты поиска", none: "Ничего не найдено", noneHint: "Попробуйте другие слова.", back: "Назад", open: "Открыть",
-        night: "Ночное небо", aurora: "Сияние", dusk: "Закат", ocean: "Океан", morning: "Утро", plain: "Однотонные", bing: "Картинка дня", file: "Своя картинка", theme: "Тема", lyraLook: "Без темы", lyraLookD: "Обычный вид Lyra", themeDetails: "Что меняет тема",
+        night: "Ночное небо", nebula: "Туманность", aurora: "Сияние", dusk: "Закат", ocean: "Океан", morning: "Утро", plain: "Однотонные", bing: "Картинка дня", file: "Своя картинка", theme: "Тема", lyraLook: "Без темы", lyraLookD: "Обычный вид Lyra", themeDetails: "Что меняет тема",
         dim: "Затемнение", dimD: "Делает обои темнее, чтобы виджеты были заметнее.", auto: "Автоматически", free: "Свободно",
         autoD: "Виджеты выстраиваются сами и закрывают пустоты.", freeD: "Виджеты остаются ровно там, где вы их оставили.", details: "Подробнее" }
 };
@@ -576,7 +580,7 @@ function swatchRow(p, ri, r, hl) {
 }
 
 // ---- Start Page rows: the start page keeps these in its own file (start.json) --------------------
-const BUILTIN = ["night", "aurora", "dusk", "ocean", "morning", "plain"];
+const BUILTIN = ["night", "nebula", "aurora", "dusk", "ocean", "morning", "plain"];
 function wpParams() { return new URLSearchParams((model.wpq || "").replace(/^&/, "")); }
 function ensureStart() {
   if (!startCfg || typeof startCfg !== "object") startCfg = { v: 1 };

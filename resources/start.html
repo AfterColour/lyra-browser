@@ -22,7 +22,7 @@
   document.documentElement.style.colorScheme = d ? "dark" : "light";
   var wp = "night";
   try { var c = JSON.parse(q.get("cfg") || "{}"); if (c.wallpaper && c.wallpaper.kind === "builtin") wp = c.wallpaper.id; else if (c.wallpaper) wp = ""; } catch (e) {}
-  var bg = { night: "#141032", aurora: "#071a24", dusk: "#2b1b4f", ocean: "#04121f", morning: "#fbf3ea" }[wp];
+  var bg = { night: d ? "#121626" : "#F3EEE4", nebula: "#141032", aurora: "#071a24", dusk: "#2b1b4f", ocean: "#04121f", morning: "#fbf3ea" }[wp];
   document.documentElement.style.background = q.get("private") === "1" ? (d ? "#18191C" : "#FAFBFC") : (bg || (d ? "#18191C" : "#F2F3F5"));
 })();
 </script>
@@ -57,8 +57,26 @@
           background-image: linear-gradient(rgba(0,0,0,var(--dim)), rgba(0,0,0,var(--dim))), var(--wp, none);
           background-size: cover; background-position: center top; background-repeat: no-repeat; }
   #stars { z-index: 0; pointer-events: none; overflow: hidden; }
-  #stars canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; will-change: opacity; }
-  .wp-night   { --wp: radial-gradient(ellipse 70% 55% at 50% 40%, rgba(120,90,230,.30), transparent 70%), linear-gradient(160deg, #141032, #2C1A58); }
+  #stars > div { position: absolute; inset: 0; background-repeat: repeat; will-change: opacity; }
+  .shoot { position: absolute; width: 130px; height: 6px; pointer-events: none; transform-origin: left center;
+           animation: shoot 1.1s cubic-bezier(.2, .7, .3, 1) forwards; }
+  .shoot::before, .shoot::after { content: ""; position: absolute; left: 0; right: 0; border-radius: 1px;
+           background: linear-gradient(90deg, #ECE6D8, transparent); }
+  :root[data-theme="light"] .shoot::before, :root[data-theme="light"] .shoot::after { background: linear-gradient(90deg, #1E2233, transparent); }
+  :root[data-theme="light"] .shoot { opacity: .6; }
+  .shoot::before { top: 2px; height: 1.2px; opacity: .8; }
+  .shoot::after { top: 3.4px; left: 3px; height: .7px; opacity: .35; }
+  @keyframes shoot { 0% { opacity: 0; transform: rotate(-24deg) translateX(0); } 15% { opacity: 1; }
+                     100% { opacity: 0; transform: rotate(-24deg) translateX(-300px); } }
+  /* the night sky: the website's paper, night-blue or cream as the theme; its stars and grain are #stars */
+  .wp-night   { --wp: radial-gradient(120% 90% at 50% 30%, transparent 55%, rgba(0,0,0,.22) 100%), linear-gradient(#121626, #121626); }
+  :root[data-theme="light"] .wp-night { --wp: radial-gradient(120% 90% at 50% 30%, transparent 55%, rgba(30,34,51,.08) 100%), linear-gradient(#F3EEE4, #F3EEE4); }
+  .walls button.wp-night { background-image: var(--wp-dots), var(--wp); background-size: 84px 84px, cover; }
+  .wp-night { --wp-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84' fill='%23ECE6D8'%3E%3Ccircle cx='12' cy='14' r='1'/%3E%3Ccircle cx='50' cy='8' r='.8' opacity='.7'/%3E%3Ccircle cx='70' cy='40' r='1.1'/%3E%3Ccircle cx='30' cy='52' r='.7' opacity='.6'/%3E%3Ccircle cx='60' cy='70' r='.9' opacity='.8'/%3E%3Cpath d='M22 28q.6 2.4 3 3-2.4.6-3 3-.6-2.4-3-3 2.4-.6 3-3z'/%3E%3C/svg%3E"); }
+  :root[data-theme="light"] .wp-night { --wp-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84' fill='%231E2233' opacity='.55'%3E%3Ccircle cx='12' cy='14' r='1'/%3E%3Ccircle cx='50' cy='8' r='.8' opacity='.7'/%3E%3Ccircle cx='70' cy='40' r='1.1'/%3E%3Ccircle cx='30' cy='52' r='.7' opacity='.6'/%3E%3Ccircle cx='60' cy='70' r='.9' opacity='.8'/%3E%3Cpath d='M22 28q.6 2.4 3 3-2.4.6-3 3-.6-2.4-3-3 2.4-.6 3-3z'/%3E%3C/svg%3E"); }
+  :root[data-theme="light"] .walls button.wp-night span { color: #2a2440; text-shadow: none; }
+  /* the purple night sky Lyra had before 0.8.1 */
+  .wp-nebula  { --wp: radial-gradient(ellipse 70% 55% at 50% 40%, rgba(120,90,230,.30), transparent 70%), linear-gradient(160deg, #141032, #2C1A58); }
   .wp-aurora  { --wp: radial-gradient(ellipse 60% 45% at 18% 0%, rgba(60,220,160,.42), transparent 70%),
                             radial-gradient(ellipse 55% 50% at 85% 15%, rgba(120,90,255,.45), transparent 70%),
                             linear-gradient(180deg, #071a24, #0b0f2a); }
@@ -375,7 +393,7 @@ const T = {
       weather: ["Weather", "Now and the next days, for any city"], notes: ["Notes", "A small notepad, kept on this computer"],
       todo: ["To-do", "A short list of things to do"],
     },
-    walls: { night: "Night sky", aurora: "Aurora", dusk: "Dusk", ocean: "Ocean", morning: "Morning", plain: "Plain", bing: "Picture of the day", file: "Your picture", theme: "Theme" },
+    walls: { night: "Night sky", nebula: "Nebula", aurora: "Aurora", dusk: "Dusk", ocean: "Ocean", morning: "Morning", plain: "Plain", bing: "Picture of the day", file: "Your picture", theme: "Theme" },
     wmo: { 0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Fog", 51: "Drizzle", 53: "Drizzle", 55: "Drizzle",
            61: "Rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain", 71: "Snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains",
            80: "Showers", 81: "Showers", 82: "Heavy showers", 85: "Snow showers", 86: "Snow showers", 95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm" },
@@ -409,7 +427,7 @@ const T = {
       weather: ["Погода", "Сейчас и на ближайшие дни, в любом городе"], notes: ["Заметки", "Маленький блокнот, хранится на этом компьютере"],
       todo: ["Задачи", "Короткий список дел"],
     },
-    walls: { night: "Ночное небо", aurora: "Северное сияние", dusk: "Закат", ocean: "Океан", morning: "Утро", plain: "Однотонные", bing: "Картинка дня", file: "Своя картинка", theme: "Тема" },
+    walls: { night: "Ночное небо", nebula: "Туманность", aurora: "Северное сияние", dusk: "Закат", ocean: "Океан", morning: "Утро", plain: "Однотонные", bing: "Картинка дня", file: "Своя картинка", theme: "Тема" },
     wmo: { 0: "Ясно", 1: "Преимущественно ясно", 2: "Переменная облачность", 3: "Пасмурно", 45: "Туман", 48: "Туман", 51: "Морось", 53: "Морось", 55: "Морось",
            61: "Дождь", 63: "Дождь", 65: "Сильный дождь", 66: "Ледяной дождь", 67: "Ледяной дождь", 71: "Снег", 73: "Снег", 75: "Сильный снег", 77: "Снежная крупа",
            80: "Ливень", 81: "Ливень", 82: "Сильный ливень", 85: "Снегопад", 86: "Снегопад", 95: "Гроза", 96: "Гроза", 99: "Гроза" },
@@ -477,7 +495,7 @@ function save(now) {
 const newId = (type) => type + "-" + Math.random().toString(36).slice(2, 7);
 
 // ---- wallpaper --------------------------------------------------------------------------
-const BUILTIN = { night: "dark", aurora: "dark", dusk: "dark", ocean: "dark", morning: "light", plain: "" };
+const BUILTIN = { night: "", nebula: "dark", aurora: "dark", dusk: "dark", ocean: "dark", morning: "light", plain: "" };
 const WPDIR = q.get("wpdir") || "";
 const customUrl = () => q.get("custom") ? WPDIR + encodeURIComponent(q.get("custom")) + "?v=" + (q.get("cv") || 0) : "";
 const bingUrl = () => q.get("bing") === "1" ? WPDIR + "bing.jpg?v=" + (q.get("bv") || 0) : "";
@@ -519,98 +537,111 @@ function applyWallpaper() {
   $("stars").classList.toggle("hidden", !night);
   starsOn = night;
   if (night && !starsMade) { makeStars(); starsMade = true; }
+  else if (night) drawStars();
   if (night) twinkle();
   const credit = $("credit");
   const showCredit = wp.kind === "bing" && bingUrl() && q.get("bingInfo");
   credit.classList.toggle("hidden", !showCredit);
   if (showCredit) { credit.textContent = q.get("bingInfo"); credit.href = q.get("bingLink") || "https://www.bing.com"; }
 }
-// The night sky's stars. They used to be a few hundred elements, each with its own endless
-// opacity animation: a few hundred compositing layers, and the frosted widgets above them had to
-// be blurred again every frame. Then they were one canvas redrawn 12 times a second, but every
-// redraw sent the whole picture (about 9 MB on a 1.5x screen) to the GPU process again: a fifth
-// of a core with the page standing still. Now the stars are drawn once, split over a few canvases,
-// and the twinkle only changes each canvas's opacity, which the compositor does without
-// repainting or uploading anything. Each group has its own period, so the stars still do not
-// pulse together.
-let stars = [], starsOn = false, starTimer = 0, starSprites = null;
+// The night sky: the website's star chart. Night-blue paper with chalk stars in the dark theme,
+// cream paper with ink stars in the light one (the theme decides; Lyra reloads this page when
+// it changes). Uneven dots, a few four-pointed sparks and pencilled crosses, and the paper's
+// grain, on three layers of small tiles repeated over the whole page; each layer has a tile of
+// its own size, so the repeats do not line up. Window-sized canvases had to be handled again
+// whenever the page changed size; tiles do not. The tiles are drawn once; a quarter of the stars
+// sit on the two twinkling layers, and the twinkle changes only their opacity, a few times a
+// second, which the compositor does without repainting anything. Now and then a shooting star.
+let starsOn = false, starTimer = 0, starTheme = "";
 const STAR_STEP = 83;   // ms
-const STAR_GROUPS = [{ d: 2900, w: 0 }, { d: 4700, w: .37 }, { d: 6700, w: .71 }];
-const STAR_DPR = () => Math.min(1.25, devicePixelRatio || 1);   // three window-sized layers: kept modest
-function starSprite(r, glow) {
-  const pad = glow ? 8 : 1, s = Math.ceil((r + pad) * 2), c = document.createElement("canvas");
-  c.width = c.height = s;
-  const g = c.getContext("2d"), m = s / 2;
-  if (glow) {
-    const gr = g.createRadialGradient(m, m, 0, m, m, m);
-    gr.addColorStop(0, "rgba(255,255,255,1)");
-    gr.addColorStop(r / m, "rgba(255,255,255,.9)");
-    gr.addColorStop(Math.min(1, (r + 2) / m), "rgba(255,255,255,.22)");
-    gr.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = gr;
-    g.fillRect(0, 0, s, s);
-  } else {
-    g.fillStyle = "#fff";
-    g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.fill();
-  }
-  return c;
-}
+const STAR_LAYERS = [{ t: 683, share: .75 }, { t: 829, share: .125, d: 3700, w: 0 }, { t: 977, share: .125, d: 5900, w: .5 }];
+const starStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function makeStars() {
-  const n = Math.round(innerWidth * innerHeight / 6000);
-  stars = [];
-  for (let i = 0; i < n; i++) {
-    const big = Math.random() < .08, r = (big ? 1.3 : .5) + Math.random() * .8;
-    stars.push({ x: Math.random(), y: Math.random(), r, big, a: .3 + Math.random() * .6, g: i % STAR_GROUPS.length });
-  }
-  starSprites = new Map();
-  $("stars").innerHTML = STAR_GROUPS.map(() => "<canvas></canvas>").join("");
-  sizeStars();
+  const box = $("stars");
+  box.innerHTML = STAR_LAYERS.map(() => "<div></div>").join("");
+  drawStars();
+  setTimeout(shootingStar, 20000);
 }
-// Stars only over the first screen of the page: each canvas is a layer of its own, kept small.
-function sizeStars() {
-  const box = $("stars"), canvases = box.children;
-  if (!canvases.length) return;
-  const dpr = STAR_DPR();
-  const w = Math.round(box.clientWidth * dpr), h = Math.round(Math.min(box.clientHeight, innerHeight) * dpr);
-  let changed = false;
-  for (const c of canvases) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.style.height = (h / dpr) + "px"; changed = true; }
-  // measure() calls this on every layout (opening the widget panel too): redrawing and sending
-  // the canvases to the GPU again each time made that first frame 50-100 ms long.
-  if (changed) drawStars();
-}
+function sizeStars() {}   // the tiles cover any page size by themselves
 function drawStars() {
-  const canvases = $("stars").children, dpr = STAR_DPR();
-  if (!canvases.length || !canvases[0].width) return;
-  for (const c of canvases) c.getContext("2d").clearRect(0, 0, c.width, c.height);
-  for (const s of stars) {
-    const c = canvases[s.g], g = c.getContext("2d");
-    const k = Math.round(s.r * dpr * 4) / 4, key = k + (s.big ? "b" : "");
-    let sp = starSprites.get(key);
-    if (!sp) { sp = starSprite(k, s.big); starSprites.set(key, sp); }
-    g.globalAlpha = s.a;
-    g.drawImage(sp, Math.round(s.x * c.width - sp.width / 2), Math.round(s.y * c.height - sp.height / 2));
-  }
-  for (const c of canvases) c.getContext("2d").globalAlpha = 1;
+  const d = dark(), key = d ? "d" : "l";
+  if (key === starTheme) return;
+  starTheme = key;
+  const divs = $("stars").children, rnd = (a, b) => a + Math.random() * (b - a);
+  const ink = d ? "#ECE6D8" : "#1E2233", alphaMax = d ? .85 : .5, per = d ? 5200 : 7400;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  STAR_LAYERS.forEach((L, li) => {
+    const T = L.t, c = document.createElement("canvas"), px = Math.round(T * dpr);
+    c.width = c.height = px;
+    const g = c.getContext("2d");
+    if (li === 0) {   // the paper's grain, in the still layer
+      const img = g.createImageData(px, px), a = img.data, k = (d ? .05 : .085) * 255;
+      for (let i = 0; i < a.length; i += 4) { a[i] = 128; a[i + 1] = 115; a[i + 2] = 102; a[i + 3] = Math.random() * Math.random() * k * 2; }
+      g.putImageData(img, 0, 0);
+    }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = ink; g.strokeStyle = ink;
+    const n = Math.round(T * T / per * L.share);
+    for (let i = 0; i < n; i++) {
+      const kind = Math.random() < .07 ? "spark" : Math.random() < .12 ? "cross" : "dot";
+      const r = kind === "spark" ? rnd(3, 5.5) : kind === "cross" ? rnd(2, 3) : rnd(.6, 1.6);
+      const x0 = Math.random() * T, y0 = Math.random() * T, rot = rnd(-.4, .4), pts = [];
+      if (kind === "dot") for (let j = 0; j < 7; j++) { const an = j / 7 * Math.PI * 2, rr = r * rnd(.78, 1.15); pts.push([Math.cos(an) * rr, Math.sin(an) * rr]); }
+      g.globalAlpha = rnd(.35, 1) * alphaMax;
+      // a star near an edge is drawn again on the other side, so the tiles join without a seam
+      for (const ox of [0, -T, T]) for (const oy of [0, -T, T]) {
+        const x = x0 + ox, y = y0 + oy;
+        if (x < -8 || y < -8 || x > T + 8 || y > T + 8) continue;
+        g.save(); g.translate(x, y); g.rotate(rot);
+        if (kind === "spark") {
+          const q = r * .2;
+          g.beginPath(); g.moveTo(0, -r); g.quadraticCurveTo(q, -q, r, 0); g.quadraticCurveTo(q, q, 0, r);
+          g.quadraticCurveTo(-q, q, -r, 0); g.quadraticCurveTo(-q, -q, 0, -r); g.fill();
+        } else if (kind === "cross") {
+          g.lineWidth = .9; g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, .3); g.moveTo(.2, -r); g.lineTo(0, r); g.stroke();
+        } else {
+          g.beginPath(); pts.forEach(([a, b], j) => (j ? g.lineTo(a, b) : g.moveTo(a, b))); g.closePath(); g.fill();
+        }
+        g.restore();
+      }
+    }
+    c.toBlob((b) => {
+      if (!b || !divs[li]) return;
+      divs[li].style.backgroundImage = "url(" + URL.createObjectURL(b) + ")";
+      divs[li].style.backgroundSize = T + "px " + T + "px";
+    });
+  });
   setStarOpacity();
 }
 function setStarOpacity() {
-  const canvases = $("stars").children, now = performance.now();
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  STAR_GROUPS.forEach((grp, i) => {
-    if (!canvases[i]) return;
-    const ph = still ? .5 : (now / grp.d + grp.w) % 1;
-    canvases[i].style.opacity = (.35 + .65 * (.5 - .5 * Math.cos(ph * Math.PI * 2))).toFixed(3);
-  });
+  const divs = $("stars").children, now = performance.now(), still = starStill();
+  for (let i = 1; i < STAR_LAYERS.length; i++) {
+    if (!divs[i]) return;
+    const ph = still ? .5 : (now / STAR_LAYERS[i].d + STAR_LAYERS[i].w) % 1;
+    divs[i].style.opacity = (.35 + .65 * (.5 - .5 * Math.cos(ph * Math.PI * 2))).toFixed(3);
+  }
 }
 function twinkle() {
   clearTimeout(starTimer);
-  if (!starsOn || document.hidden || !stars.length) return;
+  if (!starsOn || document.hidden) return;
   setStarOpacity();
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) starTimer = setTimeout(twinkle, STAR_STEP);
+  if (!starStill()) starTimer = setTimeout(twinkle, STAR_STEP);
 }
 document.addEventListener("visibilitychange", twinkle);
-let starResize = 0;
-addEventListener("resize", () => { clearTimeout(starResize); starResize = setTimeout(sizeStars, 150); });
+// A pencilled line rather than a glow, high on the first screen. Rare: while one flies, every
+// frosted widget is blurred again on every frame (about 5% of a core in the GPU process when it
+// came every 9-17 s).
+function shootingStar() {
+  if (starsOn && !document.hidden && !starStill()) {
+    const el = document.createElement("div");
+    el.className = "shoot";
+    el.style.left = (45 + Math.random() * 45) + "%";
+    el.style.top = (4 + Math.random() * 18) + "vh";
+    $("stars").appendChild(el);
+    setTimeout(() => el.remove(), 1300);
+  }
+  setTimeout(shootingStar, 40000 + Math.random() * 30000);
+}
 
 // ---- grid geometry --------------------------------------------------------------------------
 const COLS = 12, ROW = 64, GAP = 16, TOP = 56, PANEL = 340;
