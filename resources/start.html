@@ -71,7 +71,6 @@
   /* the night sky: the website's paper, night-blue or cream as the theme; its stars and grain are #stars */
   .wp-night   { --wp: radial-gradient(120% 90% at 50% 30%, transparent 55%, rgba(0,0,0,.22) 100%), linear-gradient(#121626, #121626); }
   :root[data-theme="light"] .wp-night { --wp: radial-gradient(120% 90% at 50% 30%, transparent 55%, rgba(30,34,51,.08) 100%), linear-gradient(#F3EEE4, #F3EEE4); }
-  .walls button.wp-night { background-image: var(--wp-dots), var(--wp); background-size: 84px 84px, cover; }
   .wp-night { --wp-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84' fill='%23ECE6D8'%3E%3Ccircle cx='12' cy='14' r='1'/%3E%3Ccircle cx='50' cy='8' r='.8' opacity='.7'/%3E%3Ccircle cx='70' cy='40' r='1.1'/%3E%3Ccircle cx='30' cy='52' r='.7' opacity='.6'/%3E%3Ccircle cx='60' cy='70' r='.9' opacity='.8'/%3E%3Cpath d='M22 28q.6 2.4 3 3-2.4.6-3 3-.6-2.4-3-3 2.4-.6 3-3z'/%3E%3C/svg%3E"); }
   :root[data-theme="light"] .wp-night { --wp-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84' fill='%231E2233' opacity='.55'%3E%3Ccircle cx='12' cy='14' r='1'/%3E%3Ccircle cx='50' cy='8' r='.8' opacity='.7'/%3E%3Ccircle cx='70' cy='40' r='1.1'/%3E%3Ccircle cx='30' cy='52' r='.7' opacity='.6'/%3E%3Ccircle cx='60' cy='70' r='.9' opacity='.8'/%3E%3Cpath d='M22 28q.6 2.4 3 3-2.4.6-3 3-.6-2.4-3-3 2.4-.6 3-3z'/%3E%3C/svg%3E"); }
   :root[data-theme="light"] .walls button.wp-night span { color: #2a2440; text-shadow: none; }
@@ -85,27 +84,42 @@
   .wp-morning { --wp: radial-gradient(ellipse 60% 50% at 80% 0%, rgba(255,214,170,.7), transparent 70%), linear-gradient(160deg, #fdf6ec, #f3e3f1 50%, #dfe9fb); }
   .wp-plain   { --wp: linear-gradient(var(--page), var(--page)); }
   .walls button[class^="wp-"] { background-image: var(--wp); }
+  .walls button.wp-night { background-image: var(--wp-dots), var(--wp); background-size: 84px 84px, cover; }
+  :root[data-theme="light"] .walls button.wp-plain span { color: #2a2440; text-shadow: none; }
   .credit { position: fixed; left: 16px; bottom: 14px; z-index: 2; max-width: 46vw; font-size: 11.5px; color: rgba(255,255,255,.72);
             text-decoration: none; text-shadow: 0 1px 3px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .credit:hover { color: #fff; }
 
   /* ---- widgets on a 12-column grid ------------------------------------------------------- */
   /* tone: the wallpaper decides whether the glass is dark (light text) or light (dark text) */
-  body { --g-bg: rgba(20, 16, 44, .42); --g-line: rgba(255,255,255,.10); --g-text: #F4F2FF; --g-text2: rgba(236,232,255,.66);
+  /* the glass: its fill, blur, saturation and edge light come from the panel's Glass sliders */
+  body { --g-a: .42; --g-al: .62; --g-blur: 18px; --g-sat: 140%; --g-shine: 0; }
+  body { --g-bg: rgba(20, 16, 44, var(--g-a)); --g-line: rgba(255,255,255,.10); --g-text: #F4F2FF; --g-text2: rgba(236,232,255,.66);
          --g-hover: rgba(255,255,255,.08); --g-field: rgba(255,255,255,.08); }
-  body.tone-light { --g-bg: rgba(255,255,255,.62); --g-line: rgba(0,0,0,.08); --g-text: #1B1D21; --g-text2: #5A6070;
+  body.tone-light { --g-bg: rgba(255,255,255,var(--g-al)); --g-line: rgba(0,0,0,.08); --g-text: #1B1D21; --g-text2: #5A6070;
                     --g-hover: rgba(0,0,0,.05); --g-field: rgba(0,0,0,.05); }
   /* will-change: the board and the panel (below) keep their layers. Made only when the widget
      panel opened, they made its first frame about 120 ms long. */
   #board { position: relative; z-index: 1; transform-origin: 0 0; transition: transform .55s var(--ease); will-change: transform; }
   .w { position: absolute; border-radius: 20px; color: var(--g-text); background: var(--g-bg);
        box-shadow: inset 0 0 0 1px var(--g-line), 0 18px 40px -24px rgba(0,0,0,.6);
-       -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
+       -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)); backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
        left: 0; top: 0;   /* the position is `translate` (cheap to animate), set by place() */
        transition: translate .5s var(--spring), width .35s var(--ease), height .35s var(--ease), opacity .35s var(--ease),
                    transform .35s var(--spring), box-shadow .3s var(--ease);
        display: flex; flex-direction: column; overflow: hidden; }
   .w.bare { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* no blur and no saturation: no backdrop filter at all, the cheapest glass */
+  body.g-flat .w { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* edge light: light caught by the rim of the glass and a soft sheen across it, drawn under the
+     widget's content; made only when the slider is above zero */
+  body.g-shine .w:not(.bare) { isolation: isolate; }
+  body.g-shine .w:not(.bare)::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: var(--g-shine);
+    background: linear-gradient(155deg, rgba(255,255,255,.24), rgba(255,255,255,.04) 34%, transparent 60%, rgba(255,255,255,.07));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.16), inset 1px 0 0 rgba(255,255,255,.12),
+                inset 0 -14px 26px -20px rgba(255,255,255,.45); }
+  body.g-shine.tone-light .w:not(.bare)::before { background: linear-gradient(155deg, rgba(255,255,255,.75), rgba(255,255,255,.15) 34%, transparent 60%, rgba(255,255,255,.3));
+    box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(255,255,255,.6), inset 0 -14px 26px -20px rgba(255,255,255,.9); }
   .w.enter { opacity: 0; transform: scale(.92); }
   .w .body { flex: 1; min-height: 0; padding: 16px 18px; display: flex; flex-direction: column; }
   .w h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; color: var(--g-text2); letter-spacing: .02em; display: flex; align-items: center; gap: 8px; }
@@ -271,6 +285,11 @@
   .slider { margin-top: 18px; }
   .slider label { display: flex; justify-content: space-between; font-size: 12.5px; color: rgba(236,232,255,.7); margin-bottom: 6px; }
   .slider input { width: 100%; accent-color: var(--a1); }
+  .glass { margin-top: 26px; padding-top: 18px; box-shadow: 0 -1px 0 rgba(255,255,255,.08); }
+  .glass .head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: rgba(236,232,255,.85); }
+  .glass .head button { font-size: 12px; font-weight: 400; color: rgba(190,175,255,.9); padding: 2px 6px; border-radius: 6px; }
+  .glass .head button:hover { color: #fff; background: rgba(255,255,255,.08); }
+  .glass .slider { margin-top: 14px; }
   #panel footer { padding: 14px 20px 18px; display: flex; gap: 10px; box-shadow: 0 -1px 0 rgba(255,255,255,.08); }
   #panel footer button { height: 38px; border-radius: 999px; padding: 0 16px; font-size: 13px; }
   #panel footer .reset { color: rgba(236,232,255,.66); }
@@ -344,6 +363,13 @@
     <div id="wallsTab" class="hidden">
       <div class="walls" id="walls"></div>
       <div class="slider"><label><span id="dimLabel"></span><span id="dimValue"></span></label><input type="range" id="dim" min="0" max="70" step="5"></div>
+      <div class="glass">
+        <div class="head"><span id="glassLabel"></span><button id="glassReset"></button></div>
+        <div class="slider"><label><span id="gClearLabel"></span><span id="gClearValue"></span></label><input type="range" id="gClear" min="0" max="100" step="2"></div>
+        <div class="slider"><label><span id="gBlurLabel"></span><span id="gBlurValue"></span></label><input type="range" id="gBlur" min="0" max="40" step="1"></div>
+        <div class="slider"><label><span id="gSatLabel"></span><span id="gSatValue"></span></label><input type="range" id="gSat" min="100" max="220" step="5"></div>
+        <div class="slider"><label><span id="gShineLabel"></span><span id="gShineValue"></span></label><input type="range" id="gShine" min="0" max="100" step="5"></div>
+      </div>
     </div>
   </div>
   <footer><button class="reset" id="reset"></button><button class="done" id="done"></button></footer>
@@ -380,7 +406,7 @@ const T = {
     newTab: "New Tab", customize: "Customize", panelTitle: "Your start page", tabWidgets: "Widgets", tabWalls: "Wallpaper",
     layout: "Widget layout", layoutAuto: "Automatic", layoutFree: "Free",
     layoutHintAuto: "Widgets line up by themselves and close the gaps.", layoutHintFree: "Widgets stay exactly where you put them.",
-    reset: "Reset", done: "Done", dim: "Darken", remove: "Remove", settings: "Settings",
+    reset: "Reset", done: "Done", dim: "Darken", glass: "Widget glass", glassReset: "Default", gClear: "Transparency", gBlur: "Blur", gSat: "Colour", gShine: "Edge light", remove: "Remove", settings: "Settings",
     resetAsk: "Put the start page back as it was at first?",
     favorites: "Favorites", allBookmarks: "All bookmarks", add: "Add", frequent: "Frequently visited", noFrequent: "Sites you visit often will appear here.",
     search: "Search or enter address", notesPh: "A thought, a list, a number to remember…", todoPh: "Add a task and press Enter",
@@ -414,7 +440,7 @@ const T = {
     newTab: "Новая вкладка", customize: "Настроить", panelTitle: "Ваша стартовая страница", tabWidgets: "Виджеты", tabWalls: "Обои",
     layout: "Расположение виджетов", layoutAuto: "Автоматически", layoutFree: "Свободно",
     layoutHintAuto: "Виджеты выстраиваются сами и закрывают пустоты.", layoutHintFree: "Виджеты остаются ровно там, где вы их оставили.",
-    reset: "Сбросить", done: "Готово", dim: "Затемнение", remove: "Убрать", settings: "Настройки",
+    reset: "Сбросить", done: "Готово", dim: "Затемнение", glass: "Стекло виджетов", glassReset: "По умолчанию", gClear: "Прозрачность", gBlur: "Размытие", gSat: "Насыщенность", gShine: "Блик по краям", remove: "Убрать", settings: "Настройки",
     resetAsk: "Вернуть стартовую страницу к первоначальному виду?",
     favorites: "Избранное", allBookmarks: "Все закладки", add: "Добавить", frequent: "Часто посещаемые", noFrequent: "Здесь появятся сайты, которые вы открываете чаще всего.",
     search: "Поиск или адрес", notesPh: "Мысль, список, номер, который нужно запомнить…", todoPh: "Новая задача — и Enter",
@@ -513,6 +539,26 @@ const themeThumb = (id) => {
   return th && th.p ? (q.get("thdir") || "") + encodeURIComponent(th.id) + "/" + encodeURIComponent(th.p) + "?v=" + th.v : "";
 };
 let starsMade = false;
+// The widgets' glass: cfg.glass = { clear, blur, sat, shine } from the panel's sliders.
+// clear: transparency in % (58 is the old look); blur in px; sat: saturation in %; shine: edge light in %.
+const GLASS = { clear: 58, blur: 18, sat: 140, shine: 0 };
+const glass = () => Object.assign({}, GLASS, cfg.glass || {});
+function applyGlass() {
+  const g = glass(), b = document.body.style, k = (100 - g.clear) / 100;
+  b.setProperty("--g-a", k.toFixed(3));
+  b.setProperty("--g-al", Math.min(.95, k * .62 / .42).toFixed(3));   // the light glass is denser, as before
+  b.setProperty("--g-blur", g.blur + "px");
+  b.setProperty("--g-sat", g.sat + "%");
+  b.setProperty("--g-shine", (g.shine / 100).toFixed(2));
+  document.body.classList.toggle("g-flat", g.blur === 0 && g.sat === 100);
+  document.body.classList.toggle("g-shine", g.shine > 0);
+}
+function glassValues() {
+  const g = glass();
+  for (const [id, key, unit] of [["gClear", "clear", "%"], ["gBlur", "blur", " px"], ["gSat", "sat", "%"], ["gShine", "shine", "%"]]) {
+    $(id).value = g[key]; $(id + "Value").textContent = g[key] + unit;
+  }
+}
 function applyWallpaper() {
   const wp = cfg.wallpaper, wall = $("wall");
   wall.className = "";
@@ -533,6 +579,7 @@ function applyWallpaper() {
     night = id === "night";
   }
   wall.style.setProperty("--dim", (wp.dim || 0) / 100);
+  applyGlass();
   document.body.classList.toggle("tone-light", tone === "light");
   $("stars").classList.toggle("hidden", !night);
   starsOn = night;
@@ -1133,6 +1180,9 @@ function renderPanel() {
   $("tabWidgets").textContent = s.tabWidgets; $("tabWalls").textContent = s.tabWalls;
   $("reset").textContent = s.reset; $("done").textContent = s.done;
   $("dimLabel").textContent = s.dim;
+  $("glassLabel").textContent = s.glass; $("glassReset").textContent = s.glassReset;
+  $("gClearLabel").textContent = s.gClear; $("gBlurLabel").textContent = s.gBlur;
+  $("gSatLabel").textContent = s.gSat; $("gShineLabel").textContent = s.gShine;
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === panelTab)));
   $("widgetsTab").classList.toggle("hidden", panelTab !== "widgets");
   document.querySelector(".tabs").classList.toggle("second", panelTab === "walls");
@@ -1195,6 +1245,7 @@ function renderPanel() {
   }
   $("dim").value = wp.dim || 0;
   $("dimValue").textContent = (wp.dim || 0) + "%";
+  glassValues();
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => { panelTab = b.dataset.tab; renderPanel(); }));
 document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
@@ -1205,6 +1256,9 @@ document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("clic
   renderPanel(); save();
 }));
 $("dim").addEventListener("input", () => { cfg.wallpaper.dim = +$("dim").value; $("dimValue").textContent = cfg.wallpaper.dim + "%"; applyWallpaper(); save(); });
+for (const [id, key] of [["gClear", "clear"], ["gBlur", "blur"], ["gSat", "sat"], ["gShine", "shine"]])
+  $(id).addEventListener("input", () => { cfg.glass = Object.assign(glass(), { [key]: +$(id).value }); applyGlass(); glassValues(); save(); });
+$("glassReset").addEventListener("click", () => { delete cfg.glass; applyGlass(); glassValues(); save(); });
 $("done").addEventListener("click", () => setEditing(false));
 $("reset").addEventListener("click", () => {
   if (!confirm(t().resetAsk)) return;
