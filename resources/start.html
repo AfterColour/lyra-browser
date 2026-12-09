@@ -57,7 +57,7 @@
           background-image: linear-gradient(rgba(0,0,0,var(--dim)), rgba(0,0,0,var(--dim))), var(--wp, none);
           background-size: cover; background-position: center top; background-repeat: no-repeat; }
   #stars { z-index: 0; pointer-events: none; overflow: hidden; }
-  #stars canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #stars canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; will-change: opacity; }
   .wp-night   { --wp: radial-gradient(ellipse 70% 55% at 50% 40%, rgba(120,90,230,.30), transparent 70%), linear-gradient(160deg, #141032, #2C1A58); }
   .wp-aurora  { --wp: radial-gradient(ellipse 60% 45% at 18% 0%, rgba(60,220,160,.42), transparent 70%),
                             radial-gradient(ellipse 55% 50% at 85% 15%, rgba(120,90,255,.45), transparent 70%),
@@ -77,7 +77,9 @@
          --g-hover: rgba(255,255,255,.08); --g-field: rgba(255,255,255,.08); }
   body.tone-light { --g-bg: rgba(255,255,255,.62); --g-line: rgba(0,0,0,.08); --g-text: #1B1D21; --g-text2: #5A6070;
                     --g-hover: rgba(0,0,0,.05); --g-field: rgba(0,0,0,.05); }
-  #board { position: relative; z-index: 1; transform-origin: 0 0; transition: transform .55s var(--ease); }
+  /* will-change: the board and the panel (below) keep their layers. Made only when the widget
+     panel opened, they made its first frame about 120 ms long. */
+  #board { position: relative; z-index: 1; transform-origin: 0 0; transition: transform .55s var(--ease); will-change: transform; }
   .w { position: absolute; border-radius: 20px; color: var(--g-text); background: var(--g-bg);
        box-shadow: inset 0 0 0 1px var(--g-line), 0 18px 40px -24px rgba(0,0,0,.6);
        -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
@@ -175,7 +177,11 @@
                                 background: repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 calc(var(--cw) - 16px), transparent calc(var(--cw) - 16px) var(--cw)); }
   body.editing #board::before { opacity: 1; }
   body.tone-light #board::before { background: repeating-linear-gradient(90deg, rgba(0,0,0,.03) 0 calc(var(--cw) - 16px), transparent calc(var(--cw) - 16px) var(--cw)); }
-  body.editing .w { cursor: grab; box-shadow: inset 0 0 0 1px var(--g-line), 0 0 0 1px rgba(158,128,255,.35), 0 18px 40px -24px rgba(0,0,0,.6); }
+  /* The ring is an outline, not a third box-shadow: a changed box-shadow is animated (.w's
+     transition), and repainting every widget's big soft shadow on each frame of the panel's
+     opening made those frames 100-200 ms long. */
+  body.editing .w { cursor: grab; outline: 1px solid rgba(158,128,255,.35); }
+  body.editing .w.dragging, body.editing .w.lift { outline-color: transparent; }
   body.editing .w.bare { background: rgba(255,255,255,.04); }
   body.editing .w .body { pointer-events: none; }
   body.editing .w.dragging { cursor: grabbing; z-index: 5; transition: transform .3s var(--spring), box-shadow .3s var(--ease), opacity .35s;
@@ -210,7 +216,7 @@
   #panel { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; z-index: 6; display: flex; flex-direction: column;
            background: rgba(22, 20, 38, .95); color: #F4F2FF;
            box-shadow: -1px 0 0 rgba(255,255,255,.08), -20px 0 60px -20px rgba(0,0,0,.6);
-           transform: translateX(105%); transition: transform .45s var(--ease); }
+           transform: translateX(105%); transition: transform .45s var(--ease); will-change: transform; }
   body.editing #panel { transform: none; }
   #panel header { padding: 20px 20px 12px; }
   #panel h3 { margin: 0 0 14px; font: 300 22px/1.2 "Segoe UI Variable Display", "Segoe UI Light", "Segoe UI", sans-serif; }
@@ -521,11 +527,16 @@ function applyWallpaper() {
 }
 // The night sky's stars. They used to be a few hundred elements, each with its own endless
 // opacity animation: a few hundred compositing layers, and the frosted widgets above them had to
-// be blurred again every frame - the whole browser felt sluggish on this wallpaper. Now they are
-// one canvas, redrawn about 12 times a second: each step is a tiny change in brightness, so the
-// twinkle looks the same.
+// be blurred again every frame. Then they were one canvas redrawn 12 times a second, but every
+// redraw sent the whole picture (about 9 MB on a 1.5x screen) to the GPU process again: a fifth
+// of a core with the page standing still. Now the stars are drawn once, split over a few canvases,
+// and the twinkle only changes each canvas's opacity, which the compositor does without
+// repainting or uploading anything. Each group has its own period, so the stars still do not
+// pulse together.
 let stars = [], starsOn = false, starTimer = 0, starSprites = null;
 const STAR_STEP = 83;   // ms
+const STAR_GROUPS = [{ d: 2900, w: 0 }, { d: 4700, w: .37 }, { d: 6700, w: .71 }];
+const STAR_DPR = () => Math.min(1.25, devicePixelRatio || 1);   // three window-sized layers: kept modest
 function starSprite(r, glow) {
   const pad = glow ? 8 : 1, s = Math.ceil((r + pad) * 2), c = document.createElement("canvas");
   c.width = c.height = s;
@@ -549,42 +560,52 @@ function makeStars() {
   stars = [];
   for (let i = 0; i < n; i++) {
     const big = Math.random() < .08, r = (big ? 1.3 : .5) + Math.random() * .8;
-    stars.push({ x: Math.random(), y: Math.random(), r, big, a: .3 + Math.random() * .6,
-                 d: (2.5 + Math.random() * 5) * 1000, w: Math.random() });
+    stars.push({ x: Math.random(), y: Math.random(), r, big, a: .3 + Math.random() * .6, g: i % STAR_GROUPS.length });
   }
   starSprites = new Map();
-  const box = $("stars");
-  box.innerHTML = "<canvas></canvas>";
+  $("stars").innerHTML = STAR_GROUPS.map(() => "<canvas></canvas>").join("");
   sizeStars();
 }
+// Stars only over the first screen of the page: each canvas is a layer of its own, kept small.
 function sizeStars() {
-  const c = $("stars").firstElementChild;
-  if (!c) return;
-  const box = $("stars"), dpr = Math.min(2, devicePixelRatio || 1);
-  const w = Math.round(box.clientWidth * dpr), h = Math.round(Math.min(box.clientHeight, innerHeight * 3) * dpr);
-  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.style.height = (h / dpr) + "px"; }
-  drawStars();
+  const box = $("stars"), canvases = box.children;
+  if (!canvases.length) return;
+  const dpr = STAR_DPR();
+  const w = Math.round(box.clientWidth * dpr), h = Math.round(Math.min(box.clientHeight, innerHeight) * dpr);
+  let changed = false;
+  for (const c of canvases) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.style.height = (h / dpr) + "px"; changed = true; }
+  // measure() calls this on every layout (opening the widget panel too): redrawing and sending
+  // the canvases to the GPU again each time made that first frame 50-100 ms long.
+  if (changed) drawStars();
 }
 function drawStars() {
-  const c = $("stars").firstElementChild;
-  if (!c || !c.width) return;
-  const g = c.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1), now = performance.now();
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  g.clearRect(0, 0, c.width, c.height);
+  const canvases = $("stars").children, dpr = STAR_DPR();
+  if (!canvases.length || !canvases[0].width) return;
+  for (const c of canvases) c.getContext("2d").clearRect(0, 0, c.width, c.height);
   for (const s of stars) {
+    const c = canvases[s.g], g = c.getContext("2d");
     const k = Math.round(s.r * dpr * 4) / 4, key = k + (s.big ? "b" : "");
     let sp = starSprites.get(key);
     if (!sp) { sp = starSprite(k, s.big); starSprites.set(key, sp); }
-    const ph = still ? .5 : (now / s.d + s.w) % 1;
-    g.globalAlpha = s.a * (.35 + .65 * (.5 - .5 * Math.cos(ph * Math.PI * 2)));
+    g.globalAlpha = s.a;
     g.drawImage(sp, Math.round(s.x * c.width - sp.width / 2), Math.round(s.y * c.height - sp.height / 2));
   }
-  g.globalAlpha = 1;
+  for (const c of canvases) c.getContext("2d").globalAlpha = 1;
+  setStarOpacity();
+}
+function setStarOpacity() {
+  const canvases = $("stars").children, now = performance.now();
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  STAR_GROUPS.forEach((grp, i) => {
+    if (!canvases[i]) return;
+    const ph = still ? .5 : (now / grp.d + grp.w) % 1;
+    canvases[i].style.opacity = (.35 + .65 * (.5 - .5 * Math.cos(ph * Math.PI * 2))).toFixed(3);
+  });
 }
 function twinkle() {
   clearTimeout(starTimer);
   if (!starsOn || document.hidden || !stars.length) return;
-  drawStars();
+  setStarOpacity();
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) starTimer = setTimeout(twinkle, STAR_STEP);
 }
 document.addEventListener("visibilitychange", twinkle);

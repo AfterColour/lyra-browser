@@ -59,6 +59,22 @@ void DevProbePageLoaded(Tab& t) {
     WKRelease(js);
 }
 
+void DevProbeSettingsReady(WKPageRef page) {
+    static bool done = false;
+    wchar_t path[MAX_PATH] = {};
+    if (done || !page || !GetEnvironmentVariableW(L"LYRA_PROBE_SETTINGS", path, MAX_PATH)) return;
+    done = true;
+    std::ifstream f(path, std::ios::binary);
+    std::string source((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    if (source.empty()) return;
+    Log("probe: running %ls on the settings page", path);
+    WKStringRef js = WKStringCreateWithUTF8CString(source.c_str());
+    WKMutableDictionaryRef args = WKMutableDictionaryCreate();
+    WKPageCallAsyncJavaScript(page, js, (WKDictionaryRef)args, nullptr, nullptr, OnProbeDone);
+    WKRelease(args);
+    WKRelease(js);
+}
+
 // LYRA_PROCS=<seconds> (developer): that long after start, and again every 30 s, which page runs
 // in which process and how much memory each process takes (tabs.log).
 void TabsListPages(std::vector<std::pair<std::wstring, WKPageRef>>& out);

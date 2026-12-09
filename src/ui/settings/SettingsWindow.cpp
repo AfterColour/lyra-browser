@@ -23,6 +23,7 @@
 #include "browser/TabManager.h"
 #include "browser/Wallpaper.h"
 #include "browser/CustomThemes.h"
+#include "browser/DevProbe.h"
 #include "core/Json.h"
 #include "core/SearchKeywords.h"
 #include "ui/Previews.h"
@@ -237,6 +238,7 @@ static void OnCommand(const std::wstring& url) {
         s_ready = true;
         Push();
         ShowNow();
+        DevProbeSettingsReady(s_page);       // LYRA_PROBE_SETTINGS measurements (developer)
     } else if (command == L"lyra://settings-set") {
         if (SRow* r = RowAt(query)) {
             auto set = r->setInt;                   // a copy: the setter may rebuild the pages
