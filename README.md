@@ -1,25 +1,58 @@
 <p align="center"><img src="art/lyra-icon-256.png" width="128" alt=""></p>
 
 <h1 align="center">Lyra</h1>
-<p align="center">A fast, quiet web browser for Windows, built on its own WebKit engine.<br>
-Быстрый и спокойный браузер для Windows на собственном движке WebKit.</p>
+<p align="center">A calm web browser for Windows, built on its own WebKit engine.<br>
+Спокойный браузер для Windows на собственном движке WebKit.</p>
 
 <p align="center"><a href="https://github.com/AfterColour/lyra-browser/releases/latest/download/LyraSetup.exe"><b>Download for Windows</b></a>
+ &nbsp;·&nbsp; <a href="https://aftercolour.github.io/lyra-browser/">Website</a>
  &nbsp;·&nbsp; <a href="https://github.com/AfterColour/lyra-browser/releases">All versions</a></p>
+
+<p align="center"><img src="docs/shots/dark-compact-open.webp" width="860" alt="Lyra with the start page open"></p>
+
+Lyra is neither Chromium nor Firefox: its engine is WebKit, rebuilt for Windows, with video
+through GStreamer. It blocks ads and trackers from the first start, installs extensions from both
+the Chrome Web Store and Firefox Add-ons, and updates itself in the background.
 
 ## What is inside
 
-- Its own interface, drawn by Lyra itself: tabs next to the address, in their own row or down the
-  side; split view; pinned tabs; a command palette (Ctrl+K); reader view; translation; picture in picture
-- WebKit with GStreamer for video (YouTube and other streaming sites, hardware decoding through Direct3D 11)
-- Spell checking in English and Russian, an ad blocker, a password manager, private tabs
-- A small installer that needs no administrator rights
+**Tabs and windows**
+- Tabs next to the address, in a row of their own or down the side; a sidebar on the left, on the
+  right or switched off, with bookmarks, history, notes and web panels (any site, Telegram for example)
+- Split view, pinned tabs, tab groups, workspaces and stacks; tabs you have not opened for a while
+  fall asleep and give their memory back
+- Profiles: separate windows for work and home, each with its own history, passwords and logins
 
-Windows 10 and 11, 64-bit.
+**Looks**
+- Light and dark, eight accent colours, three toolbar sizes, a bookmarks bar
+- A start page with widgets you arrange yourself (favorites, notes, to-do, weather and more),
+  adjustable glass and built-in wallpapers, among them a night sky in light and dark
+- Themes from themes.vivaldi.net, and a dark version of any site
+
+**Privacy**
+- Ad and tracker blocking, YouTube ads included; tracking parameters removed from links
+- Private tabs; passwords and passkeys kept encrypted on the computer or in Bitwarden or Proton
+  Pass, sign-in with Windows Hello
+- Every part of the engine runs in a sandbox: pages in an AppContainer, graphics and network in
+  processes of their own
+
+**Everyday tools**
+- Extensions from the Chrome Web Store and Firefox Add-ons ("Add to Lyra" on their pages)
+- Command palette (Ctrl+K), search keywords, a calculator in the address bar
+- Reader view that can read the page aloud, page translation, PDFs in the tab, picture in picture,
+  video speed, link preview, screenshots, a QR code for the page
+- Mouse and touchpad gestures; history import from the browser you used before
+- Smooth video with hardware decoding (Direct3D 11), WebRTC calls and screen sharing
+
+## Requirements
+
+Windows 10 or 11, 64-bit. The installer is small and needs no administrator rights. Lyra's
+interface is in English and Russian, with spell checking in both.
 
 ## Support
 
 If you like Lyra, you can support it on [GitHub Sponsors](https://github.com/sponsors/AfterColour) (other ways: [SUPPORT.md](SUPPORT.md)).
+Bugs and ideas: [Issues](https://github.com/AfterColour/lyra-browser/issues).
 
 ## Source and license
 
