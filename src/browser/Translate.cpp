@@ -296,7 +296,11 @@ const std::vector<TranslateLanguage> kLanguages = {
 
 const TranslateLanguage& Target() {
     int i = g_prefs.translateTarget;
-    if (i <= 0 || i >= (int)kLanguages.size()) i = UiRussian() ? 1 : 2;
+    if (i <= 0 || i >= (int)kLanguages.size()) {
+        const std::string ui = UiLangCode() == std::string("zh") ? "zh-CN" : UiLangCode();
+        i = 2;
+        for (int k = 1; k < (int)kLanguages.size(); ++k) if (ui == kLanguages[k].google) { i = k; break; }
+    }
     return kLanguages[i];
 }
 

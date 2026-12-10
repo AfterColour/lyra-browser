@@ -137,7 +137,10 @@ std::wstring Native(std::wstring rel) {
 // ---- manifest ---------------------------------------------------------------------------------
 std::string PickLocale(const std::wstring& dir, const std::string& defaultLocale) {
     std::vector<std::string> wanted;
-    if (UiRussian()) wanted.push_back("ru");
+    const std::string ui = UiLangCode();
+    if (ui == "zh") { wanted.push_back("zh_CN"); wanted.push_back("zh"); }
+    else if (ui == "pt") { wanted.push_back("pt_BR"); wanted.push_back("pt_PT"); wanted.push_back("pt"); }
+    else if (ui != "en") wanted.push_back(ui);
     wanted.push_back("en");
     if (!defaultLocale.empty()) wanted.push_back(defaultLocale);
     for (const std::string& l : wanted)
@@ -871,7 +874,7 @@ std::string LoadApi() {
 std::string ExtJson(const Extension& e, const char* context) {
     return "{\"id\":" + JsonQuote(ToUtf8(e.info.id)) + ",\"base\":" + JsonQuote(ToUtf8(ExtBase(e))) +
            ",\"manifest\":" + e.manifestText + ",\"messages\":" + e.messagesText +
-           ",\"lang\":" + JsonQuote(UiRussian() ? "ru" : "en") + ",\"context\":\"" + context + "\"}";
+           ",\"lang\":" + JsonQuote(UiLangCode()) + ",\"context\":\"" + context + "\"}";
 }
 
 struct Host {

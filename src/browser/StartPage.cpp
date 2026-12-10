@@ -44,6 +44,7 @@ static std::wstring LookParams() {
     p += L"&sysru=" + std::wstring(SystemRussian() ? L"1" : L"0");
     p += L"&sysdark=" + std::wstring(SystemDark() ? L"1" : L"0");
     p += L"&accent=" + std::wstring(accent);
+    p += L"&" + L10nParams();
     p += L"&icons=" + ToWide(UrlEncode(ToUtf8(FaviconFolderUrl())));   // cached site icons
     return p;
 }
@@ -544,7 +545,7 @@ void HandleLyraUrl(unsigned long long tabId, const std::wstring& url) {
     const int oldTheme = g_prefs.themeMode, oldLayout = g_prefs.tabLayout, oldDensity = g_prefs.density;
     const bool oldSavePasswords = g_prefs.savePasswords;
     bool sidebarChanged = false;
-    pick(L"language", g_prefs.language, 2);
+    pick(L"language", g_prefs.language, kUiLangCount);
     pick(L"themeMode", g_prefs.themeMode, 2);
     pick(L"layout", g_prefs.tabLayout, 2);
     pick(L"density", g_prefs.density, 2);

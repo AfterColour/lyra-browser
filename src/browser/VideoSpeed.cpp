@@ -144,6 +144,6 @@ std::wstring VideoSpeedLabel(double rate) {
     wchar_t b[32];
     swprintf(b, 32, L"%g×", rate);
     std::wstring s = b;
-    if (UiRussian()) for (auto& c : s) if (c == L'.') c = L',';
+    for (auto& c : s) if (c == L'.') c = UiDecimalSeparator();
     return s;
 }

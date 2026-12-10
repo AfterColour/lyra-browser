@@ -47,7 +47,8 @@ the Chrome Web Store and Firefox Add-ons, and updates itself in the background.
 ## Requirements
 
 Windows 10 or 11, 64-bit. The installer is small and needs no administrator rights. Lyra's
-interface is in English and Russian, with spell checking in both.
+interface comes in English, Russian, Ukrainian, German, French, Spanish, Portuguese, Italian,
+Polish, Turkish, Japanese and Chinese; spell checking uses the dictionaries installed in Windows.
 
 ## Support
 

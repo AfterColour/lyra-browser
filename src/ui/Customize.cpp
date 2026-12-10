@@ -384,7 +384,7 @@ static std::wstring PanelUrl() {
     const size_t slash = url.rfind(L'/');
     if (slash != std::wstring::npos) url = url.substr(0, slash + 1) + L"customize.html";
     url += L"?dark=" + std::wstring(ResolveDark() ? L"1" : L"0");
-    url += L"&ru=" + std::wstring(UiRussian() ? L"1" : L"0");
+    url += L"&ru=" + std::wstring(UiRussian() ? L"1" : L"0") + L"&" + L10nParams();
     return url;
 }
 

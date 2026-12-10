@@ -89,22 +89,47 @@
 </main>
 <script type="application/json" id="article">%LYRA_ARTICLE%</script>
 <script type="application/json" id="prefs">%LYRA_PREFS%</script>
+<script type="application/json" id="l10n">%LYRA_L10N%</script>
 <script nonce="lyrareader">
 "use strict";
 const A = JSON.parse(document.getElementById("article").textContent);
 const P = JSON.parse(document.getElementById("prefs").textContent);
-const ru = !!P.ru;
-const T = ru ? {
+const UI = P.ui || (P.ru ? "ru" : "en");
+const ru = UI === "ru";
+try { window.LYRA_L10N = JSON.parse(document.getElementById("l10n").textContent); } catch (e) {}
+// ---- Lyra's other languages ----------------------------------------------------------------------
+// English and Russian are written here; the other languages come from resources/lang/<code>.js
+// (window.LYRA_L10N). Each English string is looked up by its text, or by its text and the Russian
+// one where one English text has two meanings; a string the catalog lacks stays English. Plural
+// forms are objects under "#" keys: { one: "{n} ...", few, many, other }.
+const L10N = () => window.LYRA_L10N || {};
+const l10n = (en, ru) => {
+  const C = L10N();
+  const map = (e, r) => typeof e === "string" ? (C[e + "\x1f" + r] || C[e] || e)
+    : Array.isArray(e) ? e.map((x, i) => map(x, r && r[i]))
+    : e && typeof e === "object" ? Object.fromEntries(Object.keys(e).map((k) => [k, map(e[k], r && r[k])])) : e;
+  return map(en, ru);
+};
+const l10nPlural = (code, n, key, fallback) => {
+  const f = L10N()[key];
+  if (!f || typeof f !== "object") return fallback;
+  let form = "other";
+  try { form = new Intl.PluralRules(code).select(n); } catch (e) {}
+  return (f[form] || f.other || fallback).replace("{n}", n);
+};
+const T_ru = {
   close: "Закрыть режим чтения", size: "Размер текста", font: "Шрифт", serif: "С засечками", sans: "Без засечек",
   theme: "Тема", auto: "Авто", light: "Светлая", sepia: "Сепия", dark: "Тёмная", width: "Ширина", narrow: "Узко", normal: "Обычно", wide: "Широко",
   min: (n) => n + " мин чтения", listen: "Слушать", pause: "Пауза", resume: "Дальше", stop: "Остановить чтение",
   rate: "Скорость чтения вслух",
-} : {
+}, T_en = {
   close: "Close reader view", size: "Text size", font: "Font", serif: "Serif", sans: "Sans", theme: "Theme", auto: "Auto",
   light: "Light", sepia: "Sepia", dark: "Dark", width: "Width", narrow: "Narrow", normal: "Normal", wide: "Wide",
   min: (n) => n + " min read", listen: "Listen", pause: "Pause", resume: "Resume", stop: "Stop reading",
   rate: "Reading aloud speed",
 };
+const T = ru ? T_ru : UI === "en" ? T_en : l10n(T_en, T_ru);
+if (!ru && UI !== "en") T.min = (n) => (L10N()["{n} min read"] || "{n} min read").replace("{n}", n);
 const $ = (id) => document.getElementById(id);
 const state = { size: P.size || 19, font: P.font ?? 1, theme: P.theme || 0, width: P.width ?? 1 };
 const WIDTHS = ["600px", "680px", "820px"];

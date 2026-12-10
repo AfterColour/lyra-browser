@@ -10,6 +10,14 @@
 <head>
 <meta charset="utf-8">
 <script>
+// Lyra's other languages: resources/lang/<code>.js defines window.LYRA_L10N (see l10n() below).
+(function () {
+  const q = new URLSearchParams(location.search), dir = q.get("langdir") || "", code = q.get("ui") || "";
+  if (/^[a-z]{2}$/.test(code) && code !== "en" && code !== "ru" && dir.indexOf("file:///") === 0)
+    document.write('<script src="' + dir.replace(/"/g, "%22") + code + '.js"><\/script>');
+})();
+</script>
+<script>
 (function () {
   var q = new URLSearchParams(location.search), d = q.get("dark") === "1";
   document.documentElement.dataset.theme = d ? "dark" : "light";
@@ -126,10 +134,31 @@
 <script>
 "use strict";
 const q = new URLSearchParams(location.search);
-const ru = q.get("ru") === "1";
+const UI = q.get("ui") || (q.get("ru") === "1" ? "ru" : "en");
+const ru = UI === "ru";
+// ---- Lyra's other languages ----------------------------------------------------------------------
+// English and Russian are written here; the other languages come from resources/lang/<code>.js
+// (window.LYRA_L10N). Each English string is looked up by its text, or by its text and the Russian
+// one where one English text has two meanings; a string the catalog lacks stays English. Plural
+// forms are objects under "#" keys: { one: "{n} ...", few, many, other }.
+const L10N = () => window.LYRA_L10N || {};
+const l10n = (en, ru) => {
+  const C = L10N();
+  const map = (e, r) => typeof e === "string" ? (C[e + "\x1f" + r] || C[e] || e)
+    : Array.isArray(e) ? e.map((x, i) => map(x, r && r[i]))
+    : e && typeof e === "object" ? Object.fromEntries(Object.keys(e).map((k) => [k, map(e[k], r && r[k])])) : e;
+  return map(en, ru);
+};
+const l10nPlural = (code, n, key, fallback) => {
+  const f = L10N()[key];
+  if (!f || typeof f !== "object") return fallback;
+  let form = "other";
+  try { form = new Intl.PluralRules(code).select(n); } catch (e) {}
+  return (f[form] || f.other || fallback).replace("{n}", n);
+};
 if (/^[0-9a-fA-F]{6}$/.test(q.get("accent") || "")) document.documentElement.style.setProperty("--accent", "#" + q.get("accent"));
 const ICONS = q.get("icons") || "";
-const S = ru ? {
+const S_ru = {
   searchB: "Поиск в закладках", searchH: "Поиск в истории", noB: "Закладок пока нет", noBsub: "Добавляйте страницы звёздочкой в адресной строке.",
   nothing: "Ничего не найдено", noH: "История пуста", today: "Сегодня", yesterday: "Вчера", remove: "Удалить",
   add: "+ Добавить эту страницу", unread: "Непрочитанные", all: "Все", noR: "Список пуст", noRsub: "Сохраняйте статьи, чтобы прочитать их позже.",
@@ -137,7 +166,7 @@ const S = ru ? {
   folder: "Открыть папку", clear: "Очистить", noD: "Загрузок пока нет", open: "Открыть", show: "Показать в папке", cancel: "Отменить", retry: "Повторить",
   newNote: "+ Новая заметка", noN: "Заметок пока нет", noNsub: "Записывайте мысли, ссылки и идеи — они сохраняются на этом компьютере.",
   back: "← Назад", del: "Удалить", link: "Вставить ссылку", empty: "Пустая заметка", edited: "Изменено ", confirmDel: "Точно удалить?",
-} : {
+}, S_en = {
   searchB: "Search bookmarks", searchH: "Search history", noB: "No bookmarks yet", noBsub: "Add pages with the star in the address field.",
   nothing: "Nothing found", noH: "No history yet", today: "Today", yesterday: "Yesterday", remove: "Remove",
   add: "+ Add this page", unread: "Unread", all: "All", noR: "Your reading list is empty", noRsub: "Save articles to read them later.",
@@ -146,6 +175,7 @@ const S = ru ? {
   newNote: "+ New note", noN: "No notes yet", noNsub: "Jot down thoughts, links and ideas — they stay on this computer.",
   back: "← Back", del: "Delete", link: "Insert link", empty: "Empty note", edited: "Edited ", confirmDel: "Really delete?",
 };
+const S = ru ? S_ru : UI === "en" ? S_en : l10n(S_en, S_ru);
 const $ = (id) => document.getElementById(id);
 const locale = ru ? "ru-RU" : "en-US";
 function lyra(msg) {

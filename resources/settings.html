@@ -13,6 +13,14 @@
 <head>
 <meta charset="utf-8">
 <script>
+// Lyra's other languages: resources/lang/<code>.js defines window.LYRA_L10N (see l10n() below).
+(function () {
+  const q = new URLSearchParams(location.search), dir = q.get("langdir") || "", code = q.get("ui") || "";
+  if (/^[a-z]{2}$/.test(code) && code !== "en" && code !== "ru" && dir.indexOf("file:///") === 0)
+    document.write('<script src="' + dir.replace(/"/g, "%22") + code + '.js"><\/script>');
+})();
+</script>
+<script>
 // Colours before the first paint, so the window never flashes.
 (function () {
   var q = new URLSearchParams(location.search), d = q.get("dark") === "1";
@@ -298,7 +306,28 @@ const STR = {
         autoD: "Виджеты выстраиваются сами и закрывают пустоты.", freeD: "Виджеты остаются ровно там, где вы их оставили.", details: "Подробнее" }
 };
 let model = null, cur = -1, query = "", sig = "", sideSig = "", startCfg = null;
-const s = () => (model && model.ru) || q0.get("ru") === "1" ? STR.ru : STR.en;
+// ---- Lyra's other languages ----------------------------------------------------------------------
+// English and Russian are written here; the other languages come from resources/lang/<code>.js
+// (window.LYRA_L10N). Each English string is looked up by its text, or by its text and the Russian
+// one where one English text has two meanings; a string the catalog lacks stays English. Plural
+// forms are objects under "#" keys: { one: "{n} ...", few, many, other }.
+const L10N = () => window.LYRA_L10N || {};
+const l10n = (en, ru) => {
+  const C = L10N();
+  const map = (e, r) => typeof e === "string" ? (C[e + "\x1f" + r] || C[e] || e)
+    : Array.isArray(e) ? e.map((x, i) => map(x, r && r[i]))
+    : e && typeof e === "object" ? Object.fromEntries(Object.keys(e).map((k) => [k, map(e[k], r && r[k])])) : e;
+  return map(en, ru);
+};
+const l10nPlural = (code, n, key, fallback) => {
+  const f = L10N()[key];
+  if (!f || typeof f !== "object") return fallback;
+  let form = "other";
+  try { form = new Intl.PluralRules(code).select(n); } catch (e) {}
+  return (f[form] || f.other || fallback).replace("{n}", n);
+};
+const UI = q0.get("ui") || (q0.get("ru") === "1" ? "ru" : "en");
+const s = () => UI === "ru" ? STR.ru : UI === "en" ? STR.en : (s.c || (s.c = l10n(STR.en, STR.ru)));
 
 // ---- talking to Lyra: one hidden frame per message (a new location.href could cancel the last one)
 function send(cmd, params) {
@@ -954,7 +983,14 @@ window.lyraSettings = function (m) {
   document.documentElement.style.colorScheme = m.dark ? "dark" : "light";
   document.documentElement.style.setProperty("--accent", m.accent);
   document.documentElement.classList.toggle("noanim", !m.anim);
-  document.title = m.ru ? "Настройки" : "Settings";
+  if (m.ui && m.ui !== UI) {            // the language changed: the page again, in it
+    const u = new URLSearchParams(location.search);
+    u.set("ui", m.ui);
+    u.set("ru", m.ui === "ru" ? "1" : "0");
+    location.replace(location.pathname + "?" + u + location.hash);
+    return;
+  }
+  document.title = m.title || (m.ru ? "Настройки" : "Settings");
   $("q").placeholder = s().search;
   const newSide = m.pages.filter((p) => p.p < 0).map((p) => p.n + p.g + p.i).join("|");
   if (newSide !== sideSig) { sideSig = newSide; buildSide(); }

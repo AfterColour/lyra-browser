@@ -13,6 +13,40 @@ bool UiRussian() {
 }
 
 namespace {
+struct Translated { const wchar_t* en; const wchar_t* ru; const wchar_t* text[10]; };   // ru only where needed to tell two apart
+#include "Strings.inc"
+
+// The column of Strings.inc for Windows' language, or -1.
+int Column() {
+    static const int column = [] {
+        switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
+        case LANG_UKRAINIAN: return 0;
+        case LANG_GERMAN: return 1;
+        case LANG_FRENCH: return 2;
+        case LANG_SPANISH: return 3;
+        case LANG_PORTUGUESE: return 4;
+        case LANG_ITALIAN: return 5;
+        case LANG_POLISH: return 6;
+        case LANG_TURKISH: return 7;
+        case LANG_JAPANESE: return 8;
+        case LANG_CHINESE: return 9;
+        default: return -1;
+        }
+    }();
+    return column;
+}
+}
+
+const wchar_t* Tr(const wchar_t* en, const wchar_t* ru) {
+    if (UiRussian()) return ru;
+    const int c = Column();
+    if (c < 0) return en;
+    for (const Translated& t : kTranslated)
+        if (!wcscmp(t.en, en) && (!t.ru || !wcscmp(t.ru, ru))) return t.text[c] && *t.text[c] ? t.text[c] : en;
+    return en;
+}
+
+namespace {
 struct Args {
     bool silent = false, update = false, uninstall = false, fromTemp = false, noRegister = false, noDesktop = false, noRestart = false;
     std::wstring dir;

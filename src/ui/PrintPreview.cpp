@@ -90,10 +90,7 @@ Pal P() {
 }
 
 std::wstring Plural(int n, const wchar_t* en1, const wchar_t* enN, const wchar_t* ru1, const wchar_t* ru2, const wchar_t* ru5) {
-    if (!UiRussian()) return std::to_wstring(n) + L" " + (n == 1 ? en1 : enN);
-    const int m10 = n % 10, m100 = n % 100;
-    const wchar_t* w = (m10 == 1 && m100 != 11) ? ru1 : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? ru2 : ru5;
-    return std::to_wstring(n) + L" " + w;
+    return TrPlural(n, en1, enN, ru1, ru2, ru5);
 }
 
 float kLabelW() { return S(100); }            // the labels' column in the panel

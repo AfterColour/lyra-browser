@@ -11,6 +11,14 @@
 <html>
 <head>
 <meta charset="utf-8">
+<script>
+// Lyra's other languages: resources/lang/<code>.js defines window.LYRA_L10N (see l10n() below).
+(function () {
+  const q = new URLSearchParams(location.search), dir = q.get("langdir") || "", code = q.get("ui") || "";
+  if (/^[a-z]{2}$/.test(code) && code !== "en" && code !== "ru" && dir.indexOf("file:///") === 0)
+    document.write('<script src="' + dir.replace(/"/g, "%22") + code + '.js"><\/script>');
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lyra</title>
 <script>
@@ -97,8 +105,11 @@
                 transition: background-color .3s var(--ease), color .3s, box-shadow .3s; }
   .seg button:hover { color: var(--ink); }
   .seg button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .08), 0 0 0 1px var(--line); }
-  .lang { position: fixed; top: 18px; right: 22px; z-index: 3; opacity: 0; animation: fade .8s var(--ease) 1.1s forwards; }
-  .lang button { font-size: 12px; height: 26px; padding: 0 11px; }
+  .lang { position: fixed; top: 18px; right: 22px; z-index: 3; opacity: 0; animation: fade .8s var(--ease) 1.1s forwards;
+          font: inherit; font-size: 12px; height: 28px; padding: 0 12px; color: var(--ink2); background: var(--sunk);
+          border: 0; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+  .lang:hover, .lang:focus-visible { color: var(--ink); }
+  .lang option { color: initial; background: initial; }
 
   /* ---- steps ---- */
   /* absolute, not fixed: a full-window fixed layer shows a thin line where its tiles meet */
@@ -284,7 +295,7 @@
 <body>
 <div id="paper"></div>
 <div id="sky"></div>
-<div class="seg lang" id="lang"></div>
+<select class="lang" id="lang"></select>
 
 <main>
   <section class="step" data-step="0">
@@ -395,7 +406,7 @@
 "use strict";
 const q = new URLSearchParams(location.search);
 const state = {
-  lang: +(q.get("language") || 0),        // 0 as in Windows, 1 English, 2 Russian
+  lang: +(q.get("language") || 0),        // 0 as in Windows, else 1 + index into LANGS
   theme: +(q.get("themeMode") || 0),      // 0 as in Windows, 1 light, 2 dark
   layout: +(q.get("layout") || 0),        // 0 compact, 1 separate tab bar, 2 vertical
   density: +(q.get("density") ?? 1),
@@ -450,7 +461,7 @@ const T = {
     importedN: (n, b) => n > 0 ? n + " bookmarks came over from " + b + "." : "No bookmarks were found in " + b + ".",
     dTitle: "Make Lyra your default browser", dText: "Links from other apps will open here.", dBtn: "Choose in Windows",
     t4: "All <em>set</em>", l4: "Enjoy the journey across the web.", finish: "Open Lyra",
-    back: "Back", next: "Continue", skip: "Skip", lang: ["Auto", "English", "Русский"],
+    back: "Back", next: "Continue", skip: "Skip", lang: ["Auto", "English", "Русский"], language: "Language",
   },
   ru: {
     t0: "Добро пожаловать в <em>Lyra</em>", l0: "Пара коротких шагов - и браузер настроен под вас. Всё это можно поменять позже в настройках.", b0: "Начать",
@@ -487,11 +498,58 @@ const T = {
     importedN: (n, b) => n > 0 ? "Перенесено закладок из " + b + ": " + n + "." : "В " + b + " закладок не нашлось.",
     dTitle: "Сделать Lyra браузером по умолчанию", dText: "Ссылки из других программ будут открываться здесь.", dBtn: "Выбрать в Windows",
     t4: "Всё <em>готово</em>", l4: "Приятного путешествия по сети.", finish: "Открыть Lyra",
-    back: "Назад", next: "Далее", skip: "Пропустить", lang: ["Авто", "English", "Русский"],
+    back: "Назад", next: "Далее", skip: "Пропустить", lang: ["Авто", "English", "Русский"], language: "Язык",
   },
 };
-const ru = () => state.lang === 2 || (state.lang === 0 && systemRu);
-const s = () => (ru() ? T.ru : T.en);
+// ---- Lyra's other languages ----------------------------------------------------------------------
+// English and Russian are written here; the other languages come from resources/lang/<code>.js
+// (window.LYRA_L10N). Each English string is looked up by its text, or by its text and the Russian
+// one where one English text has two meanings; a string the catalog lacks stays English. Plural
+// forms are objects under "#" keys: { one: "{n} ...", few, many, other }.
+const L10N = () => window.LYRA_L10N || {};
+const l10n = (en, ru) => {
+  const C = L10N();
+  const map = (e, r) => typeof e === "string" ? (C[e + "\x1f" + r] || C[e] || e)
+    : Array.isArray(e) ? e.map((x, i) => map(x, r && r[i]))
+    : e && typeof e === "object" ? Object.fromEntries(Object.keys(e).map((k) => [k, map(e[k], r && r[k])])) : e;
+  return map(en, ru);
+};
+const l10nPlural = (code, n, key, fallback) => {
+  const f = L10N()[key];
+  if (!f || typeof f !== "object") return fallback;
+  let form = "other";
+  try { form = new Intl.PluralRules(code).select(n); } catch (e) {}
+  return (f[form] || f.other || fallback).replace("{n}", n);
+};
+// The languages of Settings > General > Language; a pick loads its catalog, then the page renders in it.
+const LANGS = [["en", "English"], ["ru", "Русский"], ["uk", "Українська"], ["de", "Deutsch"], ["fr", "Français"], ["es", "Español"],
+               ["pt", "Português"], ["it", "Italiano"], ["pl", "Polski"], ["tr", "Türkçe"], ["ja", "日本語"], ["zh", "简体中文"]];
+const uiCode = () => state.lang > 0 && LANGS[state.lang - 1] ? LANGS[state.lang - 1][0] : q.get("sysui") || (systemRu ? "ru" : "en");
+const ru = () => uiCode() === "ru";
+const catalogs = {};
+if (window.LYRA_L10N) catalogs[q.get("ui")] = { data: window.LYRA_L10N };
+function loadLang(code, done) {
+  const dir = q.get("langdir") || "";
+  if (code === "en" || code === "ru" || catalogs[code] || dir.indexOf("file:///") !== 0) return done();
+  const sc = document.createElement("script");
+  sc.src = dir + code + ".js";
+  sc.onload = sc.onerror = () => { catalogs[code] = { data: window.LYRA_L10N || {} }; done(); };
+  document.head.appendChild(sc);
+}
+const s = () => {
+  const code = uiCode(), c = catalogs[code];
+  if (code === "ru") return T.ru;
+  if (code === "en" || !c) return T.en;
+  if (!c.t) {
+    window.LYRA_L10N = c.data;
+    c.t = l10n(T.en, T.ru);
+    const L = (en) => c.data[en] || en;
+    c.t.importedN = (n, b) => (n > 0 ? l10nPlural(code, n, "#{n} bookmarks came over from {b}.", T.en.importedN(n, b))
+                                     : L("No bookmarks were found in {b}.")).replace("{b}", b);
+  }
+  window.LYRA_L10N = c.data;
+  return c.t;
+};
 const $ = (id) => document.getElementById(id);
 
 // ---- talking to Lyra ------------------------------------------------------------
@@ -625,7 +683,7 @@ const lightNow = () => state.theme === 1 || (state.theme === 0 && !systemDark);
 
 function render() {
   const t = s();
-  document.documentElement.lang = ru() ? "ru" : "en";
+  document.documentElement.lang = uiCode();
   for (const id of ["l0", "b0", "l1", "densityLabel", "l2", "sidebarLabel", "lS", "laterS", "l4", "finish", "dTitle", "dText", "dBtn"])
     $(id).textContent = t[id];
   for (const id of ["t0", "t1", "t2", "tS", "tP", "t3", "t4"]) $(id).innerHTML = t[id];   // our own strings, with an <em>
@@ -635,7 +693,11 @@ function render() {
   sky.draw();
   document.querySelectorAll("[data-back]").forEach((b) => (b.textContent = t.back));
   document.querySelectorAll("[data-next]:not(#b0)").forEach((b) => (b.textContent = t.next));
-  renderSeg("lang", t.lang, state.lang, (i) => { state.lang = i; render(); setup("&live=1"); });
+  const langBox = $("lang");
+  langBox.setAttribute("aria-label", t.language || "Language");
+  langBox.innerHTML = "";
+  [t.lang[0]].concat(LANGS.map((l) => l[1])).forEach((name, i) => langBox.add(new Option(name, i, false, i === state.lang)));
+  langBox.onchange = () => { state.lang = +langBox.value; loadLang(uiCode(), render); setup("&live=1"); };
   renderCards("themes", 3, state.theme, themeMock, t.themes, (i) => { state.theme = i; render(); setup("&live=1"); });
   renderSeg("density", t.density, state.density, (i) => { state.density = i; render(); setup("&live=1"); });
   renderCards("layouts", 3, state.layout, (i) => mockHtml(["compact", "row", "side"][i], lightNow()), t.layouts,
@@ -643,8 +705,8 @@ function render() {
   renderSeg("sidebar", t.sidebar, state.sidebar, (i) => { state.sidebar = i; render(); setup("&live=1"); });
   // The search-engine, password and import lists change only with the language: picking a toolbar
   // size or a tab layout rebuilt them all, icons included, while the page was being resized.
-  if (render.lang === ru()) return;
-  render.lang = ru();
+  if (render.lang === uiCode()) return;
+  render.lang = uiCode();
   // Search engine: the same order as in Settings, each with a plain description
   const engBox = $("engines");
   const openNow = new Set([...engBox.querySelectorAll(".eng.open")].map((e) => +e.dataset.i));

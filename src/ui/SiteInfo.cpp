@@ -97,13 +97,12 @@ void MakeFonts() {
 
 std::wstring FormatSize(long long bytes) {
     wchar_t buf[64];
-    const bool ru = Tr(L"en", L"ru")[0] == L'r';
-    if (bytes < 1024) swprintf_s(buf, ru ? L"%lld Б" : L"%lld B", bytes);
-    else if (bytes < 1024 * 1024) swprintf_s(buf, ru ? L"%.0f КБ" : L"%.0f KB", bytes / 1024.0);
-    else if (bytes < 1024LL * 1024 * 1024) swprintf_s(buf, ru ? L"%.1f МБ" : L"%.1f MB", bytes / 1048576.0);
-    else swprintf_s(buf, ru ? L"%.1f ГБ" : L"%.1f GB", bytes / 1073741824.0);
+    if (bytes < 1024) swprintf_s(buf, L"%lld %ls", bytes, Tr(L"B", L"Б"));
+    else if (bytes < 1024 * 1024) swprintf_s(buf, L"%.0f %ls", bytes / 1024.0, Tr(L"KB", L"КБ"));
+    else if (bytes < 1024LL * 1024 * 1024) swprintf_s(buf, L"%.1f %ls", bytes / 1048576.0, Tr(L"MB", L"МБ"));
+    else swprintf_s(buf, L"%.1f %ls", bytes / 1073741824.0, Tr(L"GB", L"ГБ"));
     std::wstring s = buf;
-    if (ru) for (auto& c : s) if (c == L'.') c = L',';
+    for (auto& c : s) if (c == L'.') c = UiDecimalSeparator();
     return s;
 }
 
@@ -149,7 +148,7 @@ void ReadCertificate(WKPageRef page) {
     SYSTEMTIME utc, local;
     if (FileTimeToSystemTime(&c->pCertInfo->NotAfter, &utc) && SystemTimeToTzSpecificLocalTime(nullptr, &utc, &local)) {
         wchar_t date[64] = {};
-        if (GetDateFormatEx(Tr(L"en-US", L"ru-RU"), 0, &local, Tr(L"MMMM d, yyyy", L"d MMMM yyyy"), date, ARRAYSIZE(date), nullptr)) s_expires = date;
+        if (GetDateFormatEx(UiLocaleName(), DATE_LONGDATE, &local, nullptr, date, ARRAYSIZE(date), nullptr)) s_expires = date;
     }
     CertFreeCertificateContext(c);
 }

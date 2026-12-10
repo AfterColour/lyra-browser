@@ -117,6 +117,7 @@ static std::wstring RowJson(const SRow& r) {
 
 static std::wstring ModelJson() {
     std::wstring j = L"{\"ru\":" + std::wstring(UiRussian() ? L"true" : L"false");
+    j += L",\"ui\":" + JsString(ToWide(UiLangCode())) + L",\"title\":" + JsString(Tr(L"Settings", L"Настройки"));
     j += L",\"dark\":" + std::wstring(ResolveDark() ? L"true" : L"false");
     j += L",\"accent\":" + JsString(Hex(g_th.accent));
     j += L",\"anim\":" + std::wstring(g_prefs.animations ? L"true" : L"false");
@@ -321,7 +322,7 @@ static std::wstring SettingsPageUrl() {
     const size_t slash = url.rfind(L'/');
     if (slash != std::wstring::npos) url = url.substr(0, slash + 1) + L"settings.html";
     url += L"?dark=" + std::wstring(ResolveDark() ? L"1" : L"0");
-    url += L"&ru=" + std::wstring(UiRussian() ? L"1" : L"0");
+    url += L"&ru=" + std::wstring(UiRussian() ? L"1" : L"0") + L"&" + L10nParams();
     if (GetEnvironmentVariableW(L"LYRA_PAGE_PERF", nullptr, 0)) url += L"&perf=1";   // the page's smoothness log
     return url;
 }

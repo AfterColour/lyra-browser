@@ -3,6 +3,7 @@
 #include "app/Log.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
+#include "core/Json.h"
 #include "core/Localization.h"
 #include "core/Settings.h"
 #include "core/StringUtils.h"
@@ -85,7 +86,7 @@ void OnArticle(WKTypeRef result, WKErrorRef, void* ctx) {
     swprintf(accent, 8, L"%02X%02X%02X", g_th.accent.GetR(), g_th.accent.GetG(), g_th.accent.GetB());
     std::ostringstream prefs;
     prefs << "{\"size\":" << g_prefs.readerSize << ",\"font\":" << g_prefs.readerFont << ",\"theme\":" << g_prefs.readerTheme
-          << ",\"width\":" << g_prefs.readerWidth << ",\"dark\":" << (g_dark ? 1 : 0) << ",\"ru\":" << (UiRussian() ? 1 : 0)
+          << ",\"width\":" << g_prefs.readerWidth << ",\"dark\":" << (g_dark ? 1 : 0) << ",\"ru\":" << (UiRussian() ? 1 : 0) << ",\"ui\":\"" << UiLangCode() << "\",\"langdir\":" << JsonQuote(ToUtf8(L10nDirUrl()))
           << ",\"accent\":\"" << ToUtf8(accent) << "\"}";
     auto put = [&page](const char* key, const std::string& value) {
         const size_t at = page.find(key);
@@ -93,6 +94,7 @@ void OnArticle(WKTypeRef result, WKErrorRef, void* ctx) {
     };
     put("%LYRA_ARTICLE%", JsonForScriptTag(json));
     put("%LYRA_PREFS%", prefs.str());
+    put("%LYRA_L10N%", JsonForScriptTag(L10nCatalogJson()));
 
     CreateDirectoryW(ReaderDir().c_str(), nullptr);
     const std::wstring name = L"tab" + std::to_wstring(t->id) + L"-" + std::to_wstring(++s_counter) + L".html";

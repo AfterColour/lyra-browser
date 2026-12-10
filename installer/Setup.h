@@ -25,8 +25,10 @@
 #include <vector>
 
 // ---- text -------------------------------------------------------------------
+// Windows' language: English, Russian, or one of Lyra's other languages from Strings.inc
+// (made by tools\l10n.py installer from resources\lang, which LyraSetup does not carry as files).
 bool UiRussian();
-inline const wchar_t* Tr(const wchar_t* en, const wchar_t* ru) { return UiRussian() ? ru : en; }
+const wchar_t* Tr(const wchar_t* en, const wchar_t* ru);
 
 // ---- payload: the files carried inside LyraSetup.exe -------------------------------
 struct PayloadFile {

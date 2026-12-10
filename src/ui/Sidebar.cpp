@@ -217,9 +217,11 @@ WebPanel* WebAt(int item) {
 bool ValidItem(int item) { return (item >= 0 && item < kBuiltins) || WebAt(item); }
 
 std::wstring ItemTitle(int item) {
-    static const wchar_t* en[kBuiltins] = { L"Bookmarks", L"History", L"Reading list", L"Downloads", L"Notes" };
-    static const wchar_t* ru[kBuiltins] = { L"Закладки", L"История", L"Список для чтения", L"Загрузки", L"Заметки" };
-    if (item >= 0 && item < kBuiltins) return UiRussian() ? ru[item] : en[item];
+    static const wchar_t* names[kBuiltins][2] = {
+        { L"Bookmarks", L"Закладки" }, { L"History", L"История" }, { L"Reading list", L"Список для чтения" },
+        { L"Downloads", L"Загрузки" }, { L"Notes", L"Заметки" },
+    };
+    if (item >= 0 && item < kBuiltins) return Tr(names[item][0], names[item][1]);
     if (WebPanel* w = WebAt(item)) return w->title.empty() ? HostOf(w->url) : w->title;
     return std::wstring();
 }
@@ -423,7 +425,7 @@ std::wstring PageUrl(int item) {
     wchar_t accent[8];
     swprintf(accent, 8, L"%02X%02X%02X", g_th.accent.GetR(), g_th.accent.GetG(), g_th.accent.GetB());
     url += L"?dark=" + std::wstring(ResolveDark() ? L"1" : L"0");
-    url += L"&ru=" + std::wstring(UiRussian() ? L"1" : L"0");
+    url += L"&ru=" + std::wstring(UiRussian() ? L"1" : L"0") + L"&" + L10nParams();
     url += L"&accent=" + std::wstring(accent);
     url += L"&icons=" + ToWide(UrlEncode(ToUtf8(FaviconFolderUrl())));
     url += L"#" + ToWide(kSections[std::max(0, std::min(kBuiltins - 1, item))]);

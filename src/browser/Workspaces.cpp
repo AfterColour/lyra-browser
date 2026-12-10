@@ -207,9 +207,9 @@ void WorkspaceDelete(unsigned id) {
     std::vector<unsigned long long> ids;
     for (auto& t : g_tabs) if (t->workspace == id && t->state == TabState::Live) ids.push_back(t->id);
     if (!ids.empty()) {
-        const std::wstring msg = std::wstring(Tr(L"Delete the workspace \x201C", L"Удалить пространство \x00AB")) + w->name +
-            Tr(L"\x201D and close its ", L"\x00BB и закрыть его вкладки (") + std::to_wstring(ids.size()) +
-            Tr(L" tab(s)?", L")?");
+        const std::wstring msg = Fill(Fill(Tr(L"Delete the workspace \x201C{name}\x201D and close its tabs ({n})?",
+                                              L"Удалить пространство \x00AB{name}\x00BB и закрыть его вкладки ({n})?"),
+                                           L"{name}", w->name), L"{n}", std::to_wstring(ids.size()));
         if (MessageBoxW(g_hWnd, msg.c_str(), kAppName, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
     }
     if (id == g_workspace) {                             // to the one before it (or after it)

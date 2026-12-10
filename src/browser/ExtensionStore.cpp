@@ -279,8 +279,9 @@ bool Ask(const ExtensionInfo& e, const std::wstring& from) {
     std::wstring oldVersion;
     for (const ExtensionInfo& x : ExtensionsList()) if (x.id == e.id) { update = true; oldVersion = x.version; }
     std::wstring q = update
-        ? std::wstring(Tr(L"Update «", L"Обновить «")) + e.name + L"» " + oldVersion + L" → " + e.version + L"?"
-        : std::wstring(Tr(L"Add «", L"Установить «")) + e.name + L"» " + e.version + L"?";
+        ? Fill(Fill(Fill(Tr(L"Update \x201C{name}\x201D {old} \x2192 {new}?", L"Обновить \x00AB{name}\x00BB {old} \x2192 {new}?"),
+                         L"{name}", e.name), L"{old}", oldVersion), L"{new}", e.version)
+        : Fill(Fill(Tr(L"Add \x201C{name}\x201D {new}?", L"Установить \x00AB{name}\x00BB {new}?"), L"{name}", e.name), L"{new}", e.version);
     if (!from.empty()) q += L"\n" + from;
     q += L"\n\n" + Describe(e);
     ModalScope modal;

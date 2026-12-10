@@ -164,7 +164,7 @@ std::wstring Build(Summary& sum) {
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     sum.windows = WindowsVersion();
     o << L"== Lyra\r\n  version " << LYRA_VERSION_WSTR << L"\r\n  " << exe << L"\r\n";
-    o << L"  language: " << (UiRussian() ? L"Russian" : L"English") << L"\r\n\r\n";
+    o << L"  language: " << ToWide(UiLangCode()) << L"\r\n\r\n";
 
     o << L"== Computer\r\n  " << sum.windows << L"\r\n";
     o << L"  " << TrimWs(RegString(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"ProcessorNameString")) << L"\r\n";

@@ -1,5 +1,6 @@
 // Lyra — настройки браузера: значения, загрузка и сохранение settings.ini, пути профиля.
 #include "core/Settings.h"
+#include "core/Localization.h"
 #include "app/Profiles.h"
 
 // Settings
@@ -73,7 +74,7 @@ void LoadSettings() {
     auto geti = [&](const wchar_t* k, int d) {
         return (int)GetPrivateProfileIntW(L"Browser", k, d, g_settingsFile.c_str());
     };
-    g_prefs.language    = std::max(0, std::min(2, geti(L"Language", 0)));
+    g_prefs.language    = std::max(0, std::min(kUiLangCount, geti(L"Language", 0)));
     g_prefs.themeMode   = std::max(0, std::min(2, geti(L"Theme", 0)));
     // "AccentColor" replaced "Accent" when the Windows accent became option 0.
     g_prefs.accent      = std::max(0, std::min(kAccentCount - 1, geti(L"AccentColor", 0)));

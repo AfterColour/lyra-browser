@@ -14,17 +14,16 @@ bool s_loaded = false;
 std::wstring File() { return g_settingsDir + L"\\keywords.tsv"; }
 
 std::vector<SearchKeyword> Defaults() {
-    const bool ru = UiRussian();
+    const std::wstring code = ToWide(UiLangCode());
     return {
         { L"yt", L"YouTube", L"https://www.youtube.com/results?search_query=" },
-        { L"w", ru ? L"Википедия" : L"Wikipedia",
-          ru ? L"https://ru.wikipedia.org/w/index.php?search=" : L"https://en.wikipedia.org/w/index.php?search=" },
+        { L"w", Tr(L"Wikipedia", L"Википедия"), L"https://" + code + L".wikipedia.org/w/index.php?search=" },
         { L"gh", L"GitHub", L"https://github.com/search?q=" },
-        { L"maps", ru ? L"Карты" : L"Maps", L"https://www.google.com/maps/search/" },
-        { L"tr", ru ? L"Переводчик" : L"Translate",
-          ru ? L"https://translate.google.com/?sl=auto&tl=ru&text=" : L"https://translate.google.com/?sl=auto&tl=en&text=" },
+        { L"maps", Tr(L"Maps", L"Карты"), L"https://www.google.com/maps/search/" },
+        { L"tr", Tr(L"Translate", L"Переводчик"),
+          L"https://translate.google.com/?sl=auto&tl=" + (code == L"zh" ? std::wstring(L"zh-CN") : code) + L"&text=" },
         { L"rd", L"Reddit", L"https://www.reddit.com/search/?q=" },
-        { L"img", ru ? L"Картинки" : L"Images", L"https://www.bing.com/images/search?q=" },
+        { L"img", Tr(L"Images", L"Картинки"), L"https://www.bing.com/images/search?q=" },
     };
 }
 

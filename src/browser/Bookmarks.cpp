@@ -130,12 +130,17 @@ static void AddDefaults() {
         { L"GitHub", L"https://github.com/" }, { L"Gmail", L"https://mail.google.com/" },
         { L"Maps", L"https://www.google.com/maps" }, { L"Reddit", L"https://www.reddit.com/" },
     };
+    // The other languages: the English set with Wikipedia in the language and Maps by its name.
+    const std::wstring wiki = L"https://" + ToWide(UiLangCode()) + L".wikipedia.org/";
+    const Site other[] = {
+        en[0], { L"Wikipedia", wiki.c_str() }, en[2], en[3], { Tr(L"Maps", L"Карты"), en[4].url }, en[5],
+    };
     static const Site ru[] = {
         { L"YouTube", L"https://www.youtube.com/" }, { L"Википедия", L"https://ru.wikipedia.org/" },
         { L"GitHub", L"https://github.com/" }, { L"Хабр", L"https://habr.com/" },
         { L"Почта", L"https://mail.google.com/" }, { L"Карты", L"https://www.google.com/maps" },
     };
-    const Site* list = UiRussian() ? ru : en;
+    const Site* list = UiRussian() ? ru : UiLanguage() == 0 ? en : other;
     for (int i = 0; i < 6; ++i) {
         Bookmark b;
         b.id = s_nextId++;

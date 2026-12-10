@@ -6,6 +6,7 @@
 #include "ui/Previews.h"
 #include "core/Constants.h"
 #include "core/Localization.h"
+#include <map>
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "ui/MainWindow.h"
@@ -135,11 +136,16 @@ void WallpaperBingEnsure() {
     const std::string info = ReadAll(Dir() + L"\\bing.txt");
     if (info.compare(0, 10, ToUtf8(Today())) == 0 && GetFileAttributesW((Dir() + L"\\bing.jpg").c_str()) != INVALID_FILE_ATTRIBUTES) return;
     if (s_bingBusy.exchange(true)) return;
-    const bool ru = g_prefs.language == 2 || (g_prefs.language == 0 && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN);
-    std::thread([ru] {
+    static const std::map<std::string, const wchar_t*> kMarkets = {
+        { "ru", L"ru-RU" }, { "de", L"de-DE" }, { "fr", L"fr-FR" }, { "es", L"es-ES" }, { "pt", L"pt-BR" }, { "it", L"it-IT" },
+        { "ja", L"ja-JP" }, { "zh", L"zh-CN" }, { "pl", L"pl-PL" }, { "tr", L"tr-TR" },
+    };
+    const auto market = kMarkets.find(UiLangCode());
+    const std::wstring mkt = market != kMarkets.end() ? market->second : L"en-US";
+    std::thread([mkt] {
         std::wstring err;
         std::string json;
-        const std::wstring api = std::wstring(L"https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=") + (ru ? L"ru-RU" : L"en-US");
+        const std::wstring api = std::wstring(L"https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=") + mkt;
         bool ok = HttpFetch(api, &json, L"", 0, nullptr, err);
         const std::string url = JsonField(json, "url"), copyright = JsonField(json, "copyright"), link = JsonField(json, "copyrightlink");
         if (ok && !url.empty()) {

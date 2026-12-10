@@ -11,6 +11,14 @@
 <head>
 <meta charset="utf-8">
 <script>
+// Lyra's other languages: resources/lang/<code>.js defines window.LYRA_L10N (see l10n() below).
+(function () {
+  const q = new URLSearchParams(location.search), dir = q.get("langdir") || "", code = q.get("ui") || "";
+  if (/^[a-z]{2}$/.test(code) && code !== "en" && code !== "ru" && dir.indexOf("file:///") === 0)
+    document.write('<script src="' + dir.replace(/"/g, "%22") + code + '.js"><\/script>');
+})();
+</script>
+<script>
 (function () {
   var q = new URLSearchParams(location.search), d = q.get("dark") === "1";
   document.documentElement.dataset.theme = d ? "dark" : "light";
@@ -164,8 +172,15 @@
 </div>
 
 <script>
-const RU = new URLSearchParams(location.search).get("ru") === "1";
-const T = s => { const p = s.split("|"); return RU && p[1] ? p[1] : p[0]; };
+const UI = new URLSearchParams(location.search).get("ui") || (new URLSearchParams(location.search).get("ru") === "1" ? "ru" : "en");
+const RU = UI === "ru";
+// "English|Russian"; the other languages look the pair up in resources/lang/<code>.js (LYRA_L10N).
+const T = s => {
+  const p = s.split("|");
+  if (RU && p[1]) return p[1];
+  const C = window.LYRA_L10N || {};
+  return UI === "en" ? p[0] : C[p[0] + "\x1f" + p[1]] || C[p[0]] || p[0];
+};
 document.querySelectorAll("[data-t]").forEach(e => e.textContent = T(e.dataset.t));
 document.getElementById("title").textContent = T("Customize toolbar|Настройка интерфейса");
 

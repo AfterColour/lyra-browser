@@ -14,6 +14,14 @@
 <head>
 <meta charset="utf-8">
 <script>
+// Lyra's other languages: resources/lang/<code>.js defines window.LYRA_L10N (see l10n() below).
+(function () {
+  const q = new URLSearchParams(location.search), dir = q.get("langdir") || "", code = q.get("ui") || "";
+  if (/^[a-z]{2}$/.test(code) && code !== "en" && code !== "ru" && dir.indexOf("file:///") === 0)
+    document.write('<script src="' + dir.replace(/"/g, "%22") + code + '.js"><\/script>');
+})();
+</script>
+<script>
 // Colours before the first paint, so a new tab never flashes white.
 (function () {
   var q = new URLSearchParams(location.search), t = +(q.get("themeMode") || 0);
@@ -407,7 +415,8 @@
 const q = new URLSearchParams(location.search);
 const state = { lang: +(q.get("language") || 0), theme: +(q.get("themeMode") || 0) };
 const systemRu = q.get("sysru") === "1", systemDark = q.get("sysdark") === "1";
-const ru = () => state.lang === 2 || (state.lang === 0 && systemRu);
+const UI = q.get("ui") || (state.lang === 2 || (state.lang === 0 && systemRu) ? "ru" : "en");
+const ru = () => UI === "ru";
 const dark = () => state.theme === 2 || (state.theme === 0 && systemDark);
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -482,7 +491,27 @@ const T = {
     pHint: "Введите адрес или поисковый запрос в адресной строке выше. Ctrl+Shift+N откроет ещё одну приватную вкладку.",
   },
 };
-const t = () => (ru() ? T.ru : T.en);
+// ---- Lyra's other languages ----------------------------------------------------------------------
+// English and Russian are written here; the other languages come from resources/lang/<code>.js
+// (window.LYRA_L10N). Each English string is looked up by its text, or by its text and the Russian
+// one where one English text has two meanings; a string the catalog lacks stays English. Plural
+// forms are objects under "#" keys: { one: "{n} ...", few, many, other }.
+const L10N = () => window.LYRA_L10N || {};
+const l10n = (en, ru) => {
+  const C = L10N();
+  const map = (e, r) => typeof e === "string" ? (C[e + "\x1f" + r] || C[e] || e)
+    : Array.isArray(e) ? e.map((x, i) => map(x, r && r[i]))
+    : e && typeof e === "object" ? Object.fromEntries(Object.keys(e).map((k) => [k, map(e[k], r && r[k])])) : e;
+  return map(en, ru);
+};
+const l10nPlural = (code, n, key, fallback) => {
+  const f = L10N()[key];
+  if (!f || typeof f !== "object") return fallback;
+  let form = "other";
+  try { form = new Intl.PluralRules(code).select(n); } catch (e) {}
+  return (f[form] || f.other || fallback).replace("{n}", n);
+};
+const t = () => (ru() ? T.ru : UI === "en" ? T.en : (t.c || (t.c = l10n(T.en, T.ru))));
 
 const ICON = {
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -845,7 +874,7 @@ function fillClock(w, body) {
   const time = el("div", "time"), date = el("div", "date");
   body.append(time, date);
   const opt = w.opt || {};
-  const locale = ru() ? "ru-RU" : undefined;
+  const locale = UI === "en" ? undefined : UI;
   const tick = () => {
     const d = new Date();
     time.textContent = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: opt.seconds ? "2-digit" : undefined });
@@ -1320,7 +1349,7 @@ function openSettings(w, node) {
       const name = input.value.trim();
       if (name.length < 2) { opts.textContent = ""; return; }
       timer = setTimeout(() => {
-        fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=" + (ru() ? "ru" : "en") + "&name=" + encodeURIComponent(name))
+        fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=" + UI + "&name=" + encodeURIComponent(name))
           .then((r) => r.json()).then((j) => {
             opts.textContent = "";
             for (const c of (j.results || [])) {
@@ -1407,7 +1436,7 @@ function renderPrivate() {
 })();
 
 // ---- start ------------------------------------------------------------------------------------
-document.documentElement.lang = ru() ? "ru" : "en";
+document.documentElement.lang = UI;
 if (q.get("private") === "1") {
   $("private").classList.remove("hidden");
   renderPrivate();

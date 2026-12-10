@@ -10,6 +10,14 @@
 <head>
 <meta charset="utf-8">
 <script>
+// Lyra's other languages: resources/lang/<code>.js defines window.LYRA_L10N (see l10n() below).
+(function () {
+  const q = new URLSearchParams(location.search), dir = q.get("langdir") || "", code = q.get("ui") || "";
+  if (/^[a-z]{2}$/.test(code) && code !== "en" && code !== "ru" && dir.indexOf("file:///") === 0)
+    document.write('<script src="' + dir.replace(/"/g, "%22") + code + '.js"><\/script>');
+})();
+</script>
+<script>
 // Theme before the first paint (no white flash before the page's script runs).
 (function () {
   var q = new URLSearchParams(location.search), t = +(q.get("themeMode") || 0);
@@ -96,21 +104,43 @@ const DATA = /*LYRA_DATA*/[];
 
 const q = new URLSearchParams(location.search);
 const lang = +(q.get("language") || 0), theme = +(q.get("themeMode") || 0);
-const ru = lang === 2 || (lang === 0 && q.get("sysru") === "1");
+const UI = q.get("ui") || (lang === 2 || (lang === 0 && q.get("sysru") === "1") ? "ru" : "en");
+const ru = UI === "ru";
+// ---- Lyra's other languages ----------------------------------------------------------------------
+// English and Russian are written here; the other languages come from resources/lang/<code>.js
+// (window.LYRA_L10N). Each English string is looked up by its text, or by its text and the Russian
+// one where one English text has two meanings; a string the catalog lacks stays English. Plural
+// forms are objects under "#" keys: { one: "{n} ...", few, many, other }.
+const L10N = () => window.LYRA_L10N || {};
+const l10n = (en, ru) => {
+  const C = L10N();
+  const map = (e, r) => typeof e === "string" ? (C[e + "\x1f" + r] || C[e] || e)
+    : Array.isArray(e) ? e.map((x, i) => map(x, r && r[i]))
+    : e && typeof e === "object" ? Object.fromEntries(Object.keys(e).map((k) => [k, map(e[k], r && r[k])])) : e;
+  return map(en, ru);
+};
+const l10nPlural = (code, n, key, fallback) => {
+  const f = L10N()[key];
+  if (!f || typeof f !== "object") return fallback;
+  let form = "other";
+  try { form = new Intl.PluralRules(code).select(n); } catch (e) {}
+  return (f[form] || f.other || fallback).replace("{n}", n);
+};
 const dark = theme === 2 || (theme === 0 && q.get("sysdark") === "1");
 document.documentElement.dataset.theme = dark ? "dark" : "light";
 document.documentElement.lang = ru ? "ru" : "en";
 if (/^[0-9a-fA-F]{6}$/.test(q.get("accent") || "")) document.documentElement.style.setProperty("--accent", "#" + q.get("accent"));
 
-const S = ru ? {
+const S_ru = {
   title: "История", search: "Поиск в истории", clear: "Очистить…", hour: "За последний час", day: "За сегодня",
   all: "Всю историю", confirmAll: "Удалить всю историю?", today: "Сегодня", yesterday: "Вчера",
   empty: "История пуста", nothing: "Ничего не найдено", remove: "Удалить из истории",
-} : {
+}, S_en = {
   title: "History", search: "Search history", clear: "Clear…", hour: "Last hour", day: "Today",
   all: "All history", confirmAll: "Clear all history?", today: "Today", yesterday: "Yesterday",
   empty: "No history yet", nothing: "Nothing found", remove: "Remove from history",
 };
+const S = ru ? S_ru : UI === "en" ? S_en : l10n(S_en, S_ru);
 const $ = (id) => document.getElementById(id);
 document.title = S.title;
 $("title").textContent = S.title;

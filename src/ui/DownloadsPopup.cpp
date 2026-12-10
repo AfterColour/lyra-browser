@@ -81,8 +81,7 @@ static PHit HitAt(int x, int y) {
 }
 
 std::wstring FormatBytes(long long b) {
-    const bool ru = UiRussian();
-    const wchar_t* units[] = { ru ? L"Б" : L"B", ru ? L"КБ" : L"KB", ru ? L"МБ" : L"MB", ru ? L"ГБ" : L"GB" };
+    const wchar_t* units[] = { Tr(L"B", L"Б"), Tr(L"KB", L"КБ"), Tr(L"MB", L"МБ"), Tr(L"GB", L"ГБ") };
     double v = (double)std::max(0LL, b);
     int u = 0;
     while (v >= 1000 && u < 3) { v /= 1024; ++u; }
@@ -90,18 +89,15 @@ std::wstring FormatBytes(long long b) {
     if (u == 0 || v >= 100) swprintf(buf, 32, L"%.0f %ls", v, units[u]);
     else swprintf(buf, 32, L"%.1f %ls", v, units[u]);
     std::wstring s = buf;
-    if (ru) for (auto& c : s) if (c == L'.') c = L',';
+    for (auto& c : s) if (c == L'.') c = UiDecimalSeparator();
     return s;
 }
 
 static std::wstring FormatTimeLeft(double seconds) {
-    const bool ru = UiRussian();
-    if (seconds < 60) return ru ? L"осталось меньше минуты" : L"less than a minute left";
+    if (seconds < 60) return Tr(L"less than a minute left", L"осталось меньше минуты");
     const long long m = (long long)std::ceil(seconds / 60);
-    if (m < 60) return (ru ? L"осталось " : L"") + std::to_wstring(m) + (ru ? L" мин" : L" min left");
-    const long long h = m / 60, mm = m % 60;
-    return (ru ? L"осталось " : L"") + std::to_wstring(h) + (ru ? L" ч " : L" h ") + std::to_wstring(mm) +
-           (ru ? L" мин" : L" min left");
+    if (m < 60) return Fill(Tr(L"{n} min left", L"осталось {n} мин"), L"{n}", std::to_wstring(m));
+    return Fill(Fill(Tr(L"{h} h {m} min left", L"осталось {h} ч {m} мин"), L"{h}", std::to_wstring(m / 60)), L"{m}", std::to_wstring(m % 60));
 }
 
 std::wstring DownloadStatusText(long long id) {

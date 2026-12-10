@@ -15,7 +15,7 @@ extern std::wstring g_preferredMic;     // empty or missing: the system's defaul
 extern std::wstring g_printPrinter;     // the printer chosen last in the print preview (empty: the Windows default)
 
 struct Prefs {
-    int  language = 0;           // 0 as in Windows, 1 English, 2 Russian
+    int  language = 0;           // 0 as in Windows, else 1 + index into kUiLangs (1 English, 2 Russian)
     int  themeMode = 0;          // 0 system, 1 light, 2 dark
     int  accent = 0;             // index into kAccents (0 = the Windows accent colour)
     int  density = 0;            // toolbar size: 0 compact, 1 normal, 2 large

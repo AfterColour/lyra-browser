@@ -163,8 +163,7 @@ static void ImportHistoryMenu() {
     SetCursor(old);
     std::wstring msg;
     if (n < 0)
-        msg = Tr(L"The history of ", L"Не удалось прочитать историю ") + name +
-              Tr(L" could not be read.", L".");
+        msg = Fill(Tr(L"The history of {b} could not be read.", L"Не удалось прочитать историю {b}."), L"{b}", name);
     else if (n == 0)
         msg = Tr(L"Everything from ", L"Всё из ") + name + Tr(L" is already in Lyra's history.", L" уже есть в истории Lyra.");
     else
@@ -253,7 +252,9 @@ void BuildPages() {
             }));
         p.rows.push_back(RHeader(Tr(L"Language", L"Язык")));
         p.rows.push_back(RChoice(Tr(L"Interface language", L"Язык интерфейса"), L"",
-            { Tr(L"As in Windows", L"Как в Windows"), L"English", L"Русский" },
+            []() { std::vector<std::wstring> v = { Tr(L"As in Windows", L"Как в Windows") };
+                   for (int k = 0; k < kUiLangCount; ++k) v.push_back(kUiLangs[k].name);
+                   return v; }(),
             []() { return g_prefs.language; },
             [](int i) {
                 g_prefs.language = i;
