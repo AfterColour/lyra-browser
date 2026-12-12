@@ -88,7 +88,10 @@ target_compile_definitions(Lyra PRIVATE
 target_compile_options(Lyra PRIVATE
     /utf-8      # source files are UTF-8 (needed once UI strings contain Cyrillic etc.)
     /W3
+    /guard:cf   # Control Flow Guard: indirect calls may only go to real function starts
 )
+# CFG, and CET shadow stacks: a return may only go back to where the call came from.
+target_link_options(Lyra PRIVATE /guard:cf /CETCOMPAT)
 
 # Always the release DLL CRT, like WebKit itself, even for a Debug build of Lyra.
 set_target_properties(Lyra PROPERTIES
@@ -124,7 +127,8 @@ target_include_directories(LyraSetup PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/art"            # lyra-icon-512.png
 )
 target_compile_definitions(LyraSetup PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_compile_options(LyraSetup PRIVATE /utf-8 /W3)
+target_compile_options(LyraSetup PRIVATE /utf-8 /W3 /guard:cf)
+target_link_options(LyraSetup PRIVATE /guard:cf /CETCOMPAT)
 # The C runtime linked in: the installer must run on a PC that has nothing installed yet.
 set_target_properties(LyraSetup PROPERTIES
     MSVC_RUNTIME_LIBRARY "MultiThreaded"
