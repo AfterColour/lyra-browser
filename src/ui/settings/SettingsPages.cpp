@@ -6,6 +6,7 @@
 #include "browser/Translate.h"
 #include "browser/AdBlock.h"
 #include "browser/DangerousSites.h"
+#include "app/SafeMode.h"
 #include "browser/SiteWarnings.h"
 #include "browser/ClearData.h"
 #include "browser/Passwords.h"
@@ -777,6 +778,17 @@ void BuildPages() {
             r.setInt = [id](int on) { ExtensionSetEnabled(id, on != 0); };
             p.rows.push_back(std::move(r));
         }
+        p.rows.push_back(RHeader(Tr(L"Safe mode", L"Безопасный режим")));
+        if (g_safeMode)
+            p.rows.push_back(RButton(Tr(L"Lyra runs in safe mode", L"Lyra работает в безопасном режиме"),
+                Tr(L"Extensions are off until Lyra restarts. Turn off or remove the one that causes trouble, then restart.",
+                   L"Расширения выключены до перезапуска Lyra. Выключите или удалите то, из-за которого были проблемы, и перезапустите Lyra."),
+                Tr(L"Restart normally", L"Перезапустить как обычно"), []() { SafeModeRestart(false); }));
+        else
+            p.rows.push_back(RButton(Tr(L"Restart in safe mode", L"Перезапустить в безопасном режиме"),
+                Tr(L"Lyra starts with every extension off, for when one of them breaks pages or Lyra itself. Holding Shift while Lyra starts does the same.",
+                   L"Lyra запустится со всеми расширениями выключенными  14 на случай, если какое-то из них ломает страницы или саму Lyra. То же самое, если держать Shift при запуске Lyra."),
+                Tr(L"Restart", L"Перезапустить"), []() { SafeModeRestart(true); }));
         p.rows.push_back(RHeader(Tr(L"Add an extension", L"Добавить расширение")));
         p.rows.push_back(RButton(L"Chrome Web Store",
             Tr(L"Opens in a tab: on an extension\u2019s page, \u201cAdd to Lyra\u201d (in place of the store\u2019s own button) installs it.",

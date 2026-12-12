@@ -1,4 +1,5 @@
 // Lyra — расширения браузера (см. Extensions.h).
+#include "app/SafeMode.h"
 #include "browser/Extensions.h"
 #include "ui/Animation.h"
 #include "app/Log.h"
@@ -300,7 +301,10 @@ void LoadAll() {
             if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == L'.') continue;
             Extension e;
             std::string err;
-            if (LoadExtension(Root() + L"\\" + fd.cFileName, e, &err)) s_exts.push_back(std::move(e));
+            if (LoadExtension(Root() + L"\\" + fd.cFileName, e, &err)) {
+                if (g_safeMode) e.info.enabled = false;        // safe mode: off for this session only
+                s_exts.push_back(std::move(e));
+            }
             else Log("extensions: %ls skipped: %s", fd.cFileName, err.c_str());
         } while (FindNextFileW(h, &fd));
         FindClose(h);
@@ -3640,7 +3644,7 @@ void ExtensionSetEnabled(const std::wstring& id, bool enabled) {
     for (auto& i : s_infos) if (i.id == id) i.enabled = enabled;
     if (Extension* e = Find(id)) e->info.enabled = enabled;
     if (!enabled) StopBackground(id);
-    else if (Extension* e = Find(id)) StartBackground(*e, L"", false);
+    else if (Extension* e = Find(id)) { SafeModeExtensionChanged(id, e->info.name); StartBackground(*e, L"", false); }
     if (Extension* e = Find(id)) WritePrivateProfileStringW(L"Lyra", L"Enabled", enabled ? L"1" : L"0", (e->info.dir + L"\\lyra.ini").c_str());
     Changed();
 }
@@ -3729,6 +3733,7 @@ bool ExtensionInstall(const std::wstring& path, std::wstring& err, const std::fu
     s_registered.erase(id);               // (registered scripts do not survive an update)
     s_registeredLoaded.erase(id);
     LoadAll();
+    SafeModeExtensionChanged(id, probe.info.name);
     if (Extension* e = Find(id)) StartBackground(*e, InstallReason(*e), false);
     Changed();
     return true;

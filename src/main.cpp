@@ -20,6 +20,7 @@
 #include <shlwapi.h>
 #include "browser/AdBlock.h"
 #include "browser/DangerousSites.h"
+#include "app/SafeMode.h"
 #include "browser/VideoSpeed.h"
 #include "browser/MediaControls.h"
 #include "browser/Passwords.h"
@@ -119,6 +120,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     const bool profileAsked = cmdLine.find(L"--profile=") != std::wstring::npos;
     std::wstring profileArg;
     const bool profileValid = ProfileTakeArg(cmdLine, profileArg);
+    SafeModeTakeArgs(cmdLine);                         // --safe-mode, --after=<pid> (app/SafeMode.h)
     InitPaths();                                       // g_appDir, where the list of profiles is
     if (profileValid && ProfileExists(profileArg)) g_profileId = profileArg;
     else if (profileAsked) Log("profiles: no profile '%ls', the main one starts", profileArg.c_str());
@@ -159,6 +161,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     SetUnhandledExceptionFilter(CrashFilter);
     CrashDumpInit();
     LoadSettings();
+    SafeModeStart();                                   // a broken extension, crashes at every start (app/SafeMode.h)
     UiLoad();
     HistoryLoad();
     BookmarksLoad();
@@ -315,6 +318,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     WebAuthnShutdown();
     PasswordsShutdown();
     AdBlockShutdown();
+    SafeModeStartedFine();
     DangerousSitesShutdown();
     PermissionsShutdown();
     if (g_preferences) { WKRelease(g_preferences); g_preferences = nullptr; }

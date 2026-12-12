@@ -1,10 +1,12 @@
 // Lyra — последний рубеж: запись исключения и стека в журнал при падении.
+#include "app/SafeMode.h"
 #include "app/CrashHandler.h"
 #include "app/CrashDump.h"
 #include "app/Log.h"
 #include "browser/TabManager.h"
 
 LONG WINAPI CrashFilter(EXCEPTION_POINTERS* ep) {
+    SafeModeOnCrash();                       // an extension new a moment ago: off at the next start
     const EXCEPTION_RECORD* er = ep ? ep->ExceptionRecord : nullptr;
     if (er) {
         Log("!!! UNHANDLED EXCEPTION code=0x%08lX flags=0x%lX", er->ExceptionCode, er->ExceptionFlags);
