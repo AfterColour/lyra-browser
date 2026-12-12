@@ -116,6 +116,8 @@ void LoadSettings() {
     g_prefs.clearExitDownloads = geti(L"ClearOnExitDownloads", 0) != 0;
     g_prefs.adBlock  = geti(L"AdBlock", 1) != 0;
     g_prefs.stripTracking = geti(L"StripTracking", 1) != 0;
+    g_prefs.httpsOnly = geti(L"HttpsOnly", 1) != 0;
+    g_prefs.dangerousSites = geti(L"DangerousSites", 1) != 0;
     g_prefs.darkPages = std::min(2, std::max(0, geti(L"DarkPages", 0)));
     g_prefs.savePasswords = geti(L"SavePasswords", 1) != 0;
     g_prefs.translateService = geti(L"TranslateService", 0) ? 1 : 0;
@@ -179,7 +181,7 @@ void SaveSettings() {
     puti(L"Sidebar", g_prefs.sidebar); puti(L"SidebarRight", g_prefs.sidebarRight); puti(L"SidebarMode", g_prefs.sidebarMode);
     puti(L"SwipeNavigation", g_prefs.swipeNav); puti(L"LinkPreview", g_prefs.linkPreview); puti(L"MouseGestures", g_prefs.mouseGestures); puti(L"PinchZoom", g_prefs.pinchZoom);
     puti(L"ClearOnExitHistory", g_prefs.clearExitHistory); puti(L"ClearOnExitCookies", g_prefs.clearExitCookies);
-    puti(L"ClearOnExitCache", g_prefs.clearExitCache); puti(L"ClearOnExitDownloads", g_prefs.clearExitDownloads); puti(L"AdBlock", g_prefs.adBlock); puti(L"StripTracking", g_prefs.stripTracking); puti(L"DarkPages", g_prefs.darkPages); puti(L"SavePasswords", g_prefs.savePasswords);
+    puti(L"ClearOnExitCache", g_prefs.clearExitCache); puti(L"ClearOnExitDownloads", g_prefs.clearExitDownloads); puti(L"AdBlock", g_prefs.adBlock); puti(L"StripTracking", g_prefs.stripTracking); puti(L"HttpsOnly", g_prefs.httpsOnly); puti(L"DangerousSites", g_prefs.dangerousSites); puti(L"DarkPages", g_prefs.darkPages); puti(L"SavePasswords", g_prefs.savePasswords);
     puti(L"TranslateService", g_prefs.translateService); puti(L"TranslateTarget", g_prefs.translateTarget);
     puti(L"ReaderSize", g_prefs.readerSize); puti(L"ReaderFont", g_prefs.readerFont);
     puti(L"ReaderTheme", g_prefs.readerTheme); puti(L"ReaderWidth", g_prefs.readerWidth); puti(L"RestoreSession", g_prefs.restoreSession);

@@ -1,0 +1,30 @@
+// Lyra - warnings before a page opens: HTTPS-only mode and deceptive (phishing) sites.
+//
+// HTTPS-only: an http:// page in a tab opens as https:// instead. When that fails (no HTTPS, a
+// certificate error, the site sends https back to http), a warning page asks before the http
+// version opens. Local addresses (localhost, IP addresses, names without a dot, .local ...) and
+// sites the user allowed are left alone.
+// Deceptive sites: an address on the phishing list (browser/DangerousSites.cpp) shows a warning
+// page instead; "Open anyway" lets it through for this session.
+// The buttons of a warning page give lyra://warning-... addresses with a one-time token, carried
+// out only after a real click, so a page cannot press them itself.
+#pragma once
+
+#include "common/Platform.h"
+#include <string>
+
+struct Tab;
+
+// decidePolicyForNavigationAction, main frame: true when Lyra took the navigation over (upgraded
+// it, or shows a warning) and the listener must ignore it.
+bool SiteWarningsDecide(Tab& t, const std::wstring& url, const std::wstring& method);
+// lyra://warning-... from a page in this tab.
+void SiteWarningsCommand(Tab& t, const std::wstring& url, bool userGesture);
+void SiteWarningsCommitted(Tab& t, const std::wstring& url);
+// didFailProvisionalNavigation: true when the failure was an upgraded address and the HTTPS
+// warning is shown instead of the error page.
+bool SiteWarningsFailed(Tab& t, const std::wstring& url, const std::wstring& details);
+
+// Sites allowed over HTTP (Settings > Privacy and Security).
+size_t HttpsExceptionCount();
+void HttpsExceptionsClear();

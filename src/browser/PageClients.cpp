@@ -37,6 +37,7 @@
 #include "ui/MainWindow.h"
 #include "ui/LinkPreview.h"
 #include "browser/PageCleanup.h"
+#include "browser/SiteWarnings.h"
 
 static void OnDidStart(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci);
 static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci);
@@ -115,6 +116,7 @@ static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     SiteZoomApply(*t);                   // the new page's site keeps its own zoom
     SiteMuteApply(*t);                   // a muted site stays silent
     PageCleanupCommitted(*t);            // picking ends; private tabs' hidden elements
+    SiteWarningsCommitted(*t, t->url);   // HTTPS-only: the upgraded site works
     DarkPagesCommitted(*t);              // private tabs' dark theme choices
     SwipeNavCommitted(t->id);            // swiped here: the picture waits for the page to draw
     ExtensionsOnTabUpdated(t);
@@ -184,6 +186,10 @@ static void OnDidFailProvisional(WKPageRef, WKNavigationRef, WKErrorRef error, W
                          code == 102 /* FrameLoadInterruptedByPolicyChange */))
         return;
     if (domain == L"WebKitInternal" || url.empty() || url == L"about:blank") return;
+    // An http address Lyra opened as https and that failed there: asks before plain HTTP.
+    if (SiteWarningsFailed(*t, url, text.empty() ? domain + L" " + std::to_wstring(code)
+                                                  : text + L" (" + domain + L" " + std::to_wstring(code) + L")"))
+        return;
 
     LoadInfoPage(*t, Tr(L"This page can\x2019t be opened", L"Не удаётся открыть страницу"),
                  text.empty() ? std::wstring(Tr(L"The server could not be reached.", L"Сервер недоступен.")) : text,
@@ -215,6 +221,13 @@ static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action
         if (WKStringRef m = WKURLRequestCopyHTTPMethod(req)) { method = WKStr(m); WKRelease(m); }
         WKRelease(req);
     }
+    // The buttons of Lyra's warning pages (browser/SiteWarnings.cpp): they carry their own token.
+    if (_wcsnicmp(url.c_str(), L"lyra://warning-", 15) == 0) {
+        WKFramePolicyListenerIgnore(listener);
+        TabCtx* c = (TabCtx*)ci;
+        if (c && c->tab) SiteWarningsCommand(*c->tab, url, WKNavigationActionHasUnconsumedUserGesture(action));
+        return;
+    }
     if (_wcsnicmp(url.c_str(), L"lyra:", 5) == 0) {
         WKFramePolicyListenerIgnore(listener);
         TabCtx* c = (TabCtx*)ci;
@@ -240,6 +253,18 @@ static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action
         DWORD len = MAX_PATH;
         if (SUCCEEDED(PathCreateFromUrlW(url.c_str(), path, &len, 0))) ExtensionInstallFromPath(path);
         return;
+    }
+    // Deceptive sites and HTTPS-only mode, for the page of the tab.
+    if (TabCtx* c = (TabCtx*)ci; c && c->tab) {
+        bool mainFrame = false;
+        if (WKFrameInfoRef fi = WKNavigationActionCopyTargetFrameInfo(action)) {
+            mainFrame = WKFrameInfoGetIsMainFrame(fi);
+            WKRelease(fi);
+        }
+        if (mainFrame && SiteWarningsDecide(*c->tab, url, method)) {
+            WKFramePolicyListenerIgnore(listener);
+            return;
+        }
     }
     // Tracking parameters (utm_*, fbclid, ...) in a page opened in the tab: that navigation is
     // dropped and the clean address loads instead. Not for back/forward and reload (the history

@@ -11,6 +11,7 @@ services:
 |---|---|---|
 | Update check, once a day | GitHub Pages (`aftercolour.github.io`), then GitHub Releases for the download | a normal web request, as when you open the page |
 | Ad and tracker filter lists, when the ad blocker is on | `easylist.to`, `easylist-downloads.adblockplus.org` | a request for the list file |
+| Phishing site list, twice a day, when deceptive-site warnings are on | GitHub (`raw.githubusercontent.com`, the Phishing.Database project) | a request for the list file; the addresses you open are checked on your computer and never sent |
 | Weather on the start page, when the widget is on | Open-Meteo (`open-meteo.com`) | the coordinates of the city you chose, or the name you type when searching for a city |
 | Picture of the day on the start page, when you choose it | Microsoft Bing (`bing.com`) | a request for the day's picture in your language |
 | Page translation, only when you ask for it | Google Translate, or DeepL with your own API key | the text of the page being translated |
@@ -42,6 +43,7 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser/issues).
 |---|---|---|
 | Проверка обновлений, раз в день | GitHub Pages (`aftercolour.github.io`), для загрузки — GitHub Releases | обычный веб-запрос, как при открытии страницы |
 | Списки фильтров рекламы и трекеров, когда включён блокировщик | `easylist.to`, `easylist-downloads.adblockplus.org` | запрос файла списка |
+| Список фишинговых сайтов, дважды в день, когда включены предупреждения о мошеннических сайтах | GitHub (`raw.githubusercontent.com`, проект Phishing.Database) | запрос файла списка; открываемые адреса проверяются на вашем компьютере и никуда не отправляются |
 | Погода на стартовой странице, когда виджет включён | Open-Meteo (`open-meteo.com`) | координаты выбранного города или название, которое вы вводите при поиске города |
 | Картинка дня на стартовой странице, если вы её выбрали | Microsoft Bing (`bing.com`) | запрос картинки дня на вашем языке |
 | Перевод страницы, только по вашей команде | Google Переводчик или DeepL с вашим ключом API | текст переводимой страницы |

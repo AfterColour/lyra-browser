@@ -54,7 +54,11 @@ void DevProbePageLoaded(Tab& t) {
     if (t.url.compare(0, 4, L"http") != 0 && t.url.compare(0, 5, L"file:") != 0) return;
     WKStringRef js = WKStringCreateWithUTF8CString(source.c_str());
     WKMutableDictionaryRef args = WKMutableDictionaryCreate();
-    WKPageCallAsyncJavaScript(t.page, js, (WKDictionaryRef)args, nullptr, (void*)(uintptr_t)t.id, OnProbeDone);
+    // LYRA_PROBE_NO_GESTURE=1: the script runs as the page's own code would, without a click behind it.
+    if (GetEnvironmentVariableW(L"LYRA_PROBE_NO_GESTURE", nullptr, 0))
+        WKPageCallAsyncJavaScriptWithoutUserGesture(t.page, js, (WKDictionaryRef)args, nullptr, (void*)(uintptr_t)t.id, OnProbeDone);
+    else
+        WKPageCallAsyncJavaScript(t.page, js, (WKDictionaryRef)args, nullptr, (void*)(uintptr_t)t.id, OnProbeDone);
     WKRelease(args);
     WKRelease(js);
 }

@@ -61,6 +61,8 @@ struct Prefs {
     bool adBlock = true;         // block ads and trackers (Settings > Privacy, browser/AdBlock.cpp)
     int  darkPages = 0;          // dark theme for sites: 0 off, 1 with Lyra's dark theme, 2 always (browser/DarkPages)
     bool stripTracking = true;   // utm_*, fbclid, gclid ... dropped from opened and copied links (core/CleanUrl)
+    bool httpsOnly = true;       // http:// pages open as https://, with a warning before plain HTTP (browser/SiteWarnings)
+    bool dangerousSites = true;  // warn before phishing sites on the downloaded list (browser/DangerousSites)
     bool js = true, images = true, localStorage = true, databases = true;
     bool devExtras = true, fullscreen = true, webAudio = true;
     int  defaultFont = 16, minFont = 0;

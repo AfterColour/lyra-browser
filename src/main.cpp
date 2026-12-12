@@ -19,6 +19,7 @@
 #include <tlhelp32.h>
 #include <shlwapi.h>
 #include "browser/AdBlock.h"
+#include "browser/DangerousSites.h"
 #include "browser/VideoSpeed.h"
 #include "browser/MediaControls.h"
 #include "browser/Passwords.h"
@@ -228,6 +229,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     ApplyWebPrefs();                                   // JS, images, storage, fonts... from settings
     WKPreferencesSetSuppressesIncrementalRendering(g_preferences, false);
     PermissionsInit();                                 // site permissions: notifications, location
+    DangerousSitesInit();                              // the phishing list, kept up to date in the background
     AdBlockInit();                                     // compiled filter lists; updates them in the background
     ExtensionsInit();                                  // installed extensions: their content scripts
     MediaControlsInit();                               // media keys, Windows' media flyout
@@ -313,6 +315,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     WebAuthnShutdown();
     PasswordsShutdown();
     AdBlockShutdown();
+    DangerousSitesShutdown();
     PermissionsShutdown();
     if (g_preferences) { WKRelease(g_preferences); g_preferences = nullptr; }
     SystemProxyShutdown();

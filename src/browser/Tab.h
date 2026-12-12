@@ -50,6 +50,17 @@ struct Tab {
     // The address when its page process died, until the crash page is shown: WebKit reports an empty
     // address for a page without a process, and the crash page needs this one for "Try again".
     std::wstring crashedUrl;
+    // HTTPS-only mode (browser/HttpsOnly.cpp): the http address last upgraded in this tab, its host,
+    // when and how many times in a row (a site that sends https back to http is caught by the count).
+    std::wstring httpsFrom, httpsHost;
+    ULONGLONG httpsTick = 0;
+    int httpsCount = 0;
+    // A warning page shown in place of an address (browser/SiteWarnings.cpp): what it is about, the
+    // address "Continue" opens, and the one-time token its buttons must carry.
+    int warnKind = 0;               // 0 while no warning page is on screen
+    bool warnCommitPending = false; // the warning page has not committed yet
+    std::wstring warnUrl, warnToken;
+    std::wstring skipPolicyUrl;     // loaded by Lyra itself (a warning page): passes the checks once
 };
 
 // Callback context handed to WebKit as `clientInfo`.

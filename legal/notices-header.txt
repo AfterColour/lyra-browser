@@ -30,11 +30,21 @@ the Open-Meteo geocoding API (data from GeoNames, CC BY 4.0).
 The "picture of the day" wallpaper is Microsoft Bing's daily image; each
 picture belongs to its author, who is credited on the start page.
 
+Phishing site list
+------------------
+"Warn about deceptive sites" downloads the list of active phishing domains of
+Phishing.Database (https://github.com/Phishing-Database/Phishing.Database),
+MIT License:
+Copyright (c) 2018-2025 Mitchell Krog - github.com/mitchellkrogza
+Copyright (c) 2018-2025 Nissar Chababy - github.com/funilrys
+Copyright (c) 2018-2025 Phishing.Database Contributors - github.com/Phishing-Database
+The full MIT License text: https://github.com/Phishing-Database/Phishing.Database/blob/master/LICENSE
+
 Fonts of the welcome page
 -------------------------
 Geist (Vercel), Fraunces (Undercase Type) and Literata (TypeTogether), Latin and
 Cyrillic subsets, under the SIL Open Font License 1.1; the license text is in
-resourcesonts\OFL.txt.
+resources\fonts\OFL.txt.
 
 Components
 ----------

@@ -1989,9 +1989,11 @@ static void DrawChrome(Graphics& g, int w, int h) {
             if (placeholder) label = (cur && cur->privateTab)
                 ? Tr(L"Private tab \x2014 search or enter address", L"Приватная вкладка \x2014 поиск или адрес")
                 : Tr(L"Search or enter address", L"Поиск или адрес сайта");
-            const bool secure = cur && shownUrl.compare(0, 8, L"https://") == 0;
+            // A warning page (no HTTPS, a deceptive site) never gets the lock.
+            const bool warned = cur && cur->warnKind != 0;
+            const bool secure = cur && !warned && shownUrl.compare(0, 8, L"https://") == 0;
             // http: a warning sign in the lock's place; both open the site panel (ui/SiteInfo).
-            const bool insecure = cur && !placeholder && shownUrl.compare(0, 7, L"http://") == 0;
+            const bool insecure = cur && !placeholder && (warned || shownUrl.compare(0, 7, L"http://") == 0);
             const bool siteMark = (secure || insecure) && SiteInfoAvailable();
             if (!siteMark) s_siteRect = RectF();
 

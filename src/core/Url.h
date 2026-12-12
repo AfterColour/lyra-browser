@@ -31,5 +31,8 @@ inline bool IsInternalPageUrl(const std::wstring& url) {
 
 // Host / address shown to the user ("" for blank pages and the start page)
 std::wstring HostOf(const std::wstring& url);
+// The host of an http(s) address as it is, lower case, without "www." stripping, user or port
+// ("" for other schemes); *port gets the port written in the address, or "".
+std::wstring UrlHost(const std::wstring& url, std::wstring* port = nullptr);
 std::wstring DisplayUrl(const std::wstring& url);
 std::string ResolveInput(const std::wstring& input);

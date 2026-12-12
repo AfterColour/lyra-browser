@@ -110,6 +110,28 @@ bool IsDownloadsPageUrl(const std::wstring& url) {
     return !mine.empty() && FileUrlTail(url) == mine;
 }
 
+std::wstring UrlHost(const std::wstring& url, std::wstring* port) {
+    if (port) port->clear();
+    size_t p = url.find(L"://");
+    if (p == std::wstring::npos) return std::wstring();
+    std::wstring scheme = url.substr(0, p);
+    for (auto& c : scheme) c = (wchar_t)towlower(c);
+    if (scheme != L"http" && scheme != L"https") return std::wstring();
+    std::wstring rest = url.substr(p + 3);
+    size_t e = rest.find_first_of(L"/?#");
+    if (e != std::wstring::npos) rest.resize(e);
+    size_t at = rest.rfind(L'@');
+    if (at != std::wstring::npos) rest = rest.substr(at + 1);
+    size_t colon = rest.rfind(L':');
+    if (colon != std::wstring::npos && rest.find(L']', colon) == std::wstring::npos) {   // not inside [v6]
+        if (port) *port = rest.substr(colon + 1);
+        rest.resize(colon);
+    }
+    while (!rest.empty() && rest.back() == L'.') rest.pop_back();
+    for (auto& c : rest) c = (wchar_t)towlower(c);
+    return rest;
+}
+
 // "https://www.example.com/a?b" -> "example.com"
 std::wstring HostOf(const std::wstring& url) {
     if (url.empty() || url == L"about:blank" || IsInternalPageUrl(url)) return std::wstring();

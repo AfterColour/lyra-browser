@@ -5,6 +5,8 @@
 #include <WebKit/WKTextChecker.h>
 #include "browser/Translate.h"
 #include "browser/AdBlock.h"
+#include "browser/DangerousSites.h"
+#include "browser/SiteWarnings.h"
 #include "browser/ClearData.h"
 #include "browser/Passwords.h"
 #include "ui/Dialogs.h"
@@ -613,6 +615,29 @@ void BuildPages() {
     const int privacyPage = (int)g_pages.size();
     {   // Privacy and Security
         SPage p; p.name = Tr(L"Privacy and Security", L"Конфиденциальность и безопасность"); p.icon = L"\uE72E"; p.tint = kTintGreen; p.group = 3;
+        p.rows.push_back(RHeader(Tr(L"Security", L"Безопасность")));
+        p.rows.push_back(RToggle(Tr(L"HTTPS-only mode", L"Режим «только HTTPS»"),
+            Tr(L"Sites open over a secure connection. When a site has none, Lyra asks before opening it over plain HTTP. Local network addresses are left alone.",
+               L"Сайты открываются по защищённому соединению. Если у сайта его нет, Lyra спросит, прежде чем открыть его по обычному HTTP. Адреса локальной сети не затрагиваются."),
+            &g_prefs.httpsOnly, save));
+        {
+            static std::wstring allowed;                 // the row label must outlive the page build
+            const size_t n = HttpsExceptionCount();
+            allowed = n ? Fill(Tr(L"Sites: {count}", L"Сайтов: {count}"), L"{count}", std::to_wstring(n))
+                        : std::wstring(Tr(L"None", L"Нет"));
+            p.rows.push_back(RButton(Tr(L"Sites allowed over HTTP", L"Сайты, разрешённые по HTTP"), allowed.c_str(),
+                Tr(L"Clear", L"Очистить"), []() { HttpsExceptionsClear(); SettingsLanguageChanged(); }));
+        }
+        p.rows.push_back(RToggle(Tr(L"Warn about deceptive sites", L"Предупреждать о мошеннических сайтах"),
+            Tr(L"Phishing sites from the open Phishing.Database list, downloaded to this computer twice a day. Addresses are checked here and never sent anywhere.",
+               L"Фишинговые сайты из открытого списка Phishing.Database, который загружается на этот компьютер дважды в день. Адреса проверяются здесь и никуда не отправляются."),
+            &g_prefs.dangerousSites, [save]() { DangerousSitesSetEnabled(g_prefs.dangerousSites); save(); }));
+        {
+            static std::wstring status;                  // the row label must outlive the page build
+            status = DangerousSitesStatus();
+            p.rows.push_back(RButton(Tr(L"Phishing list", L"Список фишинговых сайтов"), status.c_str(),
+                Tr(L"Update", L"Обновить"), []() { DangerousSitesUpdateNow(); }));
+        }
         p.rows.push_back(RHeader(Tr(L"Website data", L"Данные сайтов")));
         p.rows.push_back(RToggle(Tr(L"Local storage", L"Локальное хранилище"),
             Tr(L"Lets sites remember settings and sign-ins.", L"Сайты могут запоминать настройки и входы."),
