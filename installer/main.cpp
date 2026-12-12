@@ -7,8 +7,28 @@
 namespace Gdiplus { using std::min; using std::max; }   // gdiplus.h needs them (NOMINMAX)
 #include <gdiplus.h>
 
+namespace {
+// Windows' language, or the one in LYRA_SETUP_LANG ("de", "ja"...): a test switch to see the
+// window in another language without changing Windows.
+LANGID SetupLanguage() {
+    static const LANGID lang = [] {
+        wchar_t v[8] = {};
+        if (GetEnvironmentVariableW(L"LYRA_SETUP_LANG", v, 8)) {
+            static const struct { const wchar_t* code; LANGID id; } kCodes[] = {
+                { L"en", LANG_ENGLISH }, { L"ru", LANG_RUSSIAN }, { L"uk", LANG_UKRAINIAN }, { L"de", LANG_GERMAN },
+                { L"fr", LANG_FRENCH }, { L"es", LANG_SPANISH }, { L"pt", LANG_PORTUGUESE }, { L"it", LANG_ITALIAN },
+                { L"pl", LANG_POLISH }, { L"tr", LANG_TURKISH }, { L"ja", LANG_JAPANESE }, { L"zh", LANG_CHINESE } };
+            for (const auto& c : kCodes)
+                if (!_wcsicmp(v, c.code)) return c.id;
+        }
+        return (LANGID)PRIMARYLANGID(GetUserDefaultUILanguage());
+    }();
+    return lang;
+}
+}
+
 bool UiRussian() {
-    static const bool ru = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN;
+    static const bool ru = SetupLanguage() == LANG_RUSSIAN;
     return ru;
 }
 
@@ -19,7 +39,7 @@ struct Translated { const wchar_t* en; const wchar_t* ru; const wchar_t* text[10
 // The column of Strings.inc for Windows' language, or -1.
 int Column() {
     static const int column = [] {
-        switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
+        switch (SetupLanguage()) {
         case LANG_UKRAINIAN: return 0;
         case LANG_GERMAN: return 1;
         case LANG_FRENCH: return 2;
