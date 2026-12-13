@@ -61,7 +61,7 @@ bool s_workerRunning = false;
 std::wstring Dir() { return g_settingsDir + L"\\AdBlock"; }
 std::wstring ListFile(const std::wstring& id) { return Dir() + L"\\" + id + L".txt"; }
 std::wstring AllowFile() { return Dir() + L"\\allowed-sites.txt"; }
-std::string RuleListId(const std::wstring& id) { return "lyra4-" + ToUtf8(id); }   // new number: converted differently
+std::string RuleListId(const std::wstring& id) { return "lyra5-" + ToUtf8(id); }   // new number: converted differently
 
 ULONGLONG FileAge(const std::wstring& path, bool* exists) {
     WIN32_FILE_ATTRIBUTE_DATA fa {};
@@ -288,6 +288,15 @@ public:
             r += "}}";
             add(r);
         }
+        // @@||site^$generichide: the hiding rules for every site stay off there (shops, sign-in pages
+        // and the like, where they hid real content). An ignore rule for every load of such a page
+        // keeps WebKit from adding the style sheet above; it comes before the blocks, so they stay.
+        if (!m_genericHideSites.empty() && n) {
+            std::string r = "{\"trigger\":{\"url-filter\":\".*\"";
+            JsonList(r, "if-domain", std::vector<std::string>(m_genericHideSites.begin(), m_genericHideSites.end()));
+            r += "},\"action\":{\"type\":\"ignore-previous-rules\"}}";
+            add(r);
+        }
         for (auto& r : m_blocks) add(r);
         // Filters without a type cover what pages load, not the page the user opens, nor a window
         // a page opens: WebKit checks window.open() as "popup", so a tracker list entry for a site
@@ -369,7 +378,7 @@ private:
         }
 
         std::set<std::string> types, notTypes;
-        bool childFrameOnly = false, subdocument = false, document = false, popup = false;
+        bool childFrameOnly = false, subdocument = false, document = false, popup = false, genericHide = false;
         std::string loadType;
         bool caseSensitive = false;
         std::vector<std::string> ifDomains, unlessDomains;
@@ -406,8 +415,18 @@ private:
                     else if (CleanDomain(d, clean)) ifDomains.push_back(clean);
                 }
             } else if (opt == "document" || opt == "doc") document = true;
+            else if (opt == "generichide" || opt == "ghide") genericHide = true;
             else if (opt == "important" || opt == "all") { }
             else return;   // redirect, csp, removeparam, elemhide, badfilter, ...: no counterpart
+        }
+        if (genericHide) {
+            // Only @@||site^$generichide: the site's own pages, by host.
+            if (!exception || document || !types.empty() || !notTypes.empty() || pattern.compare(0, 2, "||") != 0) return;
+            std::string host = pattern.substr(2);
+            while (!host.empty() && (host.back() == '^' || host.back() == '/' || host.back() == '|')) host.pop_back();
+            std::string clean;
+            if (host.find_first_of("/*") == std::string::npos && CleanDomain(host, clean)) m_genericHideSites.insert(clean);
+            return;
         }
         if (document && !exception) return;
         if (types.size() == 1 && subdocument) childFrameOnly = true;
@@ -448,7 +467,7 @@ private:
     }
 
     std::vector<std::string> m_blocks, m_popupBlocks, m_exceptions;
-    std::set<std::string> m_genericHide, m_genericHideExceptions;
+    std::set<std::string> m_genericHide, m_genericHideExceptions, m_genericHideSites;
     std::map<std::string, std::vector<std::string>> m_specificHide;   // key: the domain condition (JSON)
 };
 
@@ -719,6 +738,7 @@ void AdBlockInit() {
         DeleteFileW((compiled + L"\\ContentRuleList-lyra-" + l.id).c_str());   // up to 0.6.7
         DeleteFileW((compiled + L"\\ContentRuleList-lyra2-" + l.id).c_str());  // up to 0.7.0
         DeleteFileW((compiled + L"\\ContentRuleList-lyra3-" + l.id).c_str());  // (development builds)
+        DeleteFileW((compiled + L"\\ContentRuleList-lyra4-" + l.id).c_str());  // up to 0.8.4
         WKStringRef id = WKStringCreateWithUTF8CString(RuleListId(l.id).c_str());
         WKUserContentExtensionStoreLookup(s_store, id, new LookupContext { l.id }, OnLookup);
         WKRelease(id);
