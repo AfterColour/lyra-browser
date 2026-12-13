@@ -1,9 +1,9 @@
 {
-  "version": "0.8.5",
-  "url": "https://github.com/AfterColour/lyra-browser/releases/download/v0.8.5/LyraSetup.exe",
-  "size": 92884480,
-  "sha256": "24fca5bcd93cedfb219b16dce4f6033b3abdd1499200a81b61b7b8087f70540e",
-  "sig": "9ESAGgzykVRC0dJIc8OvW+8FJSLQLsFWKxvLio5nAcQp6ISKzDAB+kDNe4kJYCvkYpr2UW0QF2oiIQzjkmu/sA==",
+  "version": "0.8.6",
+  "url": "https://github.com/AfterColour/lyra-browser/releases/download/v0.8.6/LyraSetup.exe",
+  "size": 92892160,
+  "sha256": "1e7081018fb73d53ecbf713cb96e84bc53e26754383e706388399e4f511d770b",
+  "sig": "89uYPxqDardenVB7Ld8UGf3Btt22LNcLZzoWtpaf1jcr4rWU4iym0KDmaoADPERb829rj+Tsv/HkcDlF1Go2Iw==",
   "date": "2026-12-13",
-  "notes": "https://github.com/AfterColour/lyra-browser/releases/tag/v0.8.5"
+  "notes": "https://github.com/AfterColour/lyra-browser/releases/tag/v0.8.6"
 }
