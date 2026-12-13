@@ -328,6 +328,11 @@
   .pop .opts button { text-align: left; padding: 8px 10px; border-radius: 8px; font-size: 13px; }
   .pop .opts button:hover { background: var(--p-fill); }
   .pop .opts small { color: var(--p-text2); }
+  .pop .sugg { margin-top: 8px; max-height: 232px; }
+  .pop .sugg:empty { display: none; }
+  .pop .sugg button { display: flex; align-items: center; gap: 10px; padding: 6px 10px; }
+  .pop .sugg .badge { width: 22px; height: 22px; border-radius: 6px; font-size: 11px; flex: none; }
+  .pop .sugg .st { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pop label.chk { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; cursor: pointer; }
   .pop label.chk input { accent-color: var(--a1); width: 16px; height: 16px; margin: 0; }
   .pop .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
@@ -1387,7 +1392,8 @@ function openSettings(w, node) {
 function openAddFavorite() {
   const s = t();
   openPop(null, (pop) => {
-    pop.innerHTML = "<h4></h4><input type='text' id='fUrl' placeholder='example.com'><div style='height:8px'></div><input type='text' id='fName'>" +
+    pop.innerHTML = "<h4></h4><input type='text' id='fUrl' placeholder='example.com' autocomplete='off'><div class='opts sugg'></div>" +
+                    "<div style='height:8px'></div><input type='text' id='fName'>" +
                     "<div class='row'><button id='fCancel'></button><button class='primary' id='fOk'></button></div>";
     pop.querySelector("h4").textContent = s.addTitle;
     pop.querySelector("#fName").placeholder = s.name;
@@ -1403,6 +1409,41 @@ function openAddFavorite() {
     };
     pop.querySelector("#fOk").addEventListener("click", ok);
     pop.addEventListener("keydown", (e) => { if (e.key === "Enter") ok(); });
+    // Suggestions: the sites visited most (from this PC's history, handed over by Lyra as sugg=),
+    // minus those already in Favorites; typing filters them by address or title. A click fills
+    // both fields, so the name can still be changed before adding.
+    let sugg = [];
+    try { sugg = JSON.parse(q.get("sugg") || "[]").filter((e) => e && /^https?:/i.test(e.u)); } catch (e) {}
+    let favs = [];
+    try { favs = JSON.parse(q.get("favs") || "[]"); } catch (e) {}
+    const known = new Set(favs.map((f) => iconKey(f.u)));
+    sugg = sugg.filter((e) => !known.has(iconKey(e.u)));
+    const urlBox = pop.querySelector("#fUrl"), nameBox = pop.querySelector("#fName"), list = pop.querySelector(".sugg");
+    const show = () => {
+      const typed = urlBox.value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+      list.textContent = "";
+      const hits = sugg.filter((e) => !typed || hostOf(e.u).toLowerCase().includes(typed)
+                                     || (e.t || "").toLowerCase().includes(typed)).slice(0, 6);
+      if (hits.length === 1 && hostOf(hits[0].u).toLowerCase() === typed) return;   // typed it already
+      for (const e of hits) {
+        const b = el("button", "", '<span class="badge"></span><span class="st"></span><small></small>');
+        b.type = "button";
+        const badge = badgeFor(e.t, e.u);
+        b.querySelector(".badge").textContent = badge.letter; b.querySelector(".badge").style.background = badge.color;
+        attachIcon(b.querySelector(".badge"), e.u);
+        b.querySelector(".st").textContent = e.t || hostOf(e.u);
+        b.querySelector("small").textContent = hostOf(e.u);
+        b.title = e.u;
+        b.addEventListener("click", () => {
+          urlBox.value = e.u; nameBox.value = e.t || hostOf(e.u);
+          list.textContent = "";
+          pop.querySelector("#fOk").focus();
+        });
+        list.appendChild(b);
+      }
+    };
+    urlBox.addEventListener("input", show);
+    show();
   });
 }
 

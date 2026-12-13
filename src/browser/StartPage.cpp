@@ -97,6 +97,8 @@ std::wstring StartPageUrl(bool welcome) {
             favs += L"{\"i\":" + std::to_wstring(b.id) + L",\"u\":" + JsString(b.url) + L",\"t\":" + JsString(b.title) + L"}";
         }
         url += L"&favs=" + ToWide(UrlEncode(ToUtf8(favs + L"]")));
+        // Suggestions for the Favorites widget's "Add" (the sites visited most).
+        url += L"&sugg=" + ToWide(UrlEncode(ToUtf8(EntriesJson(HistoryTopSites(40), false))));
         // The widgets' layout and settings, and the wallpaper pictures (browser/Wallpaper.cpp).
         url += L"&cfg=" + ToWide(UrlEncode(ToUtf8(StartConfigJson()))) + WallpaperParams();
         WallpaperBingEnsure();
