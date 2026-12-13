@@ -107,8 +107,10 @@ void SafeModeStart() {
     const int crashes = atoi(ReadSmall(CounterFile()).c_str());
     WriteSmall(CounterFile(), std::to_string(crashes + 1));
     if (!g_safeMode && (GetAsyncKeyState(VK_SHIFT) & 0x8000)) {
-        g_safeMode = Ask(Tr(L"Start Lyra in safe mode?\n\nExtensions stay off until Lyra is restarted. Their settings are kept.",
-                            L"Запустить Lyra в безопасном режиме?\n\nРасширения будут выключены до перезапуска Lyra. Их настройки сохранятся."));
+        g_safeMode = Ask(Tr(L"Start Lyra in safe mode?\n\nUntil Lyra is restarted, extensions stay off and pages are drawn without the graphics card. "
+                              L"Extension settings are kept.",
+                            L"Запустить Lyra в безопасном режиме?\n\nДо перезапуска Lyra расширения будут выключены, а страницы будут "
+                              L"рисоваться без видеокарты. Настройки расширений сохранятся."));
     } else if (!g_safeMode && !turnedOff && crashes >= 2) {
         g_safeMode = Ask(Fill(Tr(
             L"Lyra closed unexpectedly soon after starting, {n} times in a row.\n\nStart in safe mode? Extensions stay off until Lyra "
@@ -117,7 +119,7 @@ void SafeModeStart() {
             L"выключены до перезапуска Lyra, а в Настройках \x2192 Расширения можно выключить или удалить то, из-за которого это происходит."),
             L"{n}", std::to_wstring(crashes)));
     }
-    if (g_safeMode) Log("safe mode: extensions are off for this session");
+    if (g_safeMode) Log("safe mode: extensions are off and pages are drawn without the graphics card for this session");
     CreateTimerQueueTimer(&s_fineTimer, nullptr, StartedFine, nullptr, kStartedFineMs, 0, WT_EXECUTEONLYONCE);
     wchar_t crash[16] = {};
     if (GetEnvironmentVariableW(L"LYRA_TEST_CRASH", crash, 16)) {

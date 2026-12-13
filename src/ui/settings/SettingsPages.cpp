@@ -755,6 +755,10 @@ void BuildPages() {
             Tr(L"Background tabs, extensions and other hidden parts that do nothing for half a minute give their memory to Windows to compress; it comes back in a moment.",
                L"Фоновые вкладки, расширения и другие скрытые части, которые полминуты ничего не делают, отдают память Windows на сжатие; она возвращается за мгновение."),
             &g_prefs.memorySaver, save));
+        p.rows.push_back(RToggle(Tr(L"Draw pages without the graphics card", L"Рисовать страницы без видеокарты"),
+            Tr(L"For when pages stay black or their text looks broken. Pages draw more slowly and use more of the processor. Takes effect after Lyra restarts.",
+               L"На случай, если страницы остаются чёрными или текст на них выглядит сломанным. Страницы рисуются медленнее и сильнее нагружают процессор. Действует после перезапуска Lyra."),
+            &g_prefs.softwareRendering, save));
         p.rows.push_back(RInfo(Tr(L"Most tabs at once", L"Наибольшее число вкладок"), std::to_wstring(metrics::kMaxTabs)));
         p.rows.push_back(RInfo(Tr(L"Closing the last tab", L"Закрытие последней вкладки"),
                                Tr(L"Closes the window", L"Закрывает окно")));
@@ -781,13 +785,13 @@ void BuildPages() {
         p.rows.push_back(RHeader(Tr(L"Safe mode", L"Безопасный режим")));
         if (g_safeMode)
             p.rows.push_back(RButton(Tr(L"Lyra runs in safe mode", L"Lyra работает в безопасном режиме"),
-                Tr(L"Extensions are off until Lyra restarts. Turn off or remove the one that causes trouble, then restart.",
-                   L"Расширения выключены до перезапуска Lyra. Выключите или удалите то, из-за которого были проблемы, и перезапустите Lyra."),
+                Tr(L"Until Lyra restarts, extensions are off and pages are drawn without the graphics card. Turn off or remove the extension that causes trouble, then restart.",
+                   L"До перезапуска Lyra расширения выключены, а страницы рисуются без видеокарты. Выключите или удалите расширение, из-за которого были проблемы, и перезапустите Lyra."),
                 Tr(L"Restart normally", L"Перезапустить как обычно"), []() { SafeModeRestart(false); }));
         else
             p.rows.push_back(RButton(Tr(L"Restart in safe mode", L"Перезапустить в безопасном режиме"),
-                Tr(L"Lyra starts with every extension off, for when one of them breaks pages or Lyra itself. Holding Shift while Lyra starts does the same.",
-                   L"Lyra запустится со всеми расширениями выключенными  14 на случай, если какое-то из них ломает страницы или саму Lyra. То же самое, если держать Shift при запуске Lyra."),
+                Tr(L"Lyra starts with every extension off and draws pages without the graphics card, for when an extension or the graphics driver breaks pages or Lyra itself. Holding Shift while Lyra starts does the same.",
+                   L"Lyra запустится со всеми расширениями выключенными и будет рисовать страницы без видеокарты \x2014 на случай, если расширение или драйвер видеокарты ломает страницы или саму Lyra. То же самое, если держать Shift при запуске Lyra."),
                 Tr(L"Restart", L"Перезапустить"), []() { SafeModeRestart(true); }));
         p.rows.push_back(RHeader(Tr(L"Add an extension", L"Добавить расширение")));
         p.rows.push_back(RButton(L"Chrome Web Store",

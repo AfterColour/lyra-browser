@@ -1,6 +1,7 @@
 // Lyra — переменные окружения LYRA_* и настройка GStreamer до запуска WebKit.
 #include "app/Environment.h"
 #include "app/Log.h"
+#include "app/SafeMode.h"
 #include "core/Settings.h"
 #include "app/Profiles.h"
 
@@ -119,6 +120,16 @@ void ConfigureNetworkEnvironment() {
 // start compiled each program again at its first draw (20-50 ms each), and pages such as
 // YouTube stuttered while scrolling until all of them were built.
 void ConfigureGraphicsEnvironment() {
+    // Pages without the graphics card (Settings > Performance, and safe mode): for a graphics driver
+    // that leaves the pages black or garbles their text. The GPU process draws with WARP, the
+    // software D3D11 of Windows; tiles are painted on the CPU, and frames reach the window the
+    // plain (blit) way.
+    if (g_prefs.softwareRendering || g_safeMode) {
+        for (const wchar_t* name : { L"MYBROWSER_SOFTWARE_RENDERING", L"MYBROWSER_DISABLE_GPU_RASTER",
+                                     L"MYBROWSER_DISABLE_FLIP_PRESENT", L"MYBROWSER_DISABLE_D3D11_VIDEO" })
+            SetEnvironmentVariableW(name, L"1");
+        Log("graphics: pages are drawn without the graphics card%ls", g_safeMode ? L" (safe mode)" : L"");
+    }
     if (GetEnvironmentVariableW(L"WEBKIT_SHADER_CACHE_DIR", nullptr, 0)) return;
     const std::wstring dir = g_appDir + L"\\ShaderCache";
     SetEnvironmentVariableW(L"WEBKIT_SHADER_CACHE_DIR", dir.c_str());
