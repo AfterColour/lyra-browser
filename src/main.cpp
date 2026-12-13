@@ -92,6 +92,34 @@ static void WaitForChildProcesses(DWORD timeoutMs) {
     Log("exit: %d helper process(es), waited %lu ms", (int)children.size(), GetTickCount() - start);
 }
 
+// What the command line asks to open. "Lyra.exe a.com https://b.org file.pdf" (several links handed
+// over by another app, a script, a shortcut) opens a tab for each; anything else stays one input,
+// as before, so "Lyra.exe some words" still searches for the whole phrase. Each part counts as a
+// link when it has a scheme, starts with www., names a file that exists, or is one word with a dot.
+static std::vector<std::wstring> StartInputs(const std::wstring& cmdLine) {
+    std::wstring whole = TrimWs(cmdLine);
+    if (whole.size() >= 2 && whole.front() == L'"' && whole.back() == L'"' && whole.find(L'"', 1) == whole.size() - 1)
+        whole = whole.substr(1, whole.size() - 2);
+    if (whole.empty()) return {};
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(cmdLine.c_str(), &argc);
+    std::vector<std::wstring> parts;
+    for (int i = 0; argv && i < argc; ++i) {
+        std::wstring part = TrimWs(argv[i]);
+        if (!part.empty()) parts.push_back(part);
+    }
+    if (argv) LocalFree(argv);
+    auto isLink = [](const std::wstring& s) {
+        if (s.find(L"://") != std::wstring::npos || s.rfind(L"www.", 0) == 0) return true;
+        if (s.rfind(L"about:", 0) == 0 || s.rfind(L"file:", 0) == 0 || s.rfind(L"data:", 0) == 0) return true;
+        if (GetFileAttributesW(s.c_str()) != INVALID_FILE_ATTRIBUTES) return true;
+        const size_t dot = s.find(L'.');
+        return s.find(L' ') == std::wstring::npos && dot != std::wstring::npos && dot > 0 && dot + 1 < s.size();
+    };
+    if (parts.size() < 2 || !std::all_of(parts.begin(), parts.end(), isLink)) return { whole };
+    return parts;
+}
+
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdShow) {
     // Must happen before any window is created.
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -136,8 +164,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
         ? L"LyraWindowClassSeparate" : L"LyraWindowClass";
     g_lyraWindowClass = CLASS_NAME;
     if (HWND running = profileAsked ? ProfileFindWindow(g_profileId) : ProfileFindTopWindow()) {
-        std::wstring arg = cmdLine;
-        if (arg.size() >= 2 && arg.front() == L'"' && arg.back() == L'"') arg = arg.substr(1, arg.size() - 2);
+        std::wstring arg;                              // one input per line (MainWindow's WM_COPYDATA)
+        for (const std::wstring& input : StartInputs(cmdLine)) arg += (arg.empty() ? L"" : L"\n") + input;
         COPYDATASTRUCT cds = { kOpenUrlCopyData, (DWORD)((arg.size() + 1) * sizeof(wchar_t)), (void*)arg.c_str() };
         DWORD pid = 0;
         GetWindowThreadProcessId(running, &pid);
@@ -255,15 +283,15 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
 
     // First start: the welcome screen (language, theme, tab layout...) instead of the home page.
     std::wstring startUrl = g_prefs.onboarded ? g_homePage : StartPageUrl(true);
-    bool fromCommandLine = false;
-    if (lpCmdLine && *lpCmdLine) {
-        std::wstring arg = TrimWs(lpCmdLine);
-        if (arg.size() >= 2 && arg.front() == L'"' && arg.back() == L'"') arg = arg.substr(1, arg.size() - 2);
-        if (!arg.empty()) { startUrl = arg; fromCommandLine = true; }
-    }
+    const std::vector<std::wstring> startInputs = StartInputs(lpCmdLine ? lpCmdLine : L"");
+    const bool fromCommandLine = !startInputs.empty();
+    if (fromCommandLine) startUrl = startInputs.front();
     // The tabs of the last session (always after a crash; after a normal exit if Settings say so).
     const bool restored = g_prefs.onboarded && SessionRestore(fromCommandLine);
-    if (!restored) CreateTab(startUrl);
+    if (!restored) {
+        CreateTab(startUrl);
+        for (size_t i = 1; i < startInputs.size(); ++i) CreateTab(startInputs[i]);
+    }
     ScheduleSpareTab(3000);              // the next new tab, once the first page is up
     UpdaterInit();                       // installed copies look for updates (app/Updater.cpp)
     LaunchWatchStart();                  // no page process after 20 s: say what Windows blocks (app/LaunchCheck.cpp)

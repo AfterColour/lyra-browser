@@ -1183,7 +1183,13 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (IsIconic(hWnd)) ShowWindow(hWnd, SW_RESTORE);
         SetForegroundWindow(hWnd);
         // Not inside the other process's SendMessage: the tab is created on our own turn.
-        if (!url.empty() && !g_closing) PostMessageW(hWnd, WM_APP_OPEN_URL, 0, (LPARAM)new std::wstring(url));
+        // Several links come one per line (main.cpp StartInputs), a tab for each.
+        for (size_t start = 0; start <= url.size() && !g_closing;) {
+            size_t end = url.find(L'\n', start);
+            if (end == std::wstring::npos) end = url.size();
+            if (end > start) PostMessageW(hWnd, WM_APP_OPEN_URL, 0, (LPARAM)new std::wstring(url.substr(start, end - start)));
+            start = end + 1;
+        }
         return TRUE;
     }
     case WM_APP_UPDATE:
