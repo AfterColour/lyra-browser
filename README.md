@@ -6,7 +6,8 @@
 
 <p align="center"><a href="https://github.com/AfterColour/lyra-browser/releases/latest/download/LyraSetup.exe"><b>Download for Windows</b></a>
  &nbsp;·&nbsp; <a href="https://aftercolour.github.io/lyra-browser/">Website</a>
- &nbsp;·&nbsp; <a href="https://github.com/AfterColour/lyra-browser/releases">All versions</a></p>
+ &nbsp;·&nbsp; <a href="https://github.com/AfterColour/lyra-browser/releases">All versions</a>
+ &nbsp;·&nbsp; <a href="https://github.com/AfterColour/lyra-browser-android">Lyra for Android</a></p>
 
 <p align="center"><img src="docs/shots/dark-compact-open.webp" width="860" alt="Lyra with the start page open"></p>
 
