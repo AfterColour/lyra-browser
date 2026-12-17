@@ -131,6 +131,7 @@ static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     SiteWarningsCommitted(*t, t->pageUrl);   // HTTPS-only: the upgraded site works
     DarkPagesCommitted(*t);              // private tabs' dark theme choices
     SwipeNavCommitted(t->id);            // swiped here: the picture waits for the page to draw
+    DevProbePageCommitted(*t);
     ExtensionsOnTabUpdated(t);
     Log("tab#%llu didCommit +%lums %ls", t->id, t->navStart ? GetTickCount() - t->navStart : 0UL, HostOf(t->url).c_str());
     InvalidateChrome();

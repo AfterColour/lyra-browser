@@ -57,6 +57,7 @@ std::set<std::wstring> s_allowed;                              // hosts where no
 std::deque<Job>& s_jobs = *new std::deque<Job>();
 std::mutex& s_lock = *new std::mutex();
 bool s_workerRunning = false;
+Job& s_current = *new Job();          // the job the worker is at; under s_lock
 
 std::wstring Dir() { return g_settingsDir + L"\\AdBlock"; }
 std::wstring ListFile(const std::wstring& id) { return Dir() + L"\\" + id + L".txt"; }
@@ -489,9 +490,11 @@ void WorkerMain() {
         Job job;
         {
             std::lock_guard<std::mutex> g(s_lock);
+            s_current = {};
             if (s_jobs.empty()) { s_workerRunning = false; return; }
             job = s_jobs.front();
             s_jobs.pop_front();
+            s_current = job;
         }
         const ListDef* def = nullptr;
         for (auto& l : kLists) if (job.id == l.id) def = &l;
@@ -522,6 +525,9 @@ void WorkerMain() {
 void Enqueue(const std::wstring& id, bool download) {
     std::lock_guard<std::mutex> g(s_lock);
     for (auto& j : s_jobs) if (j.id == id) { j.download = j.download || download; return; }
+    // Being worked on already: at the first start the download begins before the store answers that
+    // it has no compiled list, and the list was downloaded and compiled twice.
+    if (s_current.id == id && (s_current.download || !download)) return;
     s_jobs.push_back({ id, download });
     if (!s_workerRunning) {
         s_workerRunning = true;

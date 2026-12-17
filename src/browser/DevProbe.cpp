@@ -38,7 +38,13 @@ static void OnProbeDone(WKTypeRef result, WKErrorRef error, void* ctx) {
         if (Tab* t = FindTab((unsigned long long)(uintptr_t)ctx); t && t->page) WKPageTakeSnapshot(t->page, 1600, 1200, OnSnapshot, nullptr);
 }
 
-void DevProbePageLoaded(Tab& t) {
+// LYRA_PROBE_COMMIT=1: the script starts as soon as the page is there, also if it never finishes loading.
+static bool ProbeAtCommit() {
+    static const bool on = GetEnvironmentVariableW(L"LYRA_PROBE_COMMIT", nullptr, 0) != 0;
+    return on;
+}
+
+static void RunProbe(Tab& t) {
     static int state = 0;                    // 0 unknown, 1 on, 2 off
     static std::string source;
     if (state == 0) {
@@ -62,6 +68,9 @@ void DevProbePageLoaded(Tab& t) {
     WKRelease(args);
     WKRelease(js);
 }
+
+void DevProbePageLoaded(Tab& t) { if (!ProbeAtCommit()) RunProbe(t); }
+void DevProbePageCommitted(Tab& t) { if (ProbeAtCommit()) RunProbe(t); }
 
 void DevProbeSettingsReady(WKPageRef page) {
     static bool done = false;
