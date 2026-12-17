@@ -427,6 +427,7 @@ window.LYRA_L10N = {
 "Remove from List": "Прибрати зі списку",
 "Match case (Alt+C)": "З урахуванням регістру (Alt+C)",
 "Whole words (Alt+W)": "Цілі слова (Alt+W)",
+"{site} is in full screen. Press Esc to leave it": "{site} на весь екран. Натисніть Esc, щоб вийти",
 "Loading…": "Завантаження…",
 "Reload\tCtrl+R": "Оновити\tCtrl+R",
 "Duplicate": "Дублювати",

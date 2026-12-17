@@ -24,6 +24,8 @@
 #include "ui/settings/SettingsPages.h"     // kEngines
 #include "ui/settings/SettingsWindow.h"
 
+#include <bcrypt.h>
+
 static bool SystemRussian() { return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN; }
 
 static bool SystemDark() {
@@ -32,6 +34,26 @@ static bool SystemDark() {
                      L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &sz) == ERROR_SUCCESS)
         return v == 0;
     return false;
+}
+
+// Lyra's pages may give it commands (open a download, clear the history), and what they show comes
+// in their address. The address therefore carries a secret of this profile: a page somebody saved
+// to the disk cannot open Lyra's start page with parameters of its own. Kept between runs, so that
+// "Back" in a restored tab still works.
+static const std::wstring& PageKey() {
+    static const std::wstring key = [] {
+        wchar_t buf[64] = {};
+        GetPrivateProfileStringW(L"Browser", L"PageKey", L"", buf, 64, g_settingsFile.c_str());
+        std::wstring k = buf;
+        if (k.size() == 32 && k.find_first_not_of(L"0123456789abcdef") == std::wstring::npos) return k;
+        unsigned char b[16] = {};
+        BCryptGenRandom(nullptr, b, sizeof(b), BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+        k.clear();
+        for (unsigned char c : b) { k += L"0123456789abcdef"[c >> 4]; k += L"0123456789abcdef"[c & 15]; }
+        WritePrivateProfileStringW(L"Browser", L"PageKey", k.c_str(), g_settingsFile.c_str());
+        return k;
+    }();
+    return key;
 }
 
 // Parameters every internal page reads: language, theme, accent.
@@ -44,7 +66,7 @@ static std::wstring LookParams() {
     p += L"&sysru=" + std::wstring(SystemRussian() ? L"1" : L"0");
     p += L"&sysdark=" + std::wstring(SystemDark() ? L"1" : L"0");
     p += L"&accent=" + std::wstring(accent);
-    p += L"&" + L10nParams();
+    p += L"&" + L10nParams() + L"&key=" + PageKey();
     p += L"&icons=" + ToWide(UrlEncode(ToUtf8(FaviconFolderUrl())));   // cached site icons
     return p;
 }
@@ -294,6 +316,27 @@ std::string ResolveNavigation(const std::wstring& input) {
     if (_wcsicmp(s.c_str(), kDownloadsAlias) == 0 || _wcsicmp(s.c_str(), L"lyra://downloads/") == 0)
         return ToUtf8(DownloadsPageUrl());
     return ResolveInput(s);
+}
+
+std::wstring InternalPageInstead(const Tab& t, const std::wstring& url) {
+    const size_t q = url.find(L'?');
+    const std::wstring query = q == std::wstring::npos ? std::wstring() : L"&" + url.substr(q + 1, url.find(L'#', q) - q - 1) + L"&";
+    if (query.find(L"&key=" + PageKey() + L"&") != std::wstring::npos) return std::wstring();
+    if (IsHistoryPageUrl(url)) return HistoryPageUrl();
+    if (IsBookmarksPageUrl(url)) return BookmarksPageUrl();
+    if (IsDownloadsPageUrl(url)) return DownloadsPageUrl();
+    return t.privateTab ? PrivatePageUrl() : StartPageUrl();
+}
+
+bool LyraCommandAllowed(const std::wstring& pageUrl, const std::wstring& command, bool userGesture) {
+    auto is = [&](const wchar_t* prefix) { return _wcsnicmp(command.c_str(), prefix, wcslen(prefix)) == 0; };
+    if (ReaderIsReaderUrl(pageUrl)) return is(L"lyra://reader-");
+    if (IsDownloadsPageUrl(pageUrl)) return is(L"lyra://downloads-open") ? userGesture : is(L"lyra://downloads");
+    if (IsHistoryPageUrl(pageUrl)) return is(L"lyra://history") || is(L"lyra://favicons");
+    if (IsBookmarksPageUrl(pageUrl)) return is(L"lyra://bookmarks") || is(L"lyra://favicons");
+    if (IsWelcomePageUrl(pageUrl)) return is(L"lyra://setup") || is(L"lyra://welcome-") || is(L"lyra://favicons");
+    if (IsStartPageUrl(pageUrl)) return is(L"lyra://start-") || is(L"lyra://go") || is(L"lyra://bookmarks") || is(L"lyra://favicons") || is(L"lyra://perf");
+    return false;
 }
 
 static void ReloadStartPages(unsigned long long skip) {

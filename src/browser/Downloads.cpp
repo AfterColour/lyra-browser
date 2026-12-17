@@ -213,12 +213,33 @@ bool ChooseDownloadsFolder(HWND owner) {
 }
 
 static std::wstring SanitizeFileName(std::wstring name) {
+    // Invisible characters that turn the text around: "photo<RLO>gpj.exe" reads as "photoexe.jpg".
+    name.erase(std::remove_if(name.begin(), name.end(), [](wchar_t c) {
+        return c == 0x061C || (c >= 0x200B && c <= 0x200F) || (c >= 0x202A && c <= 0x202E) || (c >= 0x2060 && c <= 0x2069) || c == 0xFEFF;
+    }), name.end());
     for (wchar_t& c : name)
         if (c < 0x20 || wcschr(L"\\/:*?\"<>|", c)) c = L'_';
     while (!name.empty() && (name.back() == L'.' || name.back() == L' ')) name.pop_back();
     while (!name.empty() && name.front() == L' ') name.erase(name.begin());
     if (name.size() > 180) name = name.substr(name.size() - 180);
-    return name.empty() ? std::wstring(L"download") : name;
+    if (name.empty()) return L"download";
+    std::wstring low = name;
+    CharLowerBuffW(low.data(), (DWORD)low.size());
+    // Device names are no files ("CON.txt").
+    const std::wstring stem = low.substr(0, low.find(L'.'));
+    static const wchar_t* const kDevices[] = { L"con", L"prn", L"aux", L"nul", L"conin$", L"conout$" };
+    if (std::any_of(std::begin(kDevices), std::end(kDevices), [&](const wchar_t* d) { return stem == d; }) ||
+        (stem.size() == 4 && (stem.compare(0, 3, L"com") == 0 || stem.compare(0, 3, L"lpt") == 0) && iswdigit(stem[3])))
+        return L"_" + name;
+    // Files Explorer acts on by itself when it only shows their folder (icons from a server, links
+    // that start programs): saved under a harmless extension, as Chrome does.
+    static const wchar_t* const kShell[] = { L".lnk", L".scf", L".url", L".local", L".website", L".library-ms", L".searchconnector-ms" };
+    if (low == L"desktop.ini" || std::any_of(std::begin(kShell), std::end(kShell), [&](const wchar_t* e) {
+            const size_t n = wcslen(e);
+            return low.size() >= n && low.compare(low.size() - n, n, e) == 0;
+        }))
+        return name + L".download";
+    return name;
 }
 
 // "file.zip" -> "file (1).zip", "file (2).zip", ... until the name is free (also among the
@@ -371,8 +392,29 @@ static void Finish(WKDownloadRef download, DownloadItem::State state, const std:
     DownloadsSave();
 }
 
+// The mark other browsers leave too (the Zone.Identifier stream): Windows then checks a program
+// with SmartScreen before it starts, and Office opens a document in Protected View. A disk
+// without streams (FAT) cannot keep it.
+static void MarkFromInternet(const DownloadItem& d) {
+    if (d.path.empty() || _wcsnicmp(d.url.c_str(), L"file:", 5) == 0) return;
+    std::wstring from = L"about:internet";
+    if (!d.privateTab && (_wcsnicmp(d.url.c_str(), L"https://", 8) == 0 || _wcsnicmp(d.url.c_str(), L"http://", 7) == 0)) {
+        from = Clean(d.url.substr(0, d.url.find(L'#')));
+        const size_t host = from.find(L"://") + 3, end = std::min(from.find_first_of(L"/?", host), from.size());
+        const size_t at = from.rfind(L'@', end);                 // no user name and password in it
+        if (at != std::wstring::npos && at >= host && at < end) from.erase(host, at + 1 - host);
+    }
+    const std::string text = "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=" + ToUtf8(from) + "\r\n";
+    HANDLE f = CreateFileW((d.path + L":Zone.Identifier").c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) { Log("download: not marked as from the internet (error %lu)", GetLastError()); return; }
+    DWORD written = 0;
+    WriteFile(f, text.data(), (DWORD)text.size(), &written, nullptr);
+    CloseHandle(f);
+}
+
 static void OnDidFinish(WKDownloadRef download, const void*) {
     if (DownloadItem* d = FindByRef(download)) {
+        MarkFromInternet(*d);
         WIN32_FILE_ATTRIBUTE_DATA fa = {};
         if (GetFileAttributesExW(d->path.c_str(), GetFileExInfoStandard, &fa))
             d->received = ((long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
@@ -406,6 +448,8 @@ static void Track(WKDownloadRef download) {
         }
         WKRelease(req);
     }
+    if (WKPageRef page = WKDownloadGetOriginatingPage(download))
+        for (auto& t : g_tabs) if (t->page == page) d.privateTab = t->privateTab;
     s_items.insert(s_items.begin(), d);
     if (s_items.size() > kMaxItems) {
         // Drop the oldest entries that are not running.

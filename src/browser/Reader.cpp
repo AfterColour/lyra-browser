@@ -11,6 +11,8 @@
 #include "ui/Chrome.h"
 #include "ui/Theme.h"
 
+#include <bcrypt.h>
+#include <shlwapi.h>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -92,9 +94,15 @@ void OnArticle(WKTypeRef result, WKErrorRef, void* ctx) {
         const size_t at = page.find(key);
         if (at != std::string::npos) page.replace(at, strlen(key), value);
     };
-    put("%LYRA_ARTICLE%", JsonForScriptTag(json));
-    put("%LYRA_PREFS%", prefs.str());
+    // A nonce of its own for each page: the article must not know the one its policy lets run.
+    unsigned char random[16] = {};
+    BCryptGenRandom(nullptr, random, sizeof(random), BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+    std::string nonce;
+    for (unsigned char c : random) { char hex[3]; snprintf(hex, sizeof(hex), "%02x", c); nonce += hex; }
+    for (size_t at = 0; (at = page.find("%LYRA_NONCE%", at)) != std::string::npos;) page.replace(at, 12, nonce);
+    put("%LYRA_PREFS%", JsonForScriptTag(prefs.str()));
     put("%LYRA_L10N%", JsonForScriptTag(L10nCatalogJson()));
+    put("%LYRA_ARTICLE%", JsonForScriptTag(json));       // last: it may hold the other markers
 
     CreateDirectoryW(ReaderDir().c_str(), nullptr);
     const std::wstring name = L"tab" + std::to_wstring(t->id) + L"-" + std::to_wstring(++s_counter) + L".html";
@@ -137,11 +145,18 @@ void ReaderInit() {
 
 bool ReaderIsReaderUrl(const std::wstring& url) {
     if (url.compare(0, 5, L"file:") != 0) return false;
-    return s_sources.count(FileName(url)) != 0;
+    if (!s_sources.count(FileName(url))) return false;
+    // In Lyra's folder: not a saved page that happens to have such a name.
+    wchar_t path[MAX_PATH] = {};
+    DWORD len = MAX_PATH;
+    if (FAILED(PathCreateFromUrlW(url.substr(0, url.find_first_of(L"?#")).c_str(), path, &len, 0))) return false;
+    const std::wstring dir = ReaderDir() + L"\\";
+    return _wcsnicmp(path, dir.c_str(), dir.size()) == 0 && !wcschr(path + dir.size(), L'\\');
 }
 
 std::wstring ReaderShownUrl(const std::wstring& url) {
     if (url.compare(0, 5, L"file:") != 0) return url;
+    if (!ReaderIsReaderUrl(url)) return url;
     auto it = s_sources.find(FileName(url));
     return it == s_sources.end() ? url : it->second;
 }

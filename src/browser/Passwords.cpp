@@ -23,6 +23,8 @@
 #include <ctime>
 #include <fstream>
 #include <iterator>
+#include "browser/WebAuthn.h"
+#include "core/Url.h"
 #pragma comment(lib, "crypt32")
 
 namespace {
@@ -291,10 +293,23 @@ void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const 
             WKRelease(o);
         }
     }
+    // A frame of another site gets nothing filled in: a page could frame a site's sign-in unseen.
+    bool ownFrame = false;
+    if (WKFrameInfoRef frame = WKScriptMessageGetFrameInfo(message)) {
+        ownFrame = WKFrameInfoGetIsMainFrame(frame);
+        if (!ownFrame && page)
+            if (WKURLRef u = WKPageCopyCommittedURL(page)) {
+                if (WKStringRef s = WKURLCopyString(u)) {
+                    ownFrame = SameSite(ToUtf8(UrlHost(WKStr(s))), ToUtf8(UrlHost(ToWide(origin))));
+                    WKRelease(s);
+                }
+                WKRelease(u);
+            }
+    }
     const bool web = origin.rfind("https://", 0) == 0 || origin.rfind("http://", 0) == 0;
     std::wstring answer;
     if (web && !args.empty()) {
-        if (args[0] == L"fill") answer = FillAnswer(origin, args.size() > 1 ? args[1] : std::wstring());
+        if (args[0] == L"fill") { if (ownFrame) answer = FillAnswer(origin, args.size() > 1 ? args[1] : std::wstring()); }
         else if (args[0] == L"save" && args.size() >= 3) OfferSave(page, origin, args[1], args[2]);
     }
     WKStringRef r = WKStringCreateWithUTF8CString(ToUtf8(answer).c_str());

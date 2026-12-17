@@ -16,6 +16,7 @@ struct DownloadItem {
     long long received = 0, total = -1;     // bytes; total -1 = unknown
     long long started = 0, finished = 0;    // Unix ms
     double speed = 0;                       // bytes per second, smoothed (running only)
+    bool privateTab = false;                // from a private tab (this session only)
 };
 
 // The list survives restarts: %LOCALAPPDATA%\Lyra\downloads.tsv (newest first, at most 300).

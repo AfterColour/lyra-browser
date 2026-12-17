@@ -358,6 +358,12 @@ std::string MimeOf(const std::wstring& path) {
     return "application/octet-stream";
 }
 
+// Pages ExtensionsMayOpenPage let open and that have not been asked for yet: fetch() from a web page
+// gets no answer for a file it may not have, not even that the extension is there.
+std::vector<std::wstring> s_opening;
+
+std::wstring WithoutFragment(const std::wstring& url) { return url.substr(0, url.find(L'#')); }
+
 void OnExtensionScheme(WKURLSchemeTaskRef task, WKURLRef url, WKStringRef, WKURLRef frameURL, const void* context) {
     auto text = [](WKURLRef u) {
         std::wstring s;
@@ -396,9 +402,9 @@ void OnExtensionScheme(WKURLSchemeTaskRef task, WKURLRef url, WKStringRef, WKURL
         const std::wstring own = ExtBase(*e);
         bool allowed = _wcsnicmp(from.c_str(), own.c_str(), own.size()) == 0;     // its own page in a tab
         if (!allowed) allowed = std::any_of(e->war.begin(), e->war.end(), [&](const std::string& g) { return GlobMatch(g.c_str(), decoded.c_str()); });
-        if (!allowed) {
-            const std::string mime = MimeOf(native);
-            allowed = mime.rfind("text/html", 0) == 0;                             // an extension page opened in a tab
+        if (auto it = std::find(s_opening.begin(), s_opening.end(), WithoutFragment(u)); it != s_opening.end()) {
+            s_opening.erase(it);
+            allowed = allowed || MimeOf(native).rfind("text/html", 0) == 0;       // an extension page opened in a tab
         }
         if (!allowed) return finish(404, "text/plain", "");
     }
@@ -3548,6 +3554,25 @@ struct TabSeen { std::wstring url, title; bool loading = false; };
 std::map<unsigned long long, TabSeen> s_tabSeen;
 
 }  // namespace
+
+bool ExtensionsMayOpenPage(const std::wstring& url, bool subframe, const std::wstring& pageUrl) {
+    const std::wstring prefix = std::wstring(kExtScheme) + L"://";
+    if (_wcsnicmp(url.c_str(), prefix.c_str(), prefix.size()) != 0) return true;
+    const size_t slash = url.find(L'/', prefix.size());
+    if (slash == std::wstring::npos) return false;
+    if (subframe && _wcsnicmp(pageUrl.c_str(), url.c_str(), slash + 1) != 0) {
+        const std::wstring id = url.substr(prefix.size(), slash - prefix.size());
+        const std::string path = ToUtf8(url.substr(slash + 1, url.find_first_of(L"?#", slash) - slash - 1));
+        const bool listed = std::any_of(s_exts.begin(), s_exts.end(), [&](const Extension& e) {
+            return _wcsicmp(e.info.id.c_str(), id.c_str()) == 0 &&
+                   std::any_of(e.war.begin(), e.war.end(), [&](const std::string& g) { return GlobMatch(g.c_str(), path.c_str()); });
+        });
+        if (!listed) return false;
+    }
+    if (s_opening.size() >= 64) s_opening.erase(s_opening.begin());
+    s_opening.push_back(WithoutFragment(url));
+    return true;
+}
 
 void ExtensionsSetupPageConfiguration(WKPageConfigurationRef conf) { SetSchemeHandler(conf, kFromWebPage); }
 

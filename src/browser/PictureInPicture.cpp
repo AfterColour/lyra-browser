@@ -974,6 +974,15 @@ void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const 
     if (WKFrameInfoRef frame = WKScriptMessageGetFrameInfo(message)) page = WKFrameInfoGetPage(frame);
     for (auto& t : g_tabs)
         if (t->page == page && t->state == TabState::Live) {
+            // A window above all others is the person's wish, not the page's: just after a click
+            // or a key press in Lyra.
+            LASTINPUTINFO input = { sizeof(input) };
+            DWORD front = 0;
+            GetWindowThreadProcessId(GetForegroundWindow(), &front);
+            if (what == L"request" && (front != GetCurrentProcessId() || !GetLastInputInfo(&input) || GetTickCount() - input.dwTime > 5000)) {
+                Log("pip: tab#%llu asked without a click, ignored", t->id);
+                break;
+            }
             // Not inside WebKit's callback: windows are created and views moved on the main loop.
             PostMessageW(g_hWnd, WM_APP_PIP, (WPARAM)t->id, what == L"request" ? 1 : 0);
             break;

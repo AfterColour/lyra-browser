@@ -38,6 +38,7 @@
 #include "ui/LinkPreview.h"
 #include "browser/PageCleanup.h"
 #include "browser/SiteWarnings.h"
+#include "browser/StartPage.h"
 
 static void OnDidStart(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci);
 static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci);
@@ -245,16 +246,48 @@ static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action
         WKFramePolicyListenerIgnore(listener);
         TabCtx* c = (TabCtx*)ci;
         const Tab* t = c ? c->tab : nullptr;
-        if (!t || !(IsInternalPageUrl(t->pageUrl) || ReaderIsReaderUrl(t->pageUrl))) {
-            Log("lyra url from a web page ignored (tab#%llu)", c ? c->id : 0ULL);
+        if (!t || !LyraCommandAllowed(t->pageUrl, url, WKNavigationActionHasUnconsumedUserGesture(action))) {
+            Log("lyra url ignored: this page may not give it (tab#%llu)", c ? c->id : 0ULL);
             return;
         }
         if (g_hWnd && !g_closing)
             PostMessageW(g_hWnd, WM_APP_LYRA_URL, (WPARAM)c->id, (LPARAM)new std::wstring(url));
         return;
     }
+    // Lyra's own pages: only with an address Lyra made, and never inside another page.
+    if (IsInternalPageUrl(url)) {
+        TabCtx* c = (TabCtx*)ci;
+        bool subframe = false;
+        if (WKFrameInfoRef fi = WKNavigationActionCopyTargetFrameInfo(action)) {
+            subframe = !WKFrameInfoGetIsMainFrame(fi);
+            WKRelease(fi);
+        }
+        if (subframe) { WKFramePolicyListenerIgnore(listener); return; }
+        const std::wstring instead = c && c->tab ? InternalPageInstead(*c->tab, url) : std::wstring();
+        if (!instead.empty()) {
+            Log("tab#%llu a Lyra page with a foreign address: the real one opens", c->id);
+            WKFramePolicyListenerIgnore(listener);
+            LoadInstead(*c->tab, url, instead);
+            return;
+        }
+    }
+    // An extension's page inside a web page: only the files the extension lets sites have.
+    if (_wcsnicmp(url.c_str(), L"lyra-extension:", 15) == 0) {
+        TabCtx* c = (TabCtx*)ci;
+        bool subframe = false;
+        if (WKFrameInfoRef fi = WKNavigationActionCopyTargetFrameInfo(action)) {
+            subframe = !WKFrameInfoGetIsMainFrame(fi);
+            WKRelease(fi);
+        }
+        if (!ExtensionsMayOpenPage(url, subframe, c && c->tab ? c->tab->pageUrl : std::wstring())) {
+            Log("extensions: a web page may not embed this file");
+            WKFramePolicyListenerIgnore(listener);
+            return;
+        }
+    }
     // "Download theme" on themes.vivaldi.net: Lyra installs the theme instead of saving the .zip.
-    if (CustomThemeIsInstallUrl(url)) {
+    // (Only there: another site could change the look of the browser without asking.)
+    if (TabCtx* c = (TabCtx*)ci; CustomThemeIsInstallUrl(url) && c && c->tab && _wcsnicmp(c->tab->pageUrl.c_str(), L"https://themes.vivaldi.net/", 27) == 0) {
         WKFramePolicyListenerIgnore(listener);
         CustomThemeDownload(url);
         return;

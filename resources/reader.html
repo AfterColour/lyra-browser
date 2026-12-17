@@ -7,7 +7,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src * data: blob:; media-src *; style-src 'unsafe-inline'; font-src data:; script-src 'nonce-lyrareader'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src * data: blob:; media-src *; style-src 'unsafe-inline'; font-src data:; script-src 'nonce-%LYRA_NONCE%'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title></title>
 <style>
@@ -90,7 +90,7 @@
 <script type="application/json" id="article">%LYRA_ARTICLE%</script>
 <script type="application/json" id="prefs">%LYRA_PREFS%</script>
 <script type="application/json" id="l10n">%LYRA_L10N%</script>
-<script nonce="lyrareader">
+<script nonce="%LYRA_NONCE%">
 "use strict";
 const A = JSON.parse(document.getElementById("article").textContent);
 const P = JSON.parse(document.getElementById("prefs").textContent);
@@ -157,10 +157,22 @@ document.documentElement.lang = A.lang || (ru ? "ru" : "en");
 if (A.dir) document.documentElement.dir = A.dir;
 $("title").textContent = A.title || "";
 $("site").textContent = A.site || (A.url ? new URL(A.url).hostname.replace(/^www\./, "") : "");
-if (A.url) $("site").href = A.url;
+if (/^https?:/i.test(A.url || "")) $("site").href = A.url;
 const minutes = Math.max(1, Math.round((A.length || 0) / 1100));
 $("meta").textContent = [A.byline, T.min(minutes)].filter(Boolean).join(" · ");
-$("content").innerHTML = A.content || "";
+// The article is the site's own text: nothing in it may load a page, run, or give Lyra commands.
+(function () {
+  const doc = new DOMParser().parseFromString(A.content || "", "text/html");
+  doc.querySelectorAll("script,style,link,meta,base,iframe,frame,frameset,object,embed,applet,template,animate,set").forEach((el) => el.remove());
+  doc.querySelectorAll("*").forEach((el) => {
+    for (const a of Array.from(el.attributes)) {
+      const name = a.name.toLowerCase();
+      if (name.startsWith("on") || name === "srcdoc" || name === "action" || name === "formaction" || name === "ping") el.removeAttribute(a.name);
+      else if ((name === "href" || name === "xlink:href") && !/^(https?:|mailto:|#)/i.test(a.value.trim())) el.removeAttribute(a.name);
+    }
+  });
+  $("content").replaceChildren(...doc.body.childNodes);
+})();
 // Links open the original pages; relative ones were already made absolute by Readability.
 $("content").querySelectorAll("a[href^='#']").forEach((a) => a.removeAttribute("href"));
 

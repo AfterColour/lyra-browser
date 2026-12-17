@@ -427,6 +427,7 @@ window.LYRA_L10N = {
 "Remove from List": "リストから削除",
 "Match case (Alt+C)": "大文字と小文字を区別 (Alt+C)",
 "Whole words (Alt+W)": "単語単位 (Alt+W)",
+"{site} is in full screen. Press Esc to leave it": "{site} は全画面表示中です。Esc キーで終了します",
 "Loading…": "読み込み中…",
 "Reload\tCtrl+R": "再読み込み\tCtrl+R",
 "Duplicate": "複製",

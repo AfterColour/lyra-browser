@@ -850,6 +850,19 @@ void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const 
 
 }  // namespace
 
+bool SameSite(const std::string& hostA, const std::string& hostB) {
+    const std::string a = Lower(hostA), b = Lower(hostB);
+    if (a.empty() || a == b) return a == b;
+    if (IsIpAddress(a) || IsIpAddress(b)) return false;
+    // The shortest end of `a` that is not a public suffix is its registrable domain.
+    for (size_t dot = a.rfind('.'); ; dot = dot ? a.rfind('.', dot - 1) : std::string::npos) {
+        const std::string domain = dot == std::string::npos ? a : a.substr(dot + 1);
+        if (!IsPublicSuffix(domain))
+            return b == domain || (b.size() > domain.size() && b.compare(b.size() - domain.size() - 1, domain.size() + 1, "." + domain) == 0);
+        if (dot == std::string::npos) return false;
+    }
+}
+
 void WebAuthnInit() {
     WKUserContentControllerRef controller = AdBlockUserContentController();
     if (!controller) return;

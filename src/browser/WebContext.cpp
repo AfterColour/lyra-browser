@@ -52,6 +52,8 @@ WKWebsiteDataStoreRef CreateWebsiteDataStore() {
 void ApplyWebPrefs() {
     if (!g_preferences) return;
     WKPreferencesSetJavaScriptEnabled(g_preferences, g_prefs.js);
+    // Pop-ups only after a click or a key press in the page (WebKit's default on Windows lets any script open them).
+    WKPreferencesSetJavaScriptCanOpenWindowsAutomatically(g_preferences, false);
     // Spelling: pasted text and whole fields are checked in the background (WebCore asks for the
     // whole field after a paste only with asynchronous checking; typing checks the word either way).
     WKPreferencesSetAsynchronousSpellCheckingEnabled(g_preferences, true);

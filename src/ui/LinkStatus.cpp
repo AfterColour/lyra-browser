@@ -33,7 +33,8 @@ std::wstring Shown(const std::wstring& url) {
     const std::wstring decoded = UrlDecode(s);
     // (keep the encoded form when decoding gives control characters or broken text)
     bool ok = true;
-    for (wchar_t c : decoded) if (c < 0x20 || c == 0xFFFD) ok = false;
+    for (wchar_t c : decoded) if (c < 0x20 || c == 0xFFFD || c == 0x061C || (c >= 0x200B && c <= 0x200F) ||
+                                    (c >= 0x202A && c <= 0x202E) || (c >= 0x2060 && c <= 0x2069)) ok = false;   // (also what turns the text around)
     return ok ? decoded : s;
 }
 

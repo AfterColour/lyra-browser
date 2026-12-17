@@ -33,6 +33,10 @@ struct ExtensionInfo {
     bool pinned = true;                     // ...shown on the toolbar
 };
 
+// A tab or a frame in it is about to open an extension's file. A web page may frame only what the
+// extension lists in web_accessible_resources: its own windows (a password manager's) could be put
+// under a button otherwise.
+bool ExtensionsMayOpenPage(const std::wstring& url, bool subframe, const std::wstring& pageUrl);
 void ExtensionsSetupPageConfiguration(WKPageConfigurationRef conf);   // tabs: extensions' files their pages may load
 void ExtensionsInit();                                  // after AdBlockInit (the shared user content controller)
 const std::vector<ExtensionInfo>& ExtensionsList();

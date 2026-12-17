@@ -427,6 +427,7 @@ window.LYRA_L10N = {
 "Remove from List": "从列表中移除",
 "Match case (Alt+C)": "区分大小写 (Alt+C)",
 "Whole words (Alt+W)": "全字匹配 (Alt+W)",
+"{site} is in full screen. Press Esc to leave it": "{site} 已进入全屏。按 Esc 退出",
 "Loading…": "正在加载…",
 "Reload\tCtrl+R": "刷新\tCtrl+R",
 "Duplicate": "复制标签页",

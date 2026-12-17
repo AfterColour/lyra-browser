@@ -427,6 +427,7 @@ window.LYRA_L10N = {
 "Remove from List": "Listeden kaldır",
 "Match case (Alt+C)": "Büyük/küçük harf duyarlı (Alt+C)",
 "Whole words (Alt+W)": "Tam sözcükler (Alt+W)",
+"{site} is in full screen. Press Esc to leave it": "{site} tam ekranda. Çıkmak için Esc'ye basın",
 "Loading…": "Yükleniyor…",
 "Reload\tCtrl+R": "Yenile\tCtrl+R",
 "Duplicate": "Çoğalt",

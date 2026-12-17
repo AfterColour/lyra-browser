@@ -427,6 +427,7 @@ window.LYRA_L10N = {
 "Remove from List": "Quitar de la lista",
 "Match case (Alt+C)": "Distinguir mayúsculas (Alt+C)",
 "Whole words (Alt+W)": "Palabras completas (Alt+W)",
+"{site} is in full screen. Press Esc to leave it": "{site} está en pantalla completa. Pulsa Esc para salir",
 "Loading…": "Cargando…",
 "Reload\tCtrl+R": "Recargar\tCtrl+R",
 "Duplicate": "Duplicar",

@@ -36,3 +36,10 @@ void PushDownloadsToPages();
 // A start page asked for "lyra://setup?..." or "lyra://settings" (see resources/start.html).
 // Called on the main window's message loop, never inside a WebKit callback.
 void HandleLyraUrl(unsigned long long tabId, const std::wstring& url);
+
+// A navigation to one of Lyra's pages: empty if Lyra made the address itself, else its own address
+// of that page, to load instead (a saved page made one up, or it is from an older version).
+struct Tab;
+std::wstring InternalPageInstead(const Tab& t, const std::wstring& url);
+// May the page at `pageUrl` give this lyra:// command? Each of Lyra's pages has only its own.
+bool LyraCommandAllowed(const std::wstring& pageUrl, const std::wstring& command, bool userGesture);
