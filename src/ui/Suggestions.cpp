@@ -14,6 +14,7 @@
 #include "core/CleanUrl.h"
 #include "core/Localization.h"
 #include "core/SearchKeywords.h"
+#include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
 #include "ui/AddressBar.h"
@@ -34,6 +35,7 @@ static HWND s_popup = nullptr;
 static std::vector<SuggestRow> s_rows;
 static int s_sel = -1, s_hover = -1;
 static std::wstring s_typed;
+static bool s_completed = false;           // the field holds more than was typed (a known address, its end selected)
 static bool s_settingText = false;          // our own SetWindowText: not typing
 static bool s_tracking = false;
 
@@ -75,9 +77,9 @@ static void Layout(RECT* out) {
     const float w = std::min(std::max(g_L.pill.Width, S(460)), (float)cr.right - S(16));
     float x = std::min(g_L.pill.X, (float)cr.right - S(8) - w);
     x = std::max(S(8), x);
-    POINT tl = { (LONG)x, (LONG)(g_L.pill.GetBottom() + S(4)) };
-    ClientToScreen(g_hWnd, &tl);
     const int h = (int)(RowH() * (float)s_rows.size() + Pad() * 2);
+    POINT tl = { (LONG)x, (LONG)ChromePopupY(g_L.pill, (float)h, S(4)) };
+    ClientToScreen(g_hWnd, &tl);
     *out = { tl.x, tl.y, tl.x + (LONG)w, tl.y + h };
 }
 
@@ -231,28 +233,37 @@ void SuggestUpdate() {
     if (s_settingText || !g_urlEdit || !IsEditing()) return;
     wchar_t buf[2048] = {};
     GetWindowTextW(g_urlEdit, buf, ARRAYSIZE(buf));
+    const bool grew = s_typed.size() < wcslen(buf) && wcsncmp(buf, s_typed.c_str(), s_typed.size()) == 0;   // not Backspace
     s_typed = buf;
+    s_completed = false;
     const std::wstring text = TrimWs(s_typed);
     s_rows.clear();
     s_sel = -1;
     s_hover = -1;
     if (text.empty()) { SuggestHide(); return; }
 
-    // Bookmarks first (up to three), then visited pages; one row per address, seven at most.
+    // Bookmarks first (up to three), then visited pages, or the other way round; one row per address.
+    const size_t most = (size_t)std::max(2, g_prefs.suggestMax) - 1;
     std::vector<SuggestRow> pages;
     auto seen = [&](const std::wstring& url) {
         for (auto& r : pages) if (r.url == url) return true;
         return false;
     };
-    for (const ::Bookmark& b : BookmarksMatch(text, 3)) {
+    auto bookmarks = [&] {
+    if (!g_prefs.suggestBookmarks) return;
+    for (const ::Bookmark& b : BookmarksMatch(text, (int)std::max<size_t>(1, (most + 1) / 2))) {
+        if (pages.size() >= most) break;
+        if (seen(b.url)) continue;
         SuggestRow r;
         r.kind = SuggestRow::Bookmark;
         r.url = b.url;
         r.title = b.title.empty() ? HostOf(b.url) : b.title;
         pages.push_back(r);
     }
-    for (const HistoryEntry& e : HistoryMatch(text, 6)) {
-        if (pages.size() >= 6) break;
+    };
+    if (g_prefs.suggestBookmarksFirst) bookmarks();
+    if (g_prefs.suggestHistory) for (const HistoryEntry& e : HistoryMatch(text, (int)most)) {
+        if (pages.size() >= most) break;
         if (seen(e.url)) continue;
         SuggestRow r;
         r.kind = SuggestRow::History;
@@ -260,17 +271,19 @@ void SuggestUpdate() {
         r.title = e.title.empty() ? HostOf(e.url) : e.title;
         pages.push_back(r);
     }
+    if (!g_prefs.suggestBookmarksFirst) bookmarks();
     SuggestRow first;
     first.kind = LooksLikeAddress(text) ? SuggestRow::Go : SuggestRow::Search;
     first.title = text;
     std::wstring keywordQuery;
-    if (const SearchKeyword* k = SearchKeywordMatch(text, &keywordQuery)) {
+    const SearchKeyword* k = SearchKeywordMatch(text, &keywordQuery);
+    if (k && g_prefs.suggestKeywords) {
         first.kind = SuggestRow::Keyword;
         first.title = keywordQuery;
         first.site = k->name;
     }
     std::wstring calc;
-    if (CalcEvaluate(text, &calc)) {             // above everything; Enter still searches what was typed
+    if (g_prefs.suggestCalc && CalcEvaluate(text, &calc)) {             // above everything; Enter still searches what was typed
         SuggestRow c;
         c.kind = SuggestRow::Calc;
         c.title = L"= " + calc;
@@ -289,6 +302,26 @@ void SuggestUpdate() {
     if (lead < pages.size()) s_rows.push_back(pages[lead]);
     s_rows.push_back(first);
     for (size_t i = 0; i < pages.size(); ++i) if (i != lead) s_rows.push_back(pages[i]);
+    if (s_rows.size() > most + 1) s_rows.resize(most + 1);
+
+    // The rest of the site's name after the caret, selected: Enter opens it, typing on replaces it.
+    DWORD a = 0, b = 0;
+    SendMessageW(g_urlEdit, EM_GETSEL, (WPARAM)&a, (LPARAM)&b);
+    if (g_prefs.fieldComplete && grew && !k && lead < pages.size() && a == b && a == s_typed.size() && text == s_typed) {
+        std::wstring bare = DisplayUrl(pages[lead].url);
+        if (bare.compare(0, 4, L"www.") == 0 && _wcsnicmp(s_typed.c_str(), L"www.", 4) != 0) bare = bare.substr(4);
+        const size_t host = std::min(bare.size(), bare.find(L'/'));
+        const std::wstring whole = s_typed.size() <= host ? bare.substr(0, host) : bare;
+        if (whole.size() > s_typed.size()) {
+            const std::wstring shown = s_typed + whole.substr(s_typed.size());
+            s_settingText = true;
+            SetWindowTextW(g_urlEdit, shown.c_str());
+            SendMessageW(g_urlEdit, EM_SETSEL, (WPARAM)shown.size(), (LPARAM)s_typed.size());
+            s_settingText = false;
+            s_completed = true;
+        }
+    }
+    if (!g_prefs.suggest) { SuggestHide(); return; }
 
     EnsurePopup();
     if (!s_popup) return;
@@ -308,10 +341,18 @@ void SuggestHide() {
     s_sel = s_hover = -1;
 }
 
+std::wstring SuggestTypedText() {
+    if (s_completed) return s_typed;
+    wchar_t buf[2048] = {};
+    if (g_urlEdit) GetWindowTextW(g_urlEdit, buf, ARRAYSIZE(buf));
+    return buf;
+}
+
 bool SuggestVisible() { return s_popup && IsWindowVisible(s_popup); }
 
 bool SuggestMove(int delta) {
     if (!SuggestVisible() || s_rows.empty()) return false;
+    s_completed = false;
     const int n = (int)s_rows.size();
     int next = s_sel + delta;
     if (next < -1) next = n - 1;
@@ -349,6 +390,12 @@ void SuggestSelfTest() {
         const bool ok = CalcEvaluate(in, &r);
         Log("address test: calc [%s] -> %s", ToUtf8(in).c_str(), ok ? ToUtf8(r).c_str() : "(none)");
     }
+    for (const wchar_t* in : { L"javascript:alert(1)", L"  JavaScript: javascript:alert(1)", L"learn javascript: a book", L"https://a.com/javascript:x" })
+        Log("address test: paste [%s] -> [%s]", ToUtf8(in).c_str(), ToUtf8(WithoutScript(in)).c_str());
+    const bool readable = std::exchange(g_prefs.fieldCopyReadable, true);
+    for (const wchar_t* in : { L"https://ru.wikipedia.org/wiki/%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B0", L"https://a.com/%20x%2F%E2%80%AEy%D0", L"https://a.com/%F0%9F%98%80%C3%A9" })
+        Log("address test: copy [%s] -> %s", ToUtf8(in).c_str(), ToUtf8(CopiedUrl(in)).c_str());
+    g_prefs.fieldCopyReadable = readable;
     for (const wchar_t* in : { L"https://site.com/page?id=5&utm_source=x&fbclid=y#top", L"https://site.com/?utm_medium=a",
                                L"https://youtu.be/abc?si=XYZ&t=10", L"https://example.com/?si=keep", L"https://a.com/x?q=1",
                                L"https://shop.com/p?gclid=1&UTM_Campaign=2&color=red" })

@@ -23,6 +23,7 @@
 // settings.ini (the open panel and its width).
 #include "ui/Sidebar.h"
 #include "ui/Animation.h"
+#include "ui/AutoHide.h"
 #include "app/Log.h"
 #include "browser/Bookmarks.h"
 #include "browser/Downloads.h"
@@ -664,7 +665,10 @@ float PanelPx() { return std::floor(S(s_width)); }
 
 // --- behaviour modes ------------------------------------------------------------------------------
 enum { kDocked = 0, kOverlay = 1, kAutoHide = 2, kHover = 3 };
-int Mode() { return std::max(0, std::min(3, g_prefs.sidebarMode)); }
+int Mode() {
+    if (AutoHideSidebar()) return kAutoHide;
+    return std::max(0, std::min(3, g_prefs.sidebarMode));
+}
 
 Color PageColor() { return ResolveDark() ? Color(255, 0x1F, 0x20, 0x24) : Color(255, 0xF7, 0xF8, 0xFA); }
 

@@ -10,6 +10,8 @@ extern std::wstring g_homePage;
 extern std::wstring g_searchEngine;
 extern std::wstring g_downloadDir;      // Settings > Downloads; empty = the Windows Downloads folder
 extern std::wstring g_activeTheme;     // the custom theme that is on (browser/CustomThemes.cpp); empty: Lyra's own look
+extern std::wstring g_dayTheme, g_nightTheme;   // the theme schedule: a custom theme's id, or ":light" / ":dark" (Lyra's own)
+extern std::wstring g_ctrlEnterSuffix;  // what Ctrl+Enter adds to a word in the address field (".com")
 extern std::wstring g_preferredCamera;  // the camera / microphone chosen last in the permission bubble (device UIDs;
 extern std::wstring g_preferredMic;     // empty or missing: the system's default one)
 extern std::wstring g_printPrinter;     // the printer chosen last in the print preview (empty: the Windows default)
@@ -19,7 +21,24 @@ struct Prefs {
     int  themeMode = 0;          // 0 system, 1 light, 2 dark
     int  accent = 0;             // index into kAccents (0 = the Windows accent colour)
     int  density = 0;            // toolbar size: 0 compact, 1 normal, 2 large
-    int  tabLayout = 0;          // 0 compact (tabs and address in one row), 1 separate tab bar, 2 vertical tabs
+    int  tabLayout = 0;          // index into the built-in layouts (ui/UiLayout, kBuiltinLayouts)
+    // Parts of the window that hide until the pointer comes to the window's edge (ui/AutoHide)
+    bool autoHide = false;
+    int  autoHideParts = 0;      // 0 all, 1 address field and bookmarks, 2 vertical tab list, 3 bookmarks bar
+    bool autoHideFull = true;    // always in full screen (F11)
+    // Theme schedule (ui/ThemeSchedule): 0 off, 1 with Windows' light and dark, 2 by the time of day
+    int  themeSchedule = 0;
+    int  dayFrom = 7 * 60, nightFrom = 21 * 60;   // minutes after midnight
+    // Address field (Settings > Address bar)
+    bool fieldSelectAll = true;      // a click selects the whole address
+    bool fieldComplete = true;       // Enter opens the known page whose address begins like the text
+    bool fieldDomain = true;         // the site's name stands out from the rest of the address
+    bool fieldCopyReadable = false;  // copied addresses with readable letters instead of %D0%..
+    bool fieldStripJs = true;        // "javascript:" is dropped from pasted text
+    bool suggest = true;             // the list under the field while typing
+    bool suggestBookmarks = true, suggestHistory = true, suggestCalc = true, suggestKeywords = true;
+    bool suggestBookmarksFirst = true;
+    int  suggestMax = 8;             // rows at most
     // Animations (Settings > Animations)
     bool animations = true;      // master switch
     int  animSpeed = 100;        // percent: 200 = twice as fast

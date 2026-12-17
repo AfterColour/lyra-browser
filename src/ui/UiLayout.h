@@ -59,9 +59,10 @@ struct UiItemStyle {
 };
 
 struct UiLayoutDef {
-    std::wstring id;                  // "builtin:0..2" or "c1", "c2"...
+    std::wstring id;                  // "builtin:0..5" or "c1", "c2"...
     std::wstring name;
     int mode = 0;                     // where the tabs are: kLayoutCompact / Separate / Vertical (ui/Chrome.h)
+    bool flip = false;                // Vertical: the list on the right; the others: the rows at the bottom of the window
     std::vector<int> zones[kZoneCount];
     UiStyle style;
     UiItemStyle items[kItemCount];
@@ -70,7 +71,11 @@ struct UiLayoutDef {
 void UiLoad();                                       // at startup, after LoadSettings
 const UiLayoutDef& UiActive();                       // the layout in use (a built-in one: resolved for the toolbar size)
 bool UiActiveIsBuiltin();
-UiLayoutDef UiBuiltin(int mode);                     // a built-in layout at the current toolbar size
+// Compact, classic (a tab strip over the toolbar), tabs on the left, on the right, the classic rows at
+// the bottom, the compact row at the bottom.
+constexpr int kBuiltinLayouts = 6;
+std::wstring UiBuiltinName(int index);
+UiLayoutDef UiBuiltin(int index);                    // a built-in layout at the current toolbar size
 const std::vector<UiLayoutDef>& UiCustomLayouts();
 void UiSelectBuiltin(int mode);                      // also Settings > Tabs > Tab layout
 void UiSelectCustom(const std::wstring& id);

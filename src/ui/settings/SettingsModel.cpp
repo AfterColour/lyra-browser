@@ -76,6 +76,12 @@ SRow RSwatches(const wchar_t* label, std::vector<Color> colors, std::vector<std:
     return r;
 }
 
+SRow RColor(const wchar_t* label, const wchar_t* desc, std::function<std::wstring()> get, std::function<void(const std::wstring&)> set) {
+    SRow r = RText(label, desc, std::move(get), std::move(set));
+    r.type = SRow::ColorPick;
+    return r;
+}
+
 SRow RCustom(const wchar_t* kind, const wchar_t* label) {
     SRow r; r.type = SRow::Custom; r.label = label; r.right = kind;
     return r;

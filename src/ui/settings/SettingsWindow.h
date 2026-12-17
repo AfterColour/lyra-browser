@@ -10,6 +10,7 @@ extern std::vector<SPage> g_pages;    // built by BuildPages() (SettingsPages.cp
 void ShowSettingsWindow();
 // Shows page `index` (also a detail page, see SPage::parent), opening the window if needed.
 void SettingsOpenPage(int index);
+void SettingsOpenTheme(const std::wstring& id);   // a theme just made: its page (its colours), once built
 // The pages must be built again (language changed, a list changed): rebuilt and re-sent shortly,
 // never inside the caller (it may be a row of the pages being rebuilt).
 void SettingsLanguageChanged();

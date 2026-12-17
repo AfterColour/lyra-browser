@@ -409,7 +409,7 @@ static void PlacePopup() {
     const RectF b = g_L.downloads.Width > 0 ? g_L.downloads : ChromeMenuAnchor();
     float x = std::min(b.GetRight() + S(4) - w, (float)cr.right - S(8) - w);
     x = std::max(S(8), x);
-    POINT tl = { (LONG)x, (LONG)(b.GetBottom() + S(6)) };
+    POINT tl = { (LONG)x, (LONG)ChromePopupY(b, (float)PopupH(), S(6)) };
     ClientToScreen(g_hWnd, &tl);
     SetWindowPos(s_popup, nullptr, tl.x, tl.y, (int)w, PopupH(), SWP_NOZORDER | SWP_NOACTIVATE);
 }

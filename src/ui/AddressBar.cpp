@@ -3,9 +3,12 @@
 #include "ui/Suggestions.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
+#include "core/CleanUrl.h"
+#include "core/Settings.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "ui/Chrome.h"
+#include "ui/Commands.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 #include "ui/Menu.h"
@@ -35,7 +38,7 @@ void PositionEdit() {
     MoveWindow(g_urlEdit, x, y, w, h, TRUE);
 }
 
-void ShowUrlEdit() {
+void ShowUrlEdit(const POINT* click) {
     if (!g_urlEdit) return;
     Tab* t = ActiveTab();
     std::wstring text = (t && t->url != L"about:blank" && !IsInternalPageUrl(t->url)) ? t->url : L"";
@@ -44,7 +47,62 @@ void ShowUrlEdit() {
     ShowWindow(g_urlEdit, SW_SHOW);
     SetFocus(g_urlEdit);
     SendMessageW(g_urlEdit, EM_SETSEL, 0, -1);
+    if (click) {
+        POINT p = *click;
+        MapWindowPoints(g_hWnd, g_urlEdit, &p, 1);
+        const LRESULT c = SendMessageW(g_urlEdit, EM_CHARFROMPOS, 0, MAKELPARAM(std::max(0L, p.x), 2));
+        const int at = c == -1 ? (int)text.size() : (int)LOWORD(c);
+        SendMessageW(g_urlEdit, EM_SETSEL, at, at);
+    }
     InvalidateChrome();
+}
+
+// %D0%BF.. as letters; what would break the address or hide in it (spaces, controls, marks that
+// turn the text's direction) stays encoded.
+static std::wstring ReadableUrl(const std::wstring& url) {
+    std::wstring out;
+    auto hex = [&](size_t i) -> int {
+        if (i + 2 >= url.size() + 0u || url[i] != L'%') return -1;
+        auto d = [](wchar_t c) { return c >= L'0' && c <= L'9' ? c - L'0' : c >= L'a' && c <= L'f' ? c - L'a' + 10 : c >= L'A' && c <= L'F' ? c - L'A' + 10 : -1; };
+        const int a = d(url[i + 1]), b = d(url[i + 2]);
+        return a < 0 || b < 0 ? -1 : a * 16 + b;
+    };
+    for (size_t i = 0; i < url.size();) {
+        const int first = i + 2 < url.size() ? hex(i) : -1;
+        const int n = first >= 0xC2 && first < 0xE0 ? 2 : first >= 0xE0 && first < 0xF0 ? 3 : first >= 0xF0 && first < 0xF5 ? 4 : 0;
+        std::string bytes;
+        for (int k = 0; k < n && i + (size_t)k * 3 + 2 < url.size(); ++k) {
+            const int b = hex(i + (size_t)k * 3);
+            if (b < 0 || (k && (b & 0xC0) != 0x80)) break;
+            bytes += (char)b;
+        }
+        wchar_t w[3] = {};
+        const int got = n && (int)bytes.size() == n ? MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), n, w, 2) : 0;
+        bool plain = got == 2;                             // (a pair of surrogates)
+        if (got == 1) {
+            WORD kind = 0;
+            GetStringTypeW(CT_CTYPE1, w, 1, &kind);
+            plain = (kind & (C1_ALPHA | C1_DIGIT)) != 0 && !(kind & (C1_SPACE | C1_CNTRL | C1_BLANK));
+        }
+        if (plain) { out.append(w, (size_t)got); i += (size_t)n * 3; }
+        else out += url[i++];
+    }
+    return out;
+}
+
+std::wstring CopiedUrl(const std::wstring& url) {
+    const std::wstring u = g_prefs.stripTracking ? StripTrackingParams(url) : url;
+    return g_prefs.fieldCopyReadable ? ReadableUrl(u) : u;
+}
+
+// "javascript:" in pasted text would run on the open page: a known trick to take over an account.
+std::wstring WithoutScript(std::wstring s) {
+    if (!g_prefs.fieldStripJs) return s;
+    for (;;) {
+        const size_t b = s.find_first_not_of(L" \t");
+        if (b == std::wstring::npos || _wcsnicmp(s.c_str() + b, L"javascript:", 11) != 0) return s;
+        s = s.substr(b + 11);
+    }
 }
 
 // The clipboard's text, on one line (what was copied from a page may have line breaks).
@@ -113,7 +171,7 @@ static void UrlEditMenu(HWND h, LPARAM l) {
 }
 
 void PasteAndGo() {
-    const std::wstring clip = ClipboardLine();
+    const std::wstring clip = WithoutScript(ClipboardLine());
     if (clip.empty()) return;
     SuggestCancel();
     if (g_urlEdit) SetWindowTextW(g_urlEdit, clip.c_str());
@@ -131,11 +189,14 @@ LRESULT CALLBACK UrlEditProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
             wchar_t buf[2048] = {};
             GetWindowTextW(h, buf, ARRAYSIZE(buf));
             // Ctrl+Enter: "example" -> https://www.example.com (one word without a dot or a scheme)
-            const std::wstring typed = TrimWs(buf);
+            const std::wstring typed = TrimWs(SuggestTypedText());
             if ((GetKeyState(VK_CONTROL) & 0x8000) && !typed.empty() &&
                 typed.find_first_of(L" ./:\\") == std::wstring::npos) {
                 SuggestHide();
-                NavigateActive(L"https://www." + typed + L".com");
+                std::wstring end = TrimWs(g_ctrlEnterSuffix);
+                if (end.empty()) end = L".com";
+                if (end[0] != L'.') end = L"." + end;
+                NavigateActive(L"https://www." + typed + end);
                 FocusWebView();
                 return 0;
             }
@@ -156,6 +217,38 @@ LRESULT CALLBACK UrlEditProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
             return 0;
         }
         break;
+    case WM_SYSKEYDOWN:
+        if (w == VK_RETURN) {                        // Alt+Enter: in a new tab
+            wchar_t buf[2048] = {};
+            GetWindowTextW(h, buf, ARRAYSIZE(buf));
+            const std::wstring text = TrimWs(buf);
+            if (text.empty()) return 0;
+            SuggestHide();
+            FocusWebView();
+            CreateTab(text);
+            return 0;
+        }
+        break;
+    case WM_SYSCHAR:
+        if (w == VK_RETURN) return 0;                // no beep
+        break;
+    case WM_PASTE: {
+        const std::wstring clip = ClipboardLine(), clean = WithoutScript(clip);
+        if (clean == clip) break;
+        SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)clean.c_str());
+        return 0;
+    }
+    case WM_COPY: case WM_CUT: {
+        if (!g_prefs.fieldCopyReadable) break;
+        wchar_t buf[2048] = {};
+        GetWindowTextW(h, buf, ARRAYSIZE(buf));
+        DWORD a = 0, b = 0;
+        SendMessageW(h, EM_GETSEL, (WPARAM)&a, (LPARAM)&b);
+        if (a >= b || b > wcslen(buf)) break;
+        CopyToClipboard(ReadableUrl(std::wstring(buf + a, b - a)));
+        if (msg == WM_CUT) SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)L"");
+        return 0;
+    }
     case WM_CHAR:
         if (w == VK_RETURN || w == VK_ESCAPE || w == 1 || w == 10) return 0;  // no beep (10: Ctrl+Enter)
         if (w == 0x16 && (GetKeyState(VK_SHIFT) & 0x8000)) return 0;   // (Ctrl+Shift+V: done on the key)

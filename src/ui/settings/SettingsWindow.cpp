@@ -41,7 +41,6 @@ std::vector<SPage> g_pages;
 static const wchar_t kSettingsClass[] = L"LyraSettingsWindow";
 static constexpr UINT WM_SET_COMMAND = WM_APP + 1;   // lParam: new std::wstring (a lyra:// address)
 static constexpr UINT WM_SET_REBUILD = WM_APP + 2;   // rebuild the pages, then send them
-static constexpr UINT WM_SET_PUSH    = WM_APP + 3;   // send the model again
 static constexpr UINT_PTR kShowTimer = 1;            // shows the window if the page never says it is ready
 
 static WKViewRef s_view = nullptr;
@@ -49,7 +48,8 @@ static WKPageRef s_page = nullptr;
 static HWND      s_viewHwnd = nullptr;
 static int       s_openPage = 0;                     // the page shown (or to show when the window opens)
 static bool      s_ready = false;                    // settings.html has loaded and asked for the model
-static bool      s_rebuildPosted = false, s_pushPosted = false;
+static bool      s_rebuildPosted = false;
+static std::wstring s_openTheme;                     // a theme just made: its page opens once it is there
 static bool      s_picked = false;                   // a start page picture was just chosen
 
 // ---- the model as JSON --------------------------------------------------------------------------
@@ -67,7 +67,7 @@ static std::wstring Strings(const std::vector<std::wstring>& v) {
 
 static std::wstring RowJson(const SRow& r) {
     static const wchar_t* kTypes[] = { L"header", L"toggle", L"gear", L"choice", L"seg", L"cards", L"swatch",
-                                       L"slider", L"text", L"button", L"info", L"custom" };
+                                       L"slider", L"text", L"button", L"info", L"color", L"custom" };
     std::wstring j = L"{\"t\":\"" + std::wstring(kTypes[(int)r.type]) + L"\",\"l\":" + JsString(r.label);
     if (!r.desc.empty() || r.getStr) {
         const std::wstring desc = (r.type == SRow::Button && r.getStr) ? r.getStr() : r.desc;
@@ -97,7 +97,7 @@ static std::wstring RowJson(const SRow& r) {
              L",\"v\":" + std::to_wstring(r.getInt ? r.getInt() : r.minV);
         break;
     }
-    case SRow::Text:
+    case SRow::Text: case SRow::ColorPick:
         j += L",\"s\":" + JsString(r.getStr ? r.getStr() : L"");
         break;
     case SRow::Button:
@@ -418,10 +418,11 @@ static LRESULT CALLBACK SettingsWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
         BuildPages();
         if (s_openPage >= (int)g_pages.size()) s_openPage = 0;
         Push();
-        return 0;
-    case WM_SET_PUSH:
-        s_pushPosted = false;
-        Push();
+        if (!s_openTheme.empty()) {
+            const std::wstring id = std::exchange(s_openTheme, std::wstring());
+            const std::vector<CustomTheme>& all = CustomThemes();
+            for (size_t k = 0; k < all.size(); ++k) if (all[k].id == id) SettingsOpenPage(SettingsThemePage(k));
+        }
         return 0;
     case WM_DESTROY:
         KillTimer(hWnd, kShowTimer);
@@ -491,10 +492,12 @@ void SettingsLanguageChanged() {
     SetWindowTextW(g_setHwnd, Tr(L"Lyra Settings", L"Настройки Lyra"));
 }
 
-void SettingsRefresh() {
-    if (!g_setHwnd || s_pushPosted) return;
-    s_pushPosted = true;
-    PostMessageW(g_setHwnd, WM_SET_PUSH, 0, 0);
+// Which rows and pages there are can depend on a setting too, so the pages are built anew here as well.
+void SettingsRefresh() { SettingsRebuild(); }
+
+void SettingsOpenTheme(const std::wstring& id) {
+    s_openTheme = id;
+    SettingsRebuild();
 }
 
 void SettingsThemeChanged() {

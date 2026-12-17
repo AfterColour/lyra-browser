@@ -35,6 +35,8 @@
 #include "ui/Theme.h"
 #include "ui/Menu.h"
 #include "browser/CustomThemes.h"
+#include "ui/AutoHide.h"
+#include "ui/ThemeSchedule.h"
 #include "browser/Extensions.h"
 #include "browser/ExtensionStore.h"
 #include "ui/settings/SettingsModel.h"
@@ -52,6 +54,12 @@ static void ResetAllSettings() {
     g_homePage = kStartAlias;
     g_downloadDir.clear();
     g_searchEngine = L"https://duckduckgo.com/?q=";
+    g_dayTheme = L":light";
+    g_nightTheme = L":dark";
+    g_ctrlEnterSuffix = L".com";
+    CustomThemeActivate(L"");
+    if (!UiActiveIsBuiltin()) UiSelectBuiltin(0);
+    AutoHideSettingsChanged();
     ApplyWebPrefs();
     SetZoom(1.0);                         // also saves
     ApplyTheme(ResolveDark());
@@ -260,6 +268,16 @@ void BuildPages() {
                 SettingsLanguageChanged();
                 RefreshStartPages();
             }));
+        p.rows.push_back(RHeader(Tr(L"Reset", L"Сброс")));
+        p.rows.push_back(RButton(Tr(L"Reset all settings", L"Сбросить все настройки"),
+            Tr(L"Every option goes back to its default. Bookmarks, history, passwords, themes and your layouts stay.",
+               L"Все параметры вернутся к значениям по умолчанию. Закладки, история, пароли, темы и ваши раскладки останутся."),
+            Tr(L"Reset…", L"Сбросить…"),
+            []() {
+                if (MessageBoxW(g_setHwnd, Tr(L"Reset all settings to their defaults?", L"Сбросить все настройки?"),
+                                Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONQUESTION) == IDYES)
+                    ResetAllSettings();
+            }));
         g_pages.push_back(std::move(p));
     }
     {   // Profiles: each with its own data and window (app/Profiles.h)
@@ -338,6 +356,19 @@ void BuildPages() {
             { Tr(L"Compact", L"Компактный"), Tr(L"Normal", L"Обычный"), Tr(L"Large", L"Крупный") },
             []() { return g_prefs.density; },
             [layout](int i) { g_prefs.density = i; layout(); }));
+        p.rows.push_back(RToggle(Tr(L"Auto-hide interface", L"Автоскрытие интерфейса"),
+            Tr(L"The page takes the whole window; panels slide out when the pointer reaches the edge.",
+               L"Страница занимает всё окно, панели выезжают, когда курсор подходит к краю."),
+            &g_prefs.autoHide, []() { SaveSettings(); ApplyTheme(ResolveDark()); AutoHideSettingsChanged(); SettingsRefresh(); }));
+        if (g_prefs.autoHide)
+            p.rows.push_back(RChoice(Tr(L"Hidden panels", L"Скрываемые панели"), L"",
+                { Tr(L"All panels", L"Все панели"), Tr(L"Address and bookmarks", L"Адрес и закладки"),
+                  Tr(L"Vertical tabs", L"Вертикальные вкладки"), Tr(L"Bookmarks bar", L"Панель закладок") },
+                []() { return g_prefs.autoHideParts; },
+                [](int i) { g_prefs.autoHideParts = i; SaveSettings(); AutoHideSettingsChanged(); }));
+        p.rows.push_back(RToggle(Tr(L"Auto-hide in full screen", L"Автоскрытие во весь экран"),
+            Tr(L"F11 opens Lyra on the whole screen.", L"F11 разворачивает Lyra на весь экран."),
+            &g_prefs.autoHideFull, []() { SaveSettings(); AutoHideSettingsChanged(); }));
         p.rows.push_back(RButton(Tr(L"Customize toolbar", L"Настроить интерфейс"),
             Tr(L"Buttons, colors, corners and the font. Changes go to a layout of your own.",
                L"Кнопки, цвета, скругления и шрифт. Изменения сохраняются в вашу раскладку."),
@@ -363,7 +394,41 @@ void BuildPages() {
         p.rows.push_back(RHeader(Tr(L"Installed", L"Установленные")));
         // Drawn by settings.html from the model's "themes": a preview card per theme (SettingsWindow.cpp).
         p.rows.push_back(RCustom(L"themes", Tr(L"Installed themes", L"Установленные темы")));
+        p.rows.push_back(RHeader(Tr(L"Schedule", L"Расписание")));
+        p.rows.push_back(RSegmented(Tr(L"Theme schedule", L"Расписание тем"),
+            Tr(L"A theme chosen by hand stays until the next switch.", L"Тема, выбранная вручную, останется до следующего переключения."),
+            { Tr(L"Off", L"Выкл."), Tr(L"As in Windows", L"Как в Windows"), Tr(L"By time", L"По времени") },
+            []() { return g_prefs.themeSchedule; },
+            [](int i) { g_prefs.themeSchedule = i; SaveSettings(); ThemeScheduleChanged(); SettingsRefresh(); }));
+        if (g_prefs.themeSchedule) {
+            std::vector<std::wstring> names = { Tr(L"Light", L"Светлая"), Tr(L"Dark", L"Тёмная") }, ids = { L":light", L":dark" };
+            for (const CustomTheme& t : CustomThemes()) { names.push_back(t.name); ids.push_back(t.id); }
+            auto which = [&](const wchar_t* label, std::wstring* at, int missing) {
+                p.rows.push_back(RChoice(label, L"", names,
+                    [ids, at, missing]() { for (size_t i = 0; i < ids.size(); ++i) if (ids[i] == *at) return (int)i; return missing; },
+                    [ids, at](int i) { if (i >= 0 && i < (int)ids.size()) { *at = ids[i]; SaveSettings(); ThemeScheduleChanged(); } }));
+            };
+            const bool clock = g_prefs.themeSchedule == 2;
+            which(clock ? Tr(L"Day theme", L"Дневная тема") : Tr(L"Light theme", L"Светлая тема"), &g_dayTheme, 0);
+            which(clock ? Tr(L"Night theme", L"Ночная тема") : Tr(L"Dark theme", L"Тёмная тема"), &g_nightTheme, 1);
+            if (clock) {
+                std::vector<std::wstring> times;
+                for (int m = 0; m < 24 * 60; m += 30) {
+                    wchar_t b[8];
+                    swprintf_s(b, L"%02d:%02d", m / 60, m % 60);
+                    times.push_back(b);
+                }
+                for (int k = 0; k < 2; ++k) {
+                    int* v = k ? &g_prefs.nightFrom : &g_prefs.dayFrom;
+                    p.rows.push_back(RChoice(k ? Tr(L"Night begins", L"Начало ночи") : Tr(L"Day begins", L"Начало дня"), L"", times,
+                        [v]() { return *v / 30; }, [v](int i) { *v = i * 30; SaveSettings(); ThemeScheduleChanged(); }));
+                }
+            }
+        }
         p.rows.push_back(RHeader(Tr(L"Add a theme", L"Добавить тему")));
+        p.rows.push_back(RButton(Tr(L"Theme editor", L"Редактор тем"),
+            Tr(L"A new theme starts with the colors Lyra has now.", L"Новая тема начинается с нынешних цветов Lyra."),
+            Tr(L"Create", L"Создать"), []() { SettingsOpenTheme(CustomThemeCreate()); }));
         p.rows.push_back(RButton(Tr(L"Theme catalog", L"Каталог тем"),
             Tr(L"Thousands of themes by their authors open in a tab: \u201cDownload theme\u201d there adds the theme here.",
                L"Тысячи тем от авторов откроются во вкладке: кнопка «Download theme» там сразу добавит тему сюда."),
@@ -399,9 +464,9 @@ void BuildPages() {
         SPage p; p.name = Tr(L"Tabs", L"Вкладки"); p.icon = L"\uE7C4"; p.group = 2;
         p.rows.push_back(RHeader(Tr(L"Tab layout", L"Расположение вкладок")));
         p.rows.push_back(RCards(Tr(L"Tab layout", L"Расположение вкладок"), 1,
-            { Tr(L"Compact", L"Компактно"), Tr(L"Separate tab bar", L"Отдельной строкой"), Tr(L"Vertical", L"Вертикально") },
+            []() { std::vector<std::wstring> v; for (int i = 0; i < kBuiltinLayouts; ++i) v.push_back(UiBuiltinName(i)); return v; }(),
             []() { return UiActiveIsBuiltin() ? g_prefs.tabLayout : -1; },
-            [](int i) { CrossfadeBegin(); UiSelectBuiltin(i); SettingsRefresh(); }));
+            [](int i) { UiSelectBuiltin(i); SettingsRefresh(); }));
         if (!UiCustomLayouts().empty()) {
             std::vector<std::wstring> names = { Tr(L"None (built-in above)", L"Нет (встроенная выше)") };
             std::vector<std::wstring> ids = { L"" };
@@ -415,7 +480,6 @@ void BuildPages() {
                     return 0;
                 },
                 [ids](int i) {
-                    CrossfadeBegin();
                     if (i <= 0 || i >= (int)ids.size()) UiSelectBuiltin(g_prefs.tabLayout);
                     else UiSelectCustom(ids[i]);
                     SettingsRefresh();
@@ -443,12 +507,60 @@ void BuildPages() {
         p.rows.push_back(RHeader(L""));
         p.rows.push_back(RToggle(Tr(L"Show full address", L"Показывать полный адрес"),
             Tr(L"Otherwise the address field shows only the site name.", L"Иначе в адресной строке видно только имя сайта."),
-            &g_prefs.showFullUrl, repaint));
+            &g_prefs.showFullUrl, [repaint]() { repaint(); SettingsRefresh(); }));
+        if (g_prefs.showFullUrl)
+            p.rows.push_back(RToggle(Tr(L"Highlight the site name", L"Выделять имя сайта"),
+                Tr(L"The rest of the address is paler.", L"Остальная часть адреса бледнее."), &g_prefs.fieldDomain, repaint));
         p.rows.push_back(RSegmented(Tr(L"Page loading", L"Загрузка страницы"),
             Tr(L"How the address field shows that a page is loading.", L"Как адресная строка показывает загрузку страницы."),
             { Tr(L"Glowing line", L"Светящаяся линия"), Tr(L"Fill", L"Заливка") },
             []() { return g_prefs.loadIndicator; },
             [repaint](int i) { g_prefs.loadIndicator = i; repaint(); }));
+        p.rows.push_back(RHeader(Tr(L"Typing", L"Ввод адреса")));
+        p.rows.push_back(RToggle(Tr(L"Select the address on click", L"Выделять адрес по клику"),
+            Tr(L"Otherwise the caret stands where you clicked.", L"Иначе курсор встаёт туда, куда вы нажали."),
+            &g_prefs.fieldSelectAll, []() { SaveSettings(); }));
+        p.rows.push_back(RToggle(Tr(L"Complete addresses", L"Дописывать адреса"),
+            Tr(L"Adds the rest of a known site's name while you type.", L"Подставляет окончание имени знакомого сайта прямо при вводе."),
+            &g_prefs.fieldComplete, []() { SaveSettings(); }));
+        p.rows.push_back(RText(Tr(L"Ctrl+Enter adds", L"Ctrl+Enter добавляет"),
+            Tr(L"\x201C" L"example\x201D opens www.example.com. Alt+Enter opens the address in a new tab.",
+               L"«example» откроет www.example.com. Alt+Enter открывает адрес в новой вкладке."),
+            []() { return g_ctrlEnterSuffix; },
+            [](const std::wstring& s) {
+                std::wstring t = TrimWs(s);
+                if (t.empty()) t = L".com";
+                if (t[0] != L'.') t = L"." + t;
+                if (t.size() > 32 || t.find_first_of(L" /\\:?#@") != std::wstring::npos) return;
+                g_ctrlEnterSuffix = t;
+                SaveSettings();
+            }));
+        p.rows.push_back(RHeader(Tr(L"Suggestions", L"Подсказки")));
+        p.rows.push_back(RToggle(Tr(L"Suggestions while typing", L"Подсказки при вводе"), L"",
+            &g_prefs.suggest, []() { SaveSettings(); SettingsRefresh(); }));
+        if (g_prefs.suggest) {
+            p.rows.push_back(RToggle(Tr(L"Bookmarks", L"Закладки"), L"", &g_prefs.suggestBookmarks, []() { SaveSettings(); SettingsRefresh(); }));
+            if (g_prefs.suggestBookmarks)
+                p.rows.push_back(RToggle(Tr(L"Bookmarks first", L"Закладки в начале списка"), Tr(L"Above visited pages.", L"Выше посещённых страниц."),
+                    &g_prefs.suggestBookmarksFirst, []() { SaveSettings(); }));
+            p.rows.push_back(RToggle(Tr(L"History", L"История"), L"", &g_prefs.suggestHistory, []() { SaveSettings(); }));
+            p.rows.push_back(RToggle(Tr(L"Search keywords", L"Ключи поиска"),
+                Tr(L"\x201Cyt cats\x201D searches YouTube.", L"«yt котики» ищет на YouTube."), &g_prefs.suggestKeywords, []() { SaveSettings(); }));
+            p.rows.push_back(RToggle(Tr(L"Calculator", L"Калькулятор"),
+                Tr(L"The result of 15*1.2 right in the list.", L"Результат 15*1.2 сразу в списке."), &g_prefs.suggestCalc, []() { SaveSettings(); }));
+            p.rows.push_back(RSlider(Tr(L"Rows in the list", L"Строк в списке"), L"", 3, 12, 1,
+                []() { return g_prefs.suggestMax; }, [](int v) { g_prefs.suggestMax = v; SaveSettings(); },
+                [](int v) { return std::to_wstring(v); }));
+        }
+        p.rows.push_back(RHeader(Tr(L"Copying and pasting", L"Копирование и вставка")));
+        p.rows.push_back(RToggle(Tr(L"Readable letters in copied addresses", L"Буквы вместо кодов в скопированном адресе"),
+            Tr(L"Non-English letters are copied as they are. Some programs cut such links off.",
+               L"Русские буквы копируются как есть, без %D0%9F. Некоторые программы обрывают такие ссылки."),
+            &g_prefs.fieldCopyReadable, []() { SaveSettings(); }));
+        p.rows.push_back(RToggle(Tr(L"Remove scripts from pasted text", L"Убирать скрипты из вставленного текста"),
+            Tr(L"Text that begins with javascript: could run on the open page and take over an account.",
+               L"Текст, который начинается с javascript:, мог бы выполниться на открытой странице и увести аккаунт."),
+            &g_prefs.fieldStripJs, []() { SaveSettings(); }));
         g_pages.push_back(std::move(p));
     }
     {   // Search
@@ -1009,15 +1121,6 @@ void BuildPages() {
                L"Сохраняет файл с журналом Lyra и сведениями о компьютере и открывает новое обращение на GitHub. Само ничего не отправляется."),
             Tr(L"Report\x2026", L"Сообщить\x2026"),
             []() { ReportProblem(g_setHwnd); }));
-        p.rows.push_back(RHeader(Tr(L"Reset", L"Сброс")));
-        p.rows.push_back(RButton(Tr(L"Reset all settings", L"Сбросить все настройки"),
-            Tr(L"Every option goes back to its default.", L"Все параметры вернутся к значениям по умолчанию."),
-            Tr(L"Reset…", L"Сбросить…"),
-            []() {
-                if (MessageBoxW(g_setHwnd, Tr(L"Reset all settings to their defaults?", L"Сбросить все настройки?"),
-                                Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONQUESTION) == IDYES)
-                    ResetAllSettings();
-            }));
         g_pages.push_back(std::move(p));
     }
     // ---- detail pages (not in the sidebar) ----------------------------------
@@ -1074,6 +1177,40 @@ void BuildPages() {
             r.setInt = [id, what](int on) { CustomThemeSetOption(id, what, on != 0); };
             p.rows.push_back(std::move(r));
         };
+        p.rows.push_back(RHeader(L""));
+        p.rows.push_back(RCustom((L"theme-card:" + id).c_str(), Tr(L"Preview", L"Предпросмотр")));
+        {
+            SRow r = RToggle(Tr(L"Use this theme", L"Использовать эту тему"), L"", &unused, nullptr);
+            r.getInt = [id]() { return g_activeTheme == id ? 1 : 0; };
+            r.setInt = [id](int on) { CustomThemeActivate(on ? id : L""); };
+            p.rows.push_back(std::move(r));
+        }
+        p.rows.push_back(RText(Tr(L"Name", L"Название"), L"",
+            [id]() { for (const CustomTheme& t : CustomThemes()) if (t.id == id) return t.name; return std::wstring(); },
+            [id](const std::wstring& s) { CustomThemeRename(id, s); }));
+        p.rows.push_back(RHeader(Tr(L"Colors", L"Цвета")));
+        auto color = [&p, id](const wchar_t* label, const wchar_t* desc, CustomThemeColor which) {
+            p.rows.push_back(RColor(label, desc, [id, which]() { return CustomThemeColorGet(id, which); },
+                                    [id, which](const std::wstring& s) { CustomThemeColorSet(id, which, s); }));
+        };
+        color(Tr(L"Background", L"Фон"), Tr(L"Toolbar and tab strip.", L"Панель инструментов и полоса вкладок."), kThemeBack);
+        color(Tr(L"Text", L"Текст"), Tr(L"Text and icons.", L"Надписи и значки."), kThemeFore);
+        color(Tr(L"Highlight", L"Выделение"), Tr(L"Switches, the loading line, chosen items.", L"Переключатели, линия загрузки, выбранные пункты."), kThemeHighlight);
+        color(Tr(L"Active tab", L"Активная вкладка"), L"", kThemeTab);
+        color(Tr(L"Empty page", L"Пустая страница"), Tr(L"The page area before a page appears.", L"Область страницы до её появления."), kThemeWindow);
+        {
+            SRow r = RToggle(Tr(L"Active tab color on the panels", L"Цвет активной вкладки на панелях"),
+                Tr(L"The toolbar and tab strip take it too.", L"Им красятся и панель инструментов, и полоса вкладок."), &unused, nullptr);
+            r.getInt = [id]() { for (const CustomTheme& t : CustomThemes()) if (t.id == id) return t.accentOnWindow ? 1 : 0; return 0; };
+            r.setInt = [id](int on) { CustomThemeSetAccentOnWindow(id, on != 0); };
+            p.rows.push_back(std::move(r));
+        }
+        p.rows.push_back(RHeader(Tr(L"Background picture", L"Фоновая картинка")));
+        p.rows.push_back(RButton(Tr(L"Picture", L"Картинка"), Tr(L"Wallpaper of the start page.", L"Обои стартовой страницы."),
+            Tr(L"Choose\x2026", L"Выбрать\x2026"), [id]() { CustomThemePickPicture(id); }));
+        if (!th.picture.empty())
+            p.rows.push_back(RButton(Tr(L"Remove picture", L"Убрать картинку"), L"", Tr(L"Remove", L"Удалить"),
+                [id]() { CustomThemeRemovePicture(id); }));
         p.rows.push_back(RHeader(Tr(L"Theme contents", L"Состав темы")));
         option(Tr(L"Colors", L"Цвета"),
                Tr(L"Tab strip, toolbar, address field and menus; light or dark follows the theme.",
@@ -1087,9 +1224,10 @@ void BuildPages() {
                    Tr(L"Turning the theme on puts its picture on the start page. The picture stays among the wallpapers anyway.",
                       L"Когда тема включается, её картинка становится обоями. Среди обоев она есть в любом случае."),
                    kThemeWallpaper);
-        else
-            p.rows.push_back(RInfo(Tr(L"Start page wallpaper", L"Обои стартовой страницы"), Tr(L"Not in this theme", L"В этой теме нет")));
         p.rows.push_back(RHeader(L""));
+        p.rows.push_back(RButton(Tr(L"Copy of the theme", L"Копия темы"),
+            Tr(L"For trying changes without touching this one.", L"Чтобы пробовать изменения, не трогая эту."), Tr(L"Create", L"Создать"),
+            [id]() { SettingsOpenTheme(CustomThemeCopy(id)); }));
         p.rows.push_back(RButton(Tr(L"Delete theme", L"Удалить тему"),
             Tr(L"Its picture also leaves the wallpapers.", L"Её картинка тоже пропадёт из обоев."),
             Tr(L"Delete\x2026", L"Удалить\x2026"),

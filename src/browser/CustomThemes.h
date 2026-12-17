@@ -30,6 +30,17 @@ bool CustomThemeAccentOn();                          // ... and its accent colou
 void CustomThemeActivate(const std::wstring& id);    // "" = Lyra's own look
 void CustomThemeSetOption(const std::wstring& id, CustomThemeOption what, bool on);
 void CustomThemeDelete(const std::wstring& id);
+// The theme editor (Settings > Themes, a theme's page). A change is written to the theme's folder
+// and shows at once when the theme is on.
+enum CustomThemeColor { kThemeBack, kThemeFore, kThemeHighlight, kThemeTab, kThemeWindow };
+std::wstring CustomThemeCreate();                     // a new theme with Lyra's colours of now, turned on; its id
+std::wstring CustomThemeCopy(const std::wstring& id);
+void CustomThemeRename(const std::wstring& id, const std::wstring& name);
+std::wstring CustomThemeColorGet(const std::wstring& id, CustomThemeColor which);       // "#rrggbb"
+void CustomThemeColorSet(const std::wstring& id, CustomThemeColor which, const std::wstring& hex);
+void CustomThemeSetAccentOnWindow(const std::wstring& id, bool on);
+bool CustomThemePickPicture(const std::wstring& id);  // false if cancelled
+void CustomThemeRemovePicture(const std::wstring& id);
 bool CustomThemePickFile();                          // Settings: "Install from a file"; false if cancelled
 // &thdir=<folder URL>&themes=<JSON [{id,f,n,v}]>: the themes' pictures for the start page
 std::wstring CustomThemeWallpaperParams();

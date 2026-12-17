@@ -1,5 +1,6 @@
 // Lyra — цвета интерфейса, акцент, светлая/тёмная тема, оформление заголовка окна (DWM).
 #include "ui/Theme.h"
+#include "ui/AutoHide.h"
 #include "browser/CustomThemes.h"
 #include "ui/Crossfade.h"
 #include "ui/Chrome.h"
@@ -12,7 +13,6 @@
 #include "ui/settings/SettingsWindow.h"
 
 static Theme MakeTheme(bool dark);
-static bool SystemUsesDarkMode();
 
 bool   g_dark = false;
 
@@ -82,7 +82,7 @@ float S(float v) { return v * (float)g_dpi / 96.0f; }
 // ----------------------------------------------------------------------------
 //  Theme / DWM
 // ----------------------------------------------------------------------------
-static bool SystemUsesDarkMode() {
+bool WindowsDarkMode() {
     DWORD v = 1, sz = sizeof(v);
     if (RegGetValueW(HKEY_CURRENT_USER,
                      L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
@@ -105,7 +105,7 @@ void EnableDarkMenus() {
 
 bool ResolveDark() {
     if (CustomThemeColorsOn()) return CustomThemeActive()->dark;
-    return g_prefs.themeMode == 2 || (g_prefs.themeMode == 0 && SystemUsesDarkMode());
+    return g_prefs.themeMode == 2 || (g_prefs.themeMode == 0 && WindowsDarkMode());
 }
 
 Color WindowsAccentColor() {
@@ -139,6 +139,7 @@ bool MicaActive() {
     HIGHCONTRASTW hc = { sizeof(hc) };
     if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON)) return false;
     return g_prefs.mica && MicaSupported() && !CustomThemeColorsOn()      // a theme brings its own colours
+        && !AutoHideNow().on                                               // (the page slides over the rows: in a backdrop area it is see-through)
         && !UiFrameColorSet();                                            // ... and so may the layout (ui/UiLayout)
 }
 
@@ -229,8 +230,8 @@ void ThemeReapplyUiColors() {
     }
 }
 
-void ApplyTheme(bool dark) {
-    if (g_hWnd) CrossfadeBegin();         // light/dark and accent changes dissolve too
+void ApplyTheme(bool dark, bool fade) {
+    if (g_hWnd && fade) CrossfadeBegin();         // light/dark and accent changes dissolve too
     const CustomTheme* theme = CustomThemeActive();
     const bool colors = theme && theme->useColors;
     if (colors) dark = theme->dark;

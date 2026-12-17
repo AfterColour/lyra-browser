@@ -328,7 +328,7 @@ void Place() {
     GetClientRect(g_hWnd, &cr);
     const float w = std::min(S(640), (float)cr.right - S(40));
     const float h = FieldH() + (s_rows.empty() ? 0.f : Pad() * 2 + RowH() * (float)VisibleRows());
-    POINT tl = { (LONG)((cr.right - w) / 2), (LONG)(g_L.chromeH + S(12)) };
+    POINT tl = { (LONG)((cr.right - w) / 2), (LONG)(g_L.pageT + S(12)) };
     ClientToScreen(g_hWnd, &tl);
     SetWindowPos(s_wnd, HWND_TOP, tl.x, tl.y, (int)w, (int)h, SWP_NOACTIVATE);
     MoveWindow(s_edit, (int)S(48), (int)((FieldH() - s_editH) / 2), (int)(w - S(64)), s_editH, TRUE);

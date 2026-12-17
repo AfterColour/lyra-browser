@@ -26,6 +26,10 @@ struct Layout {
     int   mode = kLayoutCompact;
     float chromeH = 0;               // height of the rows above the page
     float sideW = 0;                 // vertical tab list width (0 in the other layouts)
+    float sideX = 0;                 // ... and its left edge (a list on the right: not 0)
+    float footY = 0, footH = 0;      // rows below the page (tabs and address at the bottom), 0: none
+    float topKeep = 0, footKeep = 0; // the tab rows: what stays when only the address field hides
+    float hideTop = 0, hideFoot = 0, hideSide = 0;   // how much of each part hides itself (ui/AutoHide)
     float captionH = 0;              // height of the row holding the window buttons
     bool  reloadInPill = true;       // false: reload is a toolbar button (separate layout)
     RectF back, fwd, more, pill, reload, newTab;
@@ -35,6 +39,8 @@ struct Layout {
     RectF capMin, capMax, capClose;
     RectF bmBar;                     // the bookmarks bar under the toolbar (ui/BookmarksBar), empty when hidden
     float pageL = 0, pageR = 0;      // the page area's left and right edges (after the tab list and the sidebar)
+    float pageT = 0, pageB = 0;      // ... and its top and bottom
+    float contentL = 0, contentR = 0;   // the page with the sidebar
     std::vector<RectF> tabs;         // one per tab; in the compact layout the active one is the address field
     // Tab groups (browser/TabGroups): a label before each group's first tab.
     std::vector<RectF> groups;
@@ -100,7 +106,16 @@ void FreezeTabWidths();
 void ChromeDownloadStarted();
 void UnfreezeTabWidths();
 bool TabWidthsFrozen();
-float TabStripBottom();             // the tab strip spans y in [0, TabStripBottom())
+bool InTabStrip(float x, float y);  // on the row with the tabs (never in the vertical layout)
+bool InChromeRows(float x, float y);   // on the rows above or below the page, where they are visible
+// While ui/LayoutMorph carries the parts to their new places the window draws only its background.
+void ChromeHideContents(bool hide);
+// Where a popup of this height goes: under `anchor`, or over it when the rows are at the bottom of
+// the window (client coordinates).
+float ChromePopupY(const RectF& anchor, float height, float gap);
+// A menu at a point on the bottom rows opens upwards: true, and a point just under a button moves
+// to the button's top (ui/Menu).
+bool ChromeMenuPoint(POINT& client);
 // Where menus of the menu button open: the button, or (hidden) the top right corner of the toolbar.
 RectF ChromeMenuAnchor();
 

@@ -280,7 +280,7 @@ void QrPopupShow() {
     const float w = S(kW), hgt = S(kH);
     float x = std::min(anchor.GetRight() - w, (float)cr.right - S(8) - w);
     x = std::max(S(8), x);
-    POINT tl = { (LONG)x, (LONG)(anchor.GetBottom() + S(4)) };
+    POINT tl = { (LONG)x, (LONG)ChromePopupY(anchor, hgt, S(4)) };
     ClientToScreen(g_hWnd, &tl);
     s_popup = CreateWindowExW(WS_EX_TOOLWINDOW, L"LyraQrPopup", L"", WS_POPUP, tl.x, tl.y, (int)w, (int)hgt, g_hWnd, nullptr, hi, nullptr);
     if (!s_popup) return;

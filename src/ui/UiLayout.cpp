@@ -1,5 +1,7 @@
 // Lyra — раскладки интерфейса (см. UiLayout.h).
 #include "ui/UiLayout.h"
+#include "ui/Crossfade.h"
+#include "ui/LayoutMorph.h"
 #include "app/Log.h"
 #include "core/Json.h"
 #include "core/Localization.h"
@@ -116,14 +118,28 @@ int UiItemZone(const UiLayoutDef& d, int item, int* index) {
 }
 
 // ---- built-in layouts ----------------------------------------------------------------------------
+std::wstring UiBuiltinName(int index) {
+    switch (index) {
+    case 0: return Tr(L"Compact", L"Компактная");
+    case 1: return Tr(L"Classic", L"Классическая");
+    case 2: return Tr(L"Tabs on the left", L"Вкладки слева");
+    case 3: return Tr(L"Tabs on the right", L"Вкладки справа");
+    case 4: return Tr(L"Panels at the bottom", L"Панели снизу");
+    default: return Tr(L"Compact at the bottom", L"Компактная снизу");
+    }
+}
+
 UiLayoutDef UiBuiltin(int mode) {
-    mode = std::max(0, std::min(2, mode));
+    const int index = std::max(0, std::min(kBuiltinLayouts - 1, mode));
+    static const struct { int mode; bool flip; } kPlaces[kBuiltinLayouts] = {
+        { kLayoutCompact, false }, { kLayoutSeparate, false }, { kLayoutVertical, false },
+        { kLayoutVertical, true }, { kLayoutSeparate, true }, { kLayoutCompact, true } };
+    mode = kPlaces[index].mode;
     UiLayoutDef d;
-    d.id = L"builtin:" + std::to_wstring(mode);
+    d.id = L"builtin:" + std::to_wstring(index);
     d.mode = mode;
-    static const wchar_t* const kNames[3][2] = {
-        { L"Compact", L"Компактная" }, { L"Separate tab bar", L"Отдельная строка вкладок" }, { L"Vertical tabs", L"Вертикальные вкладки" } };
-    d.name = Tr(kNames[mode][0], kNames[mode][1]);
+    d.flip = kPlaces[index].flip;
+    d.name = UiBuiltinName(index);
     //                         bar strip btn  tab icon font sideW
     static const float kDims[3][7] = {
         { 36, 34, 28, 26, 14, 12, 220 },             // compact
@@ -181,7 +197,7 @@ static std::string Num(float v) {
 static std::string LayoutJson(const UiLayoutDef& d) {
     const UiStyle& s = d.style;
     std::string j = "{\"id\":" + JsonQuote(ToUtf8(d.id)) + ",\"name\":" + JsonQuote(ToUtf8(d.name)) +
-                    ",\"mode\":" + std::to_string(d.mode) + ",\"zones\":{";
+                    ",\"mode\":" + std::to_string(d.mode) + (d.flip ? ",\"flip\":true" : "") + ",\"zones\":{";
     for (int z = 0; z < kZoneCount; ++z) {
         if (z) j += ",";
         j += std::string("\"") + kZoneKeys[z] + "\":[";
@@ -228,6 +244,7 @@ static bool ParseLayout(const JsonValue& o, UiLayoutDef& d) {
     if (d.id.empty() || d.id.compare(0, 8, L"builtin:") == 0) return false;
     d.name = ToWide(o.str("name"));
     d.mode = std::max(0, std::min(2, (int)NumOf(&o, "mode", 0)));
+    d.flip = o.flag("flip", false);
     const UiLayoutDef base = UiBuiltin(d.mode);
     d.style = base.style;
     if (const JsonValue* zones = o.get("zones")) {
@@ -353,10 +370,12 @@ static void ApplyAll() {
     RebuildResources();
     RefreshLayout();
     if (g_hWnd) InvalidateRect(g_hWnd, nullptr, FALSE);
+    LayoutMorphGo();
 }
 
 void UiSelectBuiltin(int mode) {
-    g_prefs.tabLayout = std::max(0, std::min(2, mode));
+    if (!LayoutMorphBegin()) CrossfadeBegin();
+    g_prefs.tabLayout = std::max(0, std::min(kBuiltinLayouts - 1, mode));
     const bool was = !s_activeId.empty();
     s_activeId.clear();
     SaveSettings();
@@ -367,6 +386,7 @@ void UiSelectBuiltin(int mode) {
 
 void UiSelectCustom(const std::wstring& id) {
     if (!FindCustom(id)) return;
+    if (!LayoutMorphBegin()) CrossfadeBegin();
     s_activeId = id;
     SaveSoon();
     ApplyAll();
@@ -416,7 +436,7 @@ void UiRename(const std::wstring& name) {
 void UiDelete(const std::wstring& id) {
     UiLayoutDef* d = FindCustom(id);
     if (!d) return;
-    const int mode = d->mode;
+    const int mode = !d->flip ? d->mode : d->mode == kLayoutVertical ? 3 : d->mode == kLayoutSeparate ? 4 : 5;
     const bool active = s_activeId == id;
     s_custom.erase(s_custom.begin() + (d - s_custom.data()));
     if (active) {                                    // back to the built-in layout it came from

@@ -141,8 +141,8 @@ void Paint() {
     POINT origin = { 0, 0 };
     ClientToScreen(g_hWnd, &origin);
     int x, y;
-    if (g_L.mode == kLayoutVertical) { x = origin.x + (int)(tr.GetRight() + S(6)); y = origin.y + (int)tr.Y; }
-    else { x = origin.x + (int)tr.X; y = origin.y + (int)(tr.GetBottom() + S(6)); }
+    if (g_L.mode == kLayoutVertical) { x = origin.x + (int)(g_L.sideX > 0 ? tr.X - S(6) - (float)w : tr.GetRight() + S(6)); y = origin.y + (int)tr.Y; }
+    else { x = origin.x + (int)tr.X; y = origin.y + (int)ChromePopupY(tr, (float)h, S(6)); }
     MONITORINFO mi = { sizeof(mi) };
     if (GetMonitorInfoW(MonitorFromWindow(g_hWnd, MONITOR_DEFAULTTONEAREST), &mi)) {
         x = std::max((int)mi.rcWork.left, std::min(x, (int)mi.rcWork.right - w));

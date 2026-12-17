@@ -68,8 +68,8 @@ static const Layout::Slot* SlotAt(float x, float y) {
 }
 
 static bool InChrome(int x, int y) {
-    return (y >= 0 && y < (int)g_L.chromeH && x >= 0 && x < g_clientW) ||
-           (g_L.sideW > 0 && x >= 0 && x < (int)g_L.sideW && y >= 0);
+    if (InChromeRows((float)x, (float)y)) return true;
+    return g_L.sideW > 0 && (float)x >= g_L.sideX && (float)x < g_L.sideX + g_L.sideW && y >= 0;
 }
 
 // ---- moving items ----------------------------------------------------------------------------------
@@ -201,7 +201,7 @@ static std::wstring ModelJson() {
     j += L",\"builtin\":" + std::wstring(UiActiveIsBuiltin() ? L"true" : L"false");
     j += L",\"mode\":" + std::to_wstring(d.mode);
     j += L",\"layouts\":[";
-    for (int m = 0; m < 3; ++m) {
+    for (int m = 0; m < kBuiltinLayouts; ++m) {
         if (m) j += L",";
         j += L"{\"id\":" + JsString(L"builtin:" + std::to_wstring(m)) + L",\"n\":" + JsString(UiBuiltin(m).name) + L",\"b\":true}";
     }
@@ -471,14 +471,13 @@ static LRESULT CALLBACK PanelWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM 
 }
 
 static RECT PanelRect() {
-    RECT cr = {};
-    GetClientRect(g_hWnd, &cr);
+    // At the right edge of the page, so it covers neither the rows nor the list being set up.
     POINT o = { 0, 0 };
     ClientToScreen(g_hWnd, &o);
     const int w = (int)S(312), margin = (int)S(12);
-    const int top = (int)g_L.chromeH + margin;
-    const int h = std::max((int)S(200), std::min((int)S(620), (int)cr.bottom - top - margin));
-    const int x = o.x + (int)cr.right - w - margin;
+    const int top = (int)g_L.pageT + margin;
+    const int h = std::max((int)S(200), std::min((int)S(620), (int)g_L.pageB - top - margin));
+    const int x = o.x + (int)g_L.pageR - w - margin;
     return { x, o.y + top, x + w, o.y + top + h };
 }
 

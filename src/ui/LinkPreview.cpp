@@ -51,7 +51,7 @@ BYTE DimTarget() { return g_dark ? 120 : 90; }
 RECT PageRect() {
     RECT cr;
     GetClientRect(g_hWnd, &cr);
-    RECT r = { (LONG)g_L.pageL, (LONG)g_L.chromeH, (LONG)(g_L.pageR > 0 ? g_L.pageR : (float)cr.right), cr.bottom };
+    RECT r = { (LONG)g_L.pageL, (LONG)g_L.pageT, (LONG)(g_L.pageR > 0 ? g_L.pageR : (float)cr.right), (LONG)(g_L.pageB > 0 ? g_L.pageB : (float)cr.bottom) };
     if (r.right <= r.left) r.right = r.left + 1;
     if (r.bottom <= r.top) r.bottom = r.top + 1;
     MapWindowPoints(g_hWnd, nullptr, (POINT*)&r, 2);

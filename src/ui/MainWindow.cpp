@@ -68,6 +68,9 @@
 #include "browser/WebAuthn.h"
 #include "ui/Sidebar.h"
 #include "ui/Customize.h"
+#include "ui/AutoHide.h"
+#include "ui/LayoutMorph.h"
+#include "ui/ThemeSchedule.h"
 #include "browser/Workspaces.h"
 
 HWND   g_hWnd = nullptr;
@@ -171,7 +174,7 @@ static void TabDropAt(int dragged, int x, int y, int* target, bool* right, int* 
         const RectF& first = items.front().r;
         const RectF& last = items.back().r;
         if (vertical) {
-            if (px < 0 || px > g_L.sideW || py < first.Y - S(4) || py > last.GetBottom() + S(40)) return;
+            if (px < g_L.sideX || px > g_L.sideX + g_L.sideW || py < first.Y - S(4) || py > last.GetBottom() + S(40)) return;
             for (const StripItem& it : items)
                 if (py < it.r.Y + it.r.Height / 2 && !g_tabs[it.first]->pinned) { insert = it.first; break; }
             if (insert < 0) insert = WsTabEnd();
@@ -268,9 +271,9 @@ void LayoutWebViews() {
     RECT cr;
     GetClientRect(g_hWnd, &cr);
     // fullscreen: the page covers the tab strip, toolbar and vertical tab list
-    int top = g_fullScreenView ? 0 : (int)g_L.chromeH;
+    int top = g_fullScreenView ? 0 : (int)g_L.pageT;
     int left = g_fullScreenView ? 0 : (int)g_L.pageL;
-    int h = std::max(0, (int)cr.bottom - top);
+    int h = std::max(0, (g_fullScreenView ? (int)cr.bottom : (int)g_L.pageB) - top);
     // The active view in place; the "ready" tabs parked off-screen at the same size, the rest
     // hidden (they get the right size when they are selected, so a window resize does not send
     // resize IPC to every background page).
@@ -301,10 +304,11 @@ void FocusWebView() {
 // Re-reads the toolbar size / tab layout settings: fonts, layout and a full repaint.
 void ApplyChromeSettings() {
     if (!g_hWnd) return;
-    CrossfadeBegin();                     // the old look dissolves over the new one (ui/Crossfade.cpp)
+    if (!LayoutMorphBegin()) CrossfadeBegin();   // the parts travel to their new places, or the old look dissolves over the new one (ui/Crossfade.cpp)
     RebuildResources();
     RefreshLayout();
     InvalidateRect(g_hWnd, nullptr, FALSE);
+    LayoutMorphGo();
 }
 
 // ----------------------------------------------------------------------------
@@ -334,7 +338,7 @@ static void CheckTabUnfreeze(HWND hWnd) {
     POINT pt;
     GetCursorPos(&pt);
     ScreenToClient(hWnd, &pt);
-    const bool inStrip = pt.x >= 0 && pt.x < g_clientW && pt.y >= 0 && pt.y < (LONG)TabStripBottom();
+    const bool inStrip = InTabStrip((float)pt.x, (float)pt.y);
     if (inStrip) {
         if (s_unfreezeArmed) { KillTimer(hWnd, TIMER_TAB_UNFREEZE); s_unfreezeArmed = false; }
     } else if (!s_unfreezeArmed) {
@@ -370,7 +374,8 @@ static Hit HitFromScreen(HWND hWnd, LPARAM lParam) {
 static void RunCaptionButton(HWND hWnd, Hit::Kind k) {
     switch (k) {
     case Hit::CapMin:   SendMessageW(hWnd, WM_SYSCOMMAND, SC_MINIMIZE, 0); break;
-    case Hit::CapMax:   SendMessageW(hWnd, WM_SYSCOMMAND, IsZoomed(hWnd) ? SC_RESTORE : SC_MAXIMIZE, 0); break;
+    case Hit::CapMax:   if (WindowFullScreen()) { WindowFullScreenToggle(); break; }
+                        SendMessageW(hWnd, WM_SYSCOMMAND, IsZoomed(hWnd) ? SC_RESTORE : SC_MAXIMIZE, 0); break;
     case Hit::CapClose: SendMessageW(hWnd, WM_SYSCOMMAND, SC_CLOSE, 0); break;
     default: break;
     }
@@ -418,6 +423,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     if (msg == ProfilesChangedMessage()) { ProfilesChangedHere(); return 0; }   // another window renamed or added one
     if (g_fullScreenMsg && msg == g_fullScreenMsg)
         return OnFullScreenMessage(wParam != 0, (HWND)lParam);
+    if (const UINT ahTest = AutoHideTestMessage(); ahTest && msg == ahTest) { AutoHideTestPointer(wParam, lParam); return 0; }   // (tests only)
     if (const UINT sbTest = SidebarTestMessage(); sbTest && msg == sbTest) { SidebarTestPointer(wParam, lParam); return 0; }   // (tests only)
     switch (msg) {
     case WM_CREATE: {
@@ -466,7 +472,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return 0;
 
     case WM_NCCALCSIZE:
-        if (wParam) return FrameCalcSize(hWnd, wParam, lParam, g_fullScreenView != nullptr);
+        if (wParam) return FrameCalcSize(hWnd, wParam, lParam, g_fullScreenView || WindowFullScreen());
         break;
 
     case WM_NCHITTEST: {
@@ -475,15 +481,16 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (g_fullScreenView) return HTCLIENT;
         POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
         ScreenToClient(hWnd, &pt);
-        if (LRESULT top = FrameTopResizeHit(hWnd, pt, S(5), S(16))) return top;   // top resize border
+        if (WindowFullScreen() && HitTest(pt.x, pt.y).kind == Hit::None) return HTCLIENT;
+        if (LRESULT top = WindowFullScreen() ? HTNOWHERE : FrameTopResizeHit(hWnd, pt, S(5), S(16))) return top;   // top resize border
         Hit h = HitTest(pt.x, pt.y);
         // Customizing: the chrome is for dragging buttons, not the window (the window buttons still work).
-        if (CustomizeActive() && !h.IsCaptionButton() && pt.y >= 0 && pt.y < (LONG)g_L.chromeH) return HTCLIENT;
+        if (CustomizeActive() && !h.IsCaptionButton() && InChromeRows((float)pt.x, (float)pt.y)) return HTCLIENT;
         switch (h.kind) {
         case Hit::CapMin:   return HTMINBUTTON;
         case Hit::CapMax:   return HTMAXBUTTON;
         case Hit::CapClose: return HTCLOSE;
-        case Hit::None:     if (pt.y >= 0 && pt.y < (LONG)g_L.chromeH) return HTCAPTION; break;
+        case Hit::None:     if (InChromeRows((float)pt.x, (float)pt.y)) return HTCAPTION; break;
         default: break;
         }
         return HTCLIENT;
@@ -557,6 +564,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (lParam && wcscmp((LPCWSTR)lParam, L"ImmersiveColorSet") == 0) {
             ApplyTheme(ResolveDark());
             EnableDarkMenus();
+            ThemeScheduleTick();
         }
         break;
     case WM_DWMCOLORIZATIONCOLORCHANGED:              // Windows accent colour changed
@@ -683,13 +691,18 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         }
         // The active tab is in picture-in-picture: a click on its empty page brings it back.
         if (Tab* t = ActiveTab())
-            if (t->pipHwnd && GET_Y_LPARAM(lParam) >= (int)g_L.chromeH && GET_X_LPARAM(lParam) >= (int)g_L.pageL && GET_X_LPARAM(lParam) < (int)g_L.pageR) {
+            if (t->pipHwnd && GET_Y_LPARAM(lParam) >= (int)g_L.pageT && GET_Y_LPARAM(lParam) < (int)g_L.pageB && GET_X_LPARAM(lParam) >= (int)g_L.pageL && GET_X_LPARAM(lParam) < (int)g_L.pageR) {
                 PipExit(false, true);
                 return 0;
             }
         Hit h = HitTest(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
         g_down = h;
-        if (h.kind == Hit::Pill) { g_down = Hit(); ShowUrlEdit(); return 0; }
+        if (h.kind == Hit::Pill) {
+            g_down = Hit();
+            POINT at = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            ShowUrlEdit(g_prefs.fieldSelectAll ? nullptr : &at);
+            return 0;
+        }
         if (h.kind == Hit::TabBody) {
             const int hitIndex = h.index;
             h.index = SplitTabAt(h.index, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));   // a split view's half
@@ -949,7 +962,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         HDROP drop = (HDROP)wParam;
         POINT at = {};
         DragQueryPoint(drop, &at);
-        const bool onPage = at.y >= (LONG)g_L.chromeH && at.x >= (LONG)g_L.pageL && at.x < (LONG)g_L.pageR;
+        const bool onPage = at.y >= (LONG)g_L.pageT && at.y < (LONG)g_L.pageB && at.x >= (LONG)g_L.pageL && at.x < (LONG)g_L.pageR;
         const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
         std::vector<std::wstring> urls;
         for (UINT i = 0; i < count && urls.size() < 20; ++i) {
@@ -1048,6 +1061,8 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         SessionTick();                           // saves the open tabs when they changed
         bool dirty = false;
         ++g_tick;
+        AutoHideTick();                          // panels that hide until the pointer comes to the edge
+        if (g_tick % 600 == 1) ThemeScheduleTick();
         Tab* act = ActiveTab();
         for (auto& tp : g_tabs) {
             Tab& t = *tp;

@@ -14,6 +14,7 @@ struct SRow {
         Cards,       // full-width picture cards (theme / tab layout)
         Swatches,    // colour circles
         Slider, Text, Button, Info,
+        ColorPick,   // one colour: getStr / setStr "#rrggbb"
         Custom       // drawn by settings.html itself; `right` names it ("start-wallpaper", "start-layout")
     };
     Type type = Info;
@@ -50,4 +51,5 @@ SRow RSlider(const wchar_t* label, const wchar_t* desc, int mn, int mx, int step
 SRow RText(const wchar_t* label, const wchar_t* desc, std::function<std::wstring()> get, std::function<void(const std::wstring&)> set);
 SRow RButton(const wchar_t* label, const wchar_t* desc, const wchar_t* caption, std::function<void()> action);
 SRow RInfo(const wchar_t* label, const std::wstring& right, bool kbd = false);
+SRow RColor(const wchar_t* label, const wchar_t* desc, std::function<std::wstring()> get, std::function<void(const std::wstring&)> set);
 SRow RCustom(const wchar_t* kind, const wchar_t* label);

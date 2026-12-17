@@ -6,6 +6,7 @@
 // The address field's text changed (typing): show / update / hide the list.
 void SuggestUpdate();
 void SuggestHide();
+std::wstring SuggestTypedText();     // the field without the completed end of a known address
 bool SuggestVisible();
 // Up / Down in the address field: move the selection (the field shows the selected address).
 // Returns false when there is no list.

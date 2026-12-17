@@ -20,6 +20,7 @@
 #include "ui/AddressBar.h"
 #include "ui/BookmarkPopup.h"
 #include "ui/Chrome.h"
+#include "ui/AutoHide.h"
 #include "ui/Customize.h"
 #include "browser/Workspaces.h"
 #include "ui/CommandPalette.h"
@@ -40,7 +41,6 @@
 #include "ui/ProfilesUi.h"
 
 static void ShowWebInspector();
-static void CopyToClipboard(const std::wstring& s);
 
 static void ShowWebInspector() {
     Tab* t = ActiveTab();
@@ -71,7 +71,7 @@ void ReloadActive(bool stopIfLoading) {
     else WKPageReload(t->page);
 }
 
-static void CopyToClipboard(const std::wstring& s) {
+void CopyToClipboard(const std::wstring& s) {
     if (!OpenClipboard(g_hWnd)) return;
     EmptyClipboard();
     size_t bytes = (s.size() + 1) * sizeof(wchar_t);
@@ -130,6 +130,7 @@ void RunCommand(int cmd) {
     case CMD_READER:    ReaderToggle(); break;
     case CMD_TRANSLATE: TranslateToggle(); break;
     case CMD_PALETTE:   CommandPaletteShow(); break;
+    case CMD_FULLWINDOW: WindowFullScreenToggle(); break;
     case CMD_TABSEARCH: CommandPaletteShowTabs(); break;
     case CMD_SCREENSHOT: ScreenshotMenu(); break;
     case CMD_BOOKMARKSBAR: BookmarksBarToggle(); break;
@@ -140,7 +141,7 @@ void RunCommand(int cmd) {
     case CMD_UPDATE:    UpdaterRestartAndInstall(); break;
     case CMD_SETTINGS:  ShowSettingsWindow(); break;
     case CMD_CLOSETAB:  CloseTab(g_active); break;
-    case CMD_COPYURL:   if (Tab* t = ActiveTab()) CopyToClipboard(g_prefs.stripTracking ? StripTrackingParams(t->url) : t->url); break;
+    case CMD_COPYURL:   if (Tab* t = ActiveTab()) CopyToClipboard(CopiedUrl(t->url)); break;
     case CMD_ZOOMIN:    SiteZoomStep(1); break;           // the open tab's site (browser/SiteZoom)
     case CMD_ZOOMOUT:   SiteZoomStep(-1); break;
     case CMD_ZOOMRESET: SiteZoomReset(); break;
@@ -249,6 +250,7 @@ void ShowMoreMenu() {
     AppendMenuW(m, MF_STRING | (PipActive() ? MF_CHECKED : 0), CMD_PIP, Tr(L"Picture in Picture", L"Картинка в картинке"));
     AppendMenuW(m, MF_STRING | (SplitShown() ? MF_CHECKED : 0), CMD_SPLIT, Tr(L"Split View", L"Разделённый экран"));
     AppendMenuW(m, MF_STRING, CMD_PALETTE,   Tr(L"Command Palette\x2026\tCtrl+K", L"Палитра команд\x2026\tCtrl+K"));
+    AppendMenuW(m, MF_STRING | (WindowFullScreen() ? MF_CHECKED : 0), CMD_FULLWINDOW, Tr(L"Full Screen\tF11", L"Во весь экран\tF11"));
     AppendMenuW(m, MF_STRING, CMD_TABSEARCH, Tr(L"Search Tabs\x2026\tCtrl+Shift+A", L"Поиск по вкладкам\x2026\tCtrl+Shift+A"));
     AppendMenuW(m, MF_STRING, CMD_FIND,      Tr(L"Find on Page\x2026\tCtrl+F", L"Найти на странице\x2026\tCtrl+F"));
     AppendMenuW(m, MF_STRING, CMD_SCREENSHOT, Tr(L"Screenshot\x2026\tCtrl+Shift+S", L"Снимок страницы\x2026\tCtrl+Shift+S"));
@@ -269,7 +271,7 @@ void ShowMoreMenu() {
         { CMD_REOPENTAB, L"\uE7A7" }, { CMD_HISTORY, L"\uE81C" }, { CMD_BOOKMARKS, L"\uE728" }, { CMD_PASSWORDS, L"\uE8D7" },
         { CMD_DOWNLOADS, L"\uE896" }, { CMD_BOOKMARK_PAGE, L"\uE734" }, { CMD_ADBLOCK_SITE, L"\uE72E" }, { CMD_COPYURL, L"\uE71B" },
         { CMD_SETHOME, L"\uE80F" }, { CMD_READER, L"\uE736" }, { CMD_TRANSLATE, L"\uE8C1" }, { CMD_PIP, L"\uE8B9" },
-        { CMD_SPLIT, L"\uE8A0" }, { CMD_PALETTE, L"\uE765" }, { CMD_TABSEARCH, L"\uE7C4" }, { CMD_SCREENSHOT, L"\uE722" }, { CMD_FIND, L"\uE721" }, { CMD_PRINT, L"\uE749" },
+        { CMD_SPLIT, L"\uE8A0" }, { CMD_FULLWINDOW, L"\uE740" }, { CMD_PALETTE, L"\uE765" }, { CMD_TABSEARCH, L"\uE7C4" }, { CMD_SCREENSHOT, L"\uE722" }, { CMD_FIND, L"\uE721" }, { CMD_PRINT, L"\uE749" },
         { CMD_ZOOMIN, L"\uE8A3" }, { CMD_ZOOMOUT, L"\uE71F" }, { CMD_ZOOMRESET, L"\uE71E" }, { CMD_DEVTOOLS, L"\uE943" },
         { CMD_CUSTOMIZE, L"\uE771" }, { CMD_BOOKMARK_ALL, L"\uE8A4" }, { CMD_QRCODE, L"\uED14" }, { CMD_DARKSITE, L"\uE708" }, { CMD_SETTINGS, L"\uE713" },
     };
@@ -355,6 +357,7 @@ bool HandleShortcut(const MSG& m) {
     }
     if (k == VK_F5) { ReloadActive(false); return true; }
     if (k == VK_F3 && !ctrl && !alt) { FindBarNext(shift); return true; }
+    if (k == VK_F11 && !ctrl && !alt && !shift) { WindowFullScreenToggle(); return true; }
     if (k == VK_F12) { ShowWebInspector(); return true; }
     return false;
 }

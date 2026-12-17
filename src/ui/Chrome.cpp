@@ -36,6 +36,8 @@
 #include "ui/BookmarkPopup.h"
 #include "ui/DownloadsPopup.h"
 #include "ui/Animation.h"
+#include "ui/AutoHide.h"
+#include "ui/LayoutMorph.h"
 #include "ui/Draw.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
@@ -96,10 +98,14 @@ void InvalidateChrome() {
     if (rectLog) Log("invalidate chrome from +%llx", (unsigned long long)((char*)_ReturnAddress() - (char*)GetModuleHandleW(nullptr)));
     RECT top = { 0, 0, g_clientW, (LONG)std::ceil(g_L.chromeH) };
     InvalidateRect(g_hWnd, &top, FALSE);
+    RECT cr;
+    GetClientRect(g_hWnd, &cr);
+    if (g_L.footH > 0) {
+        RECT foot = { 0, (LONG)std::floor(g_L.footY), g_clientW, cr.bottom };
+        InvalidateRect(g_hWnd, &foot, FALSE);
+    }
     if (g_L.sideW > 0) {
-        RECT cr;
-        GetClientRect(g_hWnd, &cr);
-        RECT side = { 0, top.bottom, (LONG)std::ceil(g_L.sideW), cr.bottom };
+        RECT side = { (LONG)std::floor(g_L.sideX), top.bottom, (LONG)std::ceil(g_L.sideX + g_L.sideW), cr.bottom };
         InvalidateRect(g_hWnd, &side, FALSE);
     }
     InvalidateSideIfPointed();
@@ -496,6 +502,13 @@ static float PlaceStackRow(Layout& L, float y, float w, float tabH) {
     return L.stackRow.Height;
 }
 
+static void MoveStackRow(Layout& L, float dy) {
+    L.stackRow.Y += dy;
+    L.stackActive.Y += dy;
+    for (size_t i = 0; i < L.tabs.size(); ++i)
+        if (TabInStackRow((int)i) && (int)i != g_active) L.tabs[i].Y += dy;
+}
+
 static void ComputeTarget(Layout& L, int clientW) {
     const ChromeDims d = CurrentDims();
     const UiLayoutDef& ui = UiActive();
@@ -513,6 +526,12 @@ static void ComputeTarget(Layout& L, int clientW) {
     const int nv = gp.visible;
     const float bmH = BookmarksBarShown() ? BookmarksBarHeight() : 0.f;   // the bookmarks bar, under the toolbar
     const bool customizing = CustomizeActive();
+    RECT client = {};
+    if (g_hWnd) GetClientRect(g_hWnd, &client);
+    const float clientH = (float)client.bottom;
+    const bool bottom = ui.flip && L.mode != kLayoutVertical;    // the tabs and the address at the bottom
+    const bool onRight = ui.flip && L.mode == kLayoutVertical;   // the tab list on the right
+    const float capRow = bottom ? std::floor(S(32)) : 0.f;       // ... a thin row with the window buttons stays on top
     const float teW = ZoneWidth(kZoneTabEnd, btn, gap);
     auto placed = [&](int z) { return L.zoneRect[z].Width > 0; };
 
@@ -536,16 +555,21 @@ static void ComputeTarget(Layout& L, int clientW) {
 
     if (L.mode == kLayoutCompact) {
         L.chromeH = bar;
-        PlaceCaptionButtons(L, w, bar, d);
-        const float leftEnd = PlaceZone(L, kZoneLeft, edge, 0, bar, +1, btn, gap);
-        const float rStart = PlaceZone(L, kZoneRight, L.capMin.X - S(4), 0, bar, -1, btn, gap);
+        PlaceCaptionButtons(L, w, bottom ? capRow : bar, d);
+        float y0 = 0;                                    // the row; at the bottom everything hangs from the window's edge
+        if (bottom) {
+            L.chromeH = capRow;
+            y0 = clientH - bar;
+        }
+        const float leftEnd = PlaceZone(L, kZoneLeft, edge, y0, bar, +1, btn, gap);
+        const float rStart = PlaceZone(L, kZoneRight, bottom ? w - edge : L.capMin.X - S(4), y0, bar, -1, btn, gap);
 
         // Tabs between the left buttons and the zone after them: inactive tabs up to tabMaxW wide,
         // the active tab (the address field) takes the rest, up to fieldMaxW. Many tabs shrink the
         // inactive ones first.
         const float left = placed(kZoneLeft) ? leftEnd + S(8) : edge;
         const float right = rStart - S(4) - (teW > 0 ? teW + gap : 0.f);
-        const float ty = std::floor((bar - tabH) / 2);
+        const float ty = y0 + std::floor((bar - tabH) / 2);
         float avail = std::max(0.f, right - left - gap * (float)(nv ? nv - 1 : 0) - gp.labelsW);
         int pinnedIn = 0;                                // pinned tabs (not the open one): a fixed narrow width
         for (size_t i = 0; i < n; ++i) if (g_tabs[i]->pinned && (int)i != g_active && !gp.hidden[i]) ++pinnedIn;
@@ -580,21 +604,32 @@ static void ComputeTarget(Layout& L, int clientW) {
         if (g_active >= 0 && g_active < (int)n) L.pill = L.tabs[g_active];
         else L.pill = RectF(left, ty, pillW, tabH);
         PlaceFieldItems(L);
-        PlaceZone(L, kZoneTabEnd, std::floor(std::min(x, right + gap)), 0, bar, +1, btn, gap);
-        L.chromeH += PlaceStackRow(L, L.chromeH, w, tabH);
-        if (bmH > 0) { L.bmBar = RectF(0, L.chromeH, w, bmH); L.chromeH += bmH; }
+        PlaceZone(L, kZoneTabEnd, std::floor(std::min(x, right + gap)), y0, bar, +1, btn, gap);
+        if (bottom) {
+            float top = y0;
+            if (const float sh = PlaceStackRow(L, top, w, tabH)) { MoveStackRow(L, -sh); top -= sh; }
+            if (bmH > 0) { top -= bmH; L.bmBar = RectF(0, top, w, bmH); }
+            L.footY = top;
+            L.footH = clientH - top;
+            L.footKeep = bar;
+        } else {
+            L.chromeH += PlaceStackRow(L, L.chromeH, w, tabH);
+            if (bmH > 0) { L.bmBar = RectF(0, L.chromeH, w, bmH); L.chromeH += bmH; }
+        }
         addPalette();
     } else if (L.mode == kLayoutSeparate) {
         const float strip = std::floor(S(d.strip));
         L.chromeH = strip + bar;
-        PlaceCaptionButtons(L, w, strip, d);
+        PlaceCaptionButtons(L, w, bottom ? capRow : strip, d);
+        const float y0 = bottom ? clientH - strip : 0.f;         // the tab strip
+        const float stripEnd = bottom ? w - edge : L.capMin.X - S(8);
 
         // Tab strip
-        const float slEnd = PlaceZone(L, kZoneStripLeft, edge, 0, strip, +1, btn, gap);
-        const float srStart = PlaceZone(L, kZoneStripRight, L.capMin.X - S(8), 0, strip, -1, btn, gap);
+        const float slEnd = PlaceZone(L, kZoneStripLeft, edge, y0, strip, +1, btn, gap);
+        const float srStart = PlaceZone(L, kZoneStripRight, stripEnd, y0, strip, -1, btn, gap);
         const float left = placed(kZoneStripLeft) ? slEnd + S(6) : edge;
         const float right = (placed(kZoneStripRight) ? srStart - S(6) : srStart) - (teW > 0 ? teW + gap : 0.f);
-        const float ty = std::floor((strip - tabH) / 2);
+        const float ty = y0 + std::floor((strip - tabH) / 2);
         const float avail = std::max(0.f, right - left - gap * (float)(nv ? nv - 1 : 0) - gp.labelsW);
         int pinnedN = 0;
         for (size_t i = 0; i < n; ++i) if (g_tabs[i]->pinned && !gp.hidden[i]) ++pinnedN;
@@ -615,9 +650,19 @@ static void ComputeTarget(Layout& L, int clientW) {
             L.tabs[i] = RectF(std::floor(x), ty, std::floor(w), tabH);
             x += w + gap;
         }
-        PlaceZone(L, kZoneTabEnd, std::floor(std::min(x, right + gap)), 0, strip, +1, btn, gap);
-        const float top = strip + PlaceStackRow(L, strip, w, tabH);   // (an open stack's row)
-        L.chromeH = top + bar;
+        PlaceZone(L, kZoneTabEnd, std::floor(std::min(x, right + gap)), y0, strip, +1, btn, gap);
+        float top = strip;                               // the toolbar: under the strip, or (at the bottom) over it
+        if (bottom) {
+            top = y0;
+            if (const float sh = PlaceStackRow(L, top, w, tabH)) { MoveStackRow(L, -sh); top -= sh; }
+            L.footKeep = clientH - top;                  // (hiding the address field leaves the tabs)
+            top -= bar;
+            L.chromeH = capRow;
+        } else {
+            top += PlaceStackRow(L, strip, w, tabH);     // (an open stack's row)
+            L.topKeep = top;
+            L.chromeH = top + bar;
+        }
 
         // Toolbar
         const float lEnd = PlaceZone(L, kZoneLeft, edge, top, bar, +1, btn, gap);
@@ -631,7 +676,12 @@ static void ComputeTarget(Layout& L, int clientW) {
         }
         L.pill = RectF(std::floor(px), top + std::floor((bar - tabH) / 2), std::floor(pw), tabH);
         PlaceFieldItems(L);
-        if (bmH > 0) { L.bmBar = RectF(0, L.chromeH, w, bmH); L.chromeH += bmH; }
+        if (bottom) {
+            float y = top;
+            if (bmH > 0) { y -= bmH; L.bmBar = RectF(0, y, w, bmH); }
+            L.footY = y;
+            L.footH = clientH - y;
+        } else if (bmH > 0) { L.bmBar = RectF(0, L.chromeH, w, bmH); L.chromeH += bmH; }
         addPalette();
     } else {   // vertical
         L.chromeH = bar + bmH;
@@ -702,13 +752,38 @@ static void ComputeTarget(Layout& L, int clientW) {
             L.zoneRect[kZoneTabEnd] = row;
         }
     }
-    {   // the sidebar (ui/Sidebar): below the toolbar on one side, the page takes the rest
-        RECT cr = {};
-        if (g_hWnd) GetClientRect(g_hWnd, &cr);
-        const float barW = SidebarComputeLayout(L, L.sideW, L.chromeH, w, (float)cr.bottom);
+    if (onRight) {                                        // the list was laid out at the left edge
+        L.sideX = w - L.sideW;
+        auto move = [&](RectF& r) { r.X += L.sideX; };
+        for (RectF& r : L.tabs) move(r);
+        for (RectF& r : L.groups) move(r);
+        ShiftZone(L, kZoneTabEnd, L.sideX, 0);
+        ShiftZone(L, kZoneSideTop, L.sideX, 0);
+    }
+    {   // The page: what the rows and the tab list leave. Parts that hide themselves
+        // (ui/AutoHide) stay where they are and the page covers them; showing them moves the
+        // page away, at the same size, so nothing in it is laid out again.
+        const AutoHideState ah = AutoHideNow();
+        float topK = L.chromeH, footK = L.footH, sideK = L.sideW;
+        if (ah.on) {
+            const bool bmOnly = ah.parts == kHideBookmarks;
+            const float bh = L.bmBar.Width > 0 ? L.bmBar.Height : 0.f;
+            if (bmOnly) (bottom ? footK : topK) -= bh;
+            else if (ah.parts == kHideAddress) { topK = bottom ? L.chromeH : L.topKeep; footK = bottom && L.mode == kLayoutSeparate ? L.footKeep : 0.f; }
+            else if (ah.parts == kHideTabs) { if (L.mode == kLayoutVertical) sideK = 0; }
+            else topK = footK = sideK = 0;
+        }
+        const float dy = std::round((L.chromeH - topK) * ah.top) - std::round((L.footH - footK) * ah.bottom);
+        const float dx = std::round((L.sideW - sideK) * ah.side);
+        L.hideTop = L.chromeH - topK; L.hideFoot = L.footH - footK; L.hideSide = L.sideW - sideK;
+        L.pageT = topK + dy;
+        L.pageB = clientH - footK + dy;
+        L.contentL = onRight ? -dx : sideK + dx;
+        L.contentR = onRight ? w - sideK - dx : w + dx;
+        const float barW = SidebarComputeLayout(L, L.contentL, L.pageT, L.contentR, L.pageB);
         const bool left = !g_prefs.sidebarRight;
-        L.pageL = L.sideW + (left ? barW : 0.f);
-        L.pageR = w - (left ? 0.f : barW);
+        L.pageL = L.contentL + (left ? barW : 0.f);
+        L.pageR = L.contentR - (left ? 0.f : barW);
     }
     MergeSplitTabs(L);
     OpenInsertGap(L);
@@ -808,14 +883,23 @@ RectF ChromeMenuAnchor() {
     if (g_L.more.Width > 0) return g_L.more;
     const ChromeDims d = CurrentDims();
     const float b = std::floor(S(d.btn)), bar = std::floor(S(d.bar));
-    const float x = (g_L.mode == kLayoutSeparate ? (float)g_clientW - S(8) : g_L.capMin.X - S(4)) - b;
-    const float y = (g_L.mode == kLayoutSeparate ? g_L.captionH : 0.f) + std::floor((bar - b) / 2);
+    const bool own = g_L.mode == kLayoutSeparate || g_L.footH > 0;       // a row without the window buttons
+    const float x = (own ? (float)g_clientW - S(8) : g_L.capMin.X - S(4)) - b;
+    const float y = std::floor(g_L.pill.Y + g_L.pill.Height / 2 - bar / 2) + std::floor((bar - b) / 2);
     return RectF(x, y, b, b);
 }
 
-float TabStripBottom() {
-    if (g_L.mode == kLayoutSeparate) return g_L.captionH;
-    return g_L.mode == kLayoutVertical ? 0.f : g_L.chromeH;
+bool InTabStrip(float x, float y) {
+    if (x < 0 || x >= (float)g_clientW || g_L.mode == kLayoutVertical) return false;
+    if (g_L.footH > 0) return y >= g_L.footY && y < g_L.footY + g_L.footH;
+    return y >= 0 && y < (g_L.mode == kLayoutSeparate ? g_L.captionH : g_L.chromeH);
+}
+
+bool InChromeRows(float x, float y) {
+    const Layout& L = g_L;
+    if (x < 0 || y < 0 || x >= (float)g_clientW) return false;
+    if (x >= L.contentL && x < L.contentR && y >= L.pageT && y < L.pageB) return false;   // under the page
+    return y < L.chromeH || (L.footH > 0 && y >= L.footY && y < L.footY + L.footH);
 }
 
 // ----------------------------------------------------------------------------
@@ -1177,8 +1261,9 @@ static RectF AudioRect(int i) {
 Hit HitTest(int px, int py) {
     const float x = (float)px, y = (float)py;
     const Layout& L = g_L;
-    const bool inTop = y >= 0 && y < L.chromeH;
-    const bool inSide = L.sideW > 0 && y >= L.chromeH && x >= 0 && x < L.sideW;
+    const bool inTop = InChromeRows(x, y);                // the rows above the page, or the ones below it
+    const bool inPage = x >= L.contentL && x < L.contentR && y >= L.pageT && y < L.pageB;
+    const bool inSide = L.sideW > 0 && !inPage && y >= L.chromeH && x >= L.sideX && x < L.sideX + L.sideW;
     if (!inTop) {
         int si = -1;
         const SideHit sh = SidebarHitTest(x, y, si);
@@ -1368,6 +1453,13 @@ static bool InPaint(const RectF& r, float grow = 0.f) {
            r.Y - grow < s_paintClip.GetBottom() && r.GetBottom() + grow > s_paintClip.Y;
 }
 
+static bool s_contentsHidden = false;
+void ChromeHideContents(bool hide) {
+    if (hide == s_contentsHidden) return;
+    s_contentsHidden = hide;
+    if (g_hWnd) InvalidateRect(g_hWnd, nullptr, FALSE);
+}
+
 static void DrawChrome(Graphics& g, int w, int h) {
     const Theme& T = g_th;
     const Layout& L = g_L;
@@ -1392,44 +1484,11 @@ static void DrawChrome(Graphics& g, int w, int h) {
         DrawGlyph(g, glyph, r, enabled ? ink : T.iconDis, f);
     };
 
-    // Backgrounds: chrome, page area (visible only before the first page paints), hairlines
-    {
-        SolidBrush frame(T.frame), page(T.page);
-        if (!s_paintTransparent) {                       // with Mica the backdrop is the frame
-            g.FillRectangle(&frame, 0.f, 0.f, fw, L.chromeH);
-            if (L.sideW > 0) g.FillRectangle(&frame, 0.f, L.chromeH, L.sideW, fh - L.chromeH);
-        }
-        g.FillRectangle(&page, L.pageL, L.chromeH, L.pageR - L.pageL, fh - L.chromeH);
-        if (ui.style.separators) {
-            Pen sep(T.sep, 1.f);
-            g.DrawLine(&sep, L.sideW, L.chromeH - 0.5f, fw, L.chromeH - 0.5f);
-            if (L.sideW > 0) g.DrawLine(&sep, L.sideW - 0.5f, L.chromeH, L.sideW - 0.5f, fh);
-        }
-        if (L.bmBar.Width > 0 && InPaint(L.bmBar)) {
-            int hoverIndex = g_hover.kind == Hit::BookmarkItem ? g_hover.index : -1000;
-            const int pressIndex = (g_down.kind == Hit::BookmarkItem && g_hover == g_down) ? g_down.index : -1000;
-            if (hoverIndex == -1) hoverIndex = -1000;      // (the empty part of the bar)
-            BookmarksBarPaint(g, L.bmBar, hoverIndex, pressIndex, hoverIndex != -1000 ? HoverAmount(g_hover) : 0.f);
-        }
-        SplitPaint(g);                                   // split view: gutter, outline, divider
-        SidebarPaint(g, s_paintTransparent);             // the sidebar's strip and panel header
-        if (cur && cur->pipHwnd && !g_fullScreenView) {      // its view is in the picture-in-picture window
-            StringFormat cf(StringFormat::GenericTypographic());
-            cf.SetAlignment(StringAlignmentCenter);
-            cf.SetLineAlignment(StringAlignmentCenter);
-            SolidBrush tb(T.text2);
-            g.DrawString(Tr(L"This tab is playing in picture-in-picture.\nClick here to bring it back.",
-                            L"Эта вкладка играет в режиме «картинка в картинке».\nНажмите здесь, чтобы вернуть её."),
-                         -1, g_fText.get(), RectF(L.pageL, L.chromeH, L.pageR - L.pageL, fh - L.chromeH), &cf, &tb);
-        }
-    }
-
-    // Window buttons (with Mica DWM draws the system ones)
     // With Mica DWM draws the system buttons underneath the chrome (Lyra's pixels cover them);
     // they show through where the chrome is transparent. Lyra then draws only the hover / pressed
     // state, opaque and fading in, with its own glyph at the same place.
     const bool nativeCaps = NativeCaptionButtons();
-    {
+    auto drawCaps = [&] {
         const bool zoomed = g_hWnd && IsZoomed(g_hWnd);
         struct { const RectF* r; Hit::Kind k; const wchar_t* glyph; bool close; } caps[] = {
             { &L.capMin, Hit::CapMin, L"\uE921", false },
@@ -1457,7 +1516,75 @@ static void DrawChrome(Graphics& g, int w, int h) {
             }
             DrawGlyph(g, c.glyph, *c.r, c.close ? Mix(T.icon, Color(255, 255, 255), a) : T.icon, g_fCaption.get());
         }
+    };
+
+    // Backgrounds: chrome, page area (visible only before the first page paints), hairlines
+    {
+        SolidBrush frame(T.frame), page(T.page);
+        if (!s_paintTransparent) {                       // with Mica the backdrop is the frame
+            g.FillRectangle(&frame, 0.f, 0.f, fw, L.chromeH);
+            if (L.footH > 0) g.FillRectangle(&frame, 0.f, L.footY, fw, L.footH);
+            if (L.sideW > 0) g.FillRectangle(&frame, L.sideX, L.chromeH, L.sideW, fh - L.chromeH);
+        }
+        if (s_contentsHidden) {                          // (ui/LayoutMorph shows the parts on their way)
+            g.FillRectangle(&page, L.pageL, L.pageT, L.pageR - L.pageL, L.pageB - L.pageT);
+            SplitPaint(g);
+            SidebarPaint(g, s_paintTransparent);
+            drawCaps();
+            return;
+        }
+        g.FillRectangle(&page, L.pageL, L.pageT, L.pageR - L.pageL, L.pageB - L.pageT);
+        // Parts that hide themselves lie under the page: nothing of them is drawn over it.
+        if (L.hideTop > 0 || L.hideFoot > 0 || L.hideSide > 0)
+            g.SetClip(RectF(L.contentL, L.pageT, L.contentR - L.contentL, L.pageB - L.pageT), CombineModeExclude);
+        if (ui.style.separators) {
+            Pen sep(T.sep, 1.f);
+            const float listL = L.sideW > 0 && L.sideX <= 0 ? L.sideW : 0.f, listR = L.sideX > 0 ? L.sideX : fw;
+            g.DrawLine(&sep, listL, L.chromeH - 0.5f, listR, L.chromeH - 0.5f);
+            if (L.footH > 0) g.DrawLine(&sep, 0.f, L.footY + 0.5f, fw, L.footY + 0.5f);
+            if (L.sideW > 0) {
+                const float sx = L.sideX > 0 ? L.sideX + 0.5f : L.sideW - 0.5f;
+                g.DrawLine(&sep, sx, L.chromeH, sx, fh);
+            }
+        }
+        if (L.footH > 0 && cur && InPaint(RectF(0, 0, fw, L.chromeH))) {   // the thin row on top: the page's title
+            StringFormat cf(StringFormat::GenericTypographic());
+            cf.SetAlignment(StringAlignmentCenter);
+            cf.SetLineAlignment(StringAlignmentCenter);
+            cf.SetFormatFlags(cf.GetFormatFlags() | StringFormatFlagsNoWrap);
+            cf.SetTrimming(StringTrimmingEllipsisCharacter);
+            SolidBrush tb(T.text2);
+            const float side = fw - L.capMin.X + S(12);
+            if (fw - side * 2 > S(60)) g.DrawString(cur->title.c_str(), -1, g_fTab.get(), RectF(side, 0, fw - side * 2, L.captionH), &cf, &tb);
+        }
+        if (L.bmBar.Width > 0 && InPaint(L.bmBar)) {
+            int hoverIndex = g_hover.kind == Hit::BookmarkItem ? g_hover.index : -1000;
+            const int pressIndex = (g_down.kind == Hit::BookmarkItem && g_hover == g_down) ? g_down.index : -1000;
+            if (hoverIndex == -1) hoverIndex = -1000;      // (the empty part of the bar)
+            BookmarksBarPaint(g, L.bmBar, hoverIndex, pressIndex, hoverIndex != -1000 ? HoverAmount(g_hover) : 0.f);
+        }
+        SplitPaint(g);                                   // split view: gutter, outline, divider
+        {                                                // the sidebar's strip and panel header
+            const GraphicsState st = g.Save();           // (beside the page: nothing of a hidden part is under it)
+            const float ph = L.pageB - L.pageT;
+            if (L.pageL > L.contentL) g.SetClip(RectF(L.contentL, L.pageT, L.pageL - L.contentL, ph), CombineModeUnion);
+            if (L.contentR > L.pageR) g.SetClip(RectF(L.pageR, L.pageT, L.contentR - L.pageR, ph), CombineModeUnion);
+            SidebarPaint(g, s_paintTransparent);
+            g.Restore(st);
+        }
+        if (cur && cur->pipHwnd && !g_fullScreenView) {      // its view is in the picture-in-picture window
+            StringFormat cf(StringFormat::GenericTypographic());
+            cf.SetAlignment(StringAlignmentCenter);
+            cf.SetLineAlignment(StringAlignmentCenter);
+            SolidBrush tb(T.text2);
+            g.DrawString(Tr(L"This tab is playing in picture-in-picture.\nClick here to bring it back.",
+                            L"Эта вкладка играет в режиме «картинка в картинке».\nНажмите здесь, чтобы вернуть её."),
+                         -1, g_fText.get(), RectF(L.pageL, L.pageT, L.pageR - L.pageL, L.pageB - L.pageT), &cf, &tb);
+        }
     }
+
+    // Window buttons (with Mica DWM draws the system ones)
+    drawCaps();
 
     // The layout's buttons; those inside the address field are drawn with it (below), a "New
     // tab" row under the vertical list with the tabs.
@@ -2034,8 +2161,24 @@ static void DrawChrome(Graphics& g, int w, int h) {
                 DrawGlyph(g, secure ? L"\uE72E" : L"\uE7BA", RectF(x0, pill.Y, lockW, pill.Height), T.text2, g_fCaption.get());
             }
             SolidBrush tb(placeholder ? T.text2 : T.text);
-            g.DrawString(label.c_str(), -1, g_fText.get(),
-                         RectF(x0 + lockW + lockGap, pill.Y, tw + 1.f, pill.Height), &fmt, &tb);
+            const RectF lr(x0 + lockW + lockGap, pill.Y, tw + 1.f, pill.Height);
+            const size_t host = g_prefs.showFullUrl && g_prefs.fieldDomain && !placeholder ? label.find_first_of(L"/?#") : std::wstring::npos;
+            if (host == std::wstring::npos || host == 0) {
+                g.DrawString(label.c_str(), -1, g_fText.get(), lr, &fmt, &tb);
+            } else {                                     // the site's name, then the rest, paler
+                RectF hm;
+                g.MeasureString(label.c_str(), (INT)host, g_fText.get(), RectF(0, 0, 10000, 1000), &fmt, &hm);
+                SolidBrush rest(T.text2);
+                const float cut = std::min(lr.X + hm.Width, lr.GetRight());
+                const GraphicsState st = g.Save();
+                g.SetClip(RectF(lr.X - S(2), lr.Y, cut - lr.X + S(2), lr.Height), CombineModeIntersect);
+                g.DrawString(label.c_str(), -1, g_fText.get(), lr, &fmt, &tb);
+                g.Restore(st);
+                const GraphicsState st2 = g.Save();
+                g.SetClip(RectF(cut, lr.Y, lr.GetRight() - cut + S(2), lr.Height), CombineModeIntersect);
+                g.DrawString(label.c_str(), -1, g_fText.get(), lr, &fmt, &rest);
+                g.Restore(st2);
+            }
             }
 
             for (int item = 0; item < kItemCount; ++item)
@@ -2088,6 +2231,7 @@ void UpdateMainBackdrop() {
     if (!g_fullScreenView) {
         m.cxLeftWidth = (int)std::ceil(g_L.pageL);         // the tab list and a left sidebar
         m.cyTopHeight = (int)std::ceil(g_L.chromeH);
+        if (g_L.footH > 0) m.cyBottomHeight = (int)std::ceil(g_L.footH);
         if (g_L.pageR > 0) m.cxRightWidth = std::max(0, g_clientW - (int)std::floor(g_L.pageR));   // a right sidebar
         // The sidebar's panel stays out of the backdrop: a web view in a Mica area comes out fully
         // transparent (it draws without alpha), so the backdrop ends at the strip.
@@ -2202,3 +2346,71 @@ void SetTabInsertHint(int index) {
 }
 
 int TabInsertHint() { return s_insertHint; }
+
+// ----------------------------------------------------------------------------
+//  Pictures and places of the parts for ui/LayoutMorph; popups near the rows
+// ----------------------------------------------------------------------------
+bool ChromeShotTake(ChromeShot& out) {
+    RECT cr;
+    GetClientRect(g_hWnd, &cr);
+    out = ChromeShot();
+    out.w = cr.right; out.h = cr.bottom;
+    if (out.w <= 0 || out.h <= 0) return false;
+    out.pic = std::make_unique<Bitmap>(out.w, out.h, PixelFormat32bppPARGB);
+    if (out.pic->GetLastStatus() != Ok) return false;
+    {
+        Graphics g(out.pic.get());
+        g.SetSmoothingMode(SmoothingModeHighQuality);
+        g.SetPixelOffsetMode(PixelOffsetModeHalf);
+        g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+        g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+        const bool was = s_paintTransparent, hidden = s_contentsHidden;
+        s_paintTransparent = true;
+        s_contentsHidden = false;
+        DrawChrome(g, out.w, out.h);
+        s_paintTransparent = was;
+        s_contentsHidden = hidden;
+    }
+    const Layout& L = g_L;
+    const UiStyle& st = UiActive().style;
+    const RectF under(L.contentL, L.pageT, L.contentR - L.contentL, L.pageB - L.pageT);
+    out.content = RectF(L.pageL, L.pageT, L.pageR - L.pageL, L.pageB - L.pageT);
+    auto add = [&](MorphPart::Kind k, unsigned long long id, const RectF& r, float rad, bool drawn = true) {
+        if (r.Width < 1.f || r.Height < 1.f) return;
+        if (under.Contains(r.X + r.Width / 2, r.Y + r.Height / 2)) return;   // hidden under the page (ui/AutoHide)
+        out.parts.push_back({ k, id, r, rad, drawn });
+    };
+    const size_t n = std::min(L.tabs.size(), g_tabs.size());
+    for (size_t i = 0; i < n; ++i) {
+        if (TabHidden((int)i)) continue;
+        const bool field = L.mode == kLayoutCompact && (int)i == g_active;
+        add(MorphPart::Tab, g_tabs[i]->id, field ? L.pill : L.tabs[i], S(st.tabRadius), !field);
+    }
+    for (size_t k = 0; k < L.groups.size(); ++k) add(MorphPart::Group, L.groupIds[k], L.groups[k], S(st.tabRadius));
+    for (const Layout::Slot& s : L.slots)
+        if (s.zone >= 0) add(MorphPart::Item, (unsigned long long)s.item, s.r, 0, !L.inField[s.item]);
+    add(MorphPart::Pill, 0, L.pill, S(st.fieldRadius));
+    add(MorphPart::Bookmarks, 0, L.bmBar, 0);
+    return true;
+}
+
+static bool InFoot(const RectF& r) { return g_L.footH > 0 && r.Y + r.Height / 2 >= g_L.footY; }
+
+float ChromePopupY(const RectF& anchor, float height, float gap) {
+    return InFoot(anchor) ? anchor.Y - gap - height : anchor.GetBottom() + gap;
+}
+
+bool ChromeMenuPoint(POINT& p) {
+    if (g_L.footH <= 0 || (float)p.y < g_L.footY) return false;
+    auto under = [&](const RectF& r) {
+        const float gap = (float)p.y - r.GetBottom();
+        if (r.Width <= 0 || gap < -1.f || gap > S(8) || (float)p.x < r.X - S(4) || (float)p.x > r.GetRight() + S(4)) return false;
+        p.y = (LONG)std::floor(r.Y - std::max(0.f, gap));
+        return true;
+    };
+    for (const Layout::Slot& s : g_L.slots) if (under(s.r)) return true;
+    for (const RectF& r : g_L.ext) if (under(r)) return true;
+    if (under(g_L.pill)) return true;
+    under(g_L.bmBar);
+    return true;
+}

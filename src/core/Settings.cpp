@@ -14,6 +14,8 @@ std::wstring g_printPrinter;
 std::wstring g_preferredCamera;
 std::wstring g_preferredMic;
 std::wstring g_activeTheme;
+std::wstring g_dayTheme = L":light", g_nightTheme = L":dark";
+std::wstring g_ctrlEnterSuffix = L".com";
 
 std::wstring g_searchEngine = L"https://duckduckgo.com/?q=";
 
@@ -70,6 +72,12 @@ void LoadSettings() {
     g_preferredMic = buf;
     GetPrivateProfileStringW(L"Browser", L"ActiveTheme", L"", buf, 512, g_settingsFile.c_str());
     g_activeTheme = buf;
+    GetPrivateProfileStringW(L"Browser", L"ThemeDay", L":light", buf, 512, g_settingsFile.c_str());
+    g_dayTheme = buf;
+    GetPrivateProfileStringW(L"Browser", L"ThemeNight", L":dark", buf, 512, g_settingsFile.c_str());
+    g_nightTheme = buf;
+    GetPrivateProfileStringW(L"Browser", L"CtrlEnterSuffix", L".com", buf, 64, g_settingsFile.c_str());
+    g_ctrlEnterSuffix = buf;
 
     auto geti = [&](const wchar_t* k, int d) {
         return (int)GetPrivateProfileIntW(L"Browser", k, d, g_settingsFile.c_str());
@@ -79,9 +87,27 @@ void LoadSettings() {
     // "AccentColor" replaced "Accent" when the Windows accent became option 0.
     g_prefs.accent      = std::max(0, std::min(kAccentCount - 1, geti(L"AccentColor", 0)));
     g_prefs.density     = std::max(0, std::min(2, geti(L"Density", 0)));
-    g_prefs.tabLayout   = std::max(0, std::min(2, geti(L"TabLayout", 0)));
+    g_prefs.tabLayout   = std::max(0, std::min(5, geti(L"TabLayout", 0)));
     g_prefs.animations  = geti(L"Animations", 1) != 0;
     g_prefs.animSpeed   = std::max(25, std::min(300, geti(L"AnimationSpeed", 100)));
+    g_prefs.autoHide = geti(L"AutoHide", 0) != 0;
+    g_prefs.autoHideParts = std::max(0, std::min(3, geti(L"AutoHideParts", 0)));
+    g_prefs.autoHideFull = geti(L"AutoHideFullScreen", 1) != 0;
+    g_prefs.themeSchedule = std::max(0, std::min(2, geti(L"ThemeSchedule", 0)));
+    g_prefs.dayFrom = std::max(0, std::min(1439, geti(L"ThemeDayFrom", 7 * 60)));
+    g_prefs.nightFrom = std::max(0, std::min(1439, geti(L"ThemeNightFrom", 21 * 60)));
+    g_prefs.fieldSelectAll = geti(L"FieldSelectAll", 1) != 0;
+    g_prefs.fieldComplete = geti(L"FieldComplete", 1) != 0;
+    g_prefs.fieldDomain = geti(L"FieldDomain", 1) != 0;
+    g_prefs.fieldCopyReadable = geti(L"FieldCopyReadable", 0) != 0;
+    g_prefs.fieldStripJs = geti(L"FieldStripJs", 1) != 0;
+    g_prefs.suggest = geti(L"Suggest", 1) != 0;
+    g_prefs.suggestBookmarks = geti(L"SuggestBookmarks", 1) != 0;
+    g_prefs.suggestHistory = geti(L"SuggestHistory", 1) != 0;
+    g_prefs.suggestCalc = geti(L"SuggestCalc", 1) != 0;
+    g_prefs.suggestKeywords = geti(L"SuggestKeywords", 1) != 0;
+    g_prefs.suggestBookmarksFirst = geti(L"SuggestBookmarksFirst", 1) != 0;
+    g_prefs.suggestMax = std::max(3, std::min(16, geti(L"SuggestMax", 8)));
     g_prefs.animTabs    = geti(L"AnimateTabs", 1) != 0;
     g_prefs.animHover   = geti(L"AnimateHover", 1) != 0;
     g_prefs.tabResizeDelay = std::max(0, std::min(2000, geti(L"TabResizeDelay", 350)));
@@ -161,10 +187,21 @@ void SaveSettings() {
     WritePrivateProfileStringW(L"Browser", L"Microphone", g_preferredMic.c_str(), g_settingsFile.c_str());
     WritePrivateProfileStringW(L"Browser", L"ActiveTheme", g_activeTheme.c_str(), g_settingsFile.c_str());
 
+    WritePrivateProfileStringW(L"Browser", L"ThemeDay", g_dayTheme.c_str(), g_settingsFile.c_str());
+    WritePrivateProfileStringW(L"Browser", L"ThemeNight", g_nightTheme.c_str(), g_settingsFile.c_str());
+    WritePrivateProfileStringW(L"Browser", L"CtrlEnterSuffix", g_ctrlEnterSuffix.c_str(), g_settingsFile.c_str());
+
     auto puti = [&](const wchar_t* k, int v) {
         WritePrivateProfileStringW(L"Browser", k, std::to_wstring(v).c_str(), g_settingsFile.c_str());
     };
     puti(L"Language", g_prefs.language);
+    puti(L"AutoHide", g_prefs.autoHide); puti(L"AutoHideParts", g_prefs.autoHideParts); puti(L"AutoHideFullScreen", g_prefs.autoHideFull);
+    puti(L"ThemeSchedule", g_prefs.themeSchedule); puti(L"ThemeDayFrom", g_prefs.dayFrom); puti(L"ThemeNightFrom", g_prefs.nightFrom);
+    puti(L"FieldSelectAll", g_prefs.fieldSelectAll); puti(L"FieldComplete", g_prefs.fieldComplete); puti(L"FieldDomain", g_prefs.fieldDomain);
+    puti(L"FieldCopyReadable", g_prefs.fieldCopyReadable); puti(L"FieldStripJs", g_prefs.fieldStripJs);
+    puti(L"Suggest", g_prefs.suggest); puti(L"SuggestBookmarks", g_prefs.suggestBookmarks); puti(L"SuggestHistory", g_prefs.suggestHistory);
+    puti(L"SuggestCalc", g_prefs.suggestCalc); puti(L"SuggestKeywords", g_prefs.suggestKeywords);
+    puti(L"SuggestBookmarksFirst", g_prefs.suggestBookmarksFirst); puti(L"SuggestMax", g_prefs.suggestMax);
     puti(L"Theme", g_prefs.themeMode);   puti(L"AccentColor", g_prefs.accent);
     puti(L"Density", g_prefs.density);   puti(L"TabLayout", g_prefs.tabLayout);
     puti(L"Animations", g_prefs.animations); puti(L"AnimationSpeed", g_prefs.animSpeed);

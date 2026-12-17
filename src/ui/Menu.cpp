@@ -8,6 +8,8 @@
 #include "app/Log.h"
 #include "core/Settings.h"
 #include "ui/Animation.h"
+#include "ui/Chrome.h"
+#include "ui/MainWindow.h"
 #include "ui/Draw.h"
 #include "ui/Theme.h"
 
@@ -551,6 +553,15 @@ int MenuTrack(HMENU menu, UINT flags, int x, int y, HWND owner, HMENU* chosenMen
     if (chosenMenu) *chosenMenu = nullptr;
     if (chosenPos) *chosenPos = -1;
     if (s_active || !menu) return 0;
+    if (owner == g_hWnd && g_hWnd) {                       // on the rows at the bottom of the window: upwards
+        POINT p = { x, y };
+        ScreenToClient(g_hWnd, &p);
+        if (ChromeMenuPoint(p)) {
+            ClientToScreen(g_hWnd, &p);
+            y = p.y;
+            flags |= TPM_BOTTOMALIGN;
+        }
+    }
     static bool registered = false;
     if (!registered) {
         WNDCLASSEXW wc = { sizeof(wc) };

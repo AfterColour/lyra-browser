@@ -235,7 +235,7 @@ static POINT PopupPosition() {
     GetClientRect(g_hWnd, &cr);
     float x = std::min(g_L.pill.X, (float)cr.right - S(8) - S(kW));
     x = std::max(S(8), x);
-    POINT tl = { (LONG)x, (LONG)(g_L.pill.GetBottom() + S(6)) };
+    POINT tl = { (LONG)x, (LONG)ChromePopupY(g_L.pill, S(PopupH()), S(6)) };
     ClientToScreen(g_hWnd, &tl);
     return tl;
 }
@@ -349,6 +349,7 @@ void PermissionPromptUpdate() {
     if (v.what != s_what || v.rows != s_rows) {          // the same sign-in typed again; another device chosen
         s_what = v.what;
         s_rows = v.rows;
+        if (g_L.footH > 0) SetWindowPos(s_popup, nullptr, 0, 0, (int)S(kW), (int)S(PopupH()), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         InvalidateRect(s_popup, nullptr, FALSE);
     }
     const POINT p = PopupPosition();                     // follows the window and the address field

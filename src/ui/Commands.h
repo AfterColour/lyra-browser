@@ -10,3 +10,4 @@ void ReloadActive(bool stopIfLoading);
 void RunCommand(int cmd);
 void ShowMoreMenu();
 bool HandleShortcut(const MSG& m);
+void CopyToClipboard(const std::wstring& s);

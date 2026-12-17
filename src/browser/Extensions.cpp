@@ -3516,7 +3516,7 @@ void OpenPopup(const Extension& e, const std::wstring& url, const RectF& anchor)
 void PlacePopup(int cssW, int cssH) {
     if (!s_popup.wnd || !g_hWnd) return;
     const int w = (int)std::ceil(S((float)std::clamp(cssW, 25, 800))), h = (int)std::ceil(S((float)std::clamp(cssH, 25, 600)));
-    POINT a = { (LONG)s_popup.anchor.GetRight(), (LONG)(s_popup.anchor.GetBottom() + S(6)) };
+    POINT a = { (LONG)s_popup.anchor.GetRight(), (LONG)ChromePopupY(s_popup.anchor, (float)h, S(6)) };
     ClientToScreen(g_hWnd, &a);
     MONITORINFO mi = { sizeof(mi) };
     GetMonitorInfoW(MonitorFromWindow(g_hWnd, MONITOR_DEFAULTTONEAREST), &mi);

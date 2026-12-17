@@ -8,6 +8,7 @@
 #include "core/Localization.h"
 #include "core/Settings.h"
 #include "core/StringUtils.h"
+#include "ui/Dialogs.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 #include "ui/Previews.h"
@@ -291,6 +292,127 @@ void CustomThemeDelete(const std::wstring& id) {
     ApplyNow();
 }
 
+// ---- the editor -----------------------------------------------------------------------------------
+namespace {
+std::wstring HexOf(const Color& c) {
+    wchar_t b[10];
+    swprintf_s(b, L"#%02x%02x%02x", c.GetR(), c.GetG(), c.GetB());
+    return b;
+}
+
+// The whole file again, in the format it came in; the theme's own id stays, so that the same theme
+// from the catalog still replaces this one.
+bool Write(const CustomTheme& t) {
+    const std::string own = Raw(ReadFileUtf8(t.dir + L"\\settings.json"), "id");
+    std::wstring j = L"{\n  \"id\": " + JsString(own.empty() ? t.id : ToWide(own)) + L",\n  \"name\": " + JsString(t.name) +
+        L",\n  \"colorBg\": \"" + HexOf(t.bg) + L"\",\n  \"colorFg\": \"" + HexOf(t.fg) + L"\",\n  \"colorHighlightBg\": \"" + HexOf(t.highlight) +
+        L"\",\n  \"colorAccentBg\": \"" + HexOf(t.accent) + L"\"";
+    if (t.hasWindow) j += L",\n  \"colorWindowBg\": \"" + HexOf(t.window) + L"\"";
+    j += std::wstring(L",\n  \"accentOnWindow\": ") + (t.accentOnWindow ? L"true" : L"false");
+    if (!t.picture.empty()) j += L",\n  \"backgroundImage\": " + JsString(t.picture);
+    const std::string data = ToUtf8(j + L"\n}\n");
+    const std::wstring path = t.dir + L"\\settings.json", tmp = path + L".new";
+    HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    DWORD n = 0;
+    const bool ok = WriteFile(h, data.data(), (DWORD)data.size(), &n, nullptr) && n == data.size();
+    CloseHandle(h);
+    return ok && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+
+void Changed(CustomTheme& t, bool fade) {
+    t.dark = Luminance(t.bg) < 0.5f;
+    if (!Write(t)) Log("theme: cannot write %ls", t.dir.c_str());
+    if (g_activeTheme == t.id) ApplyTheme(ResolveDark(), fade);
+    SettingsRefresh();
+}
+
+std::wstring FreeName(const std::wstring& base) {
+    for (int n = 1;; ++n) {
+        const std::wstring name = n == 1 ? base : base + L" " + std::to_wstring(n);
+        bool used = false;
+        for (const CustomTheme& t : s_themes) used = used || t.name == name;
+        if (!used) return name;
+    }
+}
+
+std::wstring NewFolder() {
+    CreateDirectoryW(Root().c_str(), nullptr);
+    for (ULONGLONG n = GetTickCount64();; ++n) {
+        const std::wstring dir = Root() + L"\\my-" + std::to_wstring(n);
+        if (CreateDirectoryW(dir.c_str(), nullptr)) return dir;
+        if (GetLastError() != ERROR_ALREADY_EXISTS) return L"";
+    }
+}
+
+std::wstring TurnOn(const CustomTheme& t) {               // written: into the list and on
+    const std::wstring id = t.id;
+    if (!Write(t)) { Log("theme: cannot write %ls", t.dir.c_str()); return L""; }
+    s_loaded = false;
+    CustomThemeActivate(id);
+    return id;
+}
+}  // namespace
+
+std::wstring CustomThemeCreate() {
+    Load();
+    CustomTheme t;
+    t.bg = g_th.frame;
+    t.fg = g_th.text;
+    t.highlight = g_th.accent;
+    t.accent = g_th.tabActive.GetA() == 255 ? g_th.tabActive : g_th.frame;
+    t.name = FreeName(Tr(L"My theme", L"Моя тема"));
+    t.dir = NewFolder();
+    if (t.dir.empty()) return L"";
+    t.id = t.dir.substr(t.dir.find_last_of(L'\\') + 1);
+    return TurnOn(t);
+}
+
+std::wstring CustomThemeCopy(const std::wstring& id) {
+    const CustomTheme* found = Find(id);
+    if (!found) return L"";
+    const CustomTheme from = *found;
+    CustomTheme t = from;
+    t.name = FreeName(from.name);
+    t.dir = NewFolder();
+    if (t.dir.empty()) return L"";
+    t.id = t.dir.substr(t.dir.find_last_of(L'\\') + 1);
+    if (!t.picture.empty()) CopyFileW((from.dir + L"\\" + t.picture).c_str(), (t.dir + L"\\" + t.picture).c_str(), FALSE);
+    CopyFileW(OptionsFile(from.dir).c_str(), OptionsFile(t.dir).c_str(), FALSE);
+    return TurnOn(t);
+}
+
+void CustomThemeRename(const std::wstring& id, const std::wstring& name) {
+    CustomTheme* t = Find(id);
+    const std::wstring n = TrimWs(name).substr(0, 60);
+    if (!t || n.empty() || n == t->name) return;
+    t->name = n;
+    Changed(*t, false);
+}
+
+std::wstring CustomThemeColorGet(const std::wstring& id, CustomThemeColor which) {
+    const CustomTheme* t = Find(id);
+    if (!t) return L"#000000";
+    return HexOf(which == kThemeBack ? t->bg : which == kThemeFore ? t->fg : which == kThemeHighlight ? t->highlight
+                 : which == kThemeTab ? t->accent : t->hasWindow ? t->window : t->bg);
+}
+
+void CustomThemeColorSet(const std::wstring& id, CustomThemeColor which, const std::wstring& hex) {
+    CustomTheme* t = Find(id);
+    Color c;
+    if (!t || !ParseColor(ToUtf8(TrimWs(hex)), c)) return;
+    if (which == kThemeWindow) { t->window = c; t->hasWindow = true; }
+    else (which == kThemeBack ? t->bg : which == kThemeFore ? t->fg : which == kThemeHighlight ? t->highlight : t->accent) = c;
+    Changed(*t, false);
+}
+
+void CustomThemeSetAccentOnWindow(const std::wstring& id, bool on) {
+    CustomTheme* t = Find(id);
+    if (!t || t->accentOnWindow == on) return;
+    t->accentOnWindow = on;
+    Changed(*t, true);
+}
+
 std::wstring CustomThemeWallpaperParams() {
     Load();
     std::wstring list;
@@ -313,22 +435,49 @@ std::wstring CustomThemeWallpaperParams() {
     return L"&thdir=" + ToWide(UrlEncode(ToUtf8(url))) + L"&themes=" + ToWide(UrlEncode(ToUtf8(L"[" + list + L"]")));
 }
 
-bool CustomThemePickFile() {
-    IFileOpenDialog* dlg = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dlg)))) return false;
-    const COMDLG_FILTERSPEC types[] = { { Tr(L"Theme", L"Тема"), L"*.zip" } };
-    dlg->SetFileTypes(1, types);
-    dlg->SetTitle(Tr(L"Install a theme", L"Установить тему"));
-    std::wstring path;
-    if (SUCCEEDED(dlg->Show(g_setHwnd ? g_setHwnd : g_hWnd))) {
-        IShellItem* item = nullptr;
-        if (SUCCEEDED(dlg->GetResult(&item))) {
-            PWSTR p = nullptr;
-            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &p))) { path = p; CoTaskMemFree(p); }
-            item->Release();
-        }
+static std::wstring PickFile(const wchar_t* title, const wchar_t* kind, const wchar_t* pattern) {
+    return PickOpenFile(g_setHwnd ? g_setHwnd : g_hWnd, title, kind, pattern);
+}
+
+// The theme's picture is the start page's wallpaper (or stops being it).
+static void PictureChanged(const std::wstring& id) {
+    CustomTheme* t = Find(id);
+    if (!t) return;
+    DeleteFileW((t->dir + L"\\_lyra_preview.jpg").c_str());
+    if (!Write(*t)) Log("theme: cannot write %ls", t->dir.c_str());
+    if (g_activeTheme == id && t->useWallpaper) {
+        if (!t->picture.empty()) StartWallpaperSet("theme", ToUtf8(id));
+        else if (IsThemeWallpaper(id)) StartWallpaperSet("builtin", "night");
     }
-    dlg->Release();
+    RefreshStartPages();
+    SettingsRefresh();
+}
+
+bool CustomThemePickPicture(const std::wstring& id) {
+    const std::wstring path = PickFile(Tr(L"Background picture", L"Фоновая картинка"), Tr(L"Pictures", L"Изображения"),
+                                       L"*.jpg;*.jpeg;*.png;*.webp;*.gif;*.bmp");
+    CustomTheme* t = Find(id);
+    if (path.empty() || !t) return false;
+    const size_t dot = path.find_last_of(L'.');
+    const std::wstring name = L"background" + (dot == std::wstring::npos ? std::wstring(L".jpg") : path.substr(dot));
+    if (_wcsicmp(path.c_str(), (t->dir + L"\\" + name).c_str()) == 0) return false;        // its own picture again
+    if (!CopyFileW(path.c_str(), (t->dir + L"\\" + name).c_str(), FALSE)) { Log("theme: cannot copy the picture (%lu)", GetLastError()); return false; }
+    if (!t->picture.empty() && _wcsicmp(t->picture.c_str(), name.c_str()) != 0) DeleteFileW((t->dir + L"\\" + t->picture).c_str());
+    t->picture = name;
+    PictureChanged(id);
+    return true;
+}
+
+void CustomThemeRemovePicture(const std::wstring& id) {
+    CustomTheme* t = Find(id);
+    if (!t || t->picture.empty()) return;
+    DeleteFileW((t->dir + L"\\" + t->picture).c_str());
+    t->picture.clear();
+    PictureChanged(id);
+}
+
+bool CustomThemePickFile() {
+    const std::wstring path = PickFile(Tr(L"Install a theme", L"Установить тему"), Tr(L"Theme", L"Тема"), L"*.zip");
     if (path.empty()) return false;
     std::wstring err;
     if (!Install(path, err)) { ShowError(err); return false; }

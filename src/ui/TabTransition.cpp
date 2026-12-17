@@ -68,7 +68,7 @@ bool CoverUp() { return s_cover && IsWindowVisible(s_cover); }
 RECT PageArea() {
     RECT cr;
     GetClientRect(g_hWnd, &cr);
-    RECT r = { (LONG)g_L.pageL, (LONG)g_L.chromeH, (LONG)g_L.pageR, cr.bottom };
+    RECT r = { (LONG)g_L.pageL, (LONG)g_L.pageT, (LONG)g_L.pageR, (LONG)g_L.pageB };
     return r;
 }
 

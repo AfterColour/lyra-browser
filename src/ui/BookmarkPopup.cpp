@@ -346,7 +346,7 @@ void BookmarkCurrentPage() {
     const float w = S(kW), hgt = S(kH);
     float x = std::min(g_L.star.GetRight() + S(8) - w, (float)cr.right - S(8) - w);
     x = std::max(S(8), x);
-    POINT tl = { (LONG)x, (LONG)(g_L.pill.GetBottom() + S(6)) };
+    POINT tl = { (LONG)x, (LONG)ChromePopupY(g_L.pill, hgt, S(6)) };
     ClientToScreen(g_hWnd, &tl);
     s_popup = CreateWindowExW(WS_EX_TOOLWINDOW, L"LyraBookmarkPopup", L"", WS_POPUP | WS_CLIPCHILDREN,
                               tl.x, tl.y, (int)w, (int)hgt, g_hWnd, nullptr, hi, nullptr);

@@ -450,7 +450,8 @@ void Refresh() {
     if (std::abs(before - s_height) > 0.5f) {
         RECT wr;
         GetWindowRect(s_popup, &wr);
-        SetWindowPos(s_popup, nullptr, 0, 0, wr.right - wr.left, (int)s_height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        const bool up = g_L.footH > 0;                     // (it stands on the field: its bottom stays)
+        SetWindowPos(s_popup, nullptr, wr.left, up ? wr.bottom - (int)s_height : wr.top, wr.right - wr.left, (int)s_height, SWP_NOZORDER | SWP_NOACTIVATE);
     }
     InvalidateRect(s_popup, nullptr, FALSE);
     InvalidateChrome();
@@ -645,7 +646,7 @@ void SiteInfoToggle() {
     const float w = S(kW);
     float x = std::min(a.X - S(14), (float)cr.right - S(8) - w);
     x = std::max(S(8), x);
-    POINT tl = { (LONG)x, (LONG)(g_L.pill.GetBottom() + S(6)) };
+    POINT tl = { (LONG)x, (LONG)ChromePopupY(g_L.pill, s_height, S(6)) };
     ClientToScreen(g_hWnd, &tl);
     s_popup = CreateWindowExW(WS_EX_TOOLWINDOW, L"LyraSiteInfo", L"", WS_POPUP,
                               tl.x, tl.y, (int)w, (int)s_height, g_hWnd, nullptr, hi, nullptr);

@@ -199,6 +199,29 @@
         font: 500 12px "Segoe UI Variable Text", "Segoe UI", sans-serif; color: var(--text); background: var(--field);
         box-shadow: inset 0 -1.5px 0 var(--line2); }
 
+  /* colours (the theme editor) */
+  .colr { display: flex; align-items: center; gap: 9px; flex: none; height: 30px; padding: 0 12px 0 5px; border-radius: 8px; background: var(--field);
+          font-variant-numeric: tabular-nums; transition: background .15s; }
+  .colr:hover { background: var(--field2); }
+  .colr i { width: 34px; height: 20px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line2); }
+  #picker { position: fixed; z-index: 21; width: 244px; padding: 12px; border-radius: 13px; background: var(--card);
+            box-shadow: 0 0 0 .5px var(--line2), 0 18px 50px -12px rgba(0,0,0,.45); opacity: 0; transform: scale(.96) translateY(-4px);
+            transition: opacity .16s var(--ease), transform .22s var(--spring); }
+  #picker.open { opacity: 1; transform: none; }
+  #picker .sq { position: relative; height: 140px; border-radius: 9px; touch-action: none;
+                background-image: linear-gradient(0deg, #000, transparent), linear-gradient(90deg, #fff, transparent); }
+  #picker .hue { position: relative; height: 14px; margin: 12px 0; border-radius: 7px; touch-action: none;
+                 background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+  #picker .sq i, #picker .hue i { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2.5px solid #fff;
+                                  box-shadow: 0 1px 4px rgba(0,0,0,.45); pointer-events: none; }
+  #picker .hue i { top: 7px; }
+  #picker .cr { display: flex; gap: 8px; align-items: center; }
+  #picker .cr em { width: 30px; height: 30px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line2); flex: none; }
+  #picker .cr .txtin { flex: 1; width: 0; }
+  #picker .rd { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; margin-top: 12px; }
+  #picker .rd button { aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line2); }
+  .themeone .tcard { width: 300px; margin: 0 auto; display: block; pointer-events: none; }
+
   /* picture cards (theme, tab layout) */
   .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   .cardopt { display: flex; flex-direction: column; align-items: center; gap: 8px; }
@@ -529,6 +552,16 @@ function makeRow(p, ri, r, hl) {
     update = (n) => { show(n); setDesc(n.d); };
     break;
   }
+  case "color": {
+    const b = el("button", "colr", "<i></i><span></span>");
+    let v = r.s;
+    const show = () => { b.firstChild.style.background = v; b.lastChild.textContent = v.toUpperCase(); };
+    show();
+    b.addEventListener("click", () => openPicker(b, v, (c) => { v = c; show(); send("text", "p=" + p + "&r=" + ri + "&s=" + encodeURIComponent(c)); }));
+    row.appendChild(b);
+    update = (n) => { if (pickerFor !== b) { v = n.s; show(); } };
+    break;
+  }
   case "info":
     if (r.kbd) row.appendChild(keysEl(r.r));
     else { const i = el("div", "info"); i.textContent = r.r; row.appendChild(i); update = (n) => (i.textContent = n.r); }
@@ -571,11 +604,19 @@ function preview(k, i) {
   const L = { bg: "#F3F3F6", bar: "#E4E4EA", tab: "#FFFFFF", addr: "#FFFFFF", pg: "#E7E7EC", acc: "var(--accent)" };
   const D = { bg: "#202024", bar: "#2C2C31", tab: "#3B3B42", addr: "#3B3B42", pg: "#2C2C31", acc: "var(--accent)" };
   const win = (c, layout) => {
-    if (layout === 2) return '<div class="mw" style="background:' + c.bg + '">' +
-      '<div class="pg" style="left:0;top:0;bottom:0;width:26%;border-radius:0;background:' + c.bar + '"></div>' +
-      [0, 1, 2, 3].map((n) => '<div class="pg" style="left:5%;width:16%;height:7%;top:' + (12 + n * 11) + '%;background:' + (n === 0 ? c.acc : c.tab) + '"></div>').join("") +
-      '<div class="addr" style="left:31%;right:6%;top:8%;height:9%;background:' + c.addr + '"></div>' +
-      '<div class="pg" style="left:31%;right:6%;top:25%;bottom:8%;background:' + c.pg + '"></div></div>';
+    const near = layout === 3 ? "right" : "left", far = layout === 3 ? "left" : "right";      // the vertical list's side
+    if (layout === 2 || layout === 3) return '<div class="mw" style="background:' + c.bg + '">' +
+      '<div class="pg" style="' + near + ':0;top:0;bottom:0;width:26%;border-radius:0;background:' + c.bar + '"></div>' +
+      [0, 1, 2, 3].map((n) => '<div class="pg" style="' + near + ':5%;width:16%;height:7%;top:' + (12 + n * 11) + '%;background:' + (n === 0 ? c.acc : c.tab) + '"></div>').join("") +
+      '<div class="addr" style="' + near + ':31%;' + far + ':6%;top:8%;height:9%;background:' + c.addr + '"></div>' +
+      '<div class="pg" style="' + near + ':31%;' + far + ':6%;top:25%;bottom:8%;background:' + c.pg + '"></div></div>';
+    if (layout === 4 || layout === 5) {                   // the rows at the bottom: the address next to the page
+      const sep = layout === 4;
+      return '<div class="mw" style="background:' + c.bg + '"><div class="bar" style="top:auto;bottom:0;height:' + (sep ? 36 : 22) + '%;background:' + c.bar + '"></div>' +
+        [0, 1, 2].map((n) => '<div class="pg" style="bottom:6%;height:' + (sep ? 11 : 10) + '%;left:' + (sep ? 5 + n * 19 : 40 + n * 17) + '%;width:' + (sep ? 17 : 15) + '%;background:' + (n === 0 ? c.acc : c.tab) + '"></div>').join("") +
+        '<div class="addr" style="left:5%;width:' + (sep ? 90 : 32) + '%;bottom:' + (sep ? 21 : 6) + '%;height:10%;background:' + c.addr + '"></div>' +
+        '<div class="pg" style="left:5%;right:5%;top:8%;bottom:' + (sep ? 44 : 30) + '%;background:' + c.pg + '"></div></div>';
+    }
     const two = layout === 1;
     let h = '<div class="mw" style="background:' + c.bg + '"><div class="bar" style="height:' + (two ? 36 : 22) + '%;background:' + c.bar + '"></div>';
     h += [0, 1, 2].map((n) => '<div class="pg" style="top:' + (two ? 6 : 6) + '%;height:' + (two ? 11 : 10) + '%;left:' + (two ? 5 + n * 19 : 40 + n * 17) + '%;width:' + (two ? 17 : 15) + '%;background:' + (n === 0 ? c.acc : c.tab) + '"></div>').join("");
@@ -617,6 +658,7 @@ function customRow(r) {
   if (r.k === "start-wallpaper") return wallpaperRow(r);
   if (r.k === "start-layout") return layoutRow(r);
   if (r.k === "themes") return themesRow(r);
+  if (r.k.startsWith("theme-card:")) return themeCardRow(r.k.slice(11));
   if (r.k === "keywords") return keywordsRow(r);
   return { el: el("div"), update() {} };
 }
@@ -733,15 +775,18 @@ function mixHex(a, b, t) {
   const x = p(a), y = p(b);
   return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
 }
-function themesRow(r) {
-  const row = el("div", "row wide");
-  const grid = el("div", "themes");
-  row.appendChild(grid);
+// Settings > Themes > a theme: its picture over the rows that change it.
+function themeCardRow(id) {
+  const row = el("div", "row wide themeone");
   const render = () => {
-    grid.textContent = "";
-    const list = model.themes || [];
-    const anyOn = list.some((t) => t.on);
-    const card = (t) => {
+    const t = (model.themes || []).find((x) => x.id === id);
+    row.textContent = "";
+    if (t) row.appendChild(themeCard(Object.assign({}, t, { page: -1, on: false }), true));
+  };
+  render();
+  return { el: row, update: render };
+}
+function themeCard(t, anyOn) {
       const c = el("button", "tcard" + ((t ? t.on : !anyOn) ? " on" : ""));
       const pic = el("div", "tpic");
       if (t && t.pic) pic.style.backgroundImage = "url('" + t.pic + "')";
@@ -769,6 +814,18 @@ function themesRow(r) {
         g.addEventListener("click", (e) => { e.stopPropagation(); openPage(t.page, "right"); });
         c.appendChild(g);
       }
+      return c;
+}
+function themesRow(r) {
+  const row = el("div", "row wide");
+  const grid = el("div", "themes");
+  row.appendChild(grid);
+  const render = () => {
+    grid.textContent = "";
+    const list = model.themes || [];
+    const anyOn = list.some((t) => t.on);
+    const card = (t) => {
+      const c = themeCard(t, anyOn);
       c.addEventListener("click", () => { if (!c.classList.contains("on")) send("theme", "id=" + encodeURIComponent(t ? t.id : "")); });
       grid.appendChild(c);
     };
@@ -940,8 +997,79 @@ function closeMenu() { $("menu").classList.remove("open"); menuPick = null; }
 document.addEventListener("pointerdown", (e) => { if (menuPick && !$("menu").contains(e.target)) closeMenu(); }, true);
 $("scroll").addEventListener("scroll", () => { if (menuPick) closeMenu(); });
 
+// ---- the colour picker: a square (saturation, brightness), a hue strip, the code, ready colours -------
+let pickerFor = null;
+const PICKS = ["#1E1F22", "#2B2D42", "#1B3A4B", "#264D3B", "#5C2E46", "#FFFFFF", "#F4EFE6", "#DCE6F2", "#E5484D", "#F5A524", "#46A758", "#3E8BFF", "#8E4EC6", "#E93D82"];
+function hexToHsv(h) {
+  const r = parseInt(h.slice(1, 3), 16) / 255, g = parseInt(h.slice(3, 5), 16) / 255, b = parseInt(h.slice(5, 7), 16) / 255;
+  const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+  const hue = !d ? 0 : mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [hue * 60, mx ? d / mx : 0, mx];
+}
+function hsvToHex(h, sv, v) {
+  const f = (n) => { const k = (n + h / 60) % 6; return Math.round((v - v * sv * Math.max(0, Math.min(k, 4 - k, 1))) * 255).toString(16).padStart(2, "0"); };
+  return "#" + f(5) + f(3) + f(1);
+}
+function openPicker(anchor, hex, onPick) {
+  const same = pickerFor === anchor;
+  closePicker();
+  if (same) return;
+  pickerFor = anchor;
+  let [h, sv, v] = hexToHsv(/^#[0-9a-f]{6}$/i.test(hex) ? hex : "#000000"), timer = 0;
+  const box = el("div", "", '<div class="sq"><i></i></div><div class="hue"><i></i></div><div class="cr"><em></em><input class="txtin" maxlength="7" spellcheck="false"></div><div class="rd"></div>');
+  box.id = "picker";
+  document.body.appendChild(box);
+  const sq = box.querySelector(".sq"), hue = box.querySelector(".hue"), inp = box.querySelector("input"), chip = box.querySelector("em"), rd = box.querySelector(".rd");
+  const show = (typed) => {
+    const c = hsvToHex(h, sv, v);
+    sq.style.backgroundColor = hsvToHex(h, 1, 1);
+    sq.firstChild.style.left = sv * 100 + "%"; sq.firstChild.style.top = (1 - v) * 100 + "%"; sq.firstChild.style.background = c;
+    hue.firstChild.style.left = h / 360 * 100 + "%";
+    chip.style.background = c;
+    if (!typed) inp.value = c.toUpperCase();
+  };
+  // While a drag goes on the window is recoloured a few times a second, not at every move.
+  const pick = (typed) => {
+    show(typed);
+    if (!timer) timer = setTimeout(() => { timer = 0; onPick(hsvToHex(h, sv, v)); }, 90);
+  };
+  const drag = (node, set) => node.addEventListener("pointerdown", (ev) => {
+    node.setPointerCapture(ev.pointerId);
+    const move = (e) => {
+      const q = node.getBoundingClientRect();
+      set(Math.max(0, Math.min(1, (e.clientX - q.left) / q.width)), Math.max(0, Math.min(1, (e.clientY - q.top) / q.height)));
+      pick();
+    };
+    const up = () => { node.removeEventListener("pointermove", move); node.removeEventListener("pointerup", up); node.removeEventListener("pointercancel", up); };
+    node.addEventListener("pointermove", move); node.addEventListener("pointerup", up); node.addEventListener("pointercancel", up);
+    move(ev);
+  });
+  drag(sq, (x, y) => { sv = x; v = 1 - y; });
+  drag(hue, (x) => { h = Math.min(359.9, x * 360); });
+  inp.addEventListener("input", () => {
+    const t = inp.value.trim().replace(/^#?/, "#");
+    if (/^#[0-9a-f]{6}$/i.test(t)) { [h, sv, v] = hexToHsv(t); pick(true); }
+  });
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { closePicker(); e.preventDefault(); } });
+  PICKS.forEach((c) => {
+    const b = el("button"); b.style.background = c; b.title = c;
+    b.addEventListener("click", () => { [h, sv, v] = hexToHsv(c); pick(); });
+    rd.appendChild(b);
+  });
+  show();
+  const r = anchor.getBoundingClientRect();
+  box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, r.right - box.offsetWidth)) + "px";
+  box.style.top = (r.bottom + 6 + box.offsetHeight < innerHeight - 8 ? r.bottom + 6 : Math.max(8, r.top - 6 - box.offsetHeight)) + "px";
+  void box.offsetWidth;
+  box.classList.add("open");
+}
+function closePicker() { const b = $("picker"); if (b) b.remove(); pickerFor = null; }
+document.addEventListener("pointerdown", (e) => { if (pickerFor && !$("picker").contains(e.target) && !pickerFor.contains(e.target)) closePicker(); }, true);
+$("scroll").addEventListener("scroll", closePicker);
+
 // ---- keyboard ------------------------------------------------------------------------------------------
 document.addEventListener("keydown", (e) => {
+  if (pickerFor && e.key === "Escape") { closePicker(); e.preventDefault(); return; }
   if (menuPick) {
     const items = [...$("menu").children];
     if (e.key === "Escape") { closeMenu(); e.preventDefault(); return; }

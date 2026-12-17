@@ -1,0 +1,26 @@
+// Lyra - a change of layout as one movement: tabs, buttons, the address field and the page travel
+// from their old places to the new ones (the same motion as the demo on Lyra's site).
+#pragma once
+
+#include "common/Platform.h"
+
+// Something that has a place in both layouts (or appears / goes with one of them).
+struct MorphPart {
+    enum Kind { Item, Tab, Group, Pill, Bookmarks, Stack } kind = Item;
+    unsigned long long id = 0;      // the item, the tab's id, the group's id
+    RectF r;
+    float radius = 0;
+    bool  drawn = true;             // false: its picture belongs to another part (the compact active tab: the field)
+};
+struct ChromeShot {                 // ui/Chrome: ChromeShotTake
+    int w = 0, h = 0;
+    std::unique_ptr<Bitmap> pic;    // the chrome on a transparent background, client size
+    std::vector<MorphPart> parts;
+    RectF content;                  // the page
+};
+
+// Before the layout changes. False: no animation possible (off, window hidden, no graphics card);
+// the caller falls back to a crossfade (ui/Crossfade).
+bool LayoutMorphBegin();
+// After the new layout is in place: starts the movement. Nothing without a Begin.
+void LayoutMorphGo();

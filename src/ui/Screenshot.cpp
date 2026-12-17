@@ -255,7 +255,7 @@ void ShowToast(const std::wstring& text) {
     const int w = (int)std::ceil(textW + S(36)), h = (int)std::round(S(36));
     RECT cr;
     GetClientRect(g_hWnd, &cr);
-    POINT tl = { (cr.right - w) / 2, (LONG)(g_L.chromeH + S(14)) };
+    POINT tl = { (cr.right - w) / 2, (LONG)(g_L.pageT + S(14)) };
     ClientToScreen(g_hWnd, &tl);
 
     BITMAPINFO bi = {};
