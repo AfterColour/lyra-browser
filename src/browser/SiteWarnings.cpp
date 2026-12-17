@@ -16,11 +16,12 @@
 
 namespace {
 
-enum Kind { kNone, kHttps, kDanger };
+enum Kind { kNone, kHttps, kDanger, kRevoked };
 
 std::set<std::wstring> s_allowed;          // hosts allowed over HTTP (saved)
 std::set<std::wstring> s_allowedPrivate;   // ... from private tabs (this session only)
 std::set<std::wstring> s_dangerOpened;     // deceptive sites opened anyway (this session only)
+std::set<std::wstring> s_revoked;          // hosts with a revoked certificate (this session only)
 bool s_loaded = false;
 
 std::wstring File() { return g_settingsDir + L"\\https-exceptions.txt"; }
@@ -82,6 +83,24 @@ void LoadInPage(Tab& t, const std::wstring& url) {
     WKRelease(u);
 }
 
+// Back to the last page that is not of this host: the site itself may be in the history already.
+void GoBackPast(Tab& t, const std::wstring& host) {
+    WKBackForwardListRef list = t.page ? WKPageGetBackForwardList(t.page) : nullptr;
+    const int n = list ? (int)WKBackForwardListGetBackListCount(list) : 0;
+    for (int i = 1; i <= n; ++i) {
+        WKBackForwardListItemRef item = WKBackForwardListGetItemAtIndex(list, -i);
+        WKURLRef u = item ? WKBackForwardListItemCopyURL(item) : nullptr;
+        if (!u) continue;
+        std::wstring url;
+        if (WKStringRef s = WKURLCopyString(u)) { url = WKStr(s); WKRelease(s); }
+        WKRelease(u);
+        if (UrlHost(url) == host) continue;
+        WKPageGoToBackForwardListItem(t.page, item);
+        return;
+    }
+    LoadInPage(t, StartPageUrl());
+}
+
 // The warning page, shown in place of `url` (the address field keeps showing it).
 void ShowWarning(Tab& t, int kind, const std::wstring& url, const std::wstring& continueUrl, const std::wstring& details) {
     if (!t.page) return;
@@ -90,21 +109,28 @@ void ShowWarning(Tab& t, int kind, const std::wstring& url, const std::wstring& 
     t.warnCommitPending = true;
     t.warnUrl = continueUrl;
     t.warnToken = NewToken();
-    const bool danger = kind == kDanger;
+    const bool danger = kind == kDanger, revoked = kind == kRevoked;
     const std::wstring heading = danger ? Tr(L"Deceptive site", L"Мошеннический сайт")
-                                        : Tr(L"This site has no secure connection", L"У этого сайта нет защищённого соединения");
+                               : revoked ? Tr(L"This site's certificate is revoked", L"Сертификат этого сайта отозван")
+                                         : Tr(L"This site has no secure connection", L"У этого сайта нет защищённого соединения");
     const std::wstring text = danger
         ? Fill(Tr(L"{host} is on the Phishing.Database list of phishing sites. Such sites pose as banks, mail services and shops to get passwords and card numbers.",
                   L"{host} есть в списке фишинговых сайтов Phishing.Database. Такие сайты выдают себя за банки, почту и магазины, чтобы выманить пароли и номера карт."),
+               L"{host}", host)
+        : revoked
+        ? Fill(Tr(L"The issuer of the certificate of {host} has withdrawn it, for example because its key was stolen. Someone else may be posing as this site, so Lyra does not open it.",
+                  L"Организация, выдавшая сертификат сайту {host}, отозвала его, например из-за кражи ключа. За этот сайт может выдавать себя кто-то другой, поэтому Lyra его не открывает."),
                L"{host}", host)
         : Fill(Tr(L"{host} could not be opened over HTTPS. Over plain HTTP, anyone on the same network can read and change the page and what you send, passwords included.",
                   L"{host} не удалось открыть по HTTPS. По обычному HTTP всё, что вы видите и отправляете, включая пароли, могут прочитать и подменить другие в той же сети."),
                L"{host}", host);
     const std::wstring note = danger
         ? Tr(L"The address was checked on this computer and sent nowhere.", L"Адрес проверен на этом компьютере и никуда не отправлялся.")
+        : revoked ? Tr(L"The site's owner has to install a new certificate.", L"Владелец сайта должен установить новый сертификат.")
         : Tr(L"If you continue, Lyra remembers the choice for this site.", L"Если продолжить, Lyra запомнит выбор для этого сайта.");
-    const std::wstring proceed = danger ? Tr(L"Open anyway", L"Всё равно открыть") : Tr(L"Continue over HTTP", L"Продолжить по HTTP");
-    const std::wstring accent = danger ? L"#d1343b" : L"#c77700";
+    const std::wstring proceed = danger ? Tr(L"Open anyway", L"Всё равно открыть")
+                               : revoked ? Tr(L"Try again", L"Повторить") : Tr(L"Continue over HTTP", L"Продолжить по HTTP");
+    const std::wstring accent = danger || revoked ? L"#d1343b" : L"#c77700";
     const std::wstring cmd = L"lyra://warning-";
     std::wstring html =
         L"<!doctype html><html><head><meta charset='utf-8'>"
@@ -139,7 +165,7 @@ void ShowWarning(Tab& t, int kind, const std::wstring& url, const std::wstring& 
     WKPageLoadAlternateHTMLString(t.page, body, nullptr, unreachable);
     WKRelease(unreachable);
     WKRelease(body);
-    Log("tab#%llu warning %s for %ls", t.id, danger ? "deceptive site" : "https", host.c_str());
+    Log("tab#%llu warning %s for %ls", t.id, danger ? "deceptive site" : revoked ? "revoked certificate" : "https", host.c_str());
 }
 
 } // namespace
@@ -155,6 +181,11 @@ bool SiteWarningsDecide(Tab& t, const std::wstring& url, const std::wstring& met
 
     if (g_prefs.dangerousSites && !s_dangerOpened.count(host) && DangerousSiteIs(host)) {
         ShowWarning(t, kDanger, url, url, L"");
+        return true;
+    }
+
+    if (g_prefs.revokedCertificates && s_revoked.count(host)) {
+        ShowWarning(t, kRevoked, url, url, L"");
         return true;
     }
 
@@ -192,7 +223,8 @@ void SiteWarningsCommand(Tab& t, const std::wstring& url, bool userGesture) {
     }
     t.warnToken.clear();
     if (url.compare(0, 20, L"lyra://warning-back?") == 0) {
-        if (t.page && WKPageCanGoBack(t.page)) WKPageGoBack(t.page);
+        if (t.warnKind == kRevoked) GoBackPast(t, UrlHost(t.warnUrl));
+        else if (t.page && WKPageCanGoBack(t.page)) WKPageGoBack(t.page);
         else LoadInPage(t, StartPageUrl());
         return;
     }
@@ -201,6 +233,8 @@ void SiteWarningsCommand(Tab& t, const std::wstring& url, bool userGesture) {
     if (t.warnKind == kDanger) {
         s_dangerOpened.insert(host);
         Log("tab#%llu deceptive site opened anyway: %ls", t.id, host.c_str());
+    } else if (t.warnKind == kRevoked) {
+        s_revoked.erase(host);            // a new certificate? (the old one is known: the warning comes back)
     } else if (t.warnKind == kHttps) {
         Load();
         if (t.privateTab) s_allowedPrivate.insert(host);
@@ -225,6 +259,13 @@ bool SiteWarningsFailed(Tab& t, const std::wstring& url, const std::wstring& det
     t.httpsCount = 0;
     ShowWarning(t, kHttps, url, t.httpsFrom, details);
     return true;
+}
+
+void SiteWarningsRevoked(const std::wstring& host) {
+    s_revoked.insert(host);
+    for (auto& t : g_tabs)
+        if (t->state == TabState::Live && t->page && t->warnKind == kNone && UrlHost(t->pageUrl) == host)
+            ShowWarning(*t, kRevoked, t->pageUrl, t->pageUrl, L"");
 }
 
 size_t HttpsExceptionCount() { Load(); return s_allowed.size(); }

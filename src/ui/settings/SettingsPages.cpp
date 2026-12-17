@@ -639,6 +639,10 @@ void BuildPages() {
             p.rows.push_back(RButton(Tr(L"Phishing list", L"Список фишинговых сайтов"), status.c_str(),
                 Tr(L"Update", L"Обновить"), []() { DangerousSitesUpdateNow(); }));
         }
+        p.rows.push_back(RToggle(Tr(L"Check for revoked certificates", L"Проверять отозванные сертификаты"),
+            Tr(L"Lyra downloads the lists of withdrawn certificates from their issuers and does not open a site whose certificate is on one. The issuers are not told which site you opened.",
+               L"Lyra загружает у организаций, выдающих сертификаты, списки отозванных и не открывает сайт, чей сертификат в таком списке. Какой сайт вы открыли, им не сообщается."),
+            &g_prefs.revokedCertificates, save));
         p.rows.push_back(RHeader(Tr(L"Website data", L"Данные сайтов")));
         p.rows.push_back(RToggle(Tr(L"Local storage", L"Локальное хранилище"),
             Tr(L"Lets sites remember settings and sign-ins.", L"Сайты могут запоминать настройки и входы."),

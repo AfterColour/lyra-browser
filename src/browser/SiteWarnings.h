@@ -6,6 +6,7 @@
 // sites the user allowed are left alone.
 // Deceptive sites: an address on the phishing list (browser/DangerousSites.cpp) shows a warning
 // page instead; "Open anyway" lets it through for this session.
+// Revoked certificates (browser/Revocation.cpp): a warning page without a way through.
 // The buttons of a warning page give lyra://warning-... addresses with a one-time token, carried
 // out only after a real click, so a page cannot press them itself.
 #pragma once
@@ -24,6 +25,10 @@ void SiteWarningsCommitted(Tab& t, const std::wstring& url);
 // didFailProvisionalNavigation: true when the failure was an upgraded address and the HTTPS
 // warning is shown instead of the error page.
 bool SiteWarningsFailed(Tab& t, const std::wstring& url, const std::wstring& details);
+
+// The host's certificate is revoked (browser/Revocation.cpp): its open pages give way to a warning,
+// and so does every later visit until "Try again".
+void SiteWarningsRevoked(const std::wstring& host);
 
 // Sites allowed over HTTP (Settings > Privacy and Security).
 size_t HttpsExceptionCount();

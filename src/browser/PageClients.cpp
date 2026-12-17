@@ -37,6 +37,8 @@
 #include "ui/MainWindow.h"
 #include "ui/LinkPreview.h"
 #include "browser/PageCleanup.h"
+#include "browser/Revocation.h"
+#include "app/SandboxCheck.h"
 #include "browser/SiteWarnings.h"
 #include "browser/StartPage.h"
 
@@ -130,6 +132,8 @@ static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     SiteMuteApply(*t);                   // a muted site stays silent
     PageCleanupCommitted(*t);            // picking ends; private tabs' hidden elements
     SiteWarningsCommitted(*t, t->pageUrl);   // HTTPS-only: the upgraded site works
+    RevocationPageCommitted(*t);         // a certificate its issuer has withdrawn?
+    SandboxCheckPage(*t);                // the processes that show it
     DarkPagesCommitted(*t);              // private tabs' dark theme choices
     SwipeNavCommitted(t->id);            // swiped here: the picture waits for the page to draw
     DevProbePageCommitted(*t);

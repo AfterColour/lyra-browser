@@ -4,6 +4,8 @@
 #include "ui/ProfilesUi.h"
 #include "ui/TabHoverCard.h"
 #include "ui/BookmarksBar.h"
+#include "app/SandboxCheck.h"
+#include "browser/Revocation.h"
 #include "browser/Translate.h"
 #include "browser/Reader.h"
 #include "browser/AdBlock.h"
@@ -1110,6 +1112,12 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return 0;
     case WM_APP_SWIPE_PAINTED:
         SwipeNavPainted((unsigned long long)wParam);
+        return 0;
+    case WM_APP_REVOCATION:
+        RevocationResult(lParam);
+        return 0;
+    case WM_APP_SANDBOX:
+        SandboxWarn();
         return 0;
     case WM_APP_WEBAUTHN:
         WebAuthnDone(lParam);

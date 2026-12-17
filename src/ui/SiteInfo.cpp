@@ -4,6 +4,7 @@
 // takes the focus and closes when it loses it. Every row acts at once (no "Apply"); deleting the
 // site's data asks for a second click.
 #include "ui/SiteInfo.h"
+#include "browser/Revocation.h"
 #include "browser/AdBlock.h"
 #include "browser/DarkPages.h"
 #include "browser/PageCleanup.h"
@@ -109,35 +110,9 @@ std::wstring FormatSize(long long bytes) {
 // ---- certificate --------------------------------------------------------------------------
 
 void ReadCertificate(WKPageRef page) {
-    s_issuer.clear(); s_expires.clear(); s_certError.clear(); s_chain.clear();
-    WKFrameRef frame = page ? WKPageGetMainFrame(page) : nullptr;
-    if (!frame) return;
+    s_issuer.clear(); s_expires.clear(); s_certError.clear();
     int error = 0;
-    WKStringRef description = nullptr;
-    WKArrayRef chain = WKFrameCopyCertificateChain(frame, &error, &description);
-    if (chain) {
-        for (size_t i = 0; i < WKArrayGetSize(chain); ++i) {
-            WKTypeRef d = WKArrayGetItemAtIndex(chain, i);
-            if (!d || WKGetTypeID(d) != WKDataGetTypeID()) continue;
-            const BYTE* b = WKDataGetBytes((WKDataRef)d);
-            const DWORD n = (DWORD)WKDataGetSize((WKDataRef)d);
-            // The curl backend keeps PEM text; Windows wants DER.
-            if (n > 10 && memcmp(b, "-----BEGIN", 10) == 0) {
-                DWORD der = 0;
-                if (!CryptStringToBinaryA((const char*)b, n, CRYPT_STRING_BASE64HEADER, nullptr, &der, nullptr, nullptr) || !der) continue;
-                std::vector<BYTE> out(der);
-                if (CryptStringToBinaryA((const char*)b, n, CRYPT_STRING_BASE64HEADER, out.data(), &der, nullptr, nullptr)) {
-                    out.resize(der);
-                    s_chain.push_back(std::move(out));
-                }
-            } else s_chain.emplace_back(b, b + n);
-        }
-        WKRelease(chain);
-    }
-    if (description) {
-        s_certError = ToWide(WKStrUtf8(description));
-        WKRelease(description);
-    }
+    s_chain = PageCertificates(page, &error, &s_certError);
     if (error != 0 && s_certError.empty()) s_certError = Tr(L"The certificate could not be verified.", L"Сертификат не прошёл проверку.");
     if (s_chain.empty()) return;
     PCCERT_CONTEXT c = CertCreateCertificateContext(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, s_chain[0].data(), (DWORD)s_chain[0].size());

@@ -242,6 +242,13 @@ static std::wstring SanitizeFileName(std::wstring name) {
     return name;
 }
 
+// Windows refuses paths of 260 characters and more: a long name gives way in a deep folder (its end,
+// with the extension, stays). Room is left for " (1)" and the like.
+static std::wstring FitName(const std::wstring& dir, const std::wstring& name) {
+    const size_t room = dir.size() + 20 < 245 ? 245 - dir.size() : 20;
+    return name.size() > room ? name.substr(name.size() - room) : name;
+}
+
 // "file.zip" -> "file (1).zip", "file (2).zip", ... until the name is free (also among the
 // downloads still running, whose files may not exist yet).
 static std::wstring UniquePath(const std::wstring& dir, const std::wstring& name) {
@@ -342,7 +349,7 @@ static WKStringRef OnDecideDestination(WKDownloadRef download, WKURLResponseRef 
             return nullptr;
         }
     } else {
-        path = UniquePath(dir, SanitizeFileName(name));
+        path = UniquePath(dir, FitName(dir, SanitizeFileName(name)));
     }
     if (d) {
         d->path = path;
