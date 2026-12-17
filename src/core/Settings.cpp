@@ -1,6 +1,7 @@
 // Lyra — настройки браузера: значения, загрузка и сохранение settings.ini, пути профиля.
 #include "core/Settings.h"
 #include "core/Localization.h"
+#include "core/StringUtils.h"
 #include "app/Profiles.h"
 
 // Settings
@@ -175,24 +176,65 @@ void LoadSettings() {
     g_prefs.minFont     = std::max(0, std::min(24, geti(L"MinFont", 0)));
 }
 
+// The [Browser] section, changed as a whole. WritePrivateProfileString reads and writes the whole file
+// each time: with over a hundred values a switch in the settings held the window for 60 ms, the first
+// one after the start for 650 ms.
+static void WriteValues(const std::vector<std::pair<std::wstring, std::wstring>>& values) {
+    std::vector<wchar_t> raw(1 << 15);
+    DWORD n;
+    while ((n = GetPrivateProfileSectionW(L"Browser", raw.data(), (DWORD)raw.size(), g_settingsFile.c_str())) + 2 >= raw.size() && raw.size() < (1u << 22))
+        raw.resize(raw.size() * 2);
+    std::vector<std::wstring> lines;
+    std::map<std::wstring, size_t> at;                     // the key in lower case -> its line
+    auto lower = [](std::wstring k) { CharLowerBuffW(k.data(), (DWORD)k.size()); return k; };
+    for (const wchar_t* p = raw.data(); n && *p; p += wcslen(p) + 1) {
+        const std::wstring line = p;
+        at.emplace(lower(TrimWs(line.substr(0, line.find(L'=')))), lines.size());   // (the first one counts, as when reading)
+        lines.push_back(line);
+    }
+    std::vector<const std::pair<std::wstring, std::wstring>*> changed;
+    for (const auto& v : values) {
+        const auto it = at.find(lower(v.first));
+        if (it != at.end()) {
+            const std::wstring& line = lines[it->second];
+            const size_t eq = line.find(L'=');
+            if (eq != std::wstring::npos && line.compare(eq + 1, std::wstring::npos, v.second) == 0) continue;
+            lines[it->second] = v.first + L"=" + v.second;
+        } else {
+            lines.push_back(v.first + L"=" + v.second);
+        }
+        changed.push_back(&v);
+    }
+    if (changed.size() <= 2) {                             // (leaves the rest of the file as it is)
+        for (const auto* v : changed) WritePrivateProfileStringW(L"Browser", v->first.c_str(), v->second.c_str(), g_settingsFile.c_str());
+        return;
+    }
+    std::wstring all;
+    for (const std::wstring& line : lines) { all += line; all += L'\0'; }
+    all += L'\0';
+    WritePrivateProfileSectionW(L"Browser", all.c_str(), g_settingsFile.c_str());
+}
+
 void SaveSettings() {
+    std::vector<std::pair<std::wstring, std::wstring>> values;
+    auto put = [&](const wchar_t* k, const wchar_t* v) { values.emplace_back(k, v); };
     wchar_t buf[64];
     swprintf(buf, 64, L"%.2f", g_zoom);
-    WritePrivateProfileStringW(L"Browser", L"Scale", buf, g_settingsFile.c_str());
-    WritePrivateProfileStringW(L"Browser", L"HomePage", g_homePage.c_str(), g_settingsFile.c_str());
-    WritePrivateProfileStringW(L"Browser", L"SearchEngine", g_searchEngine.c_str(), g_settingsFile.c_str());
-    WritePrivateProfileStringW(L"Browser", L"DownloadFolder", g_downloadDir.c_str(), g_settingsFile.c_str());
-    WritePrivateProfileStringW(L"Browser", L"Printer", g_printPrinter.c_str(), g_settingsFile.c_str());
-    WritePrivateProfileStringW(L"Browser", L"Camera", g_preferredCamera.c_str(), g_settingsFile.c_str());
-    WritePrivateProfileStringW(L"Browser", L"Microphone", g_preferredMic.c_str(), g_settingsFile.c_str());
-    WritePrivateProfileStringW(L"Browser", L"ActiveTheme", g_activeTheme.c_str(), g_settingsFile.c_str());
+    put(L"Scale", buf);
+    put(L"HomePage", g_homePage.c_str());
+    put(L"SearchEngine", g_searchEngine.c_str());
+    put(L"DownloadFolder", g_downloadDir.c_str());
+    put(L"Printer", g_printPrinter.c_str());
+    put(L"Camera", g_preferredCamera.c_str());
+    put(L"Microphone", g_preferredMic.c_str());
+    put(L"ActiveTheme", g_activeTheme.c_str());
 
-    WritePrivateProfileStringW(L"Browser", L"ThemeDay", g_dayTheme.c_str(), g_settingsFile.c_str());
-    WritePrivateProfileStringW(L"Browser", L"ThemeNight", g_nightTheme.c_str(), g_settingsFile.c_str());
-    WritePrivateProfileStringW(L"Browser", L"CtrlEnterSuffix", g_ctrlEnterSuffix.c_str(), g_settingsFile.c_str());
+    put(L"ThemeDay", g_dayTheme.c_str());
+    put(L"ThemeNight", g_nightTheme.c_str());
+    put(L"CtrlEnterSuffix", g_ctrlEnterSuffix.c_str());
 
     auto puti = [&](const wchar_t* k, int v) {
-        WritePrivateProfileStringW(L"Browser", k, std::to_wstring(v).c_str(), g_settingsFile.c_str());
+        put(k, std::to_wstring(v).c_str());
     };
     puti(L"Language", g_prefs.language);
     puti(L"AutoHide", g_prefs.autoHide); puti(L"AutoHideParts", g_prefs.autoHideParts); puti(L"AutoHideFullScreen", g_prefs.autoHideFull);
@@ -231,4 +273,5 @@ void SaveSettings() {
     puti(L"SpellCheck", g_prefs.spellCheck);
     puti(L"AutoUpdate", g_prefs.autoUpdate);
     puti(L"PrintHeaders", g_prefs.printHeaders); puti(L"PrintBackground", g_prefs.printBackground);
+    WriteValues(values);
 }

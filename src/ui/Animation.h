@@ -17,8 +17,9 @@ bool AnimRunning();
 // unfolding, fades, menus...) that used to step on timers: Windows timers fire at most every
 // 15.6 ms, about 64 frames a second whatever the display.
 void AnimAddTicker(bool (*tick)());
-// Milliseconds from a precise clock (GetTickCount moves in 15.6 ms steps), for animation timing.
-DWORD AnimMs();
+// Milliseconds for animation timing: the same through one frame, in step with the display, and without
+// the time the window was too busy to draw (for anything else use a real clock).
+double AnimMs();
 // The settings window's smooth scrolling runs on the same frame clock (ui/settings/SettingsWindow.cpp);
 // returns true while it still moves.
 bool SettingsAnimStep(float dt);

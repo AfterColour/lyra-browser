@@ -23,7 +23,7 @@ static std::condition_variable s_wake;
 static bool                    s_running = false;     // frames wanted (guarded by s_lock)
 static bool                    s_quit = false;
 static std::atomic<bool>       s_posted { false };    // a frame message is waiting in the queue
-static LARGE_INTEGER           s_last = {};
+static bool                    s_fresh = true;        // no frame yet since the clock started
 static std::vector<bool (*)()> s_tickers;             // (main thread only)
 
 void AnimAddTicker(bool (*tick)()) {
@@ -31,12 +31,22 @@ void AnimAddTicker(bool (*tick)()) {
     AnimRequest();
 }
 
-DWORD AnimMs() {
-    static LARGE_INTEGER freq = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f; }();
+// Time as the animations see it. While frames run it stands still between them: every part of a
+// frame is drawn for the same moment, the refresh the frame was started by (not the moment its
+// message got its turn, which comes and goes by a few ms). Time the window was busy (a new tab, a
+// layout) is left out (s_lag), so a movement goes on from where it was instead of jumping ahead.
+static double s_frameAt = 0;                          // the current frame, real time in ms
+static double s_lag = 0;                              // what was left out so far
+static std::atomic<double> s_refreshAt { 0 };         // the last refresh of the display (the clock's thread)
+
+static double RealMs() {
+    static const double perMs = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return (double)f.QuadPart / 1000.0; }();
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
-    return (DWORD)(now.QuadPart * 1000 / freq.QuadPart);
+    return (double)now.QuadPart / perMs;
 }
+
+double AnimMs() { return (s_running ? s_frameAt : RealMs()) - s_lag; }
 
 // The vertical blank of the display the window is on. DwmFlush (used before) waits for the next
 // composition, which DWM runs only when something changed: on a 240 Hz display the clock ticked at
@@ -90,6 +100,7 @@ static void ClockThread() {
         bool waited = slow < 3 && vblank.Wait();
         if (waited && GetTickCount64() - t0 > 250) ++slow;   // vblanks not coming (display asleep): DwmFlush from now on
         if (!waited && FAILED(DwmFlush())) Sleep(7);          // no composition: ~144 Hz fallback
+        s_refreshAt = RealMs();
         const bool posted = !s_posted.exchange(true) && g_hWnd;
         if (posted) PostMessageW(g_hWnd, WM_APP_ANIM_FRAME, 0, 0);
         // LYRA_ANIM_FPS=1: the clock itself - how often the waits return, how long the longest
@@ -118,7 +129,7 @@ static void ClockThread() {
 void AnimRequest() {
     std::lock_guard<std::mutex> lock(s_lock);
     if (s_quit) return;
-    if (!s_running) s_last.QuadPart = 0;              // first frame after a pause gets a nominal dt
+    if (!s_running) { s_fresh = true; s_frameAt = RealMs(); }   // the first frame after a pause: one refresh later
     s_running = true;
     if (!s_thread.joinable()) s_thread = std::thread(ClockThread);
     s_wake.notify_one();
@@ -147,12 +158,21 @@ void AnimOnFrame() {
     LARGE_INTEGER now, freq;
     QueryPerformanceCounter(&now);
     QueryPerformanceFrequency(&freq);
-    // The first frame after a pause: one refresh (1/120 s before - on a 240 Hz display the first
-    // step of every hover fade or slide was twice as long as the ones after it).
-    float dt = DisplayFrameSeconds();
-    if (s_last.QuadPart) dt = (float)(now.QuadPart - s_last.QuadPart) / (float)freq.QuadPart;
-    dt = std::max(0.f, std::min(dt, 0.05f));
-    s_last = now;
+    const double refresh = DisplayFrameSeconds() * 1000.0;
+    const double at = std::max(s_frameAt, std::min(s_refreshAt.load(), RealMs()));
+    const double gap = at - s_frameAt;
+    // One long gap is the window having been busy: not shown as a jump. Several in a row are a slow
+    // computer: there the movement keeps its speed.
+    static bool s_gapBefore = false;
+    const bool longGap = gap > std::max(30.0, refresh * 2.5);
+    const double step = s_fresh || (longGap && !s_gapBefore) ? refresh : std::min(gap, 50.0);
+    s_gapBefore = longGap && !s_fresh;
+    s_fresh = false;
+    s_lag += std::max(0.0, gap - step);
+    s_frameAt = std::max(at, s_frameAt + std::min(step, gap));
+    const float dt = (float)(step / 1000.0);
+    static float s_realGap = 0;
+    s_realGap = (float)(gap / 1000.0);
     const bool chrome = ChromeAnimStep(dt);
     const bool settings = SettingsAnimStep(dt);
     const bool split = SplitAnimStep(dt);
@@ -181,8 +201,8 @@ void AnimOnFrame() {
         QueryPerformanceCounter(&end);
         if (!s_winStart.QuadPart) s_winStart = now;
         ++s_frames;
-        s_maxDt = std::max(s_maxDt, dt);
-        s_dtSum += dt;                                 // (frames/s while running: pauses do not count)
+        s_maxDt = std::max(s_maxDt, s_realGap);
+        s_dtSum += s_realGap;                                 // (frames/s while running: pauses do not count)
         s_work += (double)(end.QuadPart - now.QuadPart) * 1000.0 / (double)freq.QuadPart;
         const double span = (double)(now.QuadPart - s_winStart.QuadPart) / (double)freq.QuadPart;
         if (span >= 1.0) {
@@ -233,7 +253,7 @@ namespace {
 struct Reveal {
     HWND hwnd;
     RECT full;                       // final window rectangle (screen)
-    DWORD start;
+    double start;
 };
 std::vector<Reveal> s_reveals;
 constexpr DWORD kRevealMs = 150;
@@ -248,7 +268,7 @@ void SetRevealHeight(const Reveal& r, int h) {
 }
 
 bool RevealTick() {                                      // (on the frame clock)
-    const DWORD now = AnimMs();
+    const double now = AnimMs();
     for (size_t i = 0; i < s_reveals.size();) {
         Reveal& r = s_reveals[i];
         const float t = std::min(1.f, (float)(now - r.start) / (float)kRevealMs * ((float)std::max(25, g_prefs.animSpeed) / 100.f));
@@ -307,7 +327,7 @@ struct Ghost {
     HWND hwnd;
     HDC dc;
     HBITMAP bmp, old;
-    DWORD start;
+    double start;
 };
 std::vector<Ghost> s_ghosts;
 constexpr DWORD kFadeMs = 140;
@@ -338,7 +358,7 @@ LRESULT CALLBACK GhostProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 
 bool GhostTick() {                                       // (on the frame clock)
-    const DWORD now = AnimMs();
+    const double now = AnimMs();
     for (size_t i = 0; i < s_ghosts.size();) {
         Ghost& g = s_ghosts[i];
         const float t = std::min(1.f, (float)(now - g.start) / (float)kFadeMs * ((float)std::max(25, g_prefs.animSpeed) / 100.f));

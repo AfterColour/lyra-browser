@@ -45,7 +45,7 @@ struct Level {
     int w = 0, h = 0;
     float pillY = 0, pillH = 0, pillA = 0;   // the highlight, as drawn
     bool pillMoving = false;                 // it glides or fades (PillTick)
-    DWORD lastStep = 0;
+    double lastStep = 0;
 };
 
 std::vector<Level> s_levels;
@@ -236,7 +236,7 @@ void PillTarget(Level& L, bool jump) {
 }
 
 bool PillStep(Level& L) {
-    const DWORD now = AnimMs();
+    const double now = AnimMs();
     const float dt = std::clamp((float)(now - L.lastStep) / 1000.f, 0.001f, 0.05f);
     L.lastStep = now;
     bool moving = false;

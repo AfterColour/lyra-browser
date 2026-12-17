@@ -30,7 +30,7 @@ enum Edge { kTop, kBottom, kSide, kEdges };
 
 struct Slide {
     float now = 1, from = 1, to = 1;
-    DWORD start = 0;
+    double start = 0;
     ULONGLONG near_ = 0;            // since when the pointer waits at the edge
     ULONGLONG left = 0;             // since when it is away from the part
 };

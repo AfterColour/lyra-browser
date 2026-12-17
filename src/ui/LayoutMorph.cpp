@@ -19,6 +19,7 @@
 #include <dcomp.h>
 #include <dxgi1_2.h>
 #include <wrl/client.h>
+#include <future>
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dcomp.lib")
 
@@ -61,22 +62,40 @@ ChromeShot s_old;
 std::vector<DWORD> s_pagePx;
 int   s_w = 0, s_h = 0;
 bool  s_pending = false;
-DWORD s_start = 0;
+double s_start = 0;
 float s_length = 0;
 int   s_frames = 0;
 
+// LYRA_ANIM_FPS=1: how long each step before the first frame takes (tabs.log).
+std::string s_steps;
+double s_stepAt = 0;
+double NowMs() {
+    LARGE_INTEGER n, f;
+    QueryPerformanceCounter(&n);
+    QueryPerformanceFrequency(&f);
+    return (double)n.QuadPart * 1000.0 / (double)f.QuadPart;
+}
+
+std::future<Device> s_warm;                 // being made ready on another thread (LayoutMorphWarm)
+bool MakeDevice(Device& d);
+
 bool EnsureDevice() {
+    if (s_warm.valid()) { Device d = s_warm.get(); if (!s_dev.dc) s_dev = d; }
     if (s_dev.dc) {
         BOOL ok = FALSE;
         if (SUCCEEDED(s_dev.dc->CheckDeviceState(&ok)) && ok && s_dev.d3d->GetDeviceRemovedReason() == S_OK) return true;
         s_dev = Device();
     }
+    return MakeDevice(s_dev);
+}
+
+bool MakeDevice(Device& d) {
     const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0 };
     HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_SINGLETHREADED,
-                                   levels, ARRAYSIZE(levels), D3D11_SDK_VERSION, &s_dev.d3d, nullptr, &s_dev.ctx);
-    if (FAILED(hr)) { s_dev = Device(); return false; }
+                                   levels, ARRAYSIZE(levels), D3D11_SDK_VERSION, &d.d3d, nullptr, &d.ctx);
+    if (FAILED(hr)) { d = Device(); return false; }
     ComPtr<IDXGIDevice> dxgi;
-    if (FAILED(s_dev.d3d.As(&dxgi)) || FAILED(DCompositionCreateDevice(dxgi.Get(), IID_PPV_ARGS(&s_dev.dc)))) { s_dev = Device(); return false; }
+    if (FAILED(d.d3d.As(&dxgi)) || FAILED(DCompositionCreateDevice(dxgi.Get(), IID_PPV_ARGS(&d.dc)))) { d = Device(); return false; }
     return true;
 }
 
@@ -272,7 +291,7 @@ bool OneColour(const std::vector<DWORD>& px, int w, int h, const RectF& r) {
 // The page as it is seen now; nothing if it cannot be had (then the live page shows from the start).
 void PagePicture(const RectF& area) {
     const bool screen = GetForegroundWindow() == g_hWnd;
-    for (int i = 0; i < (screen ? 1 : 4); ++i) {
+    for (int i = 0; i < (screen ? 1 : 2); ++i) {
         if (Picture(s_pagePx, s_w, s_h, screen) && !OneColour(s_pagePx, s_w, s_h, area)) return;
         if (!screen) DwmFlush();
     }
@@ -287,17 +306,37 @@ const MorphPart* Find(const ChromeShot& s, const MorphPart& p) {
 
 }  // namespace
 
+void LayoutMorphStep(const char* what) {
+    static const bool on = [] { wchar_t v[4] = {}; return GetEnvironmentVariableW(L"LYRA_ANIM_FPS", v, 4) && v[0] == L'1'; }();
+    if (!on) return;
+    const double now = NowMs();
+    char b[64];
+    snprintf(b, sizeof(b), " %s %.1f", what, now - s_stepAt);
+    s_steps += b;
+    s_stepAt = now;
+}
+
+void LayoutMorphWarm() {
+    if (s_dev.dc || s_warm.valid() || !g_prefs.animations || !g_prefs.animTabs) return;
+    s_warm = std::async(std::launch::async, [] { Device d; MakeDevice(d); return d; });
+}
+
 bool LayoutMorphBegin() {
     if (s_pending) return true;
     if (!g_hWnd || !g_prefs.animations || !g_prefs.animTabs || g_fullScreenView || !IsWindowVisible(g_hWnd) || IsIconic(g_hWnd)) return false;
     if (s_wnd) Finish();                                   // another change on the way: from where it was going
+    s_steps.clear();
+    s_stepAt = NowMs();
     if (!EnsureDevice()) return false;
+    LayoutMorphStep("device");
     RECT cr;
     GetClientRect(g_hWnd, &cr);
     s_w = cr.right; s_h = cr.bottom;
     if (s_w <= 0 || s_h <= 0) return false;
     if (!ChromeShotTake(s_old)) { Finish(); return false; }
+    LayoutMorphStep("shot");
     PagePicture(s_old.content);
+    LayoutMorphStep("page");
     s_pending = true;
     return true;
 }
@@ -305,11 +344,12 @@ bool LayoutMorphBegin() {
 void LayoutMorphGo() {
     if (!s_pending) return;
     s_pending = false;
-    const DWORD t0 = AnimMs();
+    const double t0 = NowMs();
     RECT cr;
     GetClientRect(g_hWnd, &cr);
     ChromeShot now;
     if (cr.right != s_w || cr.bottom != s_h || !ChromeShotTake(now)) { Finish(); return; }
+    LayoutMorphStep("shot2");
     s_c0 = s_old.content;
     s_c1 = now.content;
 
@@ -331,10 +371,12 @@ void LayoutMorphGo() {
     if (FAILED(s_dev.dc->CreateTargetForHwnd(s_wnd, TRUE, &s_target)) || FAILED(s_dev.dc->CreateVisual(&s_root))) { Finish(); return; }
     s_target->SetRoot(s_root.Get());
 
+    LayoutMorphStep("window");
     ComPtr<IDCompositionSurface> pagePic;
     if (!s_pagePx.empty()) pagePic = Upload(s_pagePx.data(), s_w * 4, s_w, s_h);
     const auto oldPic = Upload(*s_old.pic), newPic = Upload(*now.pic);
     if (!oldPic || !newPic) { Log("layout morph: no surfaces"); Finish(); return; }
+    LayoutMorphStep("upload");
     MakeLayer(s_page, pagePic.Get(), s_c0);
     {
         const Color f = g_th.frame;
@@ -391,10 +433,13 @@ void LayoutMorphGo() {
     HWND above = GetWindow(g_hWnd, GW_HWNDPREV);
     while (above == s_wnd) above = GetWindow(above, GW_HWNDPREV);
     SetWindowPos(s_wnd, above ? above : HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    LayoutMorphStep("show");
     s_dev.dc->WaitForCommitCompletion();
+    LayoutMorphStep("commit");
     UpdateWindow(g_hWnd);
+    LayoutMorphStep("paint");
     std::vector<DWORD>().swap(s_pagePx);
-    s_start = AnimMs();
-    Log("layout morph: prepared in %u ms", (unsigned)(s_start - t0));
     AnimAddTicker(Tick);
+    s_start = AnimMs();
+    Log("layout morph: prepared in %u ms;%s", (unsigned)(NowMs() - t0), s_steps.c_str());
 }

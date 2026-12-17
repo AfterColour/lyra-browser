@@ -28,7 +28,7 @@ float s_lift = 0.f;               // 0 lying in the list .. 1 lifted (bigger, wi
 float s_startDist = 1.f;          // distance to the landing place when the drop happened
 BYTE s_alpha = 255;
 unsigned long long s_pulseId = 0;                    // the tab that has just landed
-DWORD s_pulseAt = 0;
+double s_pulseAt = 0;
 constexpr DWORD kPulseMs = 420;
 
 float Margin() { return std::ceil(S(20)); }
@@ -200,7 +200,7 @@ void TabDragFinish(const RectF* into) {
 
 float TabLandPulse(unsigned long long tabId) {
     if (!s_pulseId || tabId != s_pulseId) return -1.f;
-    const DWORD t = AnimMs() - s_pulseAt;
+    const double t = AnimMs() - s_pulseAt;
     return t >= kPulseMs ? -1.f : (float)t / (float)kPulseMs;
 }
 

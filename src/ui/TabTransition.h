@@ -21,6 +21,9 @@ void TransitionNewTab(unsigned long long tabId);       // not pictured until it 
 void TransitionWaitLoad(Tab* to);
 void TransitionLoaded(unsigned long long tabId);
 void TransitionPainted(unsigned long long tabId);   // WM_APP_TAB_PAINTED
+// The pointer came to the tabs: the page's picture is taken now, without holding up the click.
+void TransitionPrepare();
+void TransitionPictureTaken(LPARAM lParam);          // WM_APP_TAB_PICTURE
 void TransitionTick();                               // TIMER_TRANSITION
 bool TransitionCovering();                           // a cover is up over the page area
 void TransitionCancel();                             // resize, move, fullscreen, closing

@@ -32,6 +32,7 @@
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
+#include "ui/LayoutMorph.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 
@@ -455,6 +456,7 @@ void ShowSettingsWindow() {
         if (!RegisterClassExW(&wc)) return;
         registered = true;
     }
+    LayoutMorphWarm();
     BuildPages();
     if (s_openPage >= (int)g_pages.size()) s_openPage = 0;
     // Tall enough for the list of sections, as far as the screen has room.

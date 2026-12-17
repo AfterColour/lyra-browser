@@ -23,4 +23,7 @@ struct ChromeShot {                 // ui/Chrome: ChromeShotTake
 // the caller falls back to a crossfade (ui/Crossfade).
 bool LayoutMorphBegin();
 // After the new layout is in place: starts the movement. Nothing without a Begin.
+// Settings or the layout editor opened: the graphics device is made on another thread meanwhile.
+void LayoutMorphWarm();
+void LayoutMorphStep(const char* what);     // (timing, LYRA_ANIM_FPS=1)
 void LayoutMorphGo();

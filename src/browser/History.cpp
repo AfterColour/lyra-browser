@@ -5,9 +5,12 @@
 #include "core/StringUtils.h"
 #include "core/Url.h"
 
+#include <chrono>
+#include <future>
 #include <unordered_map>
 
 static std::unordered_map<std::wstring, HistoryEntry> s_entries;
+static unsigned s_removals = 0;              // counts removals and imports (HistoryTopSites)
 static bool s_loaded = false, s_dirty = false;
 static int  s_saveCountdown = 0;
 constexpr size_t kMaxEntries = 10000;
@@ -52,6 +55,7 @@ bool HistoryRecordable(const std::wstring& url) {
 }
 
 static void Prune() {
+    ++s_removals;
     const long long cutoff = NowUnixMs() - kKeepMs;
     for (auto it = s_entries.begin(); it != s_entries.end();) {
         if (it->second.lastVisit < cutoff) it = s_entries.erase(it);
@@ -99,9 +103,9 @@ void HistoryLoad() {
     Log("history: %d entries", (int)s_entries.size());
 }
 
-void HistorySave() {
-    if (!s_dirty) return;
-    s_dirty = false;
+static std::future<bool> s_saving;        // the save on its way to the disk (HistorySaveSoon)
+
+static std::string SaveText() {
     std::string out;
     out.reserve(s_entries.size() * 120);
     for (auto& [url, e] : s_entries) {
@@ -109,24 +113,39 @@ void HistorySave() {
         for (auto& ch : title) if (ch == L'\t' || ch == L'\r' || ch == L'\n') ch = L' ';
         out += std::to_string(e.lastVisit) + "\t" + std::to_string(e.visits) + "\t" + ToUtf8(url) + "\t" + ToUtf8(title) + "\n";
     }
+    return out;
+}
+
+static bool WriteHistory(const std::string& out) {
     // Write a new file and swap it in, so a crash never leaves a half-written history.
     const std::wstring path = HistoryPath(), tmp = path + L".tmp";
     HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) { s_dirty = true; return; }
+    if (f == INVALID_HANDLE_VALUE) return false;
     DWORD written = 0;
     const BOOL ok = out.empty() || WriteFile(f, out.data(), (DWORD)out.size(), &written, nullptr);
     CloseHandle(f);
     if (!ok || !MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
         DeleteFileW(tmp.c_str());
-        s_dirty = true;
+        return false;
     }
+    return true;
+}
+
+void HistorySave() {
+    if (s_saving.valid() && !s_saving.get()) s_dirty = true;
+    if (!s_dirty) return;
+    s_dirty = !WriteHistory(SaveText());
 }
 
 void HistorySaveSoon() {
+    if (s_saving.valid() && s_saving.wait_for(std::chrono::seconds(0)) == std::future_status::ready && !s_saving.get()) s_dirty = true;
     if (!s_dirty) { s_saveCountdown = 0; return; }
     if (++s_saveCountdown >= 1000) {          // TIMER_UI runs every 30 ms -> ~30 s
         s_saveCountdown = 0;
-        HistorySave();
+        // On another thread: the disk (and the virus scanner) can take 100 ms, seen as a hitch.
+        if (s_saving.valid() && !s_saving.get()) s_dirty = true;       // (30 s ago: long done)
+        s_dirty = false;
+        s_saving = std::async(std::launch::async, [text = SaveText()] { return WriteHistory(text); });
     }
 }
 
@@ -172,11 +191,13 @@ void HistorySetTitle(const std::wstring& url, const std::wstring& title) {
 
 void HistoryRemove(const std::wstring& url) {
     HistoryLoad();
+    ++s_removals;
     if (s_entries.erase(url)) s_dirty = true;
 }
 
 void HistoryClearSince(long long sinceMs) {
     HistoryLoad();
+    ++s_removals;
     for (auto it = s_entries.begin(); it != s_entries.end();) {
         if (it->second.lastVisit >= sinceMs) it = s_entries.erase(it);
         else ++it;
@@ -241,7 +262,14 @@ std::vector<HistoryEntry> HistoryMatch(const std::wstring& text, size_t max) {
 
 std::vector<HistoryEntry> HistoryTopSites(size_t max) {
     HistoryLoad();
-    struct Site { double score = 0; HistoryEntry best; double bestScore = -1; bool haveRoot = false; };
+    // Kept for a minute (every new tab asks), but never past a removal.
+    static std::vector<HistoryEntry> s_top;
+    static ULONGLONG s_topAt = 0;
+    static unsigned s_topRemovals = 0;
+    constexpr size_t kTop = 40;
+    if (max <= kTop && s_topAt && !s_top.empty() && s_topRemovals == s_removals && GetTickCount64() - s_topAt < 60000)
+        return std::vector<HistoryEntry>(s_top.begin(), s_top.begin() + std::min(max, s_top.size()));
+    struct Site { double score = 0; const HistoryEntry* best = nullptr; double bestScore = -1; bool haveRoot = false; };
     std::unordered_map<std::wstring, Site> sites;
     const long long now = NowUnixMs();
     for (auto& [url, e] : s_entries) {
@@ -254,26 +282,29 @@ std::vector<HistoryEntry> HistoryTopSites(size_t max) {
         const size_t slash = url.find(L'/', url.find(L"://") + 3);
         const bool root = slash == std::wstring::npos || slash + 1 >= url.size();
         if ((root && !s.haveRoot) || (root == s.haveRoot && f > s.bestScore)) {
-            s.best = e;
+            s.best = &e;
             s.bestScore = f;
             s.haveRoot = s.haveRoot || root;
         }
     }
-    std::vector<std::pair<double, HistoryEntry>> v;
-    for (auto& [host, s] : sites) {
-        HistoryEntry e = s.best;
+    std::vector<std::pair<double, std::wstring>> order;
+    for (auto& [host, s] : sites) order.emplace_back(s.score, host);
+    std::sort(order.begin(), order.end(), [](auto& a, auto& b) { return a.first > b.first; });
+    std::vector<HistoryEntry> out;
+    for (auto& [score, host] : order) {
+        if (out.size() >= std::max(max, kTop)) break;
+        const Site& s = sites[host];
+        HistoryEntry e = *s.best;
         if (!s.haveRoot) {                       // show the site, not one of its pages
             const size_t slash = e.url.find(L'/', e.url.find(L"://") + 3);
             if (slash != std::wstring::npos) e.url.resize(slash + 1);
             e.title = host;
         }
-        v.emplace_back(s.score, e);
+        out.push_back(std::move(e));
     }
-    std::sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.first > b.first; });
-    std::vector<HistoryEntry> out;
-    for (auto& p : v) {
-        if (out.size() >= max) break;
-        out.push_back(p.second);
-    }
+    s_top = out;
+    s_topAt = GetTickCount64();
+    s_topRemovals = s_removals;
+    if (out.size() > max) out.resize(max);
     return out;
 }

@@ -223,7 +223,7 @@ static void Paint(HDC hdc) {
                     const float p = std::min(1.f, (float)((double)d.received / (double)d.total));
                     if (p > 0) FillRound(g, T.accent, RectF(track.X, track.Y, std::max(bh, track.Width * p), bh), bh / 2);
                 } else {
-                    const float t = (float)(AnimMs() % 1400) / 1400.f;
+                    const float t = (float)std::fmod(AnimMs(), 1400.0) / 1400.f;
                     const float sw = track.Width * 0.25f, sx = track.X + (track.Width - sw) * (t < 0.5f ? t * 2 : 2 - t * 2);
                     FillRound(g, T.accent, RectF(sx, track.Y, sw, bh), bh / 2);
                 }

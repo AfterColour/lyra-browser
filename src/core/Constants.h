@@ -46,6 +46,7 @@ constexpr UINT WM_APP_PIP          = WM_APP + 12;  // a page asked for picture-i
 constexpr UINT WM_APP_MEDIA        = WM_APP + 11;  // a media key / Windows media flyout button; wParam see SystemMedia.h
 constexpr UINT WM_APP_TRAY         = WM_APP + 9;   // the notifications tray icon (Permissions.cpp)
 constexpr UINT WM_APP_GEO          = WM_APP + 10;  // a location fix arrived; lParam see Permissions.cpp
+constexpr UINT WM_APP_TAB_PICTURE  = WM_APP + 73;  // a tab's picture was taken on another thread; lParam see TabTransition.cpp
 constexpr UINT WM_APP_ADBLOCK      = WM_APP + 7;   // a filter list was converted; lParam see AdBlock.cpp
 constexpr UINT WM_APP_TAB_PAINTED  = WM_APP + 6;   // a switched-to tab has drawn; wParam tab id (TabTransition)
 constexpr UINT WM_APP_WALLPAPER    = WM_APP + 18;  // the picture of the day arrived: start pages show it

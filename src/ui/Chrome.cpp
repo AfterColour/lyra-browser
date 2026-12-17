@@ -9,6 +9,7 @@
 // The window has no system title bar (see MainWindow.cpp): empty chrome drags the window.
 #include "ui/Chrome.h"
 #include "ui/SiteInfo.h"
+#include "ui/TabTransition.h"
 #include "ui/TabHoverCard.h"
 #include "ui/BookmarksBar.h"
 #include "ui/Sidebar.h"
@@ -914,6 +915,7 @@ void SetHover(const Hit& h) {
     g_hover = h;
     const bool onTab = h.kind == Hit::TabBody || h.kind == Hit::TabClose || h.kind == Hit::TabAudio;
     TabHoverCardHover(onTab ? h.index : -1);
+    if ((onTab || h.kind == Hit::NewTab) && g_down.kind == Hit::None) TransitionPrepare();
     if (h.kind != Hit::None && AnimHoverEnabled()) {
         bool found = false;
         for (auto& f : s_fades) if (f.hit == h) { found = true; break; }
@@ -978,20 +980,20 @@ static Color Mix(const Color& a, const Color& b, float k) {
     return Color(m(a.GetA(), b.GetA()), m(a.GetR(), b.GetR()), m(a.GetG(), b.GetG()), m(a.GetB(), b.GetB()));
 }
 
-static DWORD s_dlAnimAt = 0;                      // when the download start animation began
+static double s_dlAnimAt = 0;                      // when the download start animation began
 constexpr DWORD kDlAnimMs = 900;
 
 void ChromeDownloadStarted() {
     if (!g_prefs.animations) return;
     s_dlAnimAt = AnimMs();
-    if (!s_dlAnimAt) s_dlAnimAt = 1;
+    if (s_dlAnimAt == 0) s_dlAnimAt = 1;
     AnimRequest();
 }
 
 // 0..1 through the download start animation, or -1 when it is not playing.
 static float DownloadAnimT() {
     if (!s_dlAnimAt) return -1.f;
-    const DWORD el = AnimMs() - s_dlAnimAt;
+    const double el = AnimMs() - s_dlAnimAt;
     if (el >= kDlAnimMs) { s_dlAnimAt = 0; return -1.f; }
     return (float)el / (float)kDlAnimMs;
 }
@@ -1660,7 +1662,7 @@ static void DrawChrome(Graphics& g, int w, int h) {
                     if (p >= 0) {
                         if (p > 0) FillRound(g, T.accent, RectF(track.X, track.Y, std::max(bh, bw * p), bh), bh / 2);
                     } else {                                     // size unknown: a segment sliding along
-                        const float t = (float)(AnimMs() % 1200) / 1200.f;
+                        const float t = (float)std::fmod(AnimMs(), 1200.0) / 1200.f;
                         const float sw = bw * 0.35f, sx = track.X + (bw - sw) * (t < 0.5f ? t * 2 : 2 - t * 2);
                         FillRound(g, T.accent, RectF(sx, track.Y, sw, bh), bh / 2);
                     }
@@ -2066,7 +2068,7 @@ static void DrawChrome(Graphics& g, int w, int h) {
                 // a light running along the line
                 if (g_prefs.animations && w > S(40)) {
                     const float period = 1300.f;
-                    const float t = (float)(AnimMs() % (DWORD)period) / period;
+                    const float t = (float)std::fmod(AnimMs(), (double)period) / period;
                     const float sw = std::min(w * 0.5f, S(90));
                     const float cx = pill.X - sw + (w + sw) * t;
                     const Color white((BYTE)(230 * cur->fade), 255, 255, 255), clear(0, 255, 255, 255);

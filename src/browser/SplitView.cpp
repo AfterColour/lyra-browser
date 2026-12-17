@@ -174,7 +174,7 @@ RECT s_snapL = {}, s_snapR = {};                     // the halves in the pictur
 COLORREF s_fillL = 0, s_fillR = 0;                   // what a growing half shows past its picture
 enum class Cover { None, Moving, Waiting, Fading } s_coverState = Cover::None;
 int s_waitPaints = 0;
-DWORD s_coverSince = 0;
+double s_coverSince = 0;
 BYTE s_coverAlpha = 255;
 
 LRESULT CALLBACK CoverProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
@@ -578,7 +578,7 @@ void SplitCoverTimer() {
         if (AnimMs() - s_coverSince > 700) { s_coverState = Cover::Fading; s_coverSince = AnimMs(); }
         break;
     case Cover::Fading: {
-        const DWORD t = AnimMs() - s_coverSince;
+        const double t = AnimMs() - s_coverSince;
         if (t >= 120) { FreeCover(); RepaintHalves(true); return; }
         s_coverAlpha = (BYTE)(255 - 255 * t / 120);
         PushCover();

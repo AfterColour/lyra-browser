@@ -41,7 +41,7 @@ bool s_swallowUp = false;                   // the release of a press that opene
 std::unique_ptr<Font> s_fGlyph;
 
 constexpr UINT kMsgClose = WM_APP + 1, kMsgAdopt = WM_APP + 2;
-constexpr UINT_PTR kPollTimer = 1, kFadeTimer = 2;
+constexpr UINT_PTR kPollTimer = 1;
 constexpr float kHeader = 44, kBtn = 32;
 
 Color PanelBg() { return g_dark ? Color(37, 39, 44) : Color(255, 255, 255); }
@@ -277,20 +277,21 @@ LRESULT CALLBACK CardProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
     return DefWindowProcW(h, msg, wParam, lParam);
 }
 
+double s_dimStart = 0;
+bool DimTick() {                                         // (on the frame clock)
+    if (!s_dim) return false;
+    const float t = std::min(1.f, (float)(AnimMs() - s_dimStart) / 110.f * (float)std::max(25, g_prefs.animSpeed) / 100.f);
+    s_dimAlpha = (BYTE)std::lround(DimTarget() * t);
+    SetLayeredWindowAttributes(s_dim, 0, s_dimAlpha, LWA_ALPHA);
+    return t < 1.f;
+}
+
 LRESULT CALLBACK DimProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
     case WM_MOUSEACTIVATE:
         return MA_NOACTIVATE;
     case WM_LBUTTONDOWN: case WM_RBUTTONDOWN: case WM_MBUTTONDOWN:
         if (s_card) PostMessageW(s_card, kMsgClose, 0, 0);
-        return 0;
-    case WM_TIMER:
-        if (wParam == kFadeTimer) {
-            const BYTE target = DimTarget();
-            s_dimAlpha = (BYTE)std::min<int>(target, s_dimAlpha + std::max(1, target / 6));
-            SetLayeredWindowAttributes(h, 0, s_dimAlpha, LWA_ALPHA);
-            if (s_dimAlpha >= target) KillTimer(h, kFadeTimer);
-        }
         return 0;
     }
     return DefWindowProcW(h, msg, wParam, lParam);
@@ -425,7 +426,7 @@ void LinkPreviewOpen(const std::wstring& url) {
         s_dimAlpha = g_prefs.animations ? 0 : DimTarget();
         SetLayeredWindowAttributes(s_dim, 0, s_dimAlpha, LWA_ALPHA);
         ShowWindow(s_dim, SW_SHOWNOACTIVATE);
-        if (g_prefs.animations) SetTimer(s_dim, kFadeTimer, 15, nullptr);
+        if (g_prefs.animations) { s_dimStart = AnimMs(); AnimAddTicker(DimTick); }
     }
     LayoutView();
     PopupShow(s_card, true);

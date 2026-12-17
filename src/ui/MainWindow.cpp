@@ -579,10 +579,22 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         // list, the sidebar) together have the whole window as their bounding box, and painting
         // that on every animation frame took the main thread (GDI+ over millions of pixels).
         HRGN rgn = CreateRectRgn(0, 0, 0, 0);
-        const int kind = GetUpdateRgn(hWnd, rgn, FALSE);
+        int kind = GetUpdateRgn(hWnd, rgn, FALSE);
         PAINTSTRUCT ps;
         HDC hdc = BeginPaint(hWnd, &ps);
         bool done = false;
+        // What will reach the screen: without the pages and panels standing over it (their part was
+        // drawn too before, millions of pixels nobody sees).
+        HRGN seen = CreateRectRgn(0, 0, 0, 0);
+        if (GetRandomRgn(hdc, seen, 4 /* SYSRGN: the update region cut to what is visible, on the screen */) == 1) {
+            POINT o = { 0, 0 };
+            ClientToScreen(hWnd, &o);
+            OffsetRgn(seen, -o.x, -o.y);
+            kind = CombineRgn(rgn, seen, nullptr, RGN_COPY);
+            if (kind == SIMPLEREGION) GetRgnBox(rgn, &ps.rcPaint);
+            else if (kind == NULLREGION) done = true;
+        }
+        DeleteObject(seen);
         if (kind == COMPLEXREGION) {
             const DWORD size = GetRegionData(rgn, 0, nullptr);
             std::vector<BYTE> buf(size);
@@ -1124,6 +1136,9 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     }
     case WM_APP_TAB_PAINTED:
         TransitionPainted((unsigned long long)wParam);
+        return 0;
+    case WM_APP_TAB_PICTURE:
+        TransitionPictureTaken(lParam);
         return 0;
     case WM_APP_SWIPE_PAINTED:
         SwipeNavPainted((unsigned long long)wParam);

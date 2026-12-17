@@ -20,7 +20,7 @@
 static HWND    s_wnd = nullptr;
 static HDC     s_dc = nullptr;
 static HBITMAP s_bmp = nullptr, s_oldBmp = nullptr;
-static LARGE_INTEGER s_start = {}, s_freq = {};
+static double  s_start = 0;
 static double  s_hold = 0, s_fade = 0, s_rise = 0;   // milliseconds
 static double  s_alpha = 255, s_from = 255;      // shown now / where the rise back to opaque starts
 static bool    s_period = false;                 // timeBeginPeriod(1) active (smooth timer steps)
@@ -41,9 +41,7 @@ static void SetAlpha(BYTE a) {
 static bool CrossfadeTick() {
     if (!s_wnd) return false;
     {
-        LARGE_INTEGER now;
-        QueryPerformanceCounter(&now);
-        const double ms = (double)(now.QuadPart - s_start.QuadPart) * 1000.0 / (double)s_freq.QuadPart;
+        const double ms = AnimMs() - s_start;
         if (ms < s_rise) {                       // a new change came during the fade: back to opaque
             const double t = ms / s_rise;
             s_alpha = s_from + (255.0 - s_from) * (1.0 - (1.0 - t) * (1.0 - t));
@@ -73,8 +71,7 @@ static void Timing() {
     const double speed = std::max(25, g_prefs.animSpeed) / 100.0;   // Settings > Animations > Speed
     s_hold = 140.0 / speed;                      // the new look gets drawn underneath meanwhile
     s_fade = 340.0 / speed;
-    QueryPerformanceFrequency(&s_freq);
-    QueryPerformanceCounter(&s_start);
+    s_start = AnimMs();
 }
 
 void CrossfadeBegin() {

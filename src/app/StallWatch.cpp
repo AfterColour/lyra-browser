@@ -122,6 +122,10 @@ std::string Frames(const Sample& s) {
 
 void Watch() {
     ULONGLONG sent = 0;
+    // Developer check: LYRA_STALL_MS=<ms> reports shorter ones too (what animations stumble over)
+    wchar_t v[8] = {};
+    const DWORD asked = GetEnvironmentVariableW(L"LYRA_STALL_MS", v, 8) ? (DWORD)std::max(10, _wtoi(v)) : 0;
+    const DWORD stallMs = asked ? asked : kStallMs, firstMs = asked ? asked * 2 / 3 : kFirstSampleMs, pingMs = asked ? 5 : kPingEveryMs;
     while (!s_quit) {
         ++sent;
         const ULONGLONG t0 = GetTickCount64();
@@ -129,11 +133,11 @@ void Watch() {
         Sample first, second;
         bool late = false;
         while (!s_quit && s_pong.load() < sent) {
-            Sleep(5);
+            Sleep(asked ? 1 : 5);
             const ULONGLONG waited = GetTickCount64() - t0;
-            if (waited >= kFirstSampleMs && !first.ok) first = TakeSample();
+            if (waited >= firstMs && !first.ok) first = TakeSample();
             if (waited >= kSecondSampleMs && !second.ok) second = TakeSample();
-            late = waited >= kStallMs;
+            late = waited >= stallMs;
         }
         if (s_quit) break;
         {   // Developer check: LYRA_SAMPLE_MAIN=1 logs where the main thread is once a second, busy or not
@@ -146,13 +150,13 @@ void Watch() {
             }
         }
         const ULONGLONG took = GetTickCount64() - t0;
-        if (late && took >= kStallMs) {
+        if (late && took >= stallMs) {
             RefreshModules();
             Log("stall: the window did not respond for %llu ms", took);
             Log("stall:   at %s", Frames(first).c_str());
             if (second.ok) Log("stall:   later %s", Frames(second).c_str());
         }
-        Sleep(kPingEveryMs);
+        Sleep(pingMs);
     }
 }
 

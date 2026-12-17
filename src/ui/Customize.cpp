@@ -25,6 +25,7 @@
 #include "core/Url.h"
 #include "ui/Chrome.h"
 #include "ui/Draw.h"
+#include "ui/LayoutMorph.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 #include "ui/UiLayout.h"
@@ -507,6 +508,7 @@ bool CustomizeActive() { return s_active; }
 
 void CustomizeBegin() {
     if (s_active || !g_hWnd) return;
+    LayoutMorphWarm();
     s_active = true;
     s_sel = -1;
     s_hover = -1;

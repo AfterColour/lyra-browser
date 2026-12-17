@@ -366,9 +366,13 @@ static void Notify(bool listChanged) {
 }
 
 static void ApplyAll() {
+    LayoutMorphStep("save");
     ThemeReapplyUiColors();
+    LayoutMorphStep("colours");
     RebuildResources();
+    LayoutMorphStep("fonts");
     RefreshLayout();
+    LayoutMorphStep("layout");
     if (g_hWnd) InvalidateRect(g_hWnd, nullptr, FALSE);
     LayoutMorphGo();
 }

@@ -23,7 +23,9 @@
 #include "ui/MainWindow.h"
 #include "ui/SwipeNav.h"
 
+#include <memory>
 #include <set>
+#include <thread>
 
 namespace {
 
@@ -35,6 +37,8 @@ struct Picture {
 
 std::map<unsigned long long, Picture> s_pictures;     // tab id -> its last picture
 Picture s_startPicture;                                // the start page, for new tabs
+unsigned s_shot = 0;                                   // counts pictures and covers: a late picture is stale
+constexpr DWORD kFreshMs = 2500;
 constexpr size_t kMaxPictures = 6;
 std::set<unsigned long long> s_fresh;                  // new tabs not drawn yet: never pictured
 
@@ -110,11 +114,10 @@ bool CaptureFromScreen(Picture& p, const RECT& pa, int w, int h) {
     return ok;
 }
 
-bool CaptureInto(Picture& p) {
-    const RECT pa = PageArea();
+bool CaptureInto(Picture& p, const RECT& pa, bool foreground) {
     const int w = pa.right - pa.left, h = pa.bottom - pa.top;
     if (w <= 0 || h <= 0 || IsIconic(g_hWnd) || !IsWindowVisible(g_hWnd)) return false;
-    if (GetForegroundWindow() == g_hWnd) return CaptureFromScreen(p, pa, w, h);
+    if (foreground) return CaptureFromScreen(p, pa, w, h);
     RECT cr;
     GetClientRect(g_hWnd, &cr);
     HDC screen = GetDC(nullptr);
@@ -149,10 +152,50 @@ bool CaptureInto(Picture& p) {
 
 // A picture of tab `t` if what is on screen really is that tab, drawn (not under a cover, not a
 // new tab still loading). The start page's picture is kept apart for new tabs.
+HBITMAP CopyOf(const Picture& p) { return (HBITMAP)CopyImage(p.bmp, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION); }
+void Keep(unsigned long long id, HBITMAP startCopy);
+
 void Capture(const Tab& t) {
     if (CoverUp() || s_fresh.count(t.id) || !t.hwnd || !IsWindowVisible(t.hwnd)) return;
-    if (!CaptureInto(s_pictures[t.id])) { s_pictures.erase(t.id); return; }
-    if (IsStartPageUrl(t.url)) CaptureInto(s_startPicture);
+    // Taken a moment ago (the pointer came to the tabs, or one switch right after another): it will do.
+    auto had = s_pictures.find(t.id);
+    const RECT pa = PageArea();
+    if (had != s_pictures.end() && had->second.bmp && GetTickCount() - had->second.used < kFreshMs
+        && had->second.w == pa.right - pa.left && had->second.h == pa.bottom - pa.top) return;
+    ++s_shot;
+    if (!CaptureInto(s_pictures[t.id], pa, GetForegroundWindow() == g_hWnd)) {
+        FreePicture(s_pictures[t.id]);
+        s_pictures.erase(t.id);
+        return;
+    }
+    Keep(t.id, IsStartPageUrl(t.url) ? CopyOf(s_pictures[t.id]) : nullptr);
+}
+
+// The same without holding up the window (30-100 ms): taken on another thread and kept only if
+// the tab is still the one on screen when it is there.
+struct Taken { unsigned long long id = 0; unsigned shot = 0; Picture pic; HBITMAP startCopy = nullptr; };
+
+void CaptureLater(const Tab& t) {
+    if (CoverUp() || s_fresh.count(t.id) || !t.hwnd || !IsWindowVisible(t.hwnd)) return;
+    const RECT pa = PageArea();
+    const bool foreground = GetForegroundWindow() == g_hWnd;
+    auto* k = new Taken{ t.id, ++s_shot, {} };
+    std::thread([k, pa, foreground, start = IsStartPageUrl(t.url), wnd = g_hWnd] {
+        if (CaptureInto(k->pic, pa, foreground) && start) k->startCopy = CopyOf(k->pic);
+        if (!PostMessageW(wnd, WM_APP_TAB_PICTURE, 0, (LPARAM)k)) {
+            FreePicture(k->pic);
+            if (k->startCopy) DeleteObject(k->startCopy);
+            delete k;
+        }
+    }).detach();
+}
+
+void Keep(unsigned long long id, HBITMAP startCopy) {
+    if (startCopy) {                                       // (a copy of it: a second capture takes tens of ms)
+        const Picture& from = s_pictures[id];
+        FreePicture(s_startPicture);
+        s_startPicture = { startCopy, from.w, from.h, from.used };
+    }
     while (s_pictures.size() > kMaxPictures) {         // keep only the newest few
         auto oldest = s_pictures.begin();
         for (auto it = s_pictures.begin(); it != s_pictures.end(); ++it)
@@ -235,6 +278,7 @@ const Picture* PictureOf(unsigned long long id) {
 bool ShowCover(const Picture* pic) {
     const RECT pa = PageArea();
     const int w = pa.right - pa.left, h = pa.bottom - pa.top;
+    ++s_shot;
     if (!pic || !EnsureCoverWindow()) return false;
     FreeCoverPicture();
     HDC screen = GetDC(nullptr);
@@ -329,6 +373,10 @@ void TransitionWaitLoad(Tab* to) {
 }
 
 void TransitionLoaded(unsigned long long tabId) {
+    // Another page in it: a picture taken a moment ago (or on its way) no longer counts as fresh.
+    auto had = s_pictures.find(tabId);
+    if (had != s_pictures.end()) had->second.used -= kFreshMs;
+    ++s_shot;
     if (!s_waitLoad || tabId != s_waitTab) { s_fresh.erase(tabId); return; }
     s_waitLoad = false;
     if (Tab* t = FindTab(tabId))
@@ -363,7 +411,40 @@ void TransitionTick() {
     HideCover();
     // What is on screen now is the tab itself, drawn: its picture for the next time (and the
     // start page's for new tabs).
-    if (Tab* a = ActiveTab()) if (!s_fresh.count(a->id)) Capture(*a);
+    if (Tab* a = ActiveTab()) if (!s_fresh.count(a->id)) CaptureLater(*a);
+}
+
+void TransitionPrepare() {
+    const Tab* a = ActiveTab();
+    static DWORD last = 0;
+    if (!a || g_closing || g_fullScreenView || IsIconic(g_hWnd)) return;
+    if (GetTickCount() - last < 1200) return;
+    // (A menu, the suggestions or a tab's card over the page: not now, the screen has them too.)
+    struct Look { RECT page; bool over; } look = { PageArea(), false };
+    MapWindowPoints(g_hWnd, nullptr, (POINT*)&look.page, 2);
+    EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM lp) -> BOOL {
+        Look& l = *(Look*)lp;
+        RECT r, x;
+        if (h != g_hWnd && IsWindowVisible(h) && GetWindowRect(h, &r) && IntersectRect(&x, &r, &l.page)) l.over = true;
+        return !l.over;
+    }, (LPARAM)&look);
+    if (look.over) return;
+    last = GetTickCount();
+    CaptureLater(*a);
+}
+
+void TransitionPictureTaken(LPARAM lParam) {
+    std::unique_ptr<Taken> k((Taken*)lParam);
+    const Tab* a = ActiveTab();
+    if (!k->pic.bmp || k->shot != s_shot || !a || a->id != k->id || g_closing) {
+        FreePicture(k->pic);
+        if (k->startCopy) DeleteObject(k->startCopy);
+        return;
+    }
+    Picture& p = s_pictures[k->id];
+    FreePicture(p);
+    p = k->pic;
+    Keep(k->id, k->startCopy);
 }
 
 bool TransitionCovering() { return CoverUp(); }

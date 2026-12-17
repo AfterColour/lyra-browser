@@ -31,6 +31,7 @@
 
 #include <WebKit/WKSessionStateRef.h>
 #include <fstream>
+#include <future>
 #include <sstream>
 
 namespace {
@@ -156,6 +157,8 @@ std::string Build(bool clean, std::string* signature) {
     return out.str();
 }
 
+std::future<void> s_writing;             // the save on its way to the disk (SessionTick)
+
 void Write(const std::string& text) {
     CreateDirectoryW(g_settingsDir.c_str(), nullptr);
     const std::wstring path = SessionFile(), tmp = path + L".tmp";
@@ -173,6 +176,7 @@ void Write(const std::string& text) {
 void SessionSave(bool clean) {
     if (g_tabs.empty()) return;          // closing: the tabs are already gone, keep the last save
     std::string sig;
+    if (s_writing.valid()) s_writing.get();      // (not over this one afterwards)
     Write(Build(clean, &sig));
     s_lastSignature = sig;
     s_lastSave = GetTickCount();
@@ -184,12 +188,14 @@ void SessionTick() {
     if (now - lastCheck < 1000) return;
     lastCheck = now;
     if (g_tabs.empty()) return;
+    if (s_writing.valid() && s_writing.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
     std::string sig;
     std::string text = Build(false, &sig);
     // The signature misses some changes (moves inside the back/forward list keep its size):
     // write anyway every half minute.
     if (sig == s_lastSignature && now - s_lastSave < 30000) return;
-    Write(text);
+    // On another thread: the disk (and the virus scanner) can take 100 ms, seen as a hitch.
+    s_writing = std::async(std::launch::async, [text = std::move(text)] { Write(text); });
     s_lastSignature = sig;
     s_lastSave = now;
 }

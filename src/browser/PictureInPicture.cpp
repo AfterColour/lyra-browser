@@ -734,10 +734,10 @@ HBITMAP s_flyBitmap = nullptr;
 SIZE s_flySize = {};
 RECT s_flyFrom = {}, s_flyTo = {}, s_flyNow = {};
 RECT s_flyClip = {};                   // the tab's view: the picture lands inside it (0: no clip yet)
-DWORD s_flyCreated = 0, s_flyStart = 0;
+double s_flyCreated = 0, s_flyStart = 0;
 bool s_flyHasTarget = false;
-DWORD s_flyReadyAt = 0;                // the page has laid out again (0: not yet)
-DWORD s_flyFadeStart = 0;
+double s_flyReadyAt = 0;                // the page has laid out again (0: not yet)
+double s_flyFadeStart = 0;
 constexpr DWORD kFlyHoldMaxMs = 1200;  // longest wait over the landed video for the page
 constexpr DWORD kFlyFadeMs = 160;
 constexpr UINT_PTR kFlyTimer = 2;
@@ -795,7 +795,7 @@ void SetFlyFallbackTarget() {
 
 void FlyStep() {
     if (!s_fly) return;
-    const DWORD now = AnimMs();
+    const double now = AnimMs();
     if (!s_flyHasTarget) {
         if (now - s_flyCreated > kFlyWaitMs) SetFlyFallbackTarget();
         else return;
