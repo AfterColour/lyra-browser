@@ -22,6 +22,6 @@ constexpr int kEngineCount = (int)(sizeof(kEngines) / sizeof(kEngines[0]));
 void BuildPages();
 int  SettingsExtensionPage(size_t k);  // the page of the k-th extension in ExtensionsList(), -1 if none
 int  SettingsThemePage(size_t k);    // the page of the k-th theme in CustomThemes() (its gear), -1 if none
-void OpenPasswordsSettings();      // Settings > Privacy > Saved passwords (menu, key in the address field)
-void OpenSitePermissionsSettings(); // Settings > Privacy > Site permissions (the site panel)
-void OpenClearDataSettings();      // Settings > Privacy > Clear browsing data (Ctrl+Shift+Del)
+void OpenPasswordsSettings();      // Settings > Passwords (menu, key in the address field)
+void OpenSitePermissionsSettings(); // Settings > Site permissions (the site panel)
+void OpenClearDataSettings();      // Settings > Clear browsing data (Ctrl+Shift+Del)

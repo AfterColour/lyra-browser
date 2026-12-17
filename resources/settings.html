@@ -32,15 +32,15 @@
 <title>Settings</title>
 <style>
   :root {
-    --bg: #F4F4F6; --side: #EBEBEF; --card: #FFFFFF; --line: rgba(0,0,0,.075); --line2: rgba(0,0,0,.12);
+    --bg: #F7F7F8; --side: #F0F0F2; --card: #FFFFFF; --line: rgba(0,0,0,.075); --line2: rgba(0,0,0,.12);
     --text: #1D1D1F; --text2: #6E6E73; --text3: #9A9AA1; --field: #E8E8ED; --field2: #DCDCE2; --hover: rgba(0,0,0,.045);
     --knob: #FFFFFF; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 0 0 .5px rgba(0,0,0,.04);
     --accent: #7B61FF; --accent-text: #FFFFFF;
     --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.3, 1.35, .5, 1);
   }
   :root[data-theme="dark"] {
-    --bg: #1C1C1F; --side: #232327; --card: #2A2A2F; --line: rgba(255,255,255,.07); --line2: rgba(255,255,255,.12);
-    --text: #F2F2F5; --text2: rgba(235,235,245,.6); --text3: rgba(235,235,245,.38); --field: #3A3A40; --field2: #47474E;
+    --bg: #1B1B1D; --side: #1B1B1D; --card: #242427; --line: rgba(255,255,255,.06); --line2: rgba(255,255,255,.12);
+    --text: #F2F2F5; --text2: rgba(235,235,245,.6); --text3: rgba(235,235,245,.38); --field: #333337; --field2: #4A4A50;
     --hover: rgba(255,255,255,.06); --knob: #F4F4F6; --shadow: 0 0 0 .5px rgba(255,255,255,.04);
   }
   * { box-sizing: border-box; }
@@ -52,10 +52,11 @@
   @font-face { font-family: "Lyra Icons"; src: url("icons/LyraIcons.ttf"); }
 .ico { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets", "Lyra Icons"; font-style: normal; line-height: 1; }
   .noanim *, .noanim *::before, .noanim *::after { transition: none !important; animation: none !important; }
-  .note { margin: 14px 6px 0; font-size: 11.5px; line-height: 1.45; color: var(--text3); }
+  .note { margin: 0 2px 26px; font-size: 11.5px; line-height: 1.45; color: var(--text3); }
+  .card + .note { margin-top: -16px; }
 
   /* ---- sidebar ----------------------------------------------------------------------------- */
-  #side { width: 264px; flex: none; display: flex; flex-direction: column; background: var(--side);
+  #side { width: 236px; flex: none; display: flex; flex-direction: column; background: var(--side);
           box-shadow: inset -1px 0 0 var(--line); }
   .search { position: relative; margin: 14px 14px 10px; }
   .search .ico { position: absolute; left: 11px; top: 50%; margin-top: -7px; font-size: 13px; color: var(--text3); pointer-events: none; }
@@ -65,23 +66,24 @@
   .search input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); background: var(--card); }
   .search .clear { position: absolute; right: 7px; top: 8px; width: 18px; height: 18px; border-radius: 50%; background: var(--text3);
                    color: var(--bg); font-size: 9px; display: none; align-items: center; justify-content: center; }
+  .search .clear .ico { position: static; margin: 0; font-size: 9px; color: inherit; }
   .search.has .clear { display: flex; }
-  #nav { position: relative; flex: 1; overflow-y: auto; padding: 4px 10px 16px; }
-  #nav .pill { position: absolute; left: 10px; right: 10px; height: 36px; border-radius: 9px; background: var(--accent);
-               box-shadow: 0 4px 14px -6px var(--accent); opacity: 0;
-               transition: top .42s var(--spring), opacity .2s; }
-  #nav .gap { height: 14px; }
-  .item { position: relative; z-index: 1; display: flex; align-items: center; gap: 11px; width: 100%; height: 36px; padding: 0 9px;
-          border-radius: 9px; text-align: left; transition: background .18s, color .25s, opacity .25s; }
+  #nav { position: relative; flex: 1; overflow-y: auto; padding: 2px 10px 14px; }
+  #nav .pill { position: absolute; left: 10px; right: 10px; height: 30px; border-radius: 7px; background: var(--hover); opacity: 0;
+               transition: top .3s var(--ease), opacity .2s; }
+  #nav .pill::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--accent); }
+  #nav .gap { height: 1px; margin: 6px 12px; background: var(--line); }
+  .item { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; width: 100%; height: 30px; padding: 0 12px;
+          border-radius: 7px; text-align: left; transition: background .18s, opacity .25s; }
   .item:hover { background: var(--hover); }
-  .item.on { color: var(--accent-text); background: transparent; }
-  .item .tile { width: 24px; height: 24px; border-radius: 7px; flex: none; display: flex; align-items: center; justify-content: center;
-                color: #fff; font-size: 13px; box-shadow: inset 0 -1px 0 rgba(0,0,0,.12), inset 0 1px 0 rgba(255,255,255,.22); }
-  .item.on .tile { box-shadow: 0 0 0 1.5px rgba(255,255,255,.55); }
-  .item span.n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+  .item.on { background: transparent; }
+  .tile { width: 18px; height: 18px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--text2); font-size: 15px;
+          transition: color .2s; }
+  .item.on .tile { color: var(--accent); }
+  .item span.n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item.on span.n { font-weight: 600; }
   .item.dim { opacity: .32; }
   .item .count { margin-left: auto; font-size: 11.5px; color: var(--text3); }
-  .item.on .count { color: rgba(255,255,255,.8); }
 
   /* ---- main ----------------------------------------------------------------------------------- */
   #main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -96,25 +98,24 @@
   @keyframes pageRight { from { opacity: 0; transform: translateX(28px); } }
   @keyframes pageLeft { from { opacity: 0; transform: translateX(-28px); } }
   .title { display: flex; align-items: center; gap: 12px; margin: 0 0 22px; }
-  .title h1 { margin: 0; font: 600 26px/1.15 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.01em; }
-  .title .tile { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; color: #fff;
-                 font-size: 18px; box-shadow: inset 0 -1px 0 rgba(0,0,0,.12), inset 0 1px 0 rgba(255,255,255,.22); }
+  .title h1 { margin: 0; font: 600 24px/1.15 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.01em; }
   .back { height: 30px; padding: 0 10px 0 6px; margin-left: -8px; border-radius: 8px; display: flex; align-items: center; gap: 2px;
           color: var(--accent); font-weight: 500; transition: background .15s; }
   .back:hover { background: var(--hover); }
   .back svg { width: 18px; height: 18px; }
   .crumb { color: var(--text3); font-weight: 400; }
 
-  .grp { margin: 0 0 6px 4px; font-size: 12.5px; font-weight: 600; color: var(--text2); }
-  .card { background: var(--card); border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 22px; overflow: hidden; }
-  .row { position: relative; display: flex; align-items: center; gap: 18px; min-height: 50px; padding: 11px 16px; }
+  .grp { margin: 0 0 8px 2px; font-size: 13.5px; font-weight: 600; }
+  .card { background: var(--card); border-radius: 8px; box-shadow: var(--shadow); margin-bottom: 26px; overflow: hidden; }
+  .row { position: relative; display: flex; align-items: center; gap: 18px; min-height: 46px; padding: 9px 16px; }
   .row + .row::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: 1px; background: var(--line); }
   .row.flash { animation: flash 1.6s var(--ease); }
   @keyframes flash { 0%, 40% { background: color-mix(in srgb, var(--accent) 16%, transparent); } }
   .row .txt { flex: 1; min-width: 0; }
-  .row .l { font-weight: 500; }
+  .row .l { font-size: 14px; }
   .row .d { margin-top: 2px; font-size: 12.3px; color: var(--text2); line-height: 1.38; }
   .row.wide { flex-direction: column; align-items: stretch; gap: 12px; }
+  .row.wide.same .l { display: none; }
   .row.wide .head { display: flex; align-items: baseline; gap: 10px; }
   .row.wide .head .sel { margin-left: auto; color: var(--text2); font-size: 12.5px; }
   mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
@@ -273,7 +274,6 @@
   .empty-res { text-align: center; color: var(--text2); margin-top: 90px; }
   .empty-res .ico { display: block; font-size: 34px; color: var(--text3); margin-bottom: 14px; }
   .res-page { display: flex; align-items: center; gap: 9px; margin: 0 0 8px 2px; font-weight: 600; font-size: 13px; }
-  .res-page .tile { width: 22px; height: 22px; border-radius: 6px; color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; }
   .res-page button { color: var(--accent); font-weight: 500; font-size: 12.5px; margin-left: 4px; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -376,11 +376,7 @@ const setRow = (p, r, v) => { if (p >= 0) send("set", "p=" + p + "&r=" + r + "&v
 // ---- icons ---------------------------------------------------------------------------------------
 const CHEV = '<svg viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5l3-3 3 3M2 9l3 3 3-3"/></svg>';
 const BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
-const tileHtml = (pg, cls) => '<span class="' + (cls || "tile") + '" style="background:linear-gradient(160deg,' + lighten(pg.c, 18) + ',' + pg.c + ')"><i class="ico">' + esc(pg.i) + "</i></span>";
-function lighten(hex, amt) {
-  const n = parseInt(hex.slice(1), 16), f = (c) => Math.min(255, c + amt);
-  return "rgb(" + f(n >> 16) + "," + f((n >> 8) & 255) + "," + f(n & 255) + ")";
-}
+const tileHtml = (pg) => '<span class="tile"><i class="ico">' + esc(pg.i) + "</i></span>";
 
 // ---- the sidebar ---------------------------------------------------------------------------------
 function sidePageOf(i) { let p = i; while (p >= 0 && model.pages[p].p >= 0) p = model.pages[p].p; return p; }
@@ -813,10 +809,10 @@ function renderPage(i, how) {
     content.appendChild(b);
     title.style.marginTop = "6px";
   }
-  title.innerHTML += tileHtml(pg) + "<h1></h1>";
+  title.innerHTML = "<h1></h1>";
   title.querySelector("h1").textContent = pg.n;
   content.appendChild(title);
-  let card = null;
+  let card = null, group = "";
   pg.rows.forEach((r, ri) => {
     if (r.t === "custom" && r.k === "note") {           // small print under the cards
       content.appendChild(el("div", "note", esc(r.l)));
@@ -824,12 +820,14 @@ function renderPage(i, how) {
       return;
     }
     if (r.t === "header") {
+      group = r.l;
       if (r.l) content.appendChild(el("div", "grp", esc(r.l)));
       card = el("div", "card"); content.appendChild(card);
       return;
     }
     if (!card) { card = el("div", "card"); content.appendChild(card); }
     const made = makeRow(i, ri, r);
+    if (r.l === group) made.el.classList.add("same");     // its name is already the group's
     rowsShown.set(i + ":" + ri, made);
     card.appendChild(made.el);
   });
@@ -866,10 +864,12 @@ function runSearch() {
   const counts = new Map();
   let any = false;
   model.pages.forEach((pg, pi) => {
-    const hits = [];
-    let groupHit = false;
+    const hits = [], groups = {};
+    let groupHit = false, group = "";
     pg.rows.forEach((r, ri) => {
-      if (r.t === "header") { groupHit = !!r.l && r.l.toLocaleLowerCase().includes(qv); return; }
+      if (r.t === "header") { group = r.l; groupHit = !!r.l && r.l.toLocaleLowerCase().includes(qv); return; }
+      if (r.t === "custom" && r.k === "note") return;
+      groups[ri] = group;
       const text = (r.l + " " + (r.d || "") + " " + (r.o ? r.o.join(" ") : "") + " " + (r.r || "")).toLocaleLowerCase();
       if (text.includes(qv) || groupHit || pg.n.toLocaleLowerCase().includes(qv)) hits.push(ri);
     });
@@ -885,7 +885,10 @@ function runSearch() {
     content.appendChild(head);
     const card = el("div", "card");
     hits.forEach((ri) => {
-      const made = makeRow(pi, ri, pg.rows[ri], qv);
+      let row = pg.rows[ri];
+      if (hits.some((o) => o !== ri && pg.rows[o].l === row.l))      // two of one name: told apart by their groups
+        row = Object.assign({}, row, { d: [groups[ri], row.d].filter(Boolean).join(" \u00B7 ") });
+      const made = makeRow(pi, ri, row, qv);
       rowsShown.set(pi + ":" + ri, made);
       card.appendChild(made.el);
     });

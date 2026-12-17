@@ -166,7 +166,7 @@ static std::wstring ModelJson() {
     for (size_t i = 0; i < g_pages.size(); ++i) {
         const SPage& p = g_pages[i];
         if (i) j += L",";
-        j += L"{\"n\":" + JsString(p.name) + L",\"i\":" + JsString(p.icon) + L",\"c\":" + JsString(Hex(p.tint)) +
+        j += L"{\"n\":" + JsString(p.name) + L",\"i\":" + JsString(p.icon) +
              L",\"g\":" + std::to_wstring(p.group) + L",\"p\":" + std::to_wstring(p.parent) + L",\"rows\":[";
         for (size_t k = 0; k < p.rows.size(); ++k) { if (k) j += L","; j += RowJson(p.rows[k]); }
         j += L"]}";
@@ -456,11 +456,16 @@ void ShowSettingsWindow() {
     }
     BuildPages();
     if (s_openPage >= (int)g_pages.size()) s_openPage = 0;
-    const int w = MulDiv(1080, (int)g_dpi, 96), h = MulDiv(760, (int)g_dpi, 96);
+    // Tall enough for the list of sections, as far as the screen has room.
+    MONITORINFO mi = { sizeof(mi) };
+    GetMonitorInfoW(MonitorFromWindow(g_hWnd, MONITOR_DEFAULTTONEAREST), &mi);
+    const RECT& work = mi.rcWork;
+    const int w = std::min<int>(MulDiv(1080, (int)g_dpi, 96), work.right - work.left);
+    const int h = std::min<int>(MulDiv(960, (int)g_dpi, 96), work.bottom - work.top);
     RECT pr = {};
     GetWindowRect(g_hWnd, &pr);
-    const int x = pr.left + ((pr.right - pr.left) - w) / 2;
-    const int y = pr.top + ((pr.bottom - pr.top) - h) / 2;
+    const int x = std::clamp<int>(pr.left + ((pr.right - pr.left) - w) / 2, work.left, work.right - w);
+    const int y = std::clamp<int>(pr.top + ((pr.bottom - pr.top) - h) / 2, work.top, work.bottom - h);
     // Created hidden: it appears when the page is drawn (settings-ready), so it never flashes white.
     CreateWindowExW(0, kSettingsClass, Tr(L"Lyra Settings", L"Настройки Lyra"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                     x, y, w, h, g_hWnd, nullptr, hi, nullptr);

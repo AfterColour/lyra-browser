@@ -30,6 +30,6 @@ bool SiteWarningsFailed(Tab& t, const std::wstring& url, const std::wstring& det
 // and so does every later visit until "Try again".
 void SiteWarningsRevoked(const std::wstring& host);
 
-// Sites allowed over HTTP (Settings > Privacy and Security).
+// Sites allowed over HTTP (Settings > Security).
 size_t HttpsExceptionCount();
 void HttpsExceptionsClear();

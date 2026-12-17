@@ -49,7 +49,7 @@ void NotificationShow(const std::wstring& title, const std::wstring& body, std::
 void NotificationHide();                              // takes Lyra's own notification away (no callback)
 void PermissionsGeolocationResult(LPARAM lParam);              // WM_APP_GEO (main window)
 void PermissionsReset();                              // Settings > Privacy: forget every answer
-// The remembered answers by site (Settings > Privacy > Site permissions): kind -> allowed.
+// The remembered answers by site (Settings > Site permissions): kind -> allowed.
 struct SitePermissions {
     std::string  origin;             // "https://example.com"
     std::wstring site;               // "example.com"

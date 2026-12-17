@@ -43,11 +43,6 @@
 #include "app/Updater.h"
 #include "app/BugReport.h"
 
-// Icon background colours in the sidebar
-static const Color kTintPink(214, 69, 126);
-static const Color kTintGray(122, 128, 138), kTintPurple(107, 91, 214), kTintBlue(31, 122, 224),
-                   kTintOrange(217, 120, 11), kTintGreen(46, 143, 71), kTintTeal(29, 147, 168),
-                   kTintGraphite(94, 99, 107);
 
 static void ResetAllSettings() {
     const int oldLanguage = g_prefs.language;
@@ -231,9 +226,8 @@ void BuildPages() {
     const std::function<void()> layout  = []() { ApplyChromeSettings(); SaveSettings(); };
     const std::function<void()> repaint = []() { InvalidateChrome(); SaveSettings(); };
     static int s_animationsPage = -1;
-    static int s_passwordsPage = -1;
     {   // General
-        SPage p; p.name = Tr(L"General", L"Основные"); p.icon = L"\uE713"; p.tint = kTintGray; p.group = 0;
+        SPage p; p.name = Tr(L"General", L"Основные"); p.icon = L"\uE713"; p.group = 0;
         p.rows.push_back(RHeader(Tr(L"Startup", L"Запуск")));
         p.rows.push_back(RToggle(Tr(L"Restore tabs", L"Восстанавливать вкладки"),
             Tr(L"Opens the tabs of the last session. After a crash they always come back.",
@@ -269,7 +263,7 @@ void BuildPages() {
         g_pages.push_back(std::move(p));
     }
     {   // Profiles: each with its own data and window (app/Profiles.h)
-        SPage p; p.name = Tr(L"Profiles", L"Профили"); p.icon = L"\uE77B"; p.tint = kTintBlue; p.group = 0;
+        SPage p; p.name = Tr(L"Profiles", L"Профили"); p.icon = L"\uE77B"; p.group = 0;
         p.rows.push_back(RHeader(Tr(L"This profile", L"Этот профиль")));
         p.rows.push_back(RText(Tr(L"Name", L"Имя"),
             Tr(L"Shown in the window title, the menu and on the taskbar button.", L"Видно в заголовке окна, в меню и на кнопке панели задач."),
@@ -316,15 +310,15 @@ void BuildPages() {
     }
     const int appearancePage = (int)g_pages.size();
     {   // Appearance
-        SPage p; p.name = Tr(L"Appearance", L"Внешний вид"); p.icon = L"\uE790"; p.tint = kTintPurple; p.group = 1;
+        SPage p; p.name = Tr(L"Appearance", L"Внешний вид"); p.icon = L"\uE790"; p.group = 1;
         p.rows.push_back(RHeader(Tr(L"Theme", L"Тема")));
         p.rows.push_back(RCards(Tr(L"Theme", L"Тема"), 0,
             { Tr(L"As in Windows", L"Как в Windows"), Tr(L"Light", L"Светлая"), Tr(L"Dark", L"Тёмная") },
             []() { return g_prefs.themeMode; },
             [theme](int i) { g_prefs.themeMode = i; if (CustomThemeColorsOn()) CustomThemeActivate(L""); theme(); }));
         p.rows.push_back(RSegmented(Tr(L"Dark theme for sites", L"Тёмная тема для сайтов"),
-            Tr(L"Light sites without a dark theme of their own are turned dark; photos and video stay as they are. Each site can differ: the lock in the address field.",
-               L"Светлые сайты без своей тёмной темы затемняются, а фото и видео остаются как есть. Для отдельного сайта можно иначе: замок в адресной строке."),
+            Tr(L"Photos and video stay as they are. For one site: the lock in the address field.",
+               L"Фото и видео не меняются. Для отдельного сайта: замок в адресной строке."),
             { Tr(L"Off", L"Выкл."), Tr(L"With dark Lyra", L"С тёмной Lyra"), Tr(L"Always", L"Всегда") },
             []() { return g_prefs.darkPages; },
             [](int i) { g_prefs.darkPages = i; SaveSettings(); DarkPagesRefresh(); }));
@@ -338,12 +332,17 @@ void BuildPages() {
               Tr(L"Yellow", L"Жёлтый"), Tr(L"Green", L"Зелёный"), Tr(L"Graphite", L"Графит") },
             []() { return g_prefs.accent; },
             [theme](int i) { g_prefs.accent = i; if (CustomThemeAccentOn()) CustomThemeSetOption(g_activeTheme, kThemeAccent, false); theme(); }));
-        p.rows.push_back(RHeader(Tr(L"Toolbar", L"Панели")));
+        p.rows.push_back(RHeader(Tr(L"Interface", L"Интерфейс")));
         p.rows.push_back(RSegmented(Tr(L"Toolbar size", L"Размер панелей"),
             Tr(L"Compact leaves the most room for pages.", L"Компактный оставляет больше места страницам."),
             { Tr(L"Compact", L"Компактный"), Tr(L"Normal", L"Обычный"), Tr(L"Large", L"Крупный") },
             []() { return g_prefs.density; },
             [layout](int i) { g_prefs.density = i; layout(); }));
+        p.rows.push_back(RButton(Tr(L"Customize toolbar", L"Настроить интерфейс"),
+            Tr(L"Buttons, colors, corners and the font. Changes go to a layout of your own.",
+               L"Кнопки, цвета, скругления и шрифт. Изменения сохраняются в вашу раскладку."),
+            Tr(L"Customize\x2026", L"Настроить\x2026"),
+            []() { if (!CustomizeActive()) CustomizeBegin(); if (g_hWnd) SetForegroundWindow(g_hWnd); }));
         if (MicaSupported())
             p.rows.push_back(RToggle(Tr(L"Mica", L"Эффект Mica"),
                 Tr(L"The desktop shows through the tab strip and toolbar, softly blurred.",
@@ -352,15 +351,15 @@ void BuildPages() {
         else
             p.rows.push_back(RInfo(Tr(L"Mica", L"Эффект Mica"), Tr(L"Needs Windows 11 22H2", L"Нужна Windows 11 22H2")));
         p.rows.push_back(RToggleGear(Tr(L"Animations", L"Анимации"),
-            Tr(L"Tabs glide, highlights fade. The gear opens the details.",
-               L"Вкладки плавно двигаются, подсветка плавно гаснет. Шестерёнка — подробные настройки."),
+            Tr(L"Tabs glide, highlights fade.",
+               L"Вкладки плавно двигаются, подсветка плавно гаснет."),
             &g_prefs.animations, repaint,
             []() { SettingsOpenPage(s_animationsPage); }));
         g_pages.push_back(std::move(p));
     }
     const int themesPage = (int)g_pages.size();
     {   // Themes
-        SPage p; p.name = Tr(L"Themes", L"Темы"); p.icon = L"\uE91B"; p.tint = Color(88, 86, 214); p.group = 1;
+        SPage p; p.name = Tr(L"Themes", L"Темы"); p.icon = L"\uE91B"; p.group = 1;
         p.rows.push_back(RHeader(Tr(L"Installed", L"Установленные")));
         // Drawn by settings.html from the model's "themes": a preview card per theme (SettingsWindow.cpp).
         p.rows.push_back(RCustom(L"themes", Tr(L"Installed themes", L"Установленные темы")));
@@ -379,8 +378,25 @@ void BuildPages() {
                L"Темы созданы их авторами и опубликованы на themes.vivaldi.net. Lyra не связана с Vivaldi Technologies.")));
         g_pages.push_back(std::move(p));
     }
+    {   // Start Page
+        SPage p; p.name = Tr(L"Start Page", L"Стартовая страница"); p.icon = L"\uE80F"; p.group = 1;
+        p.rows.push_back(RHeader(Tr(L"Wallpaper", L"Обои")));
+        p.rows.push_back(RCustom(L"start-wallpaper", Tr(L"Wallpaper", L"Обои")));
+        p.rows.push_back(RHeader(Tr(L"Widgets", L"Виджеты")));
+        p.rows.push_back(RCustom(L"start-layout", Tr(L"Widget layout", L"Расположение виджетов")));
+        p.rows.push_back(RButton(Tr(L"Widgets", L"Виджеты"),
+            Tr(L"Add, move and resize them right on the start page.", L"Добавляйте, двигайте и меняйте размер прямо на стартовой странице."),
+            Tr(L"Customize\x2026", L"Настроить\x2026"),
+            []() { CreateTab(StartPageUrl() + L"&edit=1"); if (g_hWnd) SetForegroundWindow(g_hWnd); }));
+        p.rows.push_back(RHeader(Tr(L"First run", L"Первый запуск")));
+        p.rows.push_back(RButton(Tr(L"Welcome screen", L"Экран приветствия"),
+            Tr(L"The first-run setup: language, theme, tabs.", L"Первоначальная настройка: язык, тема, вкладки."),
+            Tr(L"Show", L"Показать"),
+            []() { CreateTab(StartPageUrl(true)); }));
+        g_pages.push_back(std::move(p));
+    }
     {   // Tabs
-        SPage p; p.name = Tr(L"Tabs", L"Вкладки"); p.icon = L"\uE7C4"; p.tint = kTintBlue; p.group = 1;
+        SPage p; p.name = Tr(L"Tabs", L"Вкладки"); p.icon = L"\uE7C4"; p.group = 2;
         p.rows.push_back(RHeader(Tr(L"Tab layout", L"Расположение вкладок")));
         p.rows.push_back(RCards(Tr(L"Tab layout", L"Расположение вкладок"), 1,
             { Tr(L"Compact", L"Компактно"), Tr(L"Separate tab bar", L"Отдельной строкой"), Tr(L"Vertical", L"Вертикально") },
@@ -405,12 +421,7 @@ void BuildPages() {
                     SettingsRefresh();
                 }));
         }
-        p.rows.push_back(RButton(Tr(L"Customize toolbar", L"Настроить интерфейс"),
-            Tr(L"Move, hide and resize buttons, change colours, corners and the font. Built-in layouts stay as they are: changes go to a layout of your own.",
-               L"Перемещайте, скрывайте и меняйте размер кнопок, цвета, скругления и шрифт. Встроенные раскладки не меняются: изменения сохраняются в вашу раскладку."),
-            Tr(L"Customize\x2026", L"Настроить\x2026"),
-            []() { if (!CustomizeActive()) CustomizeBegin(); if (g_hWnd) SetForegroundWindow(g_hWnd); }));
-        p.rows.push_back(RHeader(Tr(L"Tabs", L"Вкладки")));
+        p.rows.push_back(RHeader(Tr(L"New tab", L"Новая вкладка")));
         p.rows.push_back(RChoice(Tr(L"New tab opens", L"Новая вкладка открывает"),
             Tr(L"What Ctrl+T and the + button show.", L"Что показывают Ctrl+T и кнопка +."),
             { Tr(L"Start page", L"Стартовую страницу"), Tr(L"Blank page", L"Пустую страницу"),
@@ -421,70 +432,15 @@ void BuildPages() {
             Tr(L"The caret goes to the address field, so you can type an address or a search without clicking.",
                L"Курсор встаёт в адресную строку: можно сразу вводить адрес или запрос, без клика."),
             &g_prefs.newTabFocus, []() { SaveSettings(); }));
+        p.rows.push_back(RHeader(Tr(L"Tab strip", L"Полоса вкладок")));
         p.rows.push_back(RToggle(Tr(L"Close button on every tab", L"Кнопка закрытия на всех вкладках"),
             Tr(L"Otherwise it appears on the tab under the pointer.", L"Иначе она появляется на вкладке под курсором."),
             &g_prefs.closeAlways, repaint));
-        p.rows.push_back(RToggle(Tr(L"Show bookmarks bar", L"Показывать панель закладок"),
-            Tr(L"The Favorites folder under the address field. Ctrl+Shift+B", L"Папка «Избранное» под адресной строкой. Ctrl+Shift+B"),
-            &g_prefs.bookmarksBar, []() { SaveSettings(); RefreshLayout(); }));
-        p.rows.push_back(RHeader(Tr(L"Sidebar", L"Боковая панель")));
-        p.rows.push_back(RToggle(Tr(L"Show sidebar", L"Показывать боковую панель"),
-            Tr(L"Bookmarks, history, reading list, downloads, notes and your web panels beside the page. Ctrl+Shift+E",
-               L"Закладки, история, список для чтения, загрузки, заметки и ваши веб-панели рядом со страницей. Ctrl+Shift+E"),
-            &g_prefs.sidebar, []() { SaveSettings(); SidebarSettingsChanged(); }));
-        p.rows.push_back(RChoice(Tr(L"Sidebar position", L"Положение боковой панели"), L"",
-            { Tr(L"Right", L"Справа"), Tr(L"Left", L"Слева") },
-            []() { return g_prefs.sidebarRight ? 0 : 1; },
-            [](int i) { g_prefs.sidebarRight = i == 0; SaveSettings(); SidebarSettingsChanged(); }));
-        p.rows.push_back(RChoice(Tr(L"Sidebar behaviour", L"Поведение боковой панели"),
-            Tr(L"Beside: the page gets narrower. Over: the panel opens over the page, a click elsewhere closes it. "
-               L"Auto-hide: point at the window's edge and the sidebar slides out. On hover: point at an icon to open its panel, click it to keep it open.",
-               L"Рядом: страница становится уже. Поверх: панель открывается поверх страницы, клик в другом месте закрывает её. "
-               L"Автоскрытие: наведите на край окна, и панель выедет. По наведению: наведите на иконку, чтобы открыть панель, клик оставляет её открытой."),
-            { Tr(L"Beside the page", L"Рядом со страницей"), Tr(L"Over the page", L"Поверх страницы"),
-              Tr(L"Auto-hide", L"Автоскрытие"), Tr(L"On hover", L"По наведению") },
-            []() { return g_prefs.sidebarMode; },
-            [](int i) { g_prefs.sidebarMode = i; SaveSettings(); SidebarSettingsChanged(); }));
-        p.rows.push_back(RHeader(Tr(L"Mouse", L"Мышь")));
-        p.rows.push_back(RToggle(Tr(L"Preview links with Alt+click", L"Предпросмотр ссылок по Alt+клику"),
-            Tr(L"The link opens in a card over the page. Esc closes it, the button at the top makes it a tab.",
-               L"Ссылка открывается в карточке поверх страницы. Esc закрывает её, кнопка сверху превращает её во вкладку."),
-            &g_prefs.linkPreview, save));
-        p.rows.push_back(RToggle(Tr(L"Mouse gestures", L"Жесты мышью"),
-            Tr(L"Hold the right button and draw: left — back, right — forward, up-down — reload, down — new tab, down-right — close tab, up-left — reopen closed tab.",
-               L"Зажмите правую кнопку и проведите: влево — назад, вправо — вперёд, вверх-вниз — обновить, вниз — новая вкладка, вниз-вправо — закрыть вкладку, вверх-влево — вернуть закрытую."),
-            &g_prefs.mouseGestures, save));
-        p.rows.push_back(RHeader(Tr(L"Touchpad", L"Тачпад")));
-        p.rows.push_back(RToggle(Tr(L"Swipe between pages", L"Листать страницы свайпом"),
-            Tr(L"Two fingers to the right go back, to the left go forward.",
-               L"Двумя пальцами вправо \x2014 назад, влево \x2014 вперёд."),
-            &g_prefs.swipeNav, save));
-        p.rows.push_back(RToggle(Tr(L"Pinch to zoom", L"Масштаб щипком"),
-            Tr(L"Spread two fingers to magnify the page around the pointer.",
-               L"Разведите два пальца, чтобы увеличить страницу вокруг курсора."),
-            &g_prefs.pinchZoom, save));
-        g_pages.push_back(std::move(p));
-    }
-    {   // Start Page
-        SPage p; p.name = Tr(L"Start Page", L"Стартовая страница"); p.icon = L"\uE80F"; p.tint = kTintPink; p.group = 1;
-        p.rows.push_back(RHeader(Tr(L"Wallpaper", L"Обои")));
-        p.rows.push_back(RCustom(L"start-wallpaper", Tr(L"Wallpaper", L"Обои")));
-        p.rows.push_back(RHeader(Tr(L"Widgets", L"Виджеты")));
-        p.rows.push_back(RCustom(L"start-layout", Tr(L"Widget layout", L"Расположение виджетов")));
-        p.rows.push_back(RButton(Tr(L"Widgets", L"Виджеты"),
-            Tr(L"Add, move and resize them right on the start page.", L"Добавляйте, двигайте и меняйте размер прямо на стартовой странице."),
-            Tr(L"Customize\x2026", L"Настроить\x2026"),
-            []() { CreateTab(StartPageUrl() + L"&edit=1"); if (g_hWnd) SetForegroundWindow(g_hWnd); }));
-        p.rows.push_back(RHeader(Tr(L"First run", L"Первый запуск")));
-        p.rows.push_back(RButton(Tr(L"Welcome screen", L"Экран приветствия"),
-            Tr(L"The first-run setup: language, theme, tabs.", L"Первоначальная настройка: язык, тема, вкладки."),
-            Tr(L"Show", L"Показать"),
-            []() { CreateTab(StartPageUrl(true)); }));
         g_pages.push_back(std::move(p));
     }
     {   // Address Bar
-        SPage p; p.name = Tr(L"Address Bar", L"Адресная строка"); p.icon = L"\uE71B"; p.tint = kTintTeal; p.group = 2;
-        p.rows.push_back(RHeader(Tr(L"Address field", L"Адресное поле")));
+        SPage p; p.name = Tr(L"Address Bar", L"Адресная строка"); p.icon = L"\uE71B"; p.group = 2;
+        p.rows.push_back(RHeader(L""));
         p.rows.push_back(RToggle(Tr(L"Show full address", L"Показывать полный адрес"),
             Tr(L"Otherwise the address field shows only the site name.", L"Иначе в адресной строке видно только имя сайта."),
             &g_prefs.showFullUrl, repaint));
@@ -496,8 +452,8 @@ void BuildPages() {
         g_pages.push_back(std::move(p));
     }
     {   // Search
-        SPage p; p.name = Tr(L"Search", L"Поиск"); p.icon = L"\uE721"; p.tint = kTintBlue; p.group = 2;
-        p.rows.push_back(RHeader(Tr(L"Search", L"Поиск")));
+        SPage p; p.name = Tr(L"Search", L"Поиск"); p.icon = L"\uE721"; p.group = 2;
+        p.rows.push_back(RHeader(L""));
         std::vector<std::wstring> names;
         for (int i = 0; i < kEngineCount; ++i) names.push_back(kEngines[i].name);
         names.push_back(Tr(L"Custom", L"Свой"));
@@ -517,20 +473,122 @@ void BuildPages() {
                                              L"Введите в адресной строке ключ, пробел и запрос, чтобы искать на этом сайте: \x00AByt котики\x00BB ищет на YouTube.")));
         g_pages.push_back(std::move(p));
     }
+    {   // Bookmarks
+        SPage p; p.name = Tr(L"Bookmarks", L"Закладки"); p.icon = L"\uE734"; p.group = 2;
+        p.rows.push_back(RHeader(L""));
+        p.rows.push_back(RToggle(Tr(L"Show bookmarks bar", L"Показывать панель закладок"),
+            Tr(L"The Favorites folder under the address field. Ctrl+Shift+B", L"Папка «Избранное» под адресной строкой. Ctrl+Shift+B"),
+            &g_prefs.bookmarksBar, []() { SaveSettings(); RefreshLayout(); }));
+        p.rows.push_back(RButton(Tr(L"All bookmarks", L"Все закладки"),
+            Tr(L"Folders, import and export. Ctrl+Shift+O", L"Папки, импорт и экспорт. Ctrl+Shift+O"), Tr(L"Open", L"Открыть"),
+            []() { OpenBookmarks(); if (g_hWnd) SetForegroundWindow(g_hWnd); }));
+        g_pages.push_back(std::move(p));
+    }
+    {   // Sidebar
+        SPage p; p.name = Tr(L"Sidebar", L"Боковая панель"); p.icon = L"\uE90D"; p.group = 2;
+        p.rows.push_back(RHeader(L""));
+        p.rows.push_back(RToggle(Tr(L"Show sidebar", L"Показывать боковую панель"),
+            Tr(L"Bookmarks, history, downloads, notes and web panels beside the page. Ctrl+Shift+E",
+               L"Закладки, история, загрузки, заметки и веб-панели рядом со страницей. Ctrl+Shift+E"),
+            &g_prefs.sidebar, []() { SaveSettings(); SidebarSettingsChanged(); }));
+        p.rows.push_back(RChoice(Tr(L"Sidebar position", L"Положение боковой панели"), L"",
+            { Tr(L"Right", L"Справа"), Tr(L"Left", L"Слева") },
+            []() { return g_prefs.sidebarRight ? 0 : 1; },
+            [](int i) { g_prefs.sidebarRight = i == 0; SaveSettings(); SidebarSettingsChanged(); }));
+        p.rows.push_back(RChoice(Tr(L"Sidebar behaviour", L"Поведение боковой панели"),
+            Tr(L"With “On hover”, a click on the icon keeps the panel open.",
+               L"В режиме «По наведению» клик по иконке оставляет панель открытой."),
+            { Tr(L"Beside the page", L"Рядом со страницей"), Tr(L"Over the page", L"Поверх страницы"),
+              Tr(L"Auto-hide", L"Автоскрытие"), Tr(L"On hover", L"По наведению") },
+            []() { return g_prefs.sidebarMode; },
+            [](int i) { g_prefs.sidebarMode = i; SaveSettings(); SidebarSettingsChanged(); }));
+        g_pages.push_back(std::move(p));
+    }
+    {   // Downloads
+        SPage p; p.group = 2;
+        p.name = Tr(L"Downloads", L"Загрузки");
+        p.icon = L"\uE896";
+       
+        p.rows.push_back(RHeader(Tr(L"Saving", L"Сохранение")));
+        static std::wstring folder;
+        folder = DownloadsFolder();
+        p.rows.push_back(RButton(folder.c_str(),
+            g_downloadDir.empty() ? Tr(L"The Windows Downloads folder.", L"Папка «Загрузки» Windows.")
+                                  : Tr(L"Chosen in Lyra.", L"Выбрана в Lyra."),
+            Tr(L"Change\x2026", L"Изменить\x2026"),
+            []() { if (ChooseDownloadsFolder(g_setHwnd)) SettingsLanguageChanged(); }));
+        p.rows.push_back(RButton(Tr(L"Downloads folder", L"Папка загрузок"), L"", Tr(L"Open", L"Открыть"),
+            []() { OpenDownloadsFolder(); }));
+        p.rows.push_back(RToggle(Tr(L"Ask where to save each file", L"Спрашивать, куда сохранять"),
+            Tr(L"A Save As window opens before every download.", L"Перед каждой загрузкой открывается окно «Сохранить как»."),
+            &g_prefs.askDownload, save));
+        p.rows.push_back(RHeader(Tr(L"Downloads list", L"Список загрузок")));
+        p.rows.push_back(RToggle(Tr(L"Show the list when a download starts", L"Показывать список, когда начинается загрузка"),
+            Tr(L"Otherwise only the downloads button in the toolbar shows the progress.",
+               L"Иначе прогресс видно только на кнопке загрузок в панели."),
+            &g_prefs.downloadsPopup, save));
+        p.rows.push_back(RButton(Tr(L"All downloads", L"Все загрузки"), L"Ctrl+J", Tr(L"Open", L"Открыть"),
+            []() { OpenDownloads(); }));
+        g_pages.push_back(std::move(p));
+    }
+    {   // Keyboard
+        SPage p; p.group = 3;
+        p.name = Tr(L"Keyboard", L"Клавиатура");
+        p.icon = L"\uE765";
+       
+        p.rows.push_back(RHeader(Tr(L"Tabs", L"Вкладки")));
+        p.rows.push_back(RInfo(Tr(L"New tab", L"Новая вкладка"), L"Ctrl+T", true));
+        p.rows.push_back(RInfo(Tr(L"Close tab", L"Закрыть вкладку"), L"Ctrl+W", true));
+        p.rows.push_back(RInfo(Tr(L"Next tab", L"Следующая вкладка"), L"Ctrl+Tab", true));
+        p.rows.push_back(RInfo(Tr(L"Previous tab", L"Предыдущая вкладка"), L"Ctrl+Shift+Tab", true));
+        p.rows.push_back(RInfo(Tr(L"Go to tab 1-8", L"Перейти к вкладке 1–8"), L"Ctrl+1 … 8", true));
+        p.rows.push_back(RInfo(Tr(L"Go to last tab", L"Последняя вкладка"), L"Ctrl+9", true));
+        p.rows.push_back(RInfo(Tr(L"Reopen closed tab", L"Вернуть закрытую вкладку"), L"Ctrl+Shift+T", true));
+        p.rows.push_back(RInfo(Tr(L"Command palette", L"Палитра команд"), L"Ctrl+K", true));
+        p.rows.push_back(RInfo(Tr(L"History", L"История"), L"Ctrl+H", true));
+        p.rows.push_back(RInfo(Tr(L"Bookmarks", L"Закладки"), L"Ctrl+Shift+O", true));
+        p.rows.push_back(RInfo(Tr(L"Bookmark this page", L"Добавить в закладки"), L"Ctrl+D", true));
+        p.rows.push_back(RInfo(Tr(L"Downloads", L"Загрузки"), L"Ctrl+J", true));
+        p.rows.push_back(RInfo(Tr(L"Clear browsing data", L"Очистить данные браузера"), L"Ctrl+Shift+Del", true));
+        p.rows.push_back(RHeader(Tr(L"Navigation", L"Навигация")));
+        p.rows.push_back(RInfo(Tr(L"Address bar", L"Адресная строка"), L"Ctrl+L", true));
+        p.rows.push_back(RInfo(Tr(L"Reload", L"Обновить"), L"Ctrl+R  /  F5", true));
+        p.rows.push_back(RInfo(Tr(L"Back", L"Назад"), L"Alt+←", true));
+        p.rows.push_back(RInfo(Tr(L"Forward", L"Вперёд"), L"Alt+→", true));
+        p.rows.push_back(RHeader(Tr(L"View", L"Вид")));
+        p.rows.push_back(RInfo(Tr(L"Zoom in", L"Увеличить"), L"Ctrl++", true));
+        p.rows.push_back(RInfo(Tr(L"Zoom out", L"Уменьшить"), L"Ctrl+-", true));
+        p.rows.push_back(RInfo(Tr(L"Actual size", L"Исходный размер"), L"Ctrl+0", true));
+        p.rows.push_back(RInfo(Tr(L"Leave full screen", L"Выйти из полноэкранного режима"), L"Esc", true));
+        p.rows.push_back(RHeader(Tr(L"Browser", L"Браузер")));
+        p.rows.push_back(RInfo(Tr(L"Settings", L"Настройки"), L"Ctrl+,", true));
+        p.rows.push_back(RInfo(Tr(L"Developer tools", L"Инструменты разработчика"), L"F12  /  Ctrl+Shift+I", true));
+        g_pages.push_back(std::move(p));
+    }
+    {   // Mouse and Touchpad
+        SPage p; p.name = Tr(L"Mouse and Touchpad", L"Мышь и тачпад"); p.icon = L"\uE962"; p.group = 3;
+        p.rows.push_back(RHeader(Tr(L"Mouse", L"Мышь")));
+        p.rows.push_back(RToggle(Tr(L"Preview links with Alt+click", L"Предпросмотр ссылок по Alt+клику"),
+            Tr(L"The link opens in a card over the page. Esc closes it.",
+               L"Ссылка открывается в карточке поверх страницы. Esc закрывает её."),
+            &g_prefs.linkPreview, save));
+        p.rows.push_back(RToggle(Tr(L"Mouse gestures", L"Жесты мышью"),
+            Tr(L"Hold the right button and draw: left — back, right — forward, up-down — reload, down — new tab, down-right — close tab, up-left — reopen closed tab.",
+               L"Зажмите правую кнопку и проведите: влево — назад, вправо — вперёд, вверх-вниз — обновить, вниз — новая вкладка, вниз-вправо — закрыть вкладку, вверх-влево — вернуть закрытую."),
+            &g_prefs.mouseGestures, save));
+        p.rows.push_back(RHeader(Tr(L"Touchpad", L"Тачпад")));
+        p.rows.push_back(RToggle(Tr(L"Swipe between pages", L"Листать страницы свайпом"),
+            Tr(L"Two fingers to the right go back, to the left go forward.",
+               L"Двумя пальцами вправо \x2014 назад, влево \x2014 вперёд."),
+            &g_prefs.swipeNav, save));
+        p.rows.push_back(RToggle(Tr(L"Pinch to zoom", L"Масштаб щипком"),
+            Tr(L"Spread two fingers to magnify the page around the pointer.",
+               L"Разведите два пальца, чтобы увеличить страницу вокруг курсора."),
+            &g_prefs.pinchZoom, save));
+        g_pages.push_back(std::move(p));
+    }
     {   // Webpages
-        SPage p; p.name = Tr(L"Webpages", L"Веб-страницы"); p.icon = L"\uE774"; p.tint = kTintOrange; p.group = 2;
-        p.rows.push_back(RHeader(Tr(L"Content", L"Содержимое")));
-        p.rows.push_back(RToggle(Tr(L"JavaScript", L"JavaScript"),
-            Tr(L"Turning it off breaks most modern websites.", L"Без него не работает большинство современных сайтов."),
-            &g_prefs.js, web));
-        p.rows.push_back(RToggle(Tr(L"Load images", L"Загружать изображения"),
-            Tr(L"Turn off to save data on a slow connection.", L"Отключите, чтобы экономить трафик."), &g_prefs.images, web));
-        p.rows.push_back(RToggle(Tr(L"Allow full screen", L"Разрешить полноэкранный режим"),
-            Tr(L"Lets pages such as video players use the whole screen.", L"Например, для видеоплееров."),
-            &g_prefs.fullscreen, web));
-        p.rows.push_back(RToggle(Tr(L"Web Audio", L"Web Audio"),
-            Tr(L"Has no effect yet: Web Audio is off in this WebKit build.", L"Пока ни на что не влияет: в этой сборке WebKit Web Audio выключен."),
-            &g_prefs.webAudio, web));
+        SPage p; p.name = Tr(L"Webpages", L"Веб-страницы"); p.icon = L"\uE774"; p.group = 4;
         p.rows.push_back(RHeader(Tr(L"Page zoom", L"Масштаб страниц")));
         p.rows.push_back(RSlider(Tr(L"Default zoom", L"Масштаб по умолчанию"),
             Tr(L"Ctrl +, Ctrl - and Ctrl 0 change it too.", L"Также меняется сочетаниями Ctrl +, Ctrl - и Ctrl 0."),
@@ -552,12 +610,20 @@ void BuildPages() {
         p.rows.push_back(RHeader(Tr(L"Spelling", L"Орфография")));
         p.rows.push_back(RToggle(Tr(L"Check spelling", L"Проверять орфографию"),
             WKTextCheckerIsContinuousSpellCheckingAllowed()
-                ? Tr(L"Misspelled words in text fields are underlined; right-click one for corrections. Uses the Windows dictionaries (English, Russian and your Windows languages).",
-                     L"Слова с ошибками в полях ввода подчёркиваются, правый клик по слову — варианты исправления. Словари Windows: английский, русский и языки Windows.")
+                ? Tr(L"Right-click a misspelled word for corrections. Uses the Windows dictionaries.",
+               L"Правый клик по слову с ошибкой показывает варианты. Словари Windows.")
                 : Tr(L"Windows has no spelling dictionaries here (Settings > Time & language > Language).",
                      L"В Windows не установлены словари (Параметры > Время и язык > Язык)."),
             &g_prefs.spellCheck, []() { SaveSettings(); WKTextCheckerSetContinuousSpellCheckingEnabled(g_prefs.spellCheck); }));
-        p.rows.push_back(RHeader(Tr(L"Translation", L"Перевод")));
+        p.rows.push_back(RHeader(Tr(L"Developer", L"Для разработчиков")));
+        p.rows.push_back(RToggle(Tr(L"Developer tools", L"Инструменты разработчика"),
+            Tr(L"F12 and Inspect Element in the page menu.", L"F12 и «Просмотреть код» в меню страницы."),
+            &g_prefs.devExtras, web));
+        g_pages.push_back(std::move(p));
+    }
+    {   // Translation
+        SPage p; p.name = Tr(L"Translation", L"Перевод"); p.icon = L"\uE8C1"; p.group = 4;
+        p.rows.push_back(RHeader(L""));
         {
             std::vector<std::wstring> langs;
             for (const auto& l : TranslateLanguages()) langs.push_back(l.name);
@@ -580,46 +646,92 @@ void BuildPages() {
                L"Хранится зашифрованным для вашей учётной записи Windows. Бесплатные ключи заканчиваются на :fx."),
             []() { return TranslateGetDeepLKey(); },
             [](const std::wstring& s) { TranslateSetDeepLKey(s); }));
-        p.rows.push_back(RHeader(Tr(L"Developer", L"Для разработчиков")));
-        p.rows.push_back(RToggle(Tr(L"Developer tools", L"Инструменты разработчика"),
-            Tr(L"F12 and Inspect Element in the page menu.", L"F12 и «Просмотреть код» в меню страницы."),
-            &g_prefs.devExtras, web));
         g_pages.push_back(std::move(p));
     }
-    {   // Downloads
-        SPage p; p.group = 2;
-        p.name = Tr(L"Downloads", L"Загрузки");
-        p.icon = L"\uE896";
-        p.tint = kTintBlue;
-        p.rows.push_back(RHeader(Tr(L"Save files to", L"Куда сохранять")));
-        static std::wstring folder;
-        folder = DownloadsFolder();
-        p.rows.push_back(RButton(folder.c_str(),
-            g_downloadDir.empty() ? Tr(L"The Windows Downloads folder.", L"Папка «Загрузки» Windows.")
-                                  : Tr(L"Chosen in Lyra.", L"Выбрана в Lyra."),
-            Tr(L"Change\x2026", L"Изменить\x2026"),
-            []() { if (ChooseDownloadsFolder(g_setHwnd)) SettingsLanguageChanged(); }));
-        p.rows.push_back(RButton(Tr(L"Downloads folder", L"Папка загрузок"), L"", Tr(L"Open", L"Открыть"),
-            []() { OpenDownloadsFolder(); }));
-        p.rows.push_back(RToggle(Tr(L"Ask where to save each file", L"Спрашивать, куда сохранять"),
-            Tr(L"A Save As window opens before every download.", L"Перед каждой загрузкой открывается окно «Сохранить как»."),
-            &g_prefs.askDownload, save));
-        p.rows.push_back(RHeader(Tr(L"Downloads list", L"Список загрузок")));
-        p.rows.push_back(RToggle(Tr(L"Show the list when a download starts", L"Показывать список, когда начинается загрузка"),
-            Tr(L"Otherwise only the downloads button in the toolbar shows the progress.",
-               L"Иначе прогресс видно только на кнопке загрузок в панели."),
-            &g_prefs.downloadsPopup, save));
-        p.rows.push_back(RButton(Tr(L"All downloads", L"Все загрузки"), L"Ctrl+J", Tr(L"Open", L"Открыть"),
-            []() { OpenDownloads(); }));
+    {   // Site permissions: the remembered answers, each can be reset; what every page may use
+        SPage p; p.name = Tr(L"Site permissions", L"Разрешения сайтов"); p.icon = L"\uE72E"; p.group = 4;
+        auto kindName = [](const std::string& k) -> const wchar_t* {
+            if (k == "camera") return Tr(L"Camera", L"Камера");
+            if (k == "microphone") return Tr(L"Microphone", L"Микрофон");
+            if (k == "notifications") return Tr(L"Notifications", L"Уведомления");
+            if (k == "geolocation") return Tr(L"Location", L"Местоположение");
+            return L"?";
+        };
+        const std::vector<SitePermissions> sites = PermissionsList();
+        p.rows.push_back(RHeader(Tr(L"Camera, microphone, notifications, location", L"Камера, микрофон, уведомления, местоположение")));
+        if (sites.empty()) {
+            p.rows.push_back(RInfo(Tr(L"No site has asked yet", L"Сайты ещё не спрашивали"), L""));
+        } else {
+            for (const SitePermissions& s : sites) {
+                std::wstring desc;
+                for (auto& [kind, allowed] : s.answers) {
+                    if (!desc.empty()) desc += L"  \x00B7  ";
+                    desc += std::wstring(kindName(kind)) + L": " + (allowed ? Tr(L"allowed", L"разрешено") : Tr(L"blocked", L"запрещено"));
+                }
+                const std::string origin = s.origin;
+                p.rows.push_back(RButton(s.site.c_str(), desc.c_str(), Tr(L"Reset", L"Сбросить"),
+                    [origin]() { PermissionsForgetSite(origin); SettingsLanguageChanged(); }));
+            }
+            p.rows.push_back(RButton(Tr(L"Reset all", L"Сбросить все"),
+                Tr(L"Every site will ask again.", L"Все сайты спросят снова."), Tr(L"Reset", L"Сбросить"), []() {
+                    if (MessageBoxW(g_setHwnd, Tr(L"Forget every site's answer? Sites will ask again.",
+                                                  L"Забыть ответы для всех сайтов? Сайты спросят снова."),
+                                    Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                        PermissionsReset();
+                        SettingsLanguageChanged();
+                    }
+                }));
+        }
+        p.rows.push_back(RHeader(Tr(L"Content", L"Содержимое")));
+        p.rows.push_back(RToggle(Tr(L"JavaScript", L"JavaScript"),
+            Tr(L"Turning it off breaks most modern websites.", L"Без него не работает большинство современных сайтов."),
+            &g_prefs.js, web));
+        p.rows.push_back(RToggle(Tr(L"Load images", L"Загружать изображения"),
+            Tr(L"Turn off to save data on a slow connection.", L"Отключите, чтобы экономить трафик."), &g_prefs.images, web));
+        p.rows.push_back(RToggle(Tr(L"Allow full screen", L"Разрешить полноэкранный режим"),
+            Tr(L"Lets pages such as video players use the whole screen.", L"Например, для видеоплееров."),
+            &g_prefs.fullscreen, web));
+        p.rows.push_back(RToggle(Tr(L"Web Audio", L"Web Audio"),
+            Tr(L"Sound that a page makes itself: games, music services, editors.",
+               L"Звук, который страница создаёт сама: игры, музыкальные сервисы, редакторы."),
+            &g_prefs.webAudio, web));
+        p.rows.push_back(RCustom(L"note", Tr(L"Changes apply to pages opened after them.", L"Изменения действуют для страниц, открытых после них.")));
+        s_permissionsPage = (int)g_pages.size();
         g_pages.push_back(std::move(p));
     }
-    const int privacyPage = (int)g_pages.size();
-    {   // Privacy and Security
-        SPage p; p.name = Tr(L"Privacy and Security", L"Конфиденциальность и безопасность"); p.icon = L"\uE72E"; p.tint = kTintGreen; p.group = 3;
-        p.rows.push_back(RHeader(Tr(L"Security", L"Безопасность")));
+    {   // Privacy
+        SPage p; p.name = Tr(L"Privacy", L"Конфиденциальность"); p.icon = L"\uED1A"; p.group = 5;
+        p.rows.push_back(RHeader(Tr(L"Ads and trackers", L"Реклама и трекеры")));
+        p.rows.push_back(RToggle(Tr(L"Block ads and trackers", L"Блокировать рекламу и трекеры"),
+            Tr(L"EasyList, EasyPrivacy and RU AdList. Turn it off for one site in the “More” menu.",
+               L"EasyList, EasyPrivacy и RU AdList. Для отдельного сайта: меню «Ещё»."),
+            &g_prefs.adBlock, [save]() { AdBlockSetEnabled(g_prefs.adBlock); save(); }));
+        p.rows.push_back(RToggle(Tr(L"Remove tracking from links", L"Убирать метки слежки из ссылок"),
+            Tr(L"utm_source, fbclid, gclid and similar are dropped when a page opens and when a link is copied.",
+               L"utm_source, fbclid, gclid и подобные убираются при открытии страницы и копировании ссылки."),
+            &g_prefs.stripTracking, save));
+        {
+            static std::wstring status;                  // the row label must outlive the page build
+            status = AdBlockStatusText();
+            p.rows.push_back(RButton(Tr(L"Filter lists", L"Списки фильтров"), status.c_str(),
+                Tr(L"Update", L"Обновить"), []() { AdBlockUpdateNow(); }));
+        }
+        p.rows.push_back(RHeader(Tr(L"Website data", L"Данные сайтов")));
+        p.rows.push_back(RToggle(Tr(L"Local storage", L"Локальное хранилище"),
+            Tr(L"Lets sites remember settings and sign-ins.", L"Сайты могут запоминать настройки и входы."),
+            &g_prefs.localStorage, web));
+        p.rows.push_back(RToggle(Tr(L"Web databases", L"Веб-базы данных"),
+            Tr(L"Used by some web apps that work offline.", L"Нужны некоторым веб-приложениям для работы офлайн."),
+            &g_prefs.databases, web));
+        p.rows.push_back(RCustom(L"note", Tr(L"Changes apply to pages opened after them.", L"Изменения действуют для страниц, открытых после них.")));
+        g_pages.push_back(std::move(p));
+    }
+    {   // Security
+        SPage p; p.name = Tr(L"Security", L"Безопасность"); p.icon = L"\uEA18"; p.group = 5;
+        p.rows.push_back(RHeader(Tr(L"Connection", L"Соединение")));
         p.rows.push_back(RToggle(Tr(L"HTTPS-only mode", L"Режим «только HTTPS»"),
-            Tr(L"Sites open over a secure connection. When a site has none, Lyra asks before opening it over plain HTTP. Local network addresses are left alone.",
-               L"Сайты открываются по защищённому соединению. Если у сайта его нет, Lyra спросит, прежде чем открыть его по обычному HTTP. Адреса локальной сети не затрагиваются."),
+            Tr(L"When a site has no secure connection, Lyra asks before opening it. Local network addresses are left alone.",
+               L"Если у сайта нет защищённого соединения, Lyra спросит, открывать ли его. Адреса локальной сети не затрагиваются."),
             &g_prefs.httpsOnly, save));
         {
             static std::wstring allowed;                 // the row label must outlive the page build
@@ -629,9 +741,14 @@ void BuildPages() {
             p.rows.push_back(RButton(Tr(L"Sites allowed over HTTP", L"Сайты, разрешённые по HTTP"), allowed.c_str(),
                 Tr(L"Clear", L"Очистить"), []() { HttpsExceptionsClear(); SettingsLanguageChanged(); }));
         }
+        p.rows.push_back(RToggle(Tr(L"Check for revoked certificates", L"Проверять отозванные сертификаты"),
+            Tr(L"A site whose certificate was withdrawn does not open. The issuers are not told which site you opened.",
+               L"Сайт с отозванным сертификатом не откроется. Какой сайт вы открыли, центрам сертификации не сообщается."),
+            &g_prefs.revokedCertificates, save));
+        p.rows.push_back(RHeader(Tr(L"Deceptive sites", L"Мошеннические сайты")));
         p.rows.push_back(RToggle(Tr(L"Warn about deceptive sites", L"Предупреждать о мошеннических сайтах"),
-            Tr(L"Phishing sites from the open Phishing.Database list, downloaded to this computer twice a day. Addresses are checked here and never sent anywhere.",
-               L"Фишинговые сайты из открытого списка Phishing.Database, который загружается на этот компьютер дважды в день. Адреса проверяются здесь и никуда не отправляются."),
+            Tr(L"The open Phishing.Database list, updated twice a day. Addresses are checked on this computer and never sent anywhere.",
+               L"Открытый список Phishing.Database, обновляется дважды в день. Адреса проверяются на этом компьютере и никуда не отправляются."),
             &g_prefs.dangerousSites, [save]() { DangerousSitesSetEnabled(g_prefs.dangerousSites); save(); }));
         {
             static std::wstring status;                  // the row label must outlive the page build
@@ -639,57 +756,49 @@ void BuildPages() {
             p.rows.push_back(RButton(Tr(L"Phishing list", L"Список фишинговых сайтов"), status.c_str(),
                 Tr(L"Update", L"Обновить"), []() { DangerousSitesUpdateNow(); }));
         }
-        p.rows.push_back(RToggle(Tr(L"Check for revoked certificates", L"Проверять отозванные сертификаты"),
-            Tr(L"Lyra downloads the lists of withdrawn certificates from their issuers and does not open a site whose certificate is on one. The issuers are not told which site you opened.",
-               L"Lyra загружает у организаций, выдающих сертификаты, списки отозванных и не открывает сайт, чей сертификат в таком списке. Какой сайт вы открыли, им не сообщается."),
-            &g_prefs.revokedCertificates, save));
-        p.rows.push_back(RHeader(Tr(L"Website data", L"Данные сайтов")));
-        p.rows.push_back(RToggle(Tr(L"Local storage", L"Локальное хранилище"),
-            Tr(L"Lets sites remember settings and sign-ins.", L"Сайты могут запоминать настройки и входы."),
-            &g_prefs.localStorage, web));
-        p.rows.push_back(RToggle(Tr(L"Web databases", L"Веб-базы данных"),
-            Tr(L"Used by some web apps that work offline.", L"Нужны некоторым веб-приложениям для работы офлайн."),
-            &g_prefs.databases, web));
-        p.rows.push_back(RHeader(Tr(L"Ads and trackers", L"Реклама и трекеры")));
-        p.rows.push_back(RToggle(Tr(L"Block ads and trackers", L"Блокировать рекламу и трекеры"),
-            Tr(L"EasyList, EasyPrivacy and RU AdList, updated every few days. Turn it off for one site in the “More” menu.",
-               L"EasyList, EasyPrivacy и RU AdList, обновляются раз в несколько дней. Для отдельного сайта — в меню «Ещё»."),
-            &g_prefs.adBlock, [save]() { AdBlockSetEnabled(g_prefs.adBlock); save(); }));
-        p.rows.push_back(RToggle(Tr(L"Remove tracking from links", L"Убирать метки слежки из ссылок"),
-            Tr(L"utm_source, fbclid, gclid and similar are dropped from the address when a page opens and when a link is copied.",
-               L"utm_source, fbclid, gclid и подобные убираются из адреса при открытии страницы и при копировании ссылки."),
-            &g_prefs.stripTracking, save));
-        {
-            static std::wstring status;                  // the row label must outlive the page build
-            status = AdBlockStatusText();
-            p.rows.push_back(RButton(Tr(L"Filter lists", L"Списки фильтров"), status.c_str(),
-                Tr(L"Update", L"Обновить"), []() { AdBlockUpdateNow(); }));
-        }
-        p.rows.push_back(RHeader(Tr(L"Passwords", L"Пароли")));
+        g_pages.push_back(std::move(p));
+    }
+    {   // Passwords: the manager, the saved sign-ins
+        SPage p; p.name = Tr(L"Passwords", L"Пароли"); p.icon = L"\uE8D7"; p.group = 5;
+        p.rows.push_back(RHeader(L""));
         p.rows.push_back(RChoice(Tr(L"Password manager", L"Менеджер паролей"),
-            Tr(L"Lyra keeps sign-ins on this computer, encrypted for your Windows account. Bitwarden and Proton Pass sync across devices: Lyra adds the extension from Chrome Web Store.",
-               L"Lyra хранит пароли на этом компьютере, зашифрованными для вашей учётной записи Windows. Bitwarden и Proton Pass синхронизируют их между устройствами: Lyra установит расширение из Chrome Web Store."),
+            Tr(L"Lyra keeps passwords on this computer, encrypted. Bitwarden and Proton Pass sync them between devices.",
+               L"Lyra хранит пароли на этом компьютере в зашифрованном виде. Bitwarden и Proton Pass синхронизируют их между устройствами."),
             { Tr(L"Lyra", L"Lyra"), L"Bitwarden", L"Proton Pass", Tr(L"Don't save passwords", L"Не сохранять пароли") },
             []() { return ExtensionPasswordManagerChoice(); },
             [](int i) { ExtensionSetPasswordManager(i); }));
-        {
-            static std::wstring saved;                   // the row label must outlive the page build
-            saved = Tr(L"Saved: ", L"Сохранено: ") + std::to_wstring(PasswordsList().size());
-            p.rows.push_back(RButton(Tr(L"Saved passwords", L"Сохранённые пароли"), saved.c_str(),
-                Tr(L"Open", L"Открыть"), []() { SettingsOpenPage(s_passwordsPage); }));
+        const std::vector<SavedPassword> list = PasswordsList();
+        p.rows.push_back(RHeader(Tr(L"Saved passwords", L"Сохранённые пароли")));
+        p.rows.push_back(RButton(Tr(L"Import passwords", L"Импорт паролей"),
+                                 Tr(L"From a CSV file: Chrome, Edge, Opera, Firefox, Bitwarden",
+                                    L"Из CSV-файла: Chrome, Edge, Opera, Firefox, Bitwarden"),
+                                 Tr(L"Choose a file\x2026", L"Выбрать файл\x2026"), []() { ImportPasswordsCsv(); }));
+        if (list.empty())
+            p.rows.push_back(RInfo(Tr(L"No saved passwords yet", L"Сохранённых паролей пока нет"), L""));
+        for (const SavedPassword& e : list) {
+            const std::wstring site = PasswordsSiteName(e.origin);
+            const std::wstring user = e.username.empty() ? std::wstring(Tr(L"(no username)", L"(без имени)")) : e.username;
+            const std::string origin = e.origin;
+            const std::wstring username = e.username;
+            p.rows.push_back(RButton(site.c_str(), user.c_str(), Tr(L"Actions\x2026", L"Действия\x2026"),
+                [origin, username]() { PasswordActions(origin, username); }));
         }
-        p.rows.push_back(RHeader(Tr(L"Site permissions", L"Разрешения сайтов")));
-        {
-            const size_t sites = PermissionsList().size();
-            static std::wstring count;
-            count = sites ? std::to_wstring(sites) + Tr(L" sites: camera, microphone, notifications, location",
-                                                        L" сайт(ов): камера, микрофон, уведомления, местоположение")
-                          : std::wstring(Tr(L"Camera, microphone, notifications, location: no site has asked yet.",
-                                            L"Камера, микрофон, уведомления, местоположение: сайты ещё не спрашивали."));
-            p.rows.push_back(RButton(Tr(L"Site permissions", L"Разрешения сайтов"), count.c_str(),
-                Tr(L"Open", L"Открыть"), []() { SettingsOpenPage(s_permissionsPage); }));
+        const std::vector<std::string> never = PasswordsNeverList();
+        if (!never.empty()) {
+            p.rows.push_back(RHeader(Tr(L"Not saved for", L"Исключения")));
+            for (const std::string& o : never) {
+                const std::wstring site = PasswordsSiteName(o);
+                const std::string origin = o;
+                p.rows.push_back(RButton(site.c_str(), L"", Tr(L"Remove", L"Убрать"),
+                    [origin]() { PasswordsRemoveNever(origin); SettingsLanguageChanged(); }));
+            }
         }
-        p.rows.push_back(RHeader(Tr(L"History", L"История")));
+        s_passwordsPageIndex = (int)g_pages.size();
+        g_pages.push_back(std::move(p));
+    }
+    {   // History
+        SPage p; p.name = Tr(L"History", L"История"); p.icon = L"\uE81C"; p.group = 5;
+        p.rows.push_back(RHeader(L""));
         p.rows.push_back(RToggle(Tr(L"Remember history", L"Сохранять историю"),
             Tr(L"Visited pages, for the history page, suggestions and frequently visited sites.",
                L"Посещённые страницы — для истории, подсказок и часто посещаемых сайтов."),
@@ -700,77 +809,59 @@ void BuildPages() {
             Tr(L"From Chrome, Edge, Yandex Browser, Brave, Opera, Vivaldi or Firefox on this PC.",
                L"Из Chrome, Edge, Яндекс Браузера, Brave, Opera, Vivaldi или Firefox на этом компьютере."),
             Tr(L"Choose\x2026", L"Выбрать\x2026"), []() { ImportHistoryMenu(); }));
-        p.rows.push_back(RHeader(Tr(L"Clear browsing data", L"Очистка данных")));
-        p.rows.push_back(RButton(Tr(L"Clear browsing data", L"Очистить данные браузера"),
-            Tr(L"History, cookies and site data, cache\x2026 for a chosen period. Ctrl+Shift+Del",
-               L"История, cookie и данные сайтов, кэш\x2026 за выбранный период. Ctrl+Shift+Del"),
-            Tr(L"Choose\x2026", L"Выбрать\x2026"), []() { SettingsOpenPage(s_clearDataPageIndex); }));
-        p.rows.push_back(RHeader(Tr(L"When Lyra closes, clear", L"При закрытии Lyra удалять")));
-        p.rows.push_back(RToggle(Tr(L"Browsing history", L"Историю"),
+        g_pages.push_back(std::move(p));
+    }
+    {   // Clear browsing data: now, and on every exit
+        SPage p; p.name = Tr(L"Clear browsing data", L"Очистка данных"); p.icon = L"\uE74D"; p.group = 5;
+        const std::function<void()> none = []() {};
+        p.rows.push_back(RHeader(Tr(L"Period", L"Период")));
+        p.rows.push_back(RChoice(Tr(L"Time range", L"Временной диапазон"),
+            Tr(L"Data stored or changed in this period.", L"Данные, сохранённые или изменённые за это время."),
+            ClearDataRanges(), []() { return s_clearChoice.range; }, [](int v) { s_clearChoice.range = v; }));
+        p.rows.push_back(RHeader(Tr(L"Data", L"Данные")));
+        p.rows.push_back(RToggle(Tr(L"Browsing history", L"История посещений"),
+            Tr(L"Visited pages, address bar suggestions and recently closed tabs.",
+               L"Посещённые страницы, подсказки адресной строки и недавно закрытые вкладки."),
+            &s_clearChoice.history, none));
+        p.rows.push_back(RToggle(Tr(L"Cookies and site data", L"Cookie и данные сайтов"),
+            Tr(L"Signs you out of most sites.", L"Вы выйдете из большинства сайтов."),
+            &s_clearChoice.cookies, none));
+        p.rows.push_back(RToggle(Tr(L"Cached images and files", L"Изображения и файлы в кэше"),
+            Tr(L"Frees space; sites load a little slower the first time.",
+               L"Освобождает место; сайты в первый раз загрузятся чуть дольше."),
+            &s_clearChoice.cache, none));
+        p.rows.push_back(RToggle(Tr(L"Downloads list", L"Список загрузок"),
+            Tr(L"The downloaded files stay on disk.", L"Сами файлы остаются на диске."),
+            &s_clearChoice.downloads, none));
+        p.rows.push_back(RToggle(Tr(L"Site permissions", L"Разрешения сайтов"),
+            Tr(L"Camera, microphone, notifications and location: sites will ask again.",
+               L"Камера, микрофон, уведомления и местоположение: сайты спросят снова."),
+            &s_clearChoice.permissions, none));
+        p.rows.push_back(RToggle(Tr(L"Saved passwords", L"Сохранённые пароли"),
+            Tr(L"Used in this period. They cannot be restored.", L"Использованные за этот период. Вернуть их нельзя."),
+            &s_clearChoice.passwords, none));
+        p.rows.push_back(RButton(Tr(L"Clear the chosen data", L"Удалить выбранные данные"), s_clearStatus.c_str(),
+            Tr(L"Clear", L"Удалить"), []() { ClearChosenData(); }));
+        p.rows.push_back(RHeader(Tr(L"When Lyra closes", L"При закрытии Lyra")));
+        p.rows.push_back(RToggle(Tr(L"Browsing history", L"История посещений"),
             Tr(L"Visited pages, address bar suggestions, recently closed tabs. The open tabs still come back.",
                L"Посещённые страницы, подсказки адресной строки, недавно закрытые вкладки. Открытые вкладки всё равно вернутся."),
             &g_prefs.clearExitHistory, save));
         p.rows.push_back(RToggle(Tr(L"Cookies and site data", L"Cookie и данные сайтов"),
             Tr(L"Signs you out of most sites.", L"Выходит из аккаунтов на большинстве сайтов."),
             &g_prefs.clearExitCookies, save));
-        p.rows.push_back(RToggle(Tr(L"Cached images and files", L"Кэш картинок и файлов"),
+        p.rows.push_back(RToggle(Tr(L"Cached images and files", L"Изображения и файлы в кэше"),
             Tr(L"Pages load a little slower the first time after that.", L"Страницы в первый раз после этого грузятся чуть дольше."),
             &g_prefs.clearExitCache, save));
         p.rows.push_back(RToggle(Tr(L"Downloads list", L"Список загрузок"),
             Tr(L"The downloaded files stay.", L"Сами скачанные файлы остаются."),
             &g_prefs.clearExitDownloads, save));
-        p.rows.push_back(RHeader(Tr(L"Note", L"Примечание")));
-        p.rows.push_back(RInfo(Tr(L"Changes apply to", L"Изменения действуют для"),
-                               Tr(L"pages loaded afterwards", L"страниц, открытых после них")));
-        g_pages.push_back(std::move(p));
-    }
-    {   // Performance
-        SPage p; p.name = Tr(L"Performance", L"Производительность"); p.icon = L"\uEC4A"; p.tint = kTintOrange; p.group = 3;
-        p.rows.push_back(RHeader(Tr(L"Speed", L"Скорость")));
-        p.rows.push_back(RSegmented(Tr(L"Ready tabs", L"Готовые вкладки"),
-            Tr(L"The tabs used last stay drawn, so switching back to them is instant. More uses more memory.",
-               L"Последние открытые вкладки остаются отрисованными — переключение на них мгновенное. Больше — больше памяти."),
-            { Tr(L"Off", L"Выкл."), L"1", L"2", L"4" },
-            []() { return g_prefs.warmTabs >= 4 ? 3 : g_prefs.warmTabs; },
-            [save](int i) { g_prefs.warmTabs = i == 3 ? 4 : i; RefreshLayout(); save(); }));
-        p.rows.push_back(RSegmented(Tr(L"Frame rate", L"Частота кадров"),
-            Tr(L"How often pages draw animations and scrolling. 60 fps spares the graphics card and the battery; "
-               L"Auto uses it while the laptop runs on battery.",
-               L"Как часто страницы рисуют анимации и прокрутку. 60 кадров бережёт видеокарту и батарею; "
-               L"«Авто» включает их, когда ноутбук работает от батареи."),
-            { Tr(L"Display", L"Как монитор"), L"60", Tr(L"Auto", L"Авто") },
-            []() { return g_prefs.frameRate; },
-            [save](int i) { g_prefs.frameRate = i; ApplyFrameRate(); save(); }));
-        p.rows.push_back(RToggle(Tr(L"Put unused tabs to sleep", L"Усыплять неиспользуемые вкладки"),
-            Tr(L"Tabs not opened for a while are unloaded from memory and load again when you open them.",
-               L"Вкладки, которые давно не открывали, выгружаются из памяти и загружаются снова, когда вы на них переходите."),
-            &g_prefs.sleepTabs, save));
-        p.rows.push_back(RChoice(Tr(L"Sleep after", L"Усыплять через"),
-            Tr(L"Sooner when Windows is short of memory. Never tabs that play sound or have typed text.",
-               L"Раньше, если Windows не хватает памяти. Вкладки со звуком или введённым текстом не усыпляются."),
-            { Tr(L"5 minutes", L"5 минут"), Tr(L"15 minutes", L"15 минут"), Tr(L"30 minutes", L"30 минут"),
-              Tr(L"1 hour", L"1 час"), Tr(L"2 hours", L"2 часа") },
-            []() { return g_prefs.sleepAfter; }, [save](int i) { g_prefs.sleepAfter = i; save(); }));
-        p.rows.push_back(RToggle(Tr(L"Prepare the new tab", L"Готовить новую вкладку заранее"),
-            Tr(L"A start page waits in the background, so a new tab appears at once.",
-               L"Стартовая страница ждёт в фоне, и новая вкладка появляется сразу."),
-            &g_prefs.spareTab, [save]() { if (g_prefs.spareTab) ScheduleSpareTab(300); else DiscardSpareTab(); save(); }));
-        p.rows.push_back(RToggle(Tr(L"Compress idle memory", L"Сжимать память в простое"),
-            Tr(L"Background tabs, extensions and other hidden parts that do nothing for half a minute give their memory to Windows to compress; it comes back in a moment.",
-               L"Фоновые вкладки, расширения и другие скрытые части, которые полминуты ничего не делают, отдают память Windows на сжатие; она возвращается за мгновение."),
-            &g_prefs.memorySaver, save));
-        p.rows.push_back(RToggle(Tr(L"Draw pages without the graphics card", L"Рисовать страницы без видеокарты"),
-            Tr(L"For when pages stay black or their text looks broken. Pages draw more slowly and use more of the processor. Takes effect after Lyra restarts.",
-               L"На случай, если страницы остаются чёрными или текст на них выглядит сломанным. Страницы рисуются медленнее и сильнее нагружают процессор. Действует после перезапуска Lyra."),
-            &g_prefs.softwareRendering, save));
-        p.rows.push_back(RInfo(Tr(L"Most tabs at once", L"Наибольшее число вкладок"), std::to_wstring(metrics::kMaxTabs)));
-        p.rows.push_back(RInfo(Tr(L"Closing the last tab", L"Закрытие последней вкладки"),
-                               Tr(L"Closes the window", L"Закрывает окно")));
+        s_clearDataPageIndex = (int)g_pages.size();
         g_pages.push_back(std::move(p));
     }
     const int extensionsPage = (int)g_pages.size();
     {   // Extensions
-        SPage p; p.name = Tr(L"Extensions", L"Расширения"); p.icon = L"\uE943"; p.tint = Color(48, 140, 120); p.group = 3;
+        SPage p; p.name = Tr(L"Extensions", L"Расширения"); p.icon = L"\uEA86"; p.group = 6;
         p.rows.push_back(RHeader(Tr(L"Installed", L"Установленные")));
         const std::vector<ExtensionInfo>& list = ExtensionsList();
         if (list.empty())
@@ -816,57 +907,58 @@ void BuildPages() {
             Tr(L"Choose\x2026", L"Выбрать\x2026"),
             []() { ExtensionInstallFromFolder(); }));
         p.rows.push_back(RCustom(L"note",
-            Tr(L"Extensions support is new. Working: changing pages, the background part, messages and ports, tabs, storage, "
-               L"the toolbar button with its pop-up, network rules (declarativeNetRequest, as in uBlock Origin Lite). "
-               L"Not yet: webRequest (blockers built on it, such as the full uBlock Origin), context menu items, bookmarks, "
-               L"history and cookies, so some extensions work only in part.",
-               L"Поддержка расширений только появилась. Работают: изменение страниц, фоновая часть, сообщения и порты, вкладки, хранилище, "
-               L"кнопка на панели со всплывающим окном, сетевые правила (declarativeNetRequest, как в uBlock Origin Lite). "
-               L"Пока нет: webRequest (на нём построены блокировщики вроде полного uBlock Origin), пунктов в контекстном меню, "
-               L"закладок, истории и cookie, поэтому некоторые расширения работают не полностью.")));
+            Tr(L"Not supported yet: cookies, the side panel and keyboard shortcuts of extensions. Extensions that need them work in part.",
+               L"Пока не поддерживаются: доступ к cookie, боковая панель и сочетания клавиш расширений. Расширения, которым они нужны, работают частично.")));
         g_pages.push_back(std::move(p));
     }
-    {   // Keyboard
-        SPage p; p.group = 4;
-        p.name = Tr(L"Keyboard", L"Клавиатура");
-        p.icon = L"\uE765";
-        p.tint = kTintTeal;
+    {   // Performance
+        SPage p; p.name = Tr(L"Performance", L"Производительность"); p.icon = L"\uEC4A"; p.group = 6;
         p.rows.push_back(RHeader(Tr(L"Tabs", L"Вкладки")));
-        p.rows.push_back(RInfo(Tr(L"New tab", L"Новая вкладка"), L"Ctrl+T", true));
-        p.rows.push_back(RInfo(Tr(L"Close tab", L"Закрыть вкладку"), L"Ctrl+W", true));
-        p.rows.push_back(RInfo(Tr(L"Next tab", L"Следующая вкладка"), L"Ctrl+Tab", true));
-        p.rows.push_back(RInfo(Tr(L"Previous tab", L"Предыдущая вкладка"), L"Ctrl+Shift+Tab", true));
-        p.rows.push_back(RInfo(Tr(L"Go to tab 1-8", L"Перейти к вкладке 1–8"), L"Ctrl+1 … 8", true));
-        p.rows.push_back(RInfo(Tr(L"Go to last tab", L"Последняя вкладка"), L"Ctrl+9", true));
-        p.rows.push_back(RInfo(Tr(L"Reopen closed tab", L"Вернуть закрытую вкладку"), L"Ctrl+Shift+T", true));
-        p.rows.push_back(RInfo(Tr(L"Command palette", L"Палитра команд"), L"Ctrl+K", true));
-        p.rows.push_back(RInfo(Tr(L"History", L"История"), L"Ctrl+H", true));
-        p.rows.push_back(RInfo(Tr(L"Bookmarks", L"Закладки"), L"Ctrl+Shift+O", true));
-        p.rows.push_back(RInfo(Tr(L"Bookmark this page", L"Добавить в закладки"), L"Ctrl+D", true));
-        p.rows.push_back(RInfo(Tr(L"Downloads", L"Загрузки"), L"Ctrl+J", true));
-        p.rows.push_back(RInfo(Tr(L"Clear browsing data", L"Очистить данные браузера"), L"Ctrl+Shift+Del", true));
-        p.rows.push_back(RHeader(Tr(L"Navigation", L"Навигация")));
-        p.rows.push_back(RInfo(Tr(L"Address bar", L"Адресная строка"), L"Ctrl+L", true));
-        p.rows.push_back(RInfo(Tr(L"Reload", L"Обновить"), L"Ctrl+R  /  F5", true));
-        p.rows.push_back(RInfo(Tr(L"Back", L"Назад"), L"Alt+←", true));
-        p.rows.push_back(RInfo(Tr(L"Forward", L"Вперёд"), L"Alt+→", true));
-        p.rows.push_back(RHeader(Tr(L"View", L"Вид")));
-        p.rows.push_back(RInfo(Tr(L"Zoom in", L"Увеличить"), L"Ctrl++", true));
-        p.rows.push_back(RInfo(Tr(L"Zoom out", L"Уменьшить"), L"Ctrl+-", true));
-        p.rows.push_back(RInfo(Tr(L"Actual size", L"Исходный размер"), L"Ctrl+0", true));
-        p.rows.push_back(RInfo(Tr(L"Leave full screen", L"Выйти из полноэкранного режима"), L"Esc", true));
-        p.rows.push_back(RHeader(Tr(L"Browser", L"Браузер")));
-        p.rows.push_back(RInfo(Tr(L"Settings", L"Настройки"), L"Ctrl+,", true));
-        p.rows.push_back(RInfo(Tr(L"Developer tools", L"Инструменты разработчика"), L"F12  /  Ctrl+Shift+I", true));
+        p.rows.push_back(RSegmented(Tr(L"Ready tabs", L"Готовые вкладки"),
+            Tr(L"The tabs used last stay drawn, so switching back to them is instant. More uses more memory.",
+               L"Последние открытые вкладки остаются отрисованными — переключение на них мгновенное. Больше — больше памяти."),
+            { Tr(L"Off", L"Выкл."), L"1", L"2", L"4" },
+            []() { return g_prefs.warmTabs >= 4 ? 3 : g_prefs.warmTabs; },
+            [save](int i) { g_prefs.warmTabs = i == 3 ? 4 : i; RefreshLayout(); save(); }));
+        p.rows.push_back(RToggle(Tr(L"Prepare the new tab", L"Готовить новую вкладку заранее"),
+            Tr(L"A start page waits in the background, so a new tab appears at once.",
+               L"Стартовая страница ждёт в фоне, и новая вкладка появляется сразу."),
+            &g_prefs.spareTab, [save]() { if (g_prefs.spareTab) ScheduleSpareTab(300); else DiscardSpareTab(); save(); }));
+        p.rows.push_back(RHeader(Tr(L"Memory", L"Память")));
+        p.rows.push_back(RToggle(Tr(L"Put unused tabs to sleep", L"Усыплять неиспользуемые вкладки"),
+            Tr(L"Tabs not opened for a while leave the memory and load again when you open them.",
+               L"Вкладки, которые давно не открывали, выгружаются из памяти и загружаются снова при переходе на них."),
+            &g_prefs.sleepTabs, save));
+        p.rows.push_back(RChoice(Tr(L"Sleep after", L"Усыплять через"),
+            Tr(L"Sooner when Windows is short of memory. Never tabs that play sound or have typed text.",
+               L"Раньше, если Windows не хватает памяти. Вкладки со звуком или введённым текстом не усыпляются."),
+            { Tr(L"5 minutes", L"5 минут"), Tr(L"15 minutes", L"15 минут"), Tr(L"30 minutes", L"30 минут"),
+              Tr(L"1 hour", L"1 час"), Tr(L"2 hours", L"2 часа") },
+            []() { return g_prefs.sleepAfter; }, [save](int i) { g_prefs.sleepAfter = i; save(); }));
+        p.rows.push_back(RToggle(Tr(L"Compress idle memory", L"Сжимать память в простое"),
+            Tr(L"Background tabs and extensions that do nothing give their memory to Windows to compress.",
+               L"Фоновые вкладки и расширения, которые ничего не делают, отдают память Windows на сжатие."),
+            &g_prefs.memorySaver, save));
+        p.rows.push_back(RHeader(Tr(L"Graphics", L"Графика")));
+        p.rows.push_back(RSegmented(Tr(L"Frame rate", L"Частота кадров"),
+            Tr(L"60 fps spares the graphics card and the battery. Auto uses it on battery power.",
+               L"60 кадров берегут видеокарту и батарею. «Авто» включает их при работе от батареи."),
+            { Tr(L"Display", L"Как монитор"), L"60", Tr(L"Auto", L"Авто") },
+            []() { return g_prefs.frameRate; },
+            [save](int i) { g_prefs.frameRate = i; ApplyFrameRate(); save(); }));
+        p.rows.push_back(RToggle(Tr(L"Draw pages without the graphics card", L"Рисовать страницы без видеокарты"),
+            Tr(L"For when pages stay black or their text looks broken. Takes effect after Lyra restarts.",
+               L"Если страницы остаются чёрными или текст выглядит сломанным. Действует после перезапуска Lyra."),
+            &g_prefs.softwareRendering, save));
         g_pages.push_back(std::move(p));
     }
     {   // Support Lyra
-        SPage p; p.group = 5;
+        SPage p; p.group = 7;
         p.name = Tr(L"Support Lyra", L"Поддержать Lyra");
         p.icon = L"\uEB51";
-        p.tint = kTintPink;
+       
         auto open = [](const wchar_t* url) { CreateTab(url); if (g_hWnd) SetForegroundWindow(g_hWnd); };
-        p.rows.push_back(RHeader(Tr(L"Support Lyra", L"Поддержать Lyra")));
+        p.rows.push_back(RHeader(L""));
         p.rows.push_back(RCustom(L"note",
             Tr(L"Lyra is an independent browser with its own WebKit engine, made in spare time. If you like it, you can help it grow.",
                L"Lyra \x2014 независимый браузер на собственном движке WebKit, его делают в свободное время. Если он вам нравится, вы можете помочь ему развиваться.")));
@@ -874,7 +966,7 @@ void BuildPages() {
             Tr(L"Ways to support the project with money.", L"Способы поддержать проект деньгами."),
             Tr(L"Open", L"Открыть"),
             [open]() { open(kSupportUrl); }));
-        p.rows.push_back(RHeader(Tr(L"Free ways to help", L"Бесплатно")));
+        p.rows.push_back(RHeader(Tr(L"Other ways", L"Другие способы")));
         p.rows.push_back(RButton(Tr(L"Star Lyra on GitHub", L"Звезда на GitHub"),
             Tr(L"Helps other people find the project.", L"Так проект проще найти другим."),
             Tr(L"Open", L"Открыть"),
@@ -886,13 +978,14 @@ void BuildPages() {
         g_pages.push_back(std::move(p));
     }
     {   // About
-        SPage p; p.group = 5;
+        SPage p; p.group = 7;
         p.name = Tr(L"About", L"О программе");
         p.icon = L"\uE946";
-        p.tint = kTintGraphite;
+       
         p.rows.push_back(RHeader(kAppName));
         p.rows.push_back(RInfo(Tr(L"Engine", L"Движок"), L"WebKit"));
         p.rows.push_back(RInfo(Tr(L"Version", L"Версия"), LYRA_VERSION_WSTR));
+        p.rows.push_back(RHeader(Tr(L"Updates", L"Обновления")));
         {   // Updates: the line under the label and the button follow the updater
             SRow r = RButton(Tr(L"Updates", L"Обновления"), L" ", L"", []() {
                 if (UpdaterReady()) UpdaterRestartAndInstall();
@@ -906,6 +999,7 @@ void BuildPages() {
             Tr(L"Downloads new versions in the background; they install when Lyra restarts.",
                L"Новые версии загружаются в фоне и ставятся при перезапуске Lyra."),
             &g_prefs.autoUpdate, save));
+        p.rows.push_back(RHeader(Tr(L"Settings", L"Настройки")));
         p.rows.push_back(RInfo(Tr(L"Settings file", L"Файл настроек"), g_settingsFile));
         p.rows.push_back(RButton(Tr(L"Settings folder", L"Папка настроек"), L"", Tr(L"Open", L"Открыть"),
             []() { ShellExecuteW(nullptr, L"open", g_settingsDir.c_str(), nullptr, nullptr, SW_SHOWNORMAL); }));
@@ -929,7 +1023,7 @@ void BuildPages() {
     // ---- detail pages (not in the sidebar) ----------------------------------
     s_extensionPages.clear();
     for (const ExtensionInfo& ex : ExtensionsList()) {   // an extension's page, from its gear
-        SPage p; p.name = ex.name; p.icon = L"\uE943"; p.tint = Color(48, 140, 120);
+        SPage p; p.name = ex.name; p.icon = L"\uEA86";
         p.parent = extensionsPage;
         const std::wstring id = ex.id;
         p.rows.push_back(RHeader(Tr(L"About", L"О расширении")));
@@ -947,7 +1041,7 @@ void BuildPages() {
         p.rows.push_back(RInfo(Tr(L"Changes pages", L"Изменяет страницы"),
             ex.contentScripts ? std::wstring(Tr(L"Yes", L"Да")) : std::wstring(Tr(L"No", L"Нет"))));
         if (!ex.permissions.empty()) {
-            p.rows.push_back(RHeader(Tr(L"Asks for", L"Запрашивает")));
+            p.rows.push_back(RHeader(Tr(L"Permissions", L"Разрешения")));
             for (const std::wstring& perm : ex.permissions) p.rows.push_back(RInfo(perm.c_str(), L""));
         }
         p.rows.push_back(RHeader(L""));
@@ -966,7 +1060,7 @@ void BuildPages() {
     }
     s_themePages.clear();
     for (const CustomTheme& th : CustomThemes()) {     // a theme's page, from its gear in Settings > Themes
-        SPage p; p.name = th.name; p.icon = L"\uE91B"; p.tint = Color(88, 86, 214);
+        SPage p; p.name = th.name; p.icon = L"\uE91B";
         p.parent = themesPage;
         const std::wstring id = th.id;
         static bool unused = false;
@@ -980,7 +1074,7 @@ void BuildPages() {
             r.setInt = [id, what](int on) { CustomThemeSetOption(id, what, on != 0); };
             p.rows.push_back(std::move(r));
         };
-        p.rows.push_back(RHeader(Tr(L"What the theme changes", L"Что меняет тема")));
+        p.rows.push_back(RHeader(Tr(L"Theme contents", L"Состав темы")));
         option(Tr(L"Colors", L"Цвета"),
                Tr(L"Tab strip, toolbar, address field and menus; light or dark follows the theme.",
                   L"Панель вкладок, панель инструментов, адресная строка и меню; светлая или тёмная — как у темы."),
@@ -1009,7 +1103,7 @@ void BuildPages() {
         g_pages.push_back(std::move(p));
     }
     {   // Animations, from the gear next to Appearance > Animations
-        SPage p; p.name = Tr(L"Animations", L"Анимации"); p.icon = L"\uE945"; p.tint = kTintPurple;
+        SPage p; p.name = Tr(L"Animations", L"Анимации"); p.icon = L"\uE945";
         p.parent = appearancePage;
         p.rows.push_back(RHeader(Tr(L"General", L"Общие")));
         p.rows.push_back(RToggle(Tr(L"Animations", L"Анимации"),
@@ -1019,7 +1113,7 @@ void BuildPages() {
             []() { return g_prefs.animSpeed; },
             [save](int v) { g_prefs.animSpeed = v; save(); },
             [](int v) { return std::to_wstring(v) + L"%"; }));
-        p.rows.push_back(RHeader(Tr(L"What moves", L"Что анимируется")));
+        p.rows.push_back(RHeader(Tr(L"Elements", L"Элементы")));
         p.rows.push_back(RToggle(Tr(L"Tabs", L"Вкладки"),
             Tr(L"Tabs slide and grow when opened, closed or switched.", L"Вкладки плавно сдвигаются и растут при открытии, закрытии и переключении."),
             &g_prefs.animTabs, repaint));
@@ -1035,117 +1129,6 @@ void BuildPages() {
             [save](int v) { g_prefs.tabResizeDelay = v; save(); },
             [](int v) { return v == 0 ? std::wstring(Tr(L"Off", L"Выкл.")) : std::to_wstring(v) + Tr(L" ms", L" мс"); }));
         s_animationsPage = (int)g_pages.size();
-        g_pages.push_back(std::move(p));
-    }
-    {   // Saved passwords, from Privacy > Passwords
-        SPage p; p.name = Tr(L"Saved passwords", L"Сохранённые пароли"); p.icon = L"\uE8D7"; p.tint = kTintGreen;
-        p.parent = privacyPage;
-        const std::vector<SavedPassword> list = PasswordsList();
-        p.rows.push_back(RButton(Tr(L"Import passwords", L"Импорт паролей"),
-                                 Tr(L"From a CSV file: Chrome, Edge, Opera, Firefox, Bitwarden",
-                                    L"Из CSV-файла: Chrome, Edge, Opera, Firefox, Bitwarden"),
-                                 Tr(L"Choose a file\x2026", L"Выбрать файл\x2026"), []() { ImportPasswordsCsv(); }));
-        p.rows.push_back(RHeader(Tr(L"Sites", L"Сайты")));
-        if (list.empty())
-            p.rows.push_back(RInfo(Tr(L"No saved passwords yet", L"Сохранённых паролей пока нет"), L""));
-        for (const SavedPassword& e : list) {
-            const std::wstring site = PasswordsSiteName(e.origin);
-            const std::wstring user = e.username.empty() ? std::wstring(Tr(L"(no username)", L"(без имени)")) : e.username;
-            const std::string origin = e.origin;
-            const std::wstring username = e.username;
-            p.rows.push_back(RButton(site.c_str(), user.c_str(), Tr(L"Actions\x2026", L"Действия\x2026"),
-                [origin, username]() { PasswordActions(origin, username); }));
-        }
-        const std::vector<std::string> never = PasswordsNeverList();
-        if (!never.empty()) {
-            p.rows.push_back(RHeader(Tr(L"Never saved for", L"Не сохранять для")));
-            for (const std::string& o : never) {
-                const std::wstring site = PasswordsSiteName(o);
-                const std::string origin = o;
-                p.rows.push_back(RButton(site.c_str(), L"", Tr(L"Remove", L"Убрать"),
-                    [origin]() { PasswordsRemoveNever(origin); SettingsLanguageChanged(); }));
-            }
-        }
-        s_passwordsPage = (int)g_pages.size();
-        s_passwordsPageIndex = s_passwordsPage;
-        g_pages.push_back(std::move(p));
-    }
-    {   // Site permissions, from Privacy: every site's remembered answers, each can be reset
-        SPage p; p.name = Tr(L"Site permissions", L"Разрешения сайтов"); p.icon = L"\uE72E"; p.tint = kTintGreen;
-        p.parent = privacyPage;
-        auto kindName = [](const std::string& k) -> const wchar_t* {
-            if (k == "camera") return Tr(L"Camera", L"Камера");
-            if (k == "microphone") return Tr(L"Microphone", L"Микрофон");
-            if (k == "notifications") return Tr(L"Notifications", L"Уведомления");
-            if (k == "geolocation") return Tr(L"Location", L"Местоположение");
-            return L"?";
-        };
-        const std::vector<SitePermissions> sites = PermissionsList();
-        if (sites.empty()) {
-            p.rows.push_back(RCustom(L"note", Tr(L"No site has asked for the camera, the microphone, notifications or the location yet. "
-                                                 L"When one does, your answer is remembered and shows here.",
-                                                 L"Сайты ещё не запрашивали камеру, микрофон, уведомления или местоположение. "
-                                                 L"Когда спросят, ваш ответ запомнится и появится здесь.")));
-        } else {
-            p.rows.push_back(RHeader(Tr(L"Sites", L"Сайты")));
-            for (const SitePermissions& s : sites) {
-                std::wstring desc;
-                for (auto& [kind, allowed] : s.answers) {
-                    if (!desc.empty()) desc += L"  \x00B7  ";
-                    desc += std::wstring(kindName(kind)) + L": " + (allowed ? Tr(L"allowed", L"разрешено") : Tr(L"blocked", L"запрещено"));
-                }
-                const std::string origin = s.origin;
-                p.rows.push_back(RButton(s.site.c_str(), desc.c_str(), Tr(L"Reset", L"Сбросить"),
-                    [origin]() { PermissionsForgetSite(origin); SettingsLanguageChanged(); }));
-            }
-            p.rows.push_back(RHeader(L""));
-            p.rows.push_back(RButton(Tr(L"Reset all", L"Сбросить все"),
-                Tr(L"Every site will ask again.", L"Все сайты спросят снова."), Tr(L"Reset", L"Сбросить"), []() {
-                    if (MessageBoxW(g_setHwnd, Tr(L"Forget every site's answer? Sites will ask again.",
-                                                  L"Забыть ответы для всех сайтов? Сайты спросят снова."),
-                                    Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONQUESTION) == IDYES) {
-                        PermissionsReset();
-                        SettingsLanguageChanged();
-                    }
-                }));
-        }
-        s_permissionsPage = (int)g_pages.size();
-        g_pages.push_back(std::move(p));
-    }
-    {   // Clear browsing data, from Privacy
-        SPage p; p.name = Tr(L"Clear browsing data", L"Очистка данных"); p.icon = L"\uE74D"; p.tint = kTintGreen;
-        p.parent = privacyPage;
-        const std::function<void()> none = []() {};
-        p.rows.push_back(RHeader(Tr(L"Period", L"Период")));
-        p.rows.push_back(RChoice(Tr(L"Time range", L"Временной диапазон"),
-            Tr(L"Data stored or changed in this period.", L"Данные, сохранённые или изменённые за это время."),
-            ClearDataRanges(), []() { return s_clearChoice.range; }, [](int v) { s_clearChoice.range = v; }));
-        p.rows.push_back(RHeader(Tr(L"What to clear", L"Что удалить")));
-        p.rows.push_back(RToggle(Tr(L"Browsing history", L"История посещений"),
-            Tr(L"Visited pages, address bar suggestions and recently closed tabs.",
-               L"Посещённые страницы, подсказки адресной строки и недавно закрытые вкладки."),
-            &s_clearChoice.history, none));
-        p.rows.push_back(RToggle(Tr(L"Cookies and site data", L"Cookie и данные сайтов"),
-            Tr(L"Signs you out of most sites.", L"Вы выйдете из большинства сайтов."),
-            &s_clearChoice.cookies, none));
-        p.rows.push_back(RToggle(Tr(L"Cached images and files", L"Изображения и файлы в кэше"),
-            Tr(L"Frees space; sites load a little slower the first time.",
-               L"Освобождает место; сайты в первый раз загрузятся чуть дольше."),
-            &s_clearChoice.cache, none));
-        p.rows.push_back(RToggle(Tr(L"Downloads list", L"Список загрузок"),
-            Tr(L"The downloaded files stay on disk.", L"Сами файлы остаются на диске."),
-            &s_clearChoice.downloads, none));
-        p.rows.push_back(RToggle(Tr(L"Site permissions", L"Разрешения сайтов"),
-            Tr(L"Camera, microphone, notifications and location: sites will ask again.",
-               L"Камера, микрофон, уведомления и местоположение: сайты спросят снова."),
-            &s_clearChoice.permissions, none));
-        p.rows.push_back(RToggle(Tr(L"Saved passwords", L"Сохранённые пароли"),
-            Tr(L"Used in this period. They cannot be restored.", L"Использованные за этот период. Вернуть их нельзя."),
-            &s_clearChoice.passwords, none));
-        p.rows.push_back(RHeader(L""));
-        p.rows.push_back(RButton(Tr(L"Clear the chosen data", L"Удалить выбранные данные"), s_clearStatus.c_str(),
-            Tr(L"Clear", L"Удалить"), []() { ClearChosenData(); }));
-        s_clearDataPageIndex = (int)g_pages.size();
         g_pages.push_back(std::move(p));
     }
 }

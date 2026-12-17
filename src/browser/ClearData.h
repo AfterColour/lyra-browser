@@ -3,7 +3,7 @@
 
 #include "common/Platform.h"
 
-// What to clear, and how far back. Settings > Privacy > Clear browsing data (Ctrl+Shift+Del).
+// What to clear, and how far back. Settings > Clear browsing data (Ctrl+Shift+Del).
 struct ClearDataChoice {
     int range = 0;              // index into ClearDataRanges(): last hour ... all time
     bool history = true;        // visited pages, address bar suggestions, recently closed tabs

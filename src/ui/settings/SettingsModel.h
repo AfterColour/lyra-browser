@@ -34,7 +34,6 @@ struct SRow {
 struct SPage {
     std::wstring name;
     const wchar_t* icon = L"";
-    Color tint;                           // background of the icon in the sidebar
     int group = 0;                        // sidebar section: a gap is left between groups
     int parent = -1;                      // >= 0: a detail page reached from a row of that page (not in the sidebar)
     std::vector<SRow> rows;

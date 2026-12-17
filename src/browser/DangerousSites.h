@@ -12,6 +12,6 @@
 void DangerousSitesInit();                 // loads the saved list and keeps it up to date in the background
 void DangerousSitesShutdown();
 bool DangerousSiteIs(const std::wstring& host);   // the host or a parent domain of it is on the list
-void DangerousSitesSetEnabled(bool enabled);      // Settings > Privacy and Security
+void DangerousSitesSetEnabled(bool enabled);      // Settings > Security
 void DangerousSitesUpdateNow();
 std::wstring DangerousSitesStatus();       // for Settings: how many sites, from when
