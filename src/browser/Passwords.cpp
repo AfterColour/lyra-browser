@@ -406,7 +406,7 @@ static void CopyText(const std::wstring& s) {
 void PasswordsSiteMenu() {
     Tab* t = ActiveTab();
     if (!t) return;
-    const std::string origin = OriginOfUrl(t->url);
+    const std::string origin = OriginOfUrl(t->pageUrl);
     std::vector<SavedPassword> here;
     for (auto& p : s_saved) if (p.origin == origin) here.push_back(p);
     HMENU m = CreatePopupMenu();

@@ -1799,8 +1799,8 @@ std::string SenderJson(const Extension& e, bool content, WKPageRef fromPage, boo
     std::string sender = "{\"id\":" + JsonQuote(ToUtf8(e.info.id));
     if (content) {
         if (Tab* tab = TabOfPage(fromPage))
-            sender += ",\"tab\":" + TabJson(*tab) + ",\"url\":" + JsonQuote(ToUtf8(tab->url)) + ",\"frameId\":" + (mainFrame ? "0" : "1") +
-                      ",\"origin\":" + JsonQuote(ToUtf8(tab->url));
+            sender += ",\"tab\":" + TabJson(*tab) + ",\"url\":" + JsonQuote(ToUtf8(tab->pageUrl)) + ",\"frameId\":" + (mainFrame ? "0" : "1") +
+                      ",\"origin\":" + JsonQuote(ToUtf8(tab->pageUrl));
     } else sender += ",\"url\":" + JsonQuote(ToUtf8(ExtBase(e)));
     return sender + "}";
 }

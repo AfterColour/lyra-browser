@@ -92,16 +92,44 @@ void UpdateWindowTitle() {
     SetWindowTextW(g_hWnd, title.c_str());
 }
 
+static std::wstring TakeUrl(WKURLRef u) {
+    std::wstring url;
+    if (!u) return url;
+    if (WKStringRef s = WKURLCopyString(u)) { url = WKStr(s); WKRelease(s); }
+    WKRelease(u);
+    return url;
+}
+
+std::wstring TabAddress(Tab& t) {
+    const std::wstring asked = TakeUrl(WKPageCopyPendingAPIRequestURL(t.page));
+    if (!asked.empty()) {
+        if (asked != t.instead) { t.askedUrl = asked; t.instead.clear(); }
+    } else if (TakeUrl(WKPageCopyProvisionalURL(t.page)).empty()) {
+        t.askedUrl.clear();
+        t.instead.clear();
+        t.pageUrl = TakeUrl(WKPageCopyActiveURL(t.page));
+    }
+    return t.askedUrl.empty() ? t.pageUrl : t.askedUrl;
+}
+
+void LoadInstead(Tab& t, const std::wstring& from, const std::wstring& url) {
+    if (!t.page) return;
+    WKURLRef u = WKURLCreateWithUTF8CString(ToUtf8(url).c_str());
+    if (!u) return;
+    if (t.askedUrl != from) {
+        t.askedUrl.clear();
+        if (WKStringRef s = WKURLCopyString(u)) { t.instead = WKStr(s); WKRelease(s); }
+    }
+    WKPageLoadURL(t.page, u);
+    WKRelease(u);
+}
+
 // Pulls URL / title / history state from WebKit. Returns true if anything changed.
 bool SyncTab(Tab& t) {
     if (!t.page || t.lazyPending) return false;   // a restored tab not loaded yet keeps its saved address
     bool changed = false, titleChanged = false;
 
-    std::wstring url;
-    if (WKURLRef u = WKPageCopyActiveURL(t.page)) {
-        if (WKStringRef s = WKURLCopyString(u)) { url = WKStr(s); WKRelease(s); }
-        WKRelease(u);
-    }
+    std::wstring url = TabAddress(t);
     if (url.empty() && !t.crashedUrl.empty()) url = t.crashedUrl;   // the page process died: keep its address
     const bool urlChanged = url != t.url;
     if (urlChanged) { t.url = url; changed = true; }

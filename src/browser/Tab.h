@@ -15,7 +15,10 @@ struct Tab {
     HWND         hwnd = nullptr;
     HWND         pipHwnd = nullptr; // the view while it is in the picture-in-picture window (hwnd is null then)
     std::wstring title = L"New Tab";
-    std::wstring url;
+    std::wstring url;               // what the address bar shows: pageUrl, or askedUrl until it loads
+    std::wstring pageUrl;           // of the page on screen: for anything that trusts an address
+    std::wstring askedUrl;          // where the user goes, not loaded yet; empty if the page itself leaves
+    std::wstring instead;           // loaded by Lyra instead of an address the page went to (LoadInstead)
     bool  loading = false;
     DWORD navStart = 0;            // GetTickCount at didStart (timings in tabs.log)
     bool  canBack = false;

@@ -1084,7 +1084,7 @@ static RectF AudioRect(int i);
 static bool KeyShown() {
     if (IsEditing() || !g_prefs.savePasswords || g_L.star.Width <= 0) return false;
     const Tab* t = ActiveTab();
-    return t && PasswordsCountForUrl(t->url) > 0;
+    return t && PasswordsCountForUrl(t->pageUrl) > 0;
 }
 
 static RectF KeyRect() {

@@ -32,6 +32,12 @@ struct TabOpGuard {
 
 Tab* ActiveTab();
 bool SyncTab(Tab& t);
+// Loads `url` instead of `from`, which the tab was about to open (https for http, no tracking
+// parameters). If the page went there, not the user, the address bar waits for the new page.
+void LoadInstead(Tab& t, const std::wstring& from, const std::wstring& url);
+// The address for the address bar. A page can go to any site and stay on screen meanwhile, or stop
+// the load: its own address stays until the next page is there. Only the user's address shows at once.
+std::wstring TabAddress(Tab& t);
 void UpdateWindowTitle();              // the active tab's title (and the profile's name) on the window
 void SelectTab(int i);
 Tab* ResolveTab(const void* clientInfo, const char* what);

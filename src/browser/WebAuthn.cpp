@@ -801,7 +801,7 @@ void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const 
     if (!mainFrame) {
         // A frame may ask only if it has the same origin as the page itself.
         bool topSecure = false;
-        const std::string topUtf8 = ToUtf8(tab->url);
+        const std::string topUtf8 = ToUtf8(tab->pageUrl);
         const std::string topHost = HostOf(topUtf8, topSecure);
         const size_t schemeEnd = topUtf8.find("://");
         const std::string topOrigin = schemeEnd == std::string::npos ? std::string() : topUtf8.substr(0, topUtf8.find('/', schemeEnd + 3));

@@ -1,5 +1,6 @@
 // Lyra - HTTPS-only mode and deceptive site warnings (see SiteWarnings.h).
 #include "browser/SiteWarnings.h"
+#include "browser/TabManager.h"
 #include "app/Log.h"
 #include "browser/DangerousSites.h"
 #include "browser/StartPage.h"
@@ -178,7 +179,7 @@ bool SiteWarningsDecide(Tab& t, const std::wstring& url, const std::wstring& met
         if (at != std::wstring::npos) upgraded.erase(at, 3);
     }
     Log("tab#%llu https-only: %ls -> https", t.id, host.c_str());
-    LoadInPage(t, upgraded);
+    LoadInstead(t, url, upgraded);
     return true;
 }
 

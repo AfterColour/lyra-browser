@@ -101,6 +101,14 @@ static void OnDidStart(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     t->loading = true;
     t->progress = 0.08f;
     t->fade = 1.f;
+    if (!t->askedUrl.empty()) {          // the page went elsewhere before the user's address loaded?
+        std::wstring to;
+        if (WKURLRef u = WKPageCopyProvisionalURL(t->page)) {
+            if (WKStringRef s = WKURLCopyString(u)) { to = WKStr(s); WKRelease(s); }
+            WKRelease(u);
+        }
+        if (to != t->askedUrl) t->askedUrl.clear();
+    }
     SyncTab(*t);
     ExtensionsOnTabUpdated(t);
     InvalidateChrome();
@@ -112,11 +120,15 @@ static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     t->readerable = false;               // the new page is checked when it finishes
     TranslatePageCommitted(*t);
     ExtensionsOnTabCommitted(t);
+    if (WKURLRef u = WKPageCopyCommittedURL(t->page)) {   // (SyncTab leaves pageUrl alone if another load waits)
+        if (WKStringRef s = WKURLCopyString(u)) { t->pageUrl = WKStr(s); WKRelease(s); }
+        WKRelease(u);
+    }
     SyncTab(*t);
     SiteZoomApply(*t);                   // the new page's site keeps its own zoom
     SiteMuteApply(*t);                   // a muted site stays silent
     PageCleanupCommitted(*t);            // picking ends; private tabs' hidden elements
-    SiteWarningsCommitted(*t, t->url);   // HTTPS-only: the upgraded site works
+    SiteWarningsCommitted(*t, t->pageUrl);   // HTTPS-only: the upgraded site works
     DarkPagesCommitted(*t);              // private tabs' dark theme choices
     SwipeNavCommitted(t->id);            // swiped here: the picture waits for the page to draw
     ExtensionsOnTabUpdated(t);
@@ -232,7 +244,7 @@ static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action
         WKFramePolicyListenerIgnore(listener);
         TabCtx* c = (TabCtx*)ci;
         const Tab* t = c ? c->tab : nullptr;
-        if (!t || !(IsInternalPageUrl(t->url) || ReaderIsReaderUrl(t->url))) {
+        if (!t || !(IsInternalPageUrl(t->pageUrl) || ReaderIsReaderUrl(t->pageUrl))) {
             Log("lyra url from a web page ignored (tab#%llu)", c ? c->id : 0ULL);
             return;
         }
@@ -278,12 +290,11 @@ static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action
                 WKRelease(fi);
             }
             const std::wstring clean = mainFrame ? StripTrackingParams(url) : url;
-            if (clean != url) {
-                WKFramePolicyListenerIgnore(listener);
+            TabCtx* c = (TabCtx*)ci;
+            if (clean != url && c && c->tab) {
                 Log("tracking removed: %s -> %s", ToUtf8(url).c_str(), ToUtf8(clean).c_str());
-                WKURLRef u = WKURLCreateWithUTF8CString(ToUtf8(clean).c_str());
-                WKPageLoadURL(page, u);
-                WKRelease(u);
+                LoadInstead(*c->tab, url, clean);
+                WKFramePolicyListenerIgnore(listener);
                 return;
             }
         }

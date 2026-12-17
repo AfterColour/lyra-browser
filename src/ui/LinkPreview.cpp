@@ -162,10 +162,7 @@ void Poll() {
     if (!s_tab || !s_tab->page) return;
     std::wstring title, url;
     if (WKStringRef t = WKPageCopyTitle(s_tab->page)) { title = WKStr(t); WKRelease(t); }
-    if (WKURLRef u = WKPageCopyActiveURL(s_tab->page)) {
-        if (WKStringRef s = WKURLCopyString(u)) { url = WKStr(s); WKRelease(s); }
-        WKRelease(u);
-    }
+    url = TabAddress(*s_tab);
     const double progress = WKPageGetEstimatedProgress(s_tab->page);
     const bool loading = progress > 0 && progress < 1.0;
     if (title == s_title && (url.empty() || url == s_url) && loading == s_loading && (!loading || std::abs(progress - s_progress) < 0.01))
