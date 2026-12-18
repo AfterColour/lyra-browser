@@ -113,3 +113,6 @@ constexpr int kAccentCount = (int)(sizeof(kAccents) / sizeof(kAccents[0]));
 void InitPaths();
 void LoadSettings();
 void SaveSettings();
+// Writes to settings.ini that must not hold up the window go through here, in order.
+void SettingsWriteLater(std::function<void()> write);
+void SettingsFlush();                // waits until they are in the file (closing, before another process reads it)

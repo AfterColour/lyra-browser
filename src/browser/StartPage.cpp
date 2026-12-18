@@ -50,6 +50,7 @@ static const std::wstring& PageKey() {
         BCryptGenRandom(nullptr, b, sizeof(b), BCRYPT_USE_SYSTEM_PREFERRED_RNG);
         k.clear();
         for (unsigned char c : b) { k += L"0123456789abcdef"[c >> 4]; k += L"0123456789abcdef"[c & 15]; }
+        SettingsFlush();
         WritePrivateProfileStringW(L"Browser", L"PageKey", k.c_str(), g_settingsFile.c_str());
         return k;
     }();

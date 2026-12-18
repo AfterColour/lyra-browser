@@ -44,7 +44,7 @@ void ThemeScheduleTick() {
     const int half = Night() ? 2 : 1;
     if (half == s_last) return;
     s_last = half;
-    WritePrivateProfileStringW(L"Browser", kKey, half == 2 ? L"2" : L"1", g_settingsFile.c_str());
+    SettingsWriteLater([file = g_settingsFile, half] { WritePrivateProfileStringW(L"Browser", kKey, half == 2 ? L"2" : L"1", file.c_str()); });
     Log("theme schedule: %s", half == 2 ? "night" : "day");
     Use(half == 2 ? g_nightTheme : g_dayTheme, half == 2);
 }
@@ -53,6 +53,6 @@ void ThemeScheduleChanged() {
     if (!g_prefs.themeSchedule) return;
     const bool night = Night();
     s_last = night ? 2 : 1;
-    WritePrivateProfileStringW(L"Browser", kKey, night ? L"2" : L"1", g_settingsFile.c_str());
+    SettingsWriteLater([file = g_settingsFile, night] { WritePrivateProfileStringW(L"Browser", kKey, night ? L"2" : L"1", file.c_str()); });
     Use(night ? g_nightTheme : g_dayTheme, night);
 }

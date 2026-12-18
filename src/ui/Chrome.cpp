@@ -2227,7 +2227,7 @@ static void DrawChrome(Graphics& g, int w, int h) {
     if (CustomizeActive()) CustomizePaint(g);
 }
 
-void UpdateMainBackdrop() {
+void UpdateMainBackdrop(bool force) {
     if (!g_hWnd) return;
     MARGINS m = { 0, 0, 0, 0 };
     if (!g_fullScreenView) {
@@ -2243,7 +2243,15 @@ void UpdateMainBackdrop() {
             else if (g_L.pageR > 0 && sp.X >= g_L.pageR - 1) m.cxRightWidth = std::max(0, g_clientW - (int)std::ceil(sp.GetRight()));
         }
     }
-    ApplyBackdrop(g_hWnd, 2 /* DWMSBT_MAINWINDOW: Mica */, m);
+    // Every layout comes through here, and asking DWM costs several ms: only for a change.
+    static MARGINS s_had = { -2, -2, -2, -2 };
+    static bool s_hadOn = false;
+    const bool on = MicaActive();
+    if (force || on != s_hadOn || memcmp(&m, &s_had, sizeof(m)) != 0) {
+        s_had = m;
+        s_hadOn = on;
+        ApplyBackdrop(g_hWnd, 2 /* DWMSBT_MAINWINDOW: Mica */, m);
+    }
     // Switching between Lyra's window buttons and the system ones changes the space they take.
     static int s_native = -1;
     const int native = NativeCaptionButtons() ? 1 : 0;

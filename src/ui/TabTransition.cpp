@@ -18,6 +18,7 @@
 #include "core/Constants.h"
 #include "core/Settings.h"
 #include "core/Url.h"
+#include "ui/Animation.h"
 #include "ui/Chrome.h"
 #include "ui/FullScreen.h"
 #include "ui/MainWindow.h"
@@ -43,11 +44,6 @@ constexpr size_t kMaxPictures = 6;
 std::set<unsigned long long> s_fresh;                  // new tabs not drawn yet: never pictured
 
 HWND s_cover = nullptr;              // layered popup over the page area
-HDC s_coverDC = nullptr;             // memory DC with the picture shown
-HGDIOBJ s_coverOld = nullptr;
-HBITMAP s_coverBmp = nullptr;        // a copy owned by the cover
-SIZE s_coverSize = {};
-POINT s_coverPos = {};
 unsigned long long s_waitTab = 0;    // the tab whose drawing ends the cover
 DWORD s_shownAt = 0, s_fadeAt = 0, s_paintedAt = 0;
 int s_repaints = 0;                  // rendering updates still to wait for (see TransitionBegin)
@@ -57,7 +53,6 @@ int s_repaints = 0;                  // rendering updates still to wait for (see
 // - so the cover waits for two full updates and then that fade-in before it dissolves. The cover
 // shows the same page, so the wait is not seen.
 constexpr DWORD kTileFadeInMs = 160, kSettleMs = kTileFadeInMs + 70;
-DWORD s_fadeMs = 160;                // a picture of the same page dissolves quickly
 DWORD s_timeoutMs = 2000, s_settleMs = kSettleMs;
 bool s_waitLoad = false;             // the cover waits for didFinish first (a new tab)
 
@@ -154,17 +149,24 @@ bool CaptureInto(Picture& p, const RECT& pa, bool foreground) {
 // new tab still loading). The start page's picture is kept apart for new tabs.
 HBITMAP CopyOf(const Picture& p) { return (HBITMAP)CopyImage(p.bmp, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION); }
 void Keep(unsigned long long id, HBITMAP startCopy);
-bool TakeFromFlight(unsigned long long id);
+bool TakeFromFlight(unsigned long long id, DWORD wait);
 
-void Capture(const Tab& t) {
+// `spare`: a picture for the switch under way is there already, so this one is only for coming back.
+// Taking it would hold the window for 50 - 100 ms: the tab then goes without (coming back, the tab
+// left stays on the cover until this one has drawn).
+void Capture(const Tab& t, bool spare) {
     if (CoverUp() || s_fresh.count(t.id) || !t.hwnd || !IsWindowVisible(t.hwnd)) return;
     // Taken a moment ago (the pointer came to the tabs, or one switch right after another): it will do.
     auto had = s_pictures.find(t.id);
     const RECT pa = PageArea();
     if (had != s_pictures.end() && had->second.bmp && GetTickCount() - had->second.used < kFreshMs
         && had->second.w == pa.right - pa.left && had->second.h == pa.bottom - pa.top) return;
-    if (TakeFromFlight(t.id)) return;
+    if (TakeFromFlight(t.id, spare ? 25 : 120)) return;
     ++s_shot;
+    if (spare) {
+        if (had != s_pictures.end()) { FreePicture(had->second); s_pictures.erase(had); }   // (it may have scrolled since)
+        return;
+    }
     if (!CaptureInto(s_pictures[t.id], pa, GetForegroundWindow() == g_hWnd)) {
         FreePicture(s_pictures[t.id]);
         s_pictures.erase(t.id);
@@ -215,9 +217,9 @@ void Drop(Taken& k) {
 
 // The tab is being left while its picture is still being taken: the rest of that is a shorter
 // wait than taking another one.
-bool TakeFromFlight(unsigned long long id) {
+bool TakeFromFlight(unsigned long long id, DWORD wait) {
     if (!s_flightDone || s_flightId != id || s_flightShot != s_shot) return false;
-    if (WaitForSingleObject(s_flightDone, 120) != WAIT_OBJECT_0) return false;
+    if (WaitForSingleObject(s_flightDone, wait) != WAIT_OBJECT_0) return false;
     bool got = false;
     MSG m;
     while (PeekMessageW(&m, g_hWnd, WM_APP_TAB_PICTURE, WM_APP_TAB_PICTURE, PM_REMOVE)) {
@@ -243,25 +245,8 @@ void Keep(unsigned long long id, HBITMAP startCopy) {
     }
 }
 
-void UpdateCover(BYTE alpha) {
-    if (!s_cover || !s_coverDC) return;
-    BLENDFUNCTION bf = { AC_SRC_OVER, 0, alpha, 0 };       // the picture is opaque: no per-pixel alpha
-    POINT src = { 0, 0 };
-    UpdateLayeredWindow(s_cover, nullptr, &s_coverPos, &s_coverSize, s_coverDC, &src, 0, &bf, ULW_ALPHA);
-}
-
-void FreeCoverPicture() {
-    if (s_coverDC) {
-        SelectObject(s_coverDC, s_coverOld);
-        DeleteDC(s_coverDC);
-        s_coverDC = nullptr;
-    }
-    if (s_coverBmp) { DeleteObject(s_coverBmp); s_coverBmp = nullptr; }
-}
-
 void HideCover() {
     if (s_cover) ShowWindow(s_cover, SW_HIDE);
-    FreeCoverPicture();
     s_waitTab = 0;
     s_waitLoad = false;
     s_shownAt = s_fadeAt = s_paintedAt = 0;
@@ -318,38 +303,30 @@ bool ShowCover(const Picture* pic) {
     const int w = pa.right - pa.left, h = pa.bottom - pa.top;
     ++s_shot;
     if (!pic || !EnsureCoverWindow()) return false;
-    FreeCoverPicture();
-    HDC screen = GetDC(nullptr);
-    s_coverBmp = NewDib(screen, w, h);
-    s_coverDC = CreateCompatibleDC(screen);
-    if (!s_coverBmp || !s_coverDC) {
-        ReleaseDC(nullptr, screen);
+    POINT tl = { pa.left, pa.top };
+    ClientToScreen(g_hWnd, &tl);
+    // Windows keeps its own copy of what a layered window shows: nothing to hold on to here.
+    HDC src = CreateCompatibleDC(nullptr);
+    HGDIOBJ old = src ? SelectObject(src, pic->bmp) : nullptr;
+    SIZE size = { w, h };
+    POINT from = { 0, 0 };
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, 0 };         // the picture is opaque: no per-pixel alpha
+    const bool ok = old && UpdateLayeredWindow(s_cover, nullptr, &tl, &size, src, &from, 0, &bf, ULW_ALPHA);
+    if (old) SelectObject(src, old);
+    if (src) DeleteDC(src);
+    if (!ok) {
         HideCover();
         return false;
     }
-    s_coverOld = SelectObject(s_coverDC, s_coverBmp);
-    HDC src = CreateCompatibleDC(screen);
-    HGDIOBJ old = SelectObject(src, pic->bmp);
-    BitBlt(s_coverDC, 0, 0, w, h, src, 0, 0, SRCCOPY);
-    SelectObject(src, old);
-    DeleteDC(src);
-    ReleaseDC(nullptr, screen);
-
-    POINT tl = { pa.left, pa.top };
-    ClientToScreen(g_hWnd, &tl);
-    s_coverPos = tl;
-    s_coverSize = { w, h };
-    UpdateCover(255);
     SetWindowPos(s_cover, HWND_TOP, tl.x, tl.y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     return true;
 }
 
 // The cover (shown or kept) now waits for `to` to draw.
-void WaitFor(Tab* to, bool samePage) {
+void WaitFor(Tab* to) {
     const DWORD now = GetTickCount();
     s_shownAt = now;
     s_fadeAt = s_paintedAt = 0;
-    s_fadeMs = samePage ? 160 : 220;
     // The first update may come while the page is still waking up: wait for a second one too.
     s_settleMs = kSettleMs;
     s_timeoutMs = 4000;                          // a page waking up may take a while: no empty area meanwhile
@@ -369,32 +346,28 @@ void TransitionBegin(Tab* from, Tab* to) {
         if (CoverUp()) HideCover();
         return;
     }
-    if (from) Capture(*from);                       // (not while a cover is up, nor a fresh tab)
+    if (from)                                       // (not while a cover is up, nor a fresh tab)
+        Capture(*from, PictureOf(to->id) || (IsStartPageUrl(to->url) && Fitting(&s_startPicture)));
     // What is about to appear: the tab's own last picture, the start page's for a start page,
     // and only failing those the tab being left.
     const Picture* pic = PictureOf(to->id);
-    bool samePage = pic != nullptr;
-    if (!pic && IsStartPageUrl(to->url)) { pic = Fitting(&s_startPicture); samePage = pic != nullptr; }
+    if (!pic && IsStartPageUrl(to->url)) pic = Fitting(&s_startPicture);
     if (!pic && from && !CoverUp()) pic = PictureOf(from->id);
     if (!to->page) { if (CoverUp()) HideCover(); return; }
     if (pic) { if (!ShowCover(pic)) return; }
     else if (!CoverUp()) return;                    // nothing to show: no cover (as before)
-    else UpdateCover(255);                          // kept: it may have begun to fade
-    WaitFor(to, samePage);
+    WaitFor(to);
 }
 
 bool TransitionCoverFrom(Tab* from, bool startPage) {
     if (!g_hWnd || g_closing || g_fullScreenView || IsIconic(g_hWnd)) return false;
-    if (from) Capture(*from);
+    if (from) Capture(*from, startPage && Fitting(&s_startPicture));
     const Picture* pic = startPage ? Fitting(&s_startPicture) : nullptr;
-    const bool samePage = pic != nullptr;
     if (!pic && from && !CoverUp()) pic = PictureOf(from->id);
     if (pic) { if (!ShowCover(pic)) return false; }
     else if (!CoverUp()) return false;
-    else UpdateCover(255);
     s_shownAt = GetTickCount();
     s_fadeAt = s_paintedAt = 0;
-    s_fadeMs = samePage ? 160 : 220;
     s_settleMs = kSettleMs;
     s_timeoutMs = 4000;                          // a page waking up may take a while: no empty area meanwhile
     s_waitLoad = true;
@@ -433,6 +406,13 @@ void TransitionPainted(unsigned long long tabId) {
     s_paintedAt = GetTickCount();
 }
 
+static void CALLBACK PictureWhenStill(HWND, UINT, UINT_PTR id, DWORD) {
+    if (AnimRunning()) return;                      // (the timer goes on)
+    KillTimer(g_hWnd, id);
+    const Tab* a = ActiveTab();
+    if (a && !a->audible && !s_waitTab) TransitionPrepare();
+}
+
 void TransitionTick() {
     if (!s_waitTab) { HideCover(); return; }
     const DWORD now = GetTickCount();
@@ -448,8 +428,8 @@ void TransitionTick() {
         Log("transition: tab#%llu has not drawn after %lu ms, cover taken away", s_waitTab, (unsigned long)(now - s_shownAt));
     HideCover();
     // What is on screen now is the tab itself, drawn: its picture for the next time (and the
-    // start page's for new tabs).
-    if (Tab* a = ActiveTab()) if (!s_fresh.count(a->id)) CaptureLater(*a);
+    // start page's for new tabs). Not yet: painting waits while it is taken, and tabs still move.
+    SetTimer(g_hWnd, TIMER_TAB_PICTURE, 500, PictureWhenStill);
 }
 
 void TransitionPrepare() {

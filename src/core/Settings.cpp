@@ -4,6 +4,11 @@
 #include "core/StringUtils.h"
 #include "app/Profiles.h"
 
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
+
 // Settings
 std::wstring g_settingsDir, g_settingsFile;
 
@@ -179,10 +184,10 @@ void LoadSettings() {
 // The [Browser] section, changed as a whole. WritePrivateProfileString reads and writes the whole file
 // each time: with over a hundred values a switch in the settings held the window for 60 ms, the first
 // one after the start for 650 ms.
-static void WriteValues(const std::vector<std::pair<std::wstring, std::wstring>>& values) {
+static void WriteValues(const std::wstring& file, const std::vector<std::pair<std::wstring, std::wstring>>& values) {
     std::vector<wchar_t> raw(1 << 15);
     DWORD n;
-    while ((n = GetPrivateProfileSectionW(L"Browser", raw.data(), (DWORD)raw.size(), g_settingsFile.c_str())) + 2 >= raw.size() && raw.size() < (1u << 22))
+    while ((n = GetPrivateProfileSectionW(L"Browser", raw.data(), (DWORD)raw.size(), file.c_str())) + 2 >= raw.size() && raw.size() < (1u << 22))
         raw.resize(raw.size() * 2);
     std::vector<std::wstring> lines;
     std::map<std::wstring, size_t> at;                     // the key in lower case -> its line
@@ -206,13 +211,45 @@ static void WriteValues(const std::vector<std::pair<std::wstring, std::wstring>>
         changed.push_back(&v);
     }
     if (changed.size() <= 2) {                             // (leaves the rest of the file as it is)
-        for (const auto* v : changed) WritePrivateProfileStringW(L"Browser", v->first.c_str(), v->second.c_str(), g_settingsFile.c_str());
+        for (const auto* v : changed) WritePrivateProfileStringW(L"Browser", v->first.c_str(), v->second.c_str(), file.c_str());
         return;
     }
     std::wstring all;
     for (const std::wstring& line : lines) { all += line; all += L'\0'; }
     all += L'\0';
-    WritePrivateProfileSectionW(L"Browser", all.c_str(), g_settingsFile.c_str());
+    WritePrivateProfileSectionW(L"Browser", all.c_str(), file.c_str());
+}
+
+// Writing the file takes 10 - 30 ms, in the middle of whatever animation the change started: it is
+// done on a thread of its own, one write after another, in the order they were asked for.
+static std::mutex s_writeLock;
+static std::condition_variable s_writeIdle;
+static std::deque<std::function<void()>> s_writes;
+static bool s_writing = false;                             // the thread is there and has not run out of work
+
+void SettingsWriteLater(std::function<void()> write) {
+    std::lock_guard<std::mutex> hold(s_writeLock);
+    s_writes.push_back(std::move(write));
+    if (s_writing) return;
+    s_writing = true;
+    std::thread([] {
+        std::unique_lock<std::mutex> hold(s_writeLock);
+        while (!s_writes.empty()) {
+            auto next = std::move(s_writes.front());
+            s_writes.pop_front();
+            hold.unlock();
+            next();
+            next = nullptr;
+            hold.lock();
+        }
+        s_writing = false;
+        s_writeIdle.notify_all();
+    }).detach();
+}
+
+void SettingsFlush() {
+    std::unique_lock<std::mutex> hold(s_writeLock);
+    s_writeIdle.wait_for(hold, std::chrono::seconds(5), [] { return !s_writing; });
 }
 
 void SaveSettings() {
@@ -273,5 +310,5 @@ void SaveSettings() {
     puti(L"SpellCheck", g_prefs.spellCheck);
     puti(L"AutoUpdate", g_prefs.autoUpdate);
     puti(L"PrintHeaders", g_prefs.printHeaders); puti(L"PrintBackground", g_prefs.printBackground);
-    WriteValues(values);
+    SettingsWriteLater([file = g_settingsFile, values = std::move(values)] { WriteValues(file, values); });
 }

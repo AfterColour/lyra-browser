@@ -185,6 +185,7 @@ std::wstring ProfileCreate(const std::wstring& name) {
     // and skips the welcome page: those choices were made once already.
     const std::wstring settings = ProfileDir(id) + L"\\settings.ini";
     SaveSettings();
+    SettingsFlush();   // the copy must hold what was just changed
     CopyFileW(g_settingsFile.c_str(), settings.c_str(), TRUE);
     WritePrivateProfileStringW(L"Browser", L"Onboarded", L"1", settings.c_str());
     Log("profiles: made %ls (%s)", id.c_str(), ToUtf8(name).c_str());

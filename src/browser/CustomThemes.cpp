@@ -137,6 +137,7 @@ void Load() {
         if (MoveFileExW(old.c_str(), to.c_str(), 0) &&
             GetPrivateProfileIntW(L"Browser", L"VivaldiTheme", 0, g_settingsFile.c_str()))
             g_activeTheme = L"theme-1";
+        SettingsFlush();
         WritePrivateProfileStringW(L"Browser", L"VivaldiTheme", nullptr, g_settingsFile.c_str());
         for (const wchar_t* ext : { L"png", L"jpg", L"jpeg", L"webp", L"gif", L"bmp" })   // its copy among the wallpapers
             DeleteFileW((g_settingsDir + L"\\Wallpapers\\theme." + ext).c_str());

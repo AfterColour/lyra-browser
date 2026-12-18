@@ -24,6 +24,15 @@ HANDLE s_mainThread = nullptr;
 std::thread s_thread;
 std::atomic<bool> s_quit{false};
 std::atomic<ULONGLONG> s_pong{0};          // answered ping number
+std::atomic<double> s_pongAt{0};           // ... and when (NowMs)
+
+// (GetTickCount64 moves in steps of 16 ms: a 17 ms stall read as 31.)
+double NowMs() {
+    LARGE_INTEGER c, f;
+    QueryPerformanceCounter(&c);
+    QueryPerformanceFrequency(&f);
+    return (double)c.QuadPart * 1000.0 / (double)f.QuadPart;
+}
 
 struct Module { uintptr_t base, end; std::wstring name; };
 std::vector<Module> s_modules;
@@ -125,16 +134,24 @@ void Watch() {
     // Developer check: LYRA_STALL_MS=<ms> reports shorter ones too (what animations stumble over)
     wchar_t v[8] = {};
     const DWORD asked = GetEnvironmentVariableW(L"LYRA_STALL_MS", v, 8) ? (DWORD)std::max(10, _wtoi(v)) : 0;
-    const DWORD stallMs = asked ? asked : kStallMs, firstMs = asked ? asked * 2 / 3 : kFirstSampleMs, pingMs = asked ? 5 : kPingEveryMs;
+    const DWORD stallMs = asked ? asked : kStallMs, firstMs = asked ? asked * 2 / 3 : kFirstSampleMs, pingMs = asked ? 1 : kPingEveryMs;
+    // (Sleep(1) takes up to 16 ms here: Windows 11 ignores timeBeginPeriod for covered windows.)
+    HANDLE timer = asked ? CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS) : nullptr;
+    auto rest = [&](DWORD ms) {
+        LARGE_INTEGER due;
+        due.QuadPart = -(LONGLONG)ms * 10000;
+        if (timer && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) WaitForSingleObject(timer, INFINITE);
+        else Sleep(ms);
+    };
     while (!s_quit) {
         ++sent;
-        const ULONGLONG t0 = GetTickCount64();
+        const double t0 = NowMs();
         if (!PostMessageW(s_wnd, WM_STALL_PING, 0, (LPARAM)sent)) break;
         Sample first, second;
         bool late = false;
         while (!s_quit && s_pong.load() < sent) {
-            Sleep(asked ? 1 : 5);
-            const ULONGLONG waited = GetTickCount64() - t0;
+            rest(asked ? 1 : 5);
+            const double waited = NowMs() - t0;
             if (waited >= firstMs && !first.ok) first = TakeSample();
             if (waited >= kSecondSampleMs && !second.ok) second = TakeSample();
             late = waited >= stallMs;
@@ -149,15 +166,16 @@ void Watch() {
                 Log("sample: main thread at %s", Frames(TakeSample()).c_str());
             }
         }
-        const ULONGLONG took = GetTickCount64() - t0;
+        const double took = s_pongAt.load() - t0;
         if (late && took >= stallMs) {
             RefreshModules();
-            Log("stall: the window did not respond for %llu ms", took);
+            Log("stall: the window did not respond for %.0f ms", took);
             Log("stall:   at %s", Frames(first).c_str());
             if (second.ok) Log("stall:   later %s", Frames(second).c_str());
         }
-        Sleep(pingMs);
+        rest(pingMs);
     }
+    if (timer) CloseHandle(timer);
 }
 
 // LYRA_PROFILE_MAIN=<seconds> (developer): samples the main thread every millisecond from start
@@ -201,7 +219,7 @@ void ProfileMain(int seconds) {
 }
 
 LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
-    if (msg == WM_STALL_PING) { s_pong = (ULONGLONG)l; return 0; }
+    if (msg == WM_STALL_PING) { s_pongAt = NowMs(); s_pong = (ULONGLONG)l; return 0; }
     return DefWindowProcW(h, msg, w, l);
 }
 

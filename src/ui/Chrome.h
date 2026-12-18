@@ -127,7 +127,7 @@ void ReleaseResources();
 // Paints the chrome and the empty page area inside `rc` (client coordinates).
 void PaintChrome(HDC hdc, const RECT& rc);
 // Mica behind the tab strip / toolbar / vertical tab list (follows the layout and fullscreen).
-void UpdateMainBackdrop();
+void UpdateMainBackdrop(bool force = false);   // force: also when nothing about it changed (a new theme)
 // With Mica DWM draws the system minimise / maximise / close buttons in the backdrop area (a
 // window without the caption style gets no Mica). Lyra's buttons then take exactly their place
 // and only draw their hover / pressed state; hit-testing and clicks stay Lyra's.

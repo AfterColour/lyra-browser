@@ -224,7 +224,7 @@ void ThemeReapplyUiColors() {
     g_editBrush = CreateSolidBrush(ToColorRef(g_th.pillFocus));
     if (g_hWnd) {
         ApplyDwm(g_hWnd);
-        UpdateMainBackdrop();
+        UpdateMainBackdrop(true);
         InvalidateRect(g_hWnd, nullptr, FALSE);
         if (g_urlEdit) InvalidateRect(g_urlEdit, nullptr, TRUE);
     }
@@ -256,7 +256,7 @@ void ApplyTheme(bool dark, bool fade) {
 
     if (g_hWnd) {
         ApplyDwm(g_hWnd);
-        UpdateMainBackdrop();
+        UpdateMainBackdrop(true);
         InvalidateRect(g_hWnd, nullptr, FALSE);
         if (g_urlEdit) InvalidateRect(g_urlEdit, nullptr, TRUE);
     }

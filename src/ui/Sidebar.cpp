@@ -205,9 +205,11 @@ void Load() {
 }
 
 void SaveState() {
-    WritePrivateProfileStringW(L"Sidebar", L"Open", std::to_wstring(s_open).c_str(), g_settingsFile.c_str());
-    WritePrivateProfileStringW(L"Sidebar", L"Last", std::to_wstring(s_last).c_str(), g_settingsFile.c_str());
-    WritePrivateProfileStringW(L"Sidebar", L"Width", std::to_wstring((int)s_width).c_str(), g_settingsFile.c_str());
+    SettingsWriteLater([file = g_settingsFile, open = s_open, last = s_last, width = (int)s_width] {
+        WritePrivateProfileStringW(L"Sidebar", L"Open", std::to_wstring(open).c_str(), file.c_str());
+        WritePrivateProfileStringW(L"Sidebar", L"Last", std::to_wstring(last).c_str(), file.c_str());
+        WritePrivateProfileStringW(L"Sidebar", L"Width", std::to_wstring(width).c_str(), file.c_str());
+    });
 }
 
 WebPanel* WebAt(int item) {

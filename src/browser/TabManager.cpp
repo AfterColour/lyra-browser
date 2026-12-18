@@ -544,7 +544,7 @@ static bool AdoptSpareTab() {
     // The start page changed meanwhile (favourites, theme...): load the current one.
     const std::wstring fresh = StartPageUrl();
     if (fresh != s_spareUrl) Navigate(raw->page, ToUtf8(fresh));
-    ScheduleSpareTab(150);               // ready again for the next Ctrl+T
+    ScheduleSpareTab(450);               // ready again for the next Ctrl+T (after the animation)
     return true;
 }
 

@@ -193,6 +193,7 @@ std::wstring Build(Summary& sum) {
 
     o << L"== settings.ini\r\n";
     {
+        SettingsFlush();
         std::ifstream f(g_settingsFile, std::ios::binary);
         std::string raw((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
         std::wstring text;
