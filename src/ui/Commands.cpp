@@ -36,6 +36,7 @@
 #include "ui/MainWindow.h"
 #include "ui/Menu.h"
 #include "ui/Theme.h"
+#include "ui/TabTransition.h"
 #include "ui/settings/SettingsWindow.h"
 #include "app/Updater.h"
 #include "ui/ProfilesUi.h"
@@ -294,6 +295,12 @@ void ShowMoreMenu() {
 bool HandleShortcut(const MSG& m) {
     if (m.message != WM_KEYDOWN && m.message != WM_SYSKEYDOWN) return false;
     if (!g_hWnd || !(m.hwnd == g_hWnd || IsChild(g_hWnd, m.hwnd))) return false;
+    // Ctrl may be the start of Ctrl+T, Ctrl+W or Ctrl+Tab: the tab's picture is taken meanwhile, so
+    // that the switch does not wait for it. (Not over something that plays: a game's own key.)
+    if (m.wParam == VK_CONTROL && !(m.lParam & (1 << 30))) {
+        const Tab* a = ActiveTab();
+        if (a && !a->audible) TransitionPrepare();
+    }
 
     const bool ctrl  = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     const bool alt   = (GetKeyState(VK_MENU) & 0x8000) != 0;

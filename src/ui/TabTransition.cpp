@@ -154,6 +154,7 @@ bool CaptureInto(Picture& p, const RECT& pa, bool foreground) {
 // new tab still loading). The start page's picture is kept apart for new tabs.
 HBITMAP CopyOf(const Picture& p) { return (HBITMAP)CopyImage(p.bmp, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION); }
 void Keep(unsigned long long id, HBITMAP startCopy);
+bool TakeFromFlight(unsigned long long id);
 
 void Capture(const Tab& t) {
     if (CoverUp() || s_fresh.count(t.id) || !t.hwnd || !IsWindowVisible(t.hwnd)) return;
@@ -162,6 +163,7 @@ void Capture(const Tab& t) {
     const RECT pa = PageArea();
     if (had != s_pictures.end() && had->second.bmp && GetTickCount() - had->second.used < kFreshMs
         && had->second.w == pa.right - pa.left && had->second.h == pa.bottom - pa.top) return;
+    if (TakeFromFlight(t.id)) return;
     ++s_shot;
     if (!CaptureInto(s_pictures[t.id], pa, GetForegroundWindow() == g_hWnd)) {
         FreePicture(s_pictures[t.id]);
@@ -175,11 +177,19 @@ void Capture(const Tab& t) {
 // the tab is still the one on screen when it is there.
 struct Taken { unsigned long long id = 0; unsigned shot = 0; Picture pic; HBITMAP startCopy = nullptr; };
 
+HANDLE s_flightDone = nullptr;                         // set when the latest picture has been posted
+unsigned long long s_flightId = 0;
+unsigned s_flightShot = 0;
+
 void CaptureLater(const Tab& t) {
     if (CoverUp() || s_fresh.count(t.id) || !t.hwnd || !IsWindowVisible(t.hwnd)) return;
     const RECT pa = PageArea();
     const bool foreground = GetForegroundWindow() == g_hWnd;
     auto* k = new Taken{ t.id, ++s_shot, {} };
+    if (!s_flightDone) s_flightDone = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (s_flightDone) ResetEvent(s_flightDone);
+    s_flightId = t.id;
+    s_flightShot = s_shot;
     std::thread([k, pa, foreground, start = IsStartPageUrl(t.url), wnd = g_hWnd] {
         if (CaptureInto(k->pic, pa, foreground) && start) k->startCopy = CopyOf(k->pic);
         if (!PostMessageW(wnd, WM_APP_TAB_PICTURE, 0, (LPARAM)k)) {
@@ -187,7 +197,35 @@ void CaptureLater(const Tab& t) {
             if (k->startCopy) DeleteObject(k->startCopy);
             delete k;
         }
+        if (s_flightDone) SetEvent(s_flightDone);
     }).detach();
+}
+
+void Accept(Taken& k) {
+    Picture& p = s_pictures[k.id];
+    FreePicture(p);
+    p = k.pic;
+    Keep(k.id, k.startCopy);
+}
+
+void Drop(Taken& k) {
+    FreePicture(k.pic);
+    if (k.startCopy) DeleteObject(k.startCopy);
+}
+
+// The tab is being left while its picture is still being taken: the rest of that is a shorter
+// wait than taking another one.
+bool TakeFromFlight(unsigned long long id) {
+    if (!s_flightDone || s_flightId != id || s_flightShot != s_shot) return false;
+    if (WaitForSingleObject(s_flightDone, 120) != WAIT_OBJECT_0) return false;
+    bool got = false;
+    MSG m;
+    while (PeekMessageW(&m, g_hWnd, WM_APP_TAB_PICTURE, WM_APP_TAB_PICTURE, PM_REMOVE)) {
+        std::unique_ptr<Taken> k((Taken*)m.lParam);
+        if (k->pic.bmp && k->shot == s_shot && k->id == id) { Accept(*k); got = true; }
+        else Drop(*k);
+    }
+    return got;
 }
 
 void Keep(unsigned long long id, HBITMAP startCopy) {
@@ -419,6 +457,8 @@ void TransitionPrepare() {
     static DWORD last = 0;
     if (!a || g_closing || g_fullScreenView || IsIconic(g_hWnd)) return;
     if (GetTickCount() - last < 1200) return;
+    // (the active tab's picture is recent enough anyway)
+    if (auto had = s_pictures.find(a->id); had != s_pictures.end() && GetTickCount() - had->second.used < 1200) return;
     // (A menu, the suggestions or a tab's card over the page: not now, the screen has them too.)
     struct Look { RECT page; bool over; } look = { PageArea(), false };
     MapWindowPoints(g_hWnd, nullptr, (POINT*)&look.page, 2);
@@ -436,15 +476,8 @@ void TransitionPrepare() {
 void TransitionPictureTaken(LPARAM lParam) {
     std::unique_ptr<Taken> k((Taken*)lParam);
     const Tab* a = ActiveTab();
-    if (!k->pic.bmp || k->shot != s_shot || !a || a->id != k->id || g_closing) {
-        FreePicture(k->pic);
-        if (k->startCopy) DeleteObject(k->startCopy);
-        return;
-    }
-    Picture& p = s_pictures[k->id];
-    FreePicture(p);
-    p = k->pic;
-    Keep(k->id, k->startCopy);
+    if (!k->pic.bmp || k->shot != s_shot || !a || a->id != k->id || g_closing) { Drop(*k); return; }
+    Accept(*k);
 }
 
 bool TransitionCovering() { return CoverUp(); }

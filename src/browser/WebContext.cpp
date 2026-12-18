@@ -93,6 +93,17 @@ void ApplyWebPrefs() {
     WKStringRef scrollAnimatorKey = WKStringCreateWithUTF8CString("ScrollAnimatorEnabled");
     WKPreferencesSetBoolValueForKeyForTesting(g_preferences, true, scrollAnimatorKey);
     WKRelease(scrollAnimatorKey);
+    // For comparing engine settings: LYRA_ENGINE_PREFS="+SomeFeatureEnabled,-OtherFeatureEnabled".
+    char extra[512] = {};
+    if (DWORD n = GetEnvironmentVariableA("LYRA_ENGINE_PREFS", extra, sizeof(extra)); n && n < sizeof(extra)) {
+        char* next = nullptr;
+        for (char* t = strtok_s(extra, ",", &next); t; t = strtok_s(nullptr, ",", &next)) {
+            if (*t != '+' && *t != '-') continue;
+            WKStringRef key = WKStringCreateWithUTF8CString(t + 1);
+            WKPreferencesSetBoolValueForKeyForTesting(g_preferences, *t == '+', key);
+            WKRelease(key);
+        }
+    }
     ApplyFrameRate();
 }
 
