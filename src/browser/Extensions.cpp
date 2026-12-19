@@ -957,7 +957,7 @@ void EvalInWorld(WKPageRef page, const std::wstring& world, const std::string& s
 }
 
 // ---- tabs as the extensions see them --------------------------------------------------------
-bool Visible(const Tab& t) { return t.state == TabState::Live && !t.privateTab; }
+bool Visible(const Tab& t) { return t.state == TabState::Live && !t.privateTab && !t.window; }
 
 std::string TabJson(const Tab& t) {
     int index = -1;

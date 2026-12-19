@@ -8,6 +8,7 @@
 #include "core/Localization.h"
 #include "core/Settings.h"
 #include "core/StringUtils.h"
+#include "ui/MiniWindow.h"
 #include "ui/Dialogs.h"
 #include "ui/MainWindow.h"
 
@@ -479,6 +480,10 @@ static void Track(WKDownloadRef download) {
 // A link opened in a new tab that turns out to be a file leaves an empty tab behind.
 static void CloseTabIfEmptyPopup(const void* ci) {
     Tab* t = ResolveTab(ci, "download");
+    if (t && t->window) {                                // a mini window opened for a file
+        if (t->pageUrl.empty() && MiniWindowCloseTab(t->id)) MainWindowForward();
+        return;
+    }
     if (t && t->openedByPage && (t->url.empty() || t->url == L"about:blank"))
         PostMessageW(g_hWnd, WM_APP_CLOSE_TAB, (WPARAM)t->id, 0);
 }

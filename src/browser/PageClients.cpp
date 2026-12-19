@@ -29,6 +29,7 @@
 #include "app/Log.h"
 #include "browser/Downloads.h"
 #include "browser/Tab.h"
+#include "browser/TabGroups.h"
 #include "browser/TabManager.h"
 #include "core/Constants.h"
 #include "core/StringUtils.h"
@@ -411,6 +412,11 @@ static WKPageRef OnCreateNewPage(WKPageRef, WKPageConfigurationRef conf, WKNavig
     Tab* t = CreateTabWithConfiguration(conf, true);
     if (!t) return nullptr;
     t->privateTab = priv;
+    if (opener->window) {                     // from a mini window: the main one shows the new tab
+        int index = -1;
+        if (t->group && FindTab(t->id, &index)) TabGroupRemoveTab(index);   // (not the open tab's doing)
+        MainWindowForward();
+    }
     return (WKPageRef)WKRetain(t->page);
 }
 
@@ -425,11 +431,14 @@ static std::wstring OriginTitle(WKSecurityOriginRef origin) {
     return s.empty() || s == L"null" ? std::wstring(kAppName) : s + L" says";
 }
 
+// The window a page's dialogs belong to.
+static HWND OwnerOf(const Tab* t) { return t && t->window ? t->window : g_hWnd; }
+
 static void OnJsAlert(WKPageRef, WKStringRef text, WKFrameRef, WKSecurityOriginRef origin,
                       WKPageRunJavaScriptAlertResultListenerRef listener, const void* ci) {
-    if (ResolveTab(ci, "alert")) {
+    if (Tab* t = ResolveTab(ci, "alert")) {
         ModalScope modal;
-        MessageBoxW(g_hWnd, WKStr(text).c_str(), OriginTitle(origin).c_str(), MB_OK);
+        MessageBoxW(OwnerOf(t), WKStr(text).c_str(), OriginTitle(origin).c_str(), MB_OK);
     }
     WKPageRunJavaScriptAlertResultListenerCall(listener);
 }
@@ -437,9 +446,9 @@ static void OnJsAlert(WKPageRef, WKStringRef text, WKFrameRef, WKSecurityOriginR
 static void OnJsConfirm(WKPageRef, WKStringRef text, WKFrameRef, WKSecurityOriginRef origin,
                         WKPageRunJavaScriptConfirmResultListenerRef listener, const void* ci) {
     bool ok = false;
-    if (ResolveTab(ci, "confirm")) {
+    if (Tab* t = ResolveTab(ci, "confirm")) {
         ModalScope modal;
-        ok = MessageBoxW(g_hWnd, WKStr(text).c_str(), OriginTitle(origin).c_str(), MB_OKCANCEL) == IDOK;
+        ok = MessageBoxW(OwnerOf(t), WKStr(text).c_str(), OriginTitle(origin).c_str(), MB_OKCANCEL) == IDOK;
     }
     WKPageRunJavaScriptConfirmResultListenerCall(listener, ok);
 }
@@ -450,9 +459,9 @@ static void OnJsPrompt(WKPageRef, WKStringRef text, WKStringRef defaultValue, WK
     st.message = WKStr(text);
     st.value = WKStr(defaultValue);
     bool ok = false;
-    if (ResolveTab(ci, "prompt")) {
+    if (Tab* t = ResolveTab(ci, "prompt")) {
         ModalScope modal;
-        ok = PromptDialog(g_hWnd, OriginTitle(origin), st);
+        ok = PromptDialog(OwnerOf(t), OriginTitle(origin), st);
     }
     if (ok) {
         WKStringRef r = WKStringCreateWithUTF8CString(ToUtf8(st.value).c_str());
@@ -464,7 +473,7 @@ static void OnJsPrompt(WKPageRef, WKStringRef text, WKStringRef defaultValue, WK
 }
 
 // The folder for <input type=file webkitdirectory>; empty if the user closed the dialog.
-static std::wstring PickFolder() {
+static std::wstring PickFolder(HWND owner) {
     std::wstring folder;
     IFileOpenDialog* dialog = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return folder;
@@ -472,7 +481,7 @@ static std::wstring PickFolder() {
     dialog->GetOptions(&options);
     dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
     IShellItem* item = nullptr;
-    if (SUCCEEDED(dialog->Show(g_hWnd)) && SUCCEEDED(dialog->GetResult(&item))) {
+    if (SUCCEEDED(dialog->Show(owner)) && SUCCEEDED(dialog->GetResult(&item))) {
         wchar_t* path = nullptr;
         if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
             folder = path;
@@ -487,7 +496,8 @@ static std::wstring PickFolder() {
 // <input type=file>
 static void OnRunOpenPanel(WKPageRef, WKFrameRef, WKOpenPanelParametersRef params,
                            WKOpenPanelResultListenerRef listener, const void* ci) {
-    if (!ResolveTab(ci, "openPanel")) { WKOpenPanelResultListenerCancel(listener); return; }
+    const Tab* t = ResolveTab(ci, "openPanel");
+    if (!t) { WKOpenPanelResultListenerCancel(listener); return; }
     const bool multiple = WKOpenPanelParametersGetAllowsMultipleFiles(params);
 
     std::vector<wchar_t> buf(multiple ? 64 * 1024 : MAX_PATH * 2, L'\0');
@@ -495,7 +505,7 @@ static void OnRunOpenPanel(WKPageRef, WKFrameRef, WKOpenPanelParametersRef param
     const bool testPick = GetEnvironmentVariableW(L"LYRA_TEST_PICK", buf.data(), MAX_PATH) > 0;
     OPENFILENAMEW ofn = {};
     ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = g_hWnd;
+    ofn.hwndOwner = OwnerOf(t);
     ofn.lpstrFilter = L"All files (*.*)\0*.*\0";
     ofn.lpstrFile = buf.data();
     ofn.nMaxFile = (DWORD)buf.size();
@@ -505,7 +515,7 @@ static void OnRunOpenPanel(WKPageRef, WKFrameRef, WKOpenPanelParametersRef param
     if (testPick) picked = TRUE;
     else if (WKOpenPanelParametersGetAllowsDirectories(params)) {
         ModalScope modal;
-        const std::wstring folder = PickFolder();
+        const std::wstring folder = PickFolder(OwnerOf(t));
         picked = !folder.empty();
         buf.assign(folder.begin(), folder.end());
         buf.insert(buf.end(), 2, L'\0');
@@ -550,7 +560,7 @@ static void OnDidFailToFindString(WKPageRef, WKStringRef, const void* ci) {
 // The page asked to be printed: the print dialog opens once WebKit's call has returned.
 static void OnPrintFrame(WKPageRef, WKFrameRef, const void* ci) {
     Tab* t = ResolveTab(ci, "printFrame");
-    if (t && g_hWnd && !g_closing) PostMessageW(g_hWnd, WM_APP_PRINT, (WPARAM)t->id, 0);
+    if (t && !t->window && g_hWnd && !g_closing) PostMessageW(g_hWnd, WM_APP_PRINT, (WPARAM)t->id, 0);
 }
 
 void SetPageClients(WKPageRef page, TabCtx* ctx) {
@@ -619,7 +629,7 @@ void SetPageClients(WKPageRef page, TabCtx* ctx) {
             WKRelease(link);
         }
         t->hoverLink = url;
-        LinkStatusUpdate(*t, url);                       // the link's address in the page's corner
+        if (!t->window) LinkStatusUpdate(*t, url);                       // the link's address in the page's corner
     };
     ui.decidePolicyForNotificationPermissionRequest = [](WKPageRef page, WKSecurityOriginRef origin,
             WKNotificationPermissionRequestRef request, const void*) { PermissionsDecideNotifications(page, origin, request); };

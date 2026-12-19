@@ -178,12 +178,13 @@ private:
 
 WKArrayRef BuildMenu(WKArrayRef proposed, const Tab& t, Builder& b) {
     const MenuContext& c = s_menu;
+    const bool mini = t.window != nullptr;              // a mini window: without what needs the main one
     b.Spelling();
     if (!c.link.empty()) {
         b.Lyra(kOpenLinkInNewTab, Tr(L"Open link in new tab", L"Открыть ссылку в новой вкладке"));
-        if (_wcsnicmp(c.link.c_str(), L"http", 4) == 0)
+        if (!mini && _wcsnicmp(c.link.c_str(), L"http", 4) == 0)
             b.Lyra(kPreviewLink, Tr(L"Preview link", L"Предпросмотр ссылки"));
-        if (!t.pinned) b.Lyra(kOpenLinkInSplit, Tr(L"Open link in split view", L"Открыть ссылку в разделённом экране"));
+        if (!t.pinned && !mini) b.Lyra(kOpenLinkInSplit, Tr(L"Open link in split view", L"Открыть ссылку в разделённом экране"));
         b.Lyra(kOpenLinkInPrivateTab, Tr(L"Open link in private tab", L"Открыть ссылку в приватной вкладке"));
         b.Engine(kWKContextMenuItemTagDownloadLinkToDisk, Tr(L"Save link as\x2026", L"Сохранить ссылку как\x2026"));
         b.Lyra(kCopyLinkAddress, Tr(L"Copy link address", L"Копировать адрес ссылки"));
@@ -209,7 +210,7 @@ WKArrayRef BuildMenu(WKArrayRef proposed, const Tab& t, Builder& b) {
         b.Engine(kWKContextMenuItemTagToggleMediaControls, Tr(L"Show controls", L"Показывать элементы управления"));
         b.Engine(kWKContextMenuItemTagEnterVideoFullscreen, Tr(L"Full screen", L"Во весь экран"));
         b.Engine(kWKContextMenuItemTagToggleVideoFullscreen, Tr(L"Full screen", L"Во весь экран"));
-        if (b.Has(kWKContextMenuItemTagEnterVideoFullscreen) || b.Has(kWKContextMenuItemTagToggleVideoFullscreen))
+        if (!mini && (b.Has(kWKContextMenuItemTagEnterVideoFullscreen) || b.Has(kWKContextMenuItemTagToggleVideoFullscreen)))
             b.Lyra(kPictureInPicture, Tr(L"Picture in picture", L"Картинка в картинке"), true, PipActive(), true);
         b.Engine(kWKContextMenuItemTagCopyMediaLinkToClipboard, Tr(L"Copy video address", L"Копировать адрес видео"));
         b.Engine(kWKContextMenuItemTagDownloadMediaToDisk, Tr(L"Save video as\x2026", L"Сохранить видео как\x2026"));
@@ -236,14 +237,15 @@ WKArrayRef BuildMenu(WKArrayRef proposed, const Tab& t, Builder& b) {
         b.Engine(kWKContextMenuItemTagStop, Tr(L"Stop", L"Остановить"));
         b.Separator();
         b.Lyra(kSelectAll, Tr(L"Select all", L"Выделить всё"));
-        b.Lyra(kPrint, Tr(L"Print\x2026", L"Печать\x2026"));
-        if (t.translated) b.Lyra(kTranslate, Tr(L"Show original", L"Показать оригинал"));
+        if (!mini) b.Lyra(kPrint, Tr(L"Print\x2026", L"Печать\x2026"));
+        if (mini) { }
+        else if (t.translated) b.Lyra(kTranslate, Tr(L"Show original", L"Показать оригинал"));
         else if (t.translatable) b.Lyra(kTranslate, Tr(L"Translate page", L"Перевести страницу"));
-        if (t.readerable) b.Lyra(kReader, Tr(L"Reader view", L"Режим чтения"));
+        if (t.readerable && !mini) b.Lyra(kReader, Tr(L"Reader view", L"Режим чтения"));
         b.Separator();
     }
     b.Separator();
-    if (PageCleanupCanPick(t)) {
+    if (!mini && PageCleanupCanPick(t)) {
         b.Lyra(kHideElement, Tr(L"Hide element\x2026", L"Скрыть элемент\x2026"));
         if (const int n = PageCleanupCount(t))
             b.Lyra(kShowHidden, Tr(L"Show hidden elements (", L"Показать скрытые элементы (") + std::to_wstring(n) + L")");
@@ -490,7 +492,7 @@ void ContextMenuShow() {
     }
     HMENU chosen = nullptr;
     int pos = -1;
-    const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, s_pendingPt.x, s_pendingPt.y, g_hWnd, &chosen, &pos);
+    const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, s_pendingPt.x, s_pendingPt.y, t->window ? t->window : g_hWnd, &chosen, &pos);
     if (cmd >= (int)kSpeedCommand && cmd < (int)kSpeedCommand + kVideoSpeedCount) {
         if (Tab* st = FindTab(tabId)) VideoSpeedSet(*st, s_menu.media, kVideoSpeeds[cmd - kSpeedCommand]);
     } else if (cmd >= (int)kExtCommand && cmd - kExtCommand < s_extCommands.size()) {
@@ -510,7 +512,7 @@ void ContextMenuCommand(WPARAM tag) {
     Log("context menu: item %u", (unsigned)(tag - kWKContextMenuItemBaseApplicationTag));
     switch ((WKContextMenuItemTag)tag) {
     case kOpenLinkInNewTab:     OpenInNewTab(c.link, true, t->privateTab); break;
-    case kOpenLinkInPrivateTab: OpenInNewTab(c.link, false, true); break;
+    case kOpenLinkInPrivateTab: OpenInNewTab(c.link, false, true); if (t->window) MainWindowForward(); break;
     case kOpenLinkInSplit:      SplitOpenLink(t->id, c.link, t->privateTab); break;
     case kPreviewLink:          PostMessageW(g_hWnd, WM_APP_LINK_PREVIEW, 0, (LPARAM)new std::wstring(c.link)); break;
     case kCopyLinkText:         CopyText(c.linkLabel); break;

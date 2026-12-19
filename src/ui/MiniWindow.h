@@ -1,0 +1,16 @@
+// Lyra — мини-окно: ссылка из другой программы открывается в маленьком отдельном окне.
+#pragma once
+
+#include "common/Platform.h"
+
+struct Tab;
+
+// With Settings > Tabs > "Links from other programs in a small window" a link another program hands
+// over opens in a window of its own: the page under a thin header (back, title, site, "open in a
+// tab", close). The main window stays where it is. Every link gets its own window.
+bool MiniWindowTakes(const std::wstring& input);         // the setting is on and it is a web address
+bool MiniWindowOpen(const std::wstring& url);            // false: nothing opened (use a tab)
+bool MiniWindowCloseTab(unsigned long long tabId);       // window.close(), a link that became a download
+void MiniWindowsCloseAll();                              // Lyra closes
+void MiniWindowsThemeChanged();
+bool MiniWindowHandleKey(const MSG& m);                  // before dispatch: Esc, Ctrl+W, Ctrl+Enter, F5...

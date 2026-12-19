@@ -9,6 +9,7 @@
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
+#include "ui/MiniWindow.h"
 
 #include <bcrypt.h>
 #include <fstream>
@@ -98,7 +99,8 @@ void GoBackPast(Tab& t, const std::wstring& host) {
         WKPageGoToBackForwardListItem(t.page, item);
         return;
     }
-    LoadInPage(t, StartPageUrl());
+    if (t.window) MiniWindowCloseTab(t.id);
+    else LoadInPage(t, StartPageUrl());
 }
 
 // The warning page, shown in place of `url` (the address field keeps showing it).
@@ -225,6 +227,7 @@ void SiteWarningsCommand(Tab& t, const std::wstring& url, bool userGesture) {
     if (url.compare(0, 20, L"lyra://warning-back?") == 0) {
         if (t.warnKind == kRevoked) GoBackPast(t, UrlHost(t.warnUrl));
         else if (t.page && WKPageCanGoBack(t.page)) WKPageGoBack(t.page);
+        else if (t.window) MiniWindowCloseTab(t.id);
         else LoadInPage(t, StartPageUrl());
         return;
     }

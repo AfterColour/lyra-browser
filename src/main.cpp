@@ -65,6 +65,7 @@
 #include "ui/Theme.h"
 #include "ui/WindowFrame.h"
 #include "ui/LinkPreview.h"
+#include "ui/MiniWindow.h"
 #include "app/Updater.h"
 #include "browser/HistoryImport.h"
 #include "app/Profiles.h"
@@ -314,6 +315,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0)) {
         if (LinkPreviewHandleKey(msg)) continue;
+        if (MiniWindowHandleKey(msg)) continue;
         if (ShortcutsCapture(msg)) continue;             // Settings > Keyboard: new keys for a command
         if (HandleShortcut(msg)) continue;
         TranslateMessage(&msg);

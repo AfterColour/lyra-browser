@@ -17,6 +17,7 @@
 #include "browser/Permissions.h"
 #include "ui/PermissionPrompt.h"
 #include "ui/LinkPreview.h"
+#include "ui/MiniWindow.h"
 #include "ui/MouseGestures.h"
 #include "ui/SiteInfo.h"
 #include "ui/EditKeys.h"
@@ -517,6 +518,12 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
     else if (cmd == kSleep) SleepTabNow(*t);
     else if (cmd == kSleepOthers) SleepOtherTabs();
     else if (cmd == kClose) CloseTabWithMouse(hWnd, index);
+}
+
+void MainWindowForward() {
+    if (!g_hWnd) return;
+    if (IsIconic(g_hWnd)) ShowWindow(g_hWnd, SW_RESTORE);
+    SetForegroundWindow(g_hWnd);
 }
 
 LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -1148,6 +1155,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     case WM_APP_CLOSE_TAB: {             // window.close(), or an empty popup that became a download
         int index = -1;
         if (FindTab((unsigned long long)wParam, &index)) CloseTab(index);
+        else MiniWindowCloseTab((unsigned long long)wParam);
         return 0;
     }
     case WM_APP_TAB_PAINTED:
@@ -1234,8 +1242,11 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (cds->lpData && cds->cbData >= sizeof(wchar_t))
             url.assign((const wchar_t*)cds->lpData, cds->cbData / sizeof(wchar_t));
         while (!url.empty() && url.back() == L'\0') url.pop_back();
-        if (IsIconic(hWnd)) ShowWindow(hWnd, SW_RESTORE);
-        SetForegroundWindow(hWnd);
+        if (MiniWindowTakes(url)) {      // in a small window of its own: this one stays where it is
+            PostMessageW(hWnd, WM_APP_OPEN_URL, 1, (LPARAM)new std::wstring(url));
+            return TRUE;
+        }
+        MainWindowForward();
         // Not inside the other process's SendMessage: the tab is created on our own turn.
         // Several links come one per line (main.cpp StartInputs), a tab for each.
         for (size_t start = 0; start <= url.size() && !g_closing;) {
@@ -1257,7 +1268,12 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return 0;
     case WM_APP_OPEN_URL: {
         std::unique_ptr<std::wstring> url((std::wstring*)lParam);
-        if (url && !url->empty() && !g_closing) CreateTab(*url);
+        if (!url || url->empty() || g_closing) return 0;
+        if (wParam == 1) {
+            if (MiniWindowOpen(*url)) return 0;
+            MainWindowForward();
+        }
+        CreateTab(*url);
         return 0;
     }
 
@@ -1289,6 +1305,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         BookmarkPopupClose();
         FindBarClose();
         LinkPreviewClose();
+        MiniWindowsCloseAll();
         SessionSave(true);               // the tabs, for the next start
         CloseAllTabs();
         HistorySave();

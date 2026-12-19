@@ -499,6 +499,10 @@ void BuildPages() {
             Tr(L"The caret goes to the address field, so you can type an address or a search without clicking.",
                L"Курсор встаёт в адресную строку: можно сразу вводить адрес или запрос, без клика."),
             &g_prefs.newTabFocus, []() { SaveSettings(); }));
+        p.rows.push_back(RToggle(Tr(L"Links from other programs in a small window", L"Ссылки из других программ в мини-окне"),
+            Tr(L"A link from a chat or an email opens over your work in its own window. Esc closes it, Ctrl+Enter turns it into a tab. If Lyra is not running, the link opens as a tab.",
+               L"Ссылка из чата или письма открывается поверх ваших дел в отдельном окошке. Esc закрывает его, Ctrl+Enter превращает во вкладку. Если Lyra не запущена, ссылка откроется вкладкой."),
+            &g_prefs.miniWindow, []() { SaveSettings(); }));
         p.rows.push_back(RHeader(Tr(L"Tab strip", L"Полоса вкладок")));
         p.rows.push_back(RToggle(Tr(L"Close button on every tab", L"Кнопка закрытия на всех вкладках"),
             Tr(L"Otherwise it appears on the tab under the pointer.", L"Иначе она появляется на вкладке под курсором."),

@@ -3,6 +3,7 @@
 #include "app/LaunchCheck.h"
 #include "app/Profiles.h"
 #include "browser/Touchpad.h"
+#include "ui/MiniWindow.h"
 #include "ui/Overview.h"
 #include "ui/Sidebar.h"
 #include "ui/TabHoverCard.h"
@@ -275,7 +276,21 @@ Tab* ResolveTab(const void* clientInfo, const char* what) {
     return t;
 }
 
+static std::vector<Tab*> s_floating;            // tabs in mini windows (TabFloat)
+
+void TabFloat(Tab& t, HWND window) {
+    t.window = window;
+    if (t.ctx) t.ctx->tab = &t;
+    s_floating.push_back(&t);
+}
+
+static void TabUnfloat(Tab& t) {
+    t.window = nullptr;
+    std::erase(s_floating, &t);
+}
+
 Tab* FindTab(unsigned long long id, int* index) {
+    if (!index) for (Tab* t : s_floating) if (t->id == id) return t;
     for (int i = 0; i < (int)g_tabs.size(); ++i) {
         Tab* t = g_tabs[i].get();
         if (t->id == id && t->state == TabState::Live) {
@@ -457,6 +472,7 @@ void ScheduleSpareTab(UINT delayMs) {
 // dark form controls and scrollbars). Called by ApplyTheme.
 void TabsApplyAppearance() {
     for (auto& t : g_tabs) if (t->view) WKViewSetUseDarkAppearance(t->view, g_dark);
+    MiniWindowsThemeChanged();
     if (s_spare && s_spare->view) WKViewSetUseDarkAppearance(s_spare->view, g_dark);
     SidebarThemeChanged();
     DarkPagesRefresh();                  // "with Lyra's dark theme" follows it
@@ -998,6 +1014,9 @@ Tab* AdoptPreviewTab(std::unique_ptr<Tab> tab) {
         return nullptr;
     }
     Tab* raw = tab.get();
+    // A link from another program has nothing to do with the open tab: not into its group.
+    const bool floating = raw->window != nullptr;
+    TabUnfloat(*raw);
     Tab* opener = ActiveTab();
     WKViewSetParentWindow(raw->view, g_hWnd);
     if (raw->ctx) raw->ctx->tab = raw;
@@ -1009,8 +1028,8 @@ Tab* AdoptPreviewTab(std::unique_ptr<Tab> tab) {
         g_tabs.insert(g_tabs.begin() + WsTabEnd(), std::move(tab));
         if (activeId) FindTab(activeId, &g_active);
     }
-    if (opener && !raw->privateTab && !opener->privateTab) TabGroupsTabOpenedFrom(*raw, opener);
-    Log("tab#%llu CREATED from a link preview (tabs=%d)", raw->id, (int)g_tabs.size());
+    if (opener && !floating && !raw->privateTab && !opener->privateTab) TabGroupsTabOpenedFrom(*raw, opener);
+    Log("tab#%llu CREATED from a %s (tabs=%d)", raw->id, floating ? "mini window" : "link preview", (int)g_tabs.size());
     SyncTab(*raw);
     ExtensionsOnTabCreated(raw);
     RefreshLayout(true);
@@ -1036,6 +1055,7 @@ Tab* AdoptPreviewTab(std::unique_ptr<Tab> tab) {
 void DestroyPreviewTab(std::unique_ptr<Tab> tab) {
     if (!tab) return;
     Log("preview tab#%llu closed", tab->id);
+    TabUnfloat(*tab);
     DetachTab(*tab);
     DestroyTab(*tab);
 }

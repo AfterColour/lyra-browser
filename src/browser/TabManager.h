@@ -94,4 +94,7 @@ void ScheduleSpareTab(UINT delayMs = 1500);
 std::unique_ptr<Tab> CreatePreviewTab(HWND parent, const RECT& r, bool privateTab);
 Tab* AdoptPreviewTab(std::unique_ptr<Tab> tab);
 void DestroyPreviewTab(std::unique_ptr<Tab> tab);
+// ...except in a mini window (ui/MiniWindow.cpp): its callbacks do reach it, and FindTab without an
+// index finds it. It stays out of g_tabs until it is adopted.
+void TabFloat(Tab& t, HWND window);
 bool IsPreviewContext(const void* clientInfo, unsigned long long id);   // a callback of preview tab `id`
