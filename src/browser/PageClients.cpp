@@ -2,6 +2,7 @@
 #include "browser/ContextMenu.h"
 #include "browser/PageClients.h"
 #include "ui/LinkStatus.h"
+#include "browser/SiteLook.h"
 #include "browser/SiteZoom.h"
 #include "browser/SiteMute.h"
 #include <WebKit/WKHitTestResultRef.h>
@@ -134,6 +135,7 @@ static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     SiteWarningsCommitted(*t, t->pageUrl);   // HTTPS-only: the upgraded site works
     RevocationPageCommitted(*t);         // a certificate its issuer has withdrawn?
     SandboxCheckPage(*t);                // the processes that show it
+    SiteLookCommitted(*t);               // the site's text size, private tabs' looks
     DarkPagesCommitted(*t);              // private tabs' dark theme choices
     SwipeNavCommitted(t->id);            // swiped here: the picture waits for the page to draw
     DevProbePageCommitted(*t);

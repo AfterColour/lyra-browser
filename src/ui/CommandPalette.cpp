@@ -1,6 +1,7 @@
 // Lyra — палитра команд (Ctrl+K): одно поле для вкладок, команд, закладок и истории.
 #include "ui/CommandPalette.h"
 #include "ui/SiteInfo.h"
+#include "ui/LookPanel.h"
 #include "ui/QrPopup.h"
 #include "browser/DarkPages.h"
 #include "app/Log.h"
@@ -54,6 +55,7 @@ const std::vector<CommandDef>& Commands() {
         { L"Bookmark this page", L"Добавить в закладки", L"star favorite избранное", "bookmark", [] { RunCommand(CMD_BOOKMARK_PAGE); }, L"\uE734" },
         { L"Bookmark all tabs", L"\u0412\u0441\u0435 \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u0432 \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0438", L"bookmark all tabs folder save session \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0432\u0441\u0435 \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u043F\u0430\u043F\u043A\u0430", "bookmark-all", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_BOOKMARK_ALL, 0); }, L"\uE8A4" },
         { L"QR code for this page", L"QR-\u043A\u043E\u0434 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u044B", L"qr code phone share \u0442\u0435\u043B\u0435\u0444\u043E\u043D \u043F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F \u043A\u043E\u0434", "qr-code", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_QRCODE, 0); }, L"\uED14", [] { return QrPopupCanShow(); } },
+        { L"Look of this site", L"Вид сайта", L"colors font css style theme boost цвета шрифт стиль размер текста оформление", "site-look", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_SITELOOK, 0); }, L"\uE790", [] { return LookPanelAvailable(); } },
         { L"Dark theme on this site", L"Тёмная тема на этом сайте", L"dark mode night invert theme тёмный режим ночной затемнить", "darken", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_DARKSITE, 0); }, L"\uE708", [] { const Tab* t = ActiveTab(); return t && DarkPagesCan(*t); } },
         { L"Copy page address", L"Копировать адрес страницы", L"url link ссылка", "copy-address", [] { RunCommand(CMD_COPYURL); }, L"\uE8C8" },
         { L"History", L"История", L"visited посещённые", "history", [] { RunCommand(CMD_HISTORY); }, L"\uE81C" },

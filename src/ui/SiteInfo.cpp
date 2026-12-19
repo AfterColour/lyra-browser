@@ -10,6 +10,7 @@
 #include "browser/PageCleanup.h"
 #include "browser/Passwords.h"
 #include "browser/Permissions.h"
+#include "browser/SiteLook.h"
 #include "browser/SiteZoom.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
@@ -21,6 +22,7 @@
 #include "ui/Animation.h"
 #include "ui/Chrome.h"
 #include "ui/Draw.h"
+#include "ui/LookPanel.h"
 #include "ui/MainWindow.h"
 #include "ui/Menu.h"
 #include "ui/Theme.h"
@@ -40,7 +42,7 @@
 namespace {
 
 enum Item {
-    kNone, kConnection, kPermFirst, kPermLast = kPermFirst + 3, kAdBlock, kDark, kZoomOut, kZoomValue, kZoomIn,
+    kNone, kConnection, kPermFirst, kPermLast = kPermFirst + 3, kAdBlock, kDark, kLook, kZoomOut, kZoomValue, kZoomIn,
     kHidden, kHide, kPasswords, kDataDelete, kSettings,
 };
 const char* const kPermKinds[4] = { "camera", "microphone", "geolocation", "notifications" };
@@ -209,7 +211,12 @@ void Build() {
     y += S(9);                                             // separator
     s_rows.push_back({ kAdBlock, RectF(x, y, w, S(kRowH)) });
     y += S(kRowH);
-    if (t && DarkPagesCan(*t)) { s_rows.push_back({ kDark, RectF(x, y, w, S(kRowH)) }); y += S(kRowH); }
+    if (t && DarkPagesCan(*t)) {
+        s_rows.push_back({ kDark, RectF(x, y, w, S(kRowH)) });
+        y += S(kRowH);
+        s_rows.push_back({ kLook, RectF(x, y, w, S(kRowH)) });
+        y += S(kRowH);
+    }
     {   // zoom: − 100% +
         const float bw = S(28), vw = S(52), right = x + w - S(8);
         s_rows.push_back({ kZoomIn, RectF(right - bw, y + S(4), bw, S(kRowH - 8)) });
@@ -368,6 +375,16 @@ void Paint(HDC hdc) {
             drawSwitch(r->r, t && DarkPagesOn(*t));
         }
 
+        if (const Row* r = RowOf(kLook)) {
+            hoverBg(kLook, r->r);
+            label(r->r, L"\uE790", Tr(L"Look of the site", L"Вид сайта"), T.icon);
+            if (t && SiteLookIsCustom(*t)) {
+                SolidBrush ab(T.accent);
+                g.DrawString(Tr(L"Changed", L"Изменён"), -1, s_fText.get(), RectF(r->r.X, r->r.Y, r->r.Width - S(30), r->r.Height), &rf, &ab);
+            }
+            chevron(r->r);
+        }
+
         // Zoom
         if (const Row* in = RowOf(kZoomIn)) {
             const RectF row(S(6), in->r.Y - S(4), S(kW - 12), S(kRowH));
@@ -487,6 +504,7 @@ void Act(int id) {
     case kConnection: SiteInfoClose(); ShowCertificate(); return;
     case kAdBlock: AdBlockSetAllowedOn(s_url, !AdBlockAllowedOn(s_url)); break;
     case kDark: DarkPagesToggle(*t); break;
+    case kLook: SiteInfoClose(); LookPanelToggle(); return;
     case kZoomOut: SiteZoomStep(-1); break;
     case kZoomIn: SiteZoomStep(+1); break;
     case kZoomValue: SiteZoomReset(); break;

@@ -26,6 +26,7 @@
 #include "browser/Workspaces.h"
 #include "ui/CommandPalette.h"
 #include "ui/Screenshot.h"
+#include "ui/LookPanel.h"
 #include "ui/QrPopup.h"
 #include "browser/DarkPages.h"
 #include "ui/Dialogs.h"
@@ -160,6 +161,7 @@ void RunCommand(int cmd) {
     case CMD_BOOKMARK_PAGE: BookmarkCurrentPage(); break;
     case CMD_BOOKMARK_ALL: BookmarkAllTabs(); break;
     case CMD_QRCODE:    QrPopupShow(); break;
+    case CMD_SITELOOK:  LookPanelToggle(); break;
     case CMD_DARKSITE:  if (Tab* t = ActiveTab()) DarkPagesToggle(*t); break;
     case CMD_FIND:      FindBarShow(); break;
     case CMD_PRINT:     PrintActivePage(); break;
@@ -236,6 +238,7 @@ void ShowMoreMenu() {
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, CMD_COPYURL,   Tr(L"Copy Address", L"Копировать адрес"));
     AppendMenuW(m, MF_STRING, CMD_SETHOME,   Tr(L"Set Current Page as Home Page", L"Сделать эту страницу домашней"));
+    AppendMenuW(m, MF_STRING | (LookPanelAvailable() ? 0 : MF_GRAYED), CMD_SITELOOK, Keyed("site-look", Tr(L"Look of This Site\x2026", L"Вид сайта\x2026")).c_str());
     AppendMenuW(m, MF_STRING | (QrPopupCanShow() ? 0 : MF_GRAYED), CMD_QRCODE, Tr(L"QR Code for This Page", L"QR-код страницы"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     {
@@ -278,7 +281,7 @@ void ShowMoreMenu() {
         { CMD_SETHOME, L"\uE80F" }, { CMD_READER, L"\uE736" }, { CMD_TRANSLATE, L"\uE8C1" }, { CMD_PIP, L"\uE8B9" },
         { CMD_SPLIT, L"\uE8A0" }, { CMD_FULLWINDOW, L"\uE740" }, { CMD_PALETTE, L"\uE765" }, { CMD_TABSEARCH, L"\uE773" }, { CMD_OVERVIEW, L"\uE7C4" }, { CMD_SCREENSHOT, L"\uE722" }, { CMD_FIND, L"\uE721" }, { CMD_PRINT, L"\uE749" },
         { CMD_ZOOMIN, L"\uE8A3" }, { CMD_ZOOMOUT, L"\uE71F" }, { CMD_ZOOMRESET, L"\uE71E" }, { CMD_DEVTOOLS, L"\uE943" },
-        { CMD_CUSTOMIZE, L"\uE771" }, { CMD_BOOKMARK_ALL, L"\uE8A4" }, { CMD_QRCODE, L"\uED14" }, { CMD_DARKSITE, L"\uE708" }, { CMD_SETTINGS, L"\uE713" },
+        { CMD_CUSTOMIZE, L"\uE771" }, { CMD_BOOKMARK_ALL, L"\uE8A4" }, { CMD_QRCODE, L"\uED14" }, { CMD_DARKSITE, L"\uE708" }, { CMD_SITELOOK, L"\uE790" }, { CMD_SETTINGS, L"\uE713" },
     };
     for (auto& i : icons) MenuSetIcon(m, i.id, i.glyph);
     const RectF anchor = ChromeMenuAnchor();

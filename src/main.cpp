@@ -26,6 +26,7 @@
 #include "browser/Passwords.h"
 #include "browser/PageCleanup.h"
 #include "browser/DarkPages.h"
+#include "browser/SiteLook.h"
 #include "browser/WebAuthn.h"
 #include "ui/Sidebar.h"
 #include "browser/PictureInPicture.h"
@@ -268,6 +269,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     VideoSpeedInit();                                  // [ and ] change a video's speed
     PasswordsInit();
     PageCleanupInit();                                 // hidden page elements per site
+    SiteLookInit();                                    // sites' own colours, font, size, CSS
     DarkPagesInit();                                   // dark theme for sites
     WebAuthnInit();                                   // passkeys and security keys (Windows WebAuthn)                                   // saved passwords: offer to save, fill in
     PipInit();                                         // picture-in-picture

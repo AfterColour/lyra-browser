@@ -8,6 +8,7 @@
 // The buttons go where the layout's zones put them; sizes, radii and borders are the layout's.
 // The window has no system title bar (see MainWindow.cpp): empty chrome drags the window.
 #include "ui/Chrome.h"
+#include "ui/LookPanel.h"
 #include "ui/SiteInfo.h"
 #include "ui/TabTransition.h"
 #include "ui/TabHoverCard.h"
@@ -28,6 +29,7 @@
 #include "browser/Tab.h"
 #include "browser/TabGroups.h"
 #include "browser/Workspaces.h"
+#include "browser/SiteLook.h"
 #include "browser/SiteZoom.h"
 #include "browser/TabManager.h"
 #include "core/Constants.h"
@@ -1222,9 +1224,27 @@ static bool ZoomShown() {
     return t && t->page && SiteZoomIsCustom(*t);
 }
 
+// The palette badge: the open tab's site has a look of its own; a click opens its panel.
+static bool LookShown() {
+    if (IsEditing() || g_L.star.Width <= 0) return false;
+    const Tab* t = ActiveTab();
+    return t && t->page && (SiteLookIsCustom(*t) || LookPanelVisible());
+}
+
 static std::wstring ZoomText() {
     const Tab* t = ActiveTab();
     return t && t->page ? std::to_wstring((int)std::lround(WKPageGetPageZoomFactor(t->page) * 100)) + L"%" : std::wstring();
+}
+
+static RectF LookRect() {
+    const float c = S(22);
+    const RectF& pill = g_L.pill;
+    float right = StarShown() ? g_L.star.X - S(2) : FieldEdge(S(1), S(6));
+    if (IsCompactActive(g_active) && AudioShown(g_active)) right = AudioRect(g_active).X - S(2);
+    if (KeyShown()) right = KeyRect().X - S(2);
+    if (ReaderShown()) right = ReaderRect().X - S(2);
+    if (TranslateShown()) right = TranslateRect().X - S(2);
+    return RectF(right - c, pill.Y + (pill.Height - c) / 2, c, c);
 }
 
 static RectF ZoomRect() {
@@ -1234,6 +1254,7 @@ static RectF ZoomRect() {
     if (KeyShown()) right = KeyRect().X - S(2);
     if (ReaderShown()) right = ReaderRect().X - S(2);
     if (TranslateShown()) right = TranslateRect().X - S(2);
+    if (LookShown()) right = LookRect().X - S(2);
     float w = S(42);
     if (g_fBadge) {
         static Bitmap bmp(1, 1, PixelFormat32bppPARGB);
@@ -1298,6 +1319,7 @@ Hit HitTest(int px, int py) {
         if (KeyShown() && KeyRect().Contains(x, y)) return MakeHit(Hit::Key);
         if (ReaderShown() && ReaderRect().Contains(x, y)) return MakeHit(Hit::Reader);
         if (TranslateShown() && TranslateRect().Contains(x, y)) return MakeHit(Hit::Translate);
+        if (LookShown() && LookRect().Contains(x, y)) return MakeHit(Hit::Look);
         if (ZoomShown() && ZoomRect().Contains(x, y)) return MakeHit(Hit::Zoom);
         if (SiteShown() && s_siteRect.Contains(x, y)) return MakeHit(Hit::SiteInfo);
     }
@@ -1344,7 +1366,7 @@ static bool HitDirtyRect(const Hit& h, RectF* out) {
     case Hit::Reload:    *out = L.reloadInPill ? L.pill : L.reload; return true;
     // The address field brightens as a whole while any of its parts is hovered, and the compact
     // layout's active tab shows its close button in it.
-    case Hit::Pill: case Hit::Star: case Hit::Key: case Hit::Reader: case Hit::Translate: case Hit::Zoom: case Hit::SiteInfo:
+    case Hit::Pill: case Hit::Star: case Hit::Key: case Hit::Reader: case Hit::Translate: case Hit::Zoom: case Hit::Look: case Hit::SiteInfo:
         *out = L.pill; return true;
     case Hit::TabBody: case Hit::TabClose: case Hit::TabAudio:
         if (h.index < 0 || h.index >= n) return false;
@@ -2046,6 +2068,7 @@ static void DrawChrome(Graphics& g, int w, int h) {
         pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::Reader, -1)));
         pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::Translate, -1)));
         pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::Zoom, -1)));
+        pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::Look, -1)));
         pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::SiteInfo, -1)));
         if (IsCompactActive(g_active)) pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::TabClose, g_active)));
         FillRound(g, editing ? T.pillFocus : Mix(T.pill, T.pillHover, pillHover), pill, rad);
@@ -2153,6 +2176,8 @@ static void DrawChrome(Graphics& g, int w, int h) {
             if (readerHere) textR = std::min(textR, ReaderRect().X - S(2));
             const bool translateHere = TranslateShown();
             if (translateHere) textR = std::min(textR, TranslateRect().X - S(2));
+            const bool lookHere = LookShown();
+            if (lookHere) textR = std::min(textR, LookRect().X - S(2));
             const bool zoomHere = ZoomShown();
             if (zoomHere) textR = std::min(textR, ZoomRect().X - S(2));
             const float maxText = std::max(0.f, textR - textL);
@@ -2227,6 +2252,11 @@ static void DrawChrome(Graphics& g, int w, int h) {
                 const RectF tr = TranslateRect();
                 hoverFill(tr, MakeHit(Hit::Translate, -1), dwn(Hit::Translate, -1), S(6));
                 DrawGlyph(g, L"\uE8C1", tr, cur->translated ? T.accent : T.icon, g_fIconSm.get());
+            }
+            if (lookHere && InPaint(LookRect())) {       // the site's own look: a click opens its panel
+                const RectF kr = LookRect();
+                hoverFill(kr, MakeHit(Hit::Look, -1), dwn(Hit::Look, -1), S(6));
+                DrawGlyph(g, L"\uE790", kr, T.accent, g_fCaption.get());
             }
             if (zoomHere && InPaint(ZoomRect())) {       // "125%": a click goes back to the default
                 const RectF zr = ZoomRect();

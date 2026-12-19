@@ -5,6 +5,7 @@
 #include "browser/DarkPages.h"
 #include "app/Log.h"
 #include "browser/AdBlock.h"
+#include "browser/SiteLook.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "core/Localization.h"
@@ -37,7 +38,7 @@ bool s_ready = false;
 // or "native" (wanted, but the page is dark already).
 const char kStartScript[] = R"JS((function (C) {
   if (window.__lyraDark || (location.protocol !== 'http:' && location.protocol !== 'https:')) return;
-  var h = location.hostname.toLowerCase();
+  var h = location.host.toLowerCase();
   if (h.indexOf('www.') === 0) h = h.slice(4);
   var want = Object.prototype.hasOwnProperty.call(C.sites, h) ? !!C.sites[h] : !!C.all;
   var KEEP = 'data-lyra-dark-keep', ICON = 'data-lyra-dark-icon';
@@ -224,6 +225,12 @@ void ApplyStartScript() {
         first = false;
         conf += ToUtf8(JsString(site)) + ":" + (on ? "1" : "0");
     }
+    // A site with colours of its own (SiteLook) is not darkened on top of them (the last key wins).
+    for (auto& site : SiteLookColoredSites()) {
+        if (!first) conf += ",";
+        first = false;
+        conf += ToUtf8(JsString(site)) + ":0";
+    }
     conf += "}}";
     std::string js = kStartScript;
     js.replace(js.find("%CONF%"), 6, conf);
@@ -259,6 +266,7 @@ bool DarkPagesCan(const Tab& t) {
 }
 
 bool DarkPagesOn(const Tab& t) {
+    if (SiteLookHasColors(t)) return false;
     const std::wstring site = SiteKey(t.url);
     if (t.privateTab)
         if (auto it = s_private.find(site); it != s_private.end()) return it->second;
@@ -270,6 +278,12 @@ void DarkPagesToggle(Tab& t) {
     const std::wstring site = SiteKey(t.url);
     if (!s_ready || site.empty() || !DarkPagesCan(t)) return;
     const bool on = !DarkPagesOn(t);
+    if (on && SiteLookHasColors(t)) {        // the dark theme takes the place of the site's colours
+        SiteLook look = SiteLookGet(t);
+        look.colors = 0;
+        SiteLookSet(t, look);
+        if (DarkPagesOn(t)) return;          // (the setting has it dark already)
+    }
     if (t.privateTab) s_private[site] = on;
     else {
         if (on == GlobalOn()) s_saved.erase(site);   // back to what the setting says

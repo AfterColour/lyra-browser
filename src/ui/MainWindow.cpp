@@ -1,6 +1,7 @@
 // Lyra — главное окно: оконная процедура, размещение страниц.
 #include "ui/Overview.h"
 #include "ui/MainWindow.h"
+#include "ui/LookPanel.h"
 #include "app/Profiles.h"
 #include "ui/ProfilesUi.h"
 #include "ui/TabHoverCard.h"
@@ -890,6 +891,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             case Hit::Reader:   ReaderToggle(); break;
             case Hit::Translate: TranslateToggle(); break;
             case Hit::Zoom:     SiteZoomReset(); break;
+            case Hit::Look:     LookPanelToggle(); break;
             case Hit::SiteInfo: SiteInfoToggle(); break;
             case Hit::BookmarkItem: BookmarksBarClick(up.index, (GetKeyState(VK_CONTROL) & 0x8000) != 0); break;
             case Hit::SideItem: SidebarItemClick(up.index); break;
