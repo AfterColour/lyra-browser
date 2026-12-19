@@ -18,7 +18,9 @@
 #include "browser/SiteZoom.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
+#include "core/Constants.h"
 #include "core/Settings.h"
+#include "ui/Overview.h"
 #include "ui/Animation.h"
 #include "ui/MainWindow.h"
 #include "ui/SwipeNav.h"
@@ -46,7 +48,7 @@ struct View {
 };
 std::map<HWND, View> s_views;
 
-enum class Mode { None, Scroll, Swipe, Pinch, Zoom };
+enum class Mode { None, Scroll, Swipe, Pinch, Zoom, Overview };
 
 struct Gesture {
     HWND hwnd = nullptr;                 // the page window the fingers are over
@@ -56,6 +58,7 @@ struct Gesture {
     int sent = 0;                        // wheel events given to the page in this gesture
     bool fingersDown = false;            // RUNNING (not yet inertia)
     double pageScale = 1;                // pinch: the page's scale
+    double startScale = 1;               // and as the pinch began
     float zoomAcc = 0;                   // Ctrl + moving: pixels towards the next zoom step
 };
 Gesture s_g;
@@ -167,11 +170,20 @@ void ContentUpdated(HWND h, float scale, float x, float y) {
     Tab* t = TabOfWindow(h);
     if (!t) return;
 
+    if (s_g.mode == Mode::Overview) return;          // it opened: the rest of the pinch is spent
     if (pinching && s_g.mode != Mode::Swipe) {
+        // Fingers together on a page at its own size: all tabs.
+        if (g_prefs.pinchOverview && scale < 0.85f && !OverviewActive() && t == ActiveTab() &&
+            (s_g.mode == Mode::Pinch ? s_g.startScale : WKPageGetScaleFactor(t->page)) < 1.01) {
+            Log("touchpad: pinch opens the overview");
+            s_g.mode = Mode::Overview;
+            PostMessageW(g_hWnd, WM_COMMAND, CMD_OVERVIEW, 0);
+            return;
+        }
         if (!g_prefs.pinchZoom) return;
         if (s_g.mode != Mode::Pinch) {
             s_g.mode = Mode::Pinch;
-            s_g.pageScale = WKPageGetScaleFactor(t->page);
+            s_g.pageScale = s_g.startScale = WKPageGetScaleFactor(t->page);
             Log("touchpad: pinch from %.0f%%", s_g.pageScale * 100);
         }
         const double next = std::max(1.0, std::min(5.0, s_g.pageScale * ratio));

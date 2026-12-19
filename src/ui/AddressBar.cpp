@@ -1,4 +1,5 @@
 // Lyra — поле ввода адреса.
+#include "ui/Overview.h"
 #include "ui/AddressBar.h"
 #include "ui/Suggestions.h"
 #include "core/StringUtils.h"
@@ -39,7 +40,7 @@ void PositionEdit() {
 }
 
 void ShowUrlEdit(const POINT* click) {
-    if (!g_urlEdit) return;
+    if (!g_urlEdit || OverviewTakesField()) return;
     Tab* t = ActiveTab();
     std::wstring text = (t && t->url != L"about:blank" && !IsInternalPageUrl(t->url)) ? t->url : L"";
     SetWindowTextW(g_urlEdit, text.c_str());
@@ -183,6 +184,7 @@ void PasteAndGo() {
 //  Address field subclass
 // ----------------------------------------------------------------------------
 LRESULT CALLBACK UrlEditProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
+    if (OverviewFieldKey(msg, w, l)) return 0;
     switch (msg) {
     case WM_KEYDOWN:
         if (w == VK_RETURN) {

@@ -19,7 +19,7 @@
 
 enum UiItem {
     kItemBack, kItemForward, kItemReload, kItemHome, kItemNewTab, kItemDownloads,
-    kItemExtensions, kItemSidebar, kItemMenu, kItemWorkspaces, kItemProfile, kItemCount
+    kItemExtensions, kItemSidebar, kItemMenu, kItemWorkspaces, kItemProfile, kItemOverview, kItemCount
 };
 
 enum UiZone {

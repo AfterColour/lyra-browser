@@ -25,6 +25,9 @@ void TransitionPainted(unsigned long long tabId);   // WM_APP_TAB_PAINTED
 void TransitionPrepare();
 void TransitionPictureTaken(LPARAM lParam);          // WM_APP_TAB_PICTURE
 void TransitionTick();                               // TIMER_TRANSITION
+// For the tab overview (ui/Overview): the whole page as a picture (a DIB section, kept here).
+HBITMAP TransitionPictureNow(const Tab& t);          // the open tab, as it is now
+HBITMAP TransitionPicture(unsigned long long tabId); // what is kept of a tab; null if nothing
 bool TransitionCovering();                           // a cover is up over the page area
 void TransitionCancel();                             // resize, move, fullscreen, closing
 void TransitionForget(unsigned long long tabId);     // the tab closed

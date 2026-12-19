@@ -61,6 +61,7 @@ const wchar_t* UiItemName(int item) {
     case kItemMenu:       return Tr(L"Menu", L"Меню");
     case kItemWorkspaces: return Tr(L"Workspaces", L"Пространства");
     case kItemProfile:    return Tr(L"Profile", L"Профиль");
+    case kItemOverview:   return Tr(L"Tab overview", L"Обзор вкладок");
     }
     return L"";
 }
@@ -78,6 +79,7 @@ const wchar_t* UiItemGlyph(int item) {
     case kItemMenu:       return L"";
     case kItemWorkspaces: return L"\uE8A9";
     case kItemProfile:    return L"\uE77B";
+    case kItemOverview:   return L"\uE7C4";
     }
     return L"";
 }
@@ -155,13 +157,13 @@ UiLayoutDef UiBuiltin(int mode) {
     d.zones[kZoneTabEnd] = { kItemNewTab };
     if (mode == kLayoutSeparate) {
         d.zones[kZoneLeft] = { kItemBack, kItemForward, kItemReload };
-        d.zones[kZoneStripLeft] = { kItemWorkspaces };
+        d.zones[kZoneStripLeft] = { kItemWorkspaces, kItemOverview };
     } else {
         d.zones[kZoneLeft] = { kItemBack, kItemForward };
         d.zones[kZoneField] = { kItemReload };
     }
-    if (mode == kLayoutCompact) d.zones[kZoneLeft].push_back(kItemWorkspaces);   // left of the tabs
-    if (mode == kLayoutVertical) d.zones[kZoneSideTop] = { kItemWorkspaces };    // above the list
+    if (mode == kLayoutCompact) for (int item : { kItemWorkspaces, kItemOverview }) d.zones[kZoneLeft].push_back(item);   // left of the tabs
+    if (mode == kLayoutVertical) d.zones[kZoneSideTop] = { kItemWorkspaces, kItemOverview };    // above the list
     return d;
 }
 
@@ -180,7 +182,7 @@ static Color ParseColor(const std::string& s) {
 }
 
 static const char* const kZoneKeys[kZoneCount] = { "left", "right", "field", "tabEnd", "stripLeft", "stripRight", "sideTop" };
-static const char* const kItemKeys[kItemCount] = { "back", "forward", "reload", "home", "newTab", "downloads", "extensions", "sidebar", "menu", "workspaces", "profile" };
+static const char* const kItemKeys[kItemCount] = { "back", "forward", "reload", "home", "newTab", "downloads", "extensions", "sidebar", "menu", "workspaces", "profile", "overview" };
 static const char* const kColorKeys[kColCount] = { "frame", "field", "fieldBorder", "tabActive", "text", "text2", "icon", "accent", "hover" };
 
 static int ItemByKey(const std::string& k) {

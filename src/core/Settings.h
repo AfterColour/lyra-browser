@@ -65,6 +65,7 @@ struct Prefs {
     bool mouseGestures = true;     // right button held + a stroke: back, forward, reload, close (ui/MouseGestures)
     bool swipeNav = true;          // two-finger swipe on a touchpad goes back / forward (ui/SwipeNav)
     bool pinchZoom = true;         // pinching on a touchpad zooms the page (browser/Touchpad)
+    bool pinchOverview = true;     // fingers together on a page at 100 %: the tab overview (ui/Overview)
     bool sidebar = true;           // the sidebar's strip of icons beside the page (ui/Sidebar)
     bool sidebarRight = true;      // on the right (Edge) or the left (Vivaldi)
     int  sidebarMode = 0;          // 0 beside the page, 1 over the page, 2 auto-hide, 3 on hover (ui/Sidebar)

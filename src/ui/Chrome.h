@@ -50,7 +50,7 @@ struct Layout {
     // with all its tabs (their L.tabs rectangles); the open one is stackActive.
     RectF stackRow, stackActive;
     // The layout's items (ui/UiLayout): where each went. Hidden ones have empty rectangles.
-    RectF home, sidebarBtn, workspacesBtn, profileBtn;
+    RectF home, sidebarBtn, workspacesBtn, profileBtn, overviewBtn;
     bool  inField[kItemCount] = {};  // inside the address field (drawn small, not while typing)
     bool  fieldItems = false;        // any: they begin at fieldX
     float fieldX = 0;
@@ -65,7 +65,7 @@ extern Layout g_L;
 RectF SiteInfoAnchor();
 
 struct Hit {
-    enum Kind { None, Back, Forward, Reload, More, NewTab, Pill, TabBody, TabClose, CapMin, CapMax, CapClose, Star, Downloads, TabAudio, Key, Reader, Translate, ExtAction, GroupLabel, Zoom, BookmarkItem, SideItem, SideButton, SideResize, Home, SidebarBtn, WorkspacesBtn, SiteInfo, ProfileBtn };
+    enum Kind { None, Back, Forward, Reload, More, NewTab, Pill, TabBody, TabClose, CapMin, CapMax, CapClose, Star, Downloads, TabAudio, Key, Reader, Translate, ExtAction, GroupLabel, Zoom, BookmarkItem, SideItem, SideButton, SideResize, Home, SidebarBtn, WorkspacesBtn, SiteInfo, ProfileBtn, OverviewBtn };
     Kind kind = None;
     int  index = -1;
     bool operator==(const Hit& o) const { return kind == o.kind && index == o.index; }
@@ -93,6 +93,7 @@ int TabInsertHint();
 struct Tab;
 // A tab as it looks when open (field colour, border, icon, title) in `r`: the dragged tab.
 void DrawTabFace(Graphics& g, const Tab& t, const RectF& r);
+void DrawTabIcon(Graphics& g, const Tab& t, const RectF& r);   // the site's icon or letter, at any size
 // Use instead of assigning g_hover: starts the hover fade.
 void SetHover(const Hit& h);
 // Advances tab and hover animations; returns true while anything still moves.

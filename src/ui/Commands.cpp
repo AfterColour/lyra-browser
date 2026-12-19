@@ -1,5 +1,6 @@
 // Lyra — команды браузера, горячие клавиши и меню «Ещё».
 #include "browser/SiteZoom.h"
+#include "ui/Overview.h"
 #include "ui/Commands.h"
 #include "ui/FullScreen.h"
 #include "browser/Translate.h"
@@ -133,6 +134,7 @@ void RunCommand(int cmd) {
     case CMD_PALETTE:   CommandPaletteShow(); break;
     case CMD_FULLWINDOW: WindowFullScreenToggle(); break;
     case CMD_TABSEARCH: CommandPaletteShowTabs(); break;
+    case CMD_OVERVIEW: OverviewToggle(); break;
     case CMD_SCREENSHOT: ScreenshotMenu(); break;
     case CMD_BOOKMARKSBAR: BookmarksBarToggle(); break;
     case CMD_SIDEBAR: SidebarToggle(); break;
@@ -252,6 +254,7 @@ void ShowMoreMenu() {
     AppendMenuW(m, MF_STRING | (SplitShown() ? MF_CHECKED : 0), CMD_SPLIT, Tr(L"Split View", L"Разделённый экран"));
     AppendMenuW(m, MF_STRING, CMD_PALETTE,   Tr(L"Command Palette\x2026\tCtrl+K", L"Палитра команд\x2026\tCtrl+K"));
     AppendMenuW(m, MF_STRING | (WindowFullScreen() ? MF_CHECKED : 0), CMD_FULLWINDOW, Tr(L"Full Screen\tF11", L"Во весь экран\tF11"));
+    AppendMenuW(m, MF_STRING, CMD_OVERVIEW, Tr(L"Tab Overview\tCtrl+Shift+Space", L"Обзор вкладок\tCtrl+Shift+Пробел"));
     AppendMenuW(m, MF_STRING, CMD_TABSEARCH, Tr(L"Search Tabs\x2026\tCtrl+Shift+A", L"Поиск по вкладкам\x2026\tCtrl+Shift+A"));
     AppendMenuW(m, MF_STRING, CMD_FIND,      Tr(L"Find on Page\x2026\tCtrl+F", L"Найти на странице\x2026\tCtrl+F"));
     AppendMenuW(m, MF_STRING, CMD_SCREENSHOT, Tr(L"Screenshot\x2026\tCtrl+Shift+S", L"Снимок страницы\x2026\tCtrl+Shift+S"));
@@ -272,7 +275,7 @@ void ShowMoreMenu() {
         { CMD_REOPENTAB, L"\uE7A7" }, { CMD_HISTORY, L"\uE81C" }, { CMD_BOOKMARKS, L"\uE728" }, { CMD_PASSWORDS, L"\uE8D7" },
         { CMD_DOWNLOADS, L"\uE896" }, { CMD_BOOKMARK_PAGE, L"\uE734" }, { CMD_ADBLOCK_SITE, L"\uE72E" }, { CMD_COPYURL, L"\uE71B" },
         { CMD_SETHOME, L"\uE80F" }, { CMD_READER, L"\uE736" }, { CMD_TRANSLATE, L"\uE8C1" }, { CMD_PIP, L"\uE8B9" },
-        { CMD_SPLIT, L"\uE8A0" }, { CMD_FULLWINDOW, L"\uE740" }, { CMD_PALETTE, L"\uE765" }, { CMD_TABSEARCH, L"\uE7C4" }, { CMD_SCREENSHOT, L"\uE722" }, { CMD_FIND, L"\uE721" }, { CMD_PRINT, L"\uE749" },
+        { CMD_SPLIT, L"\uE8A0" }, { CMD_FULLWINDOW, L"\uE740" }, { CMD_PALETTE, L"\uE765" }, { CMD_TABSEARCH, L"\uE773" }, { CMD_OVERVIEW, L"\uE7C4" }, { CMD_SCREENSHOT, L"\uE722" }, { CMD_FIND, L"\uE721" }, { CMD_PRINT, L"\uE749" },
         { CMD_ZOOMIN, L"\uE8A3" }, { CMD_ZOOMOUT, L"\uE71F" }, { CMD_ZOOMRESET, L"\uE71E" }, { CMD_DEVTOOLS, L"\uE943" },
         { CMD_CUSTOMIZE, L"\uE771" }, { CMD_BOOKMARK_ALL, L"\uE8A4" }, { CMD_QRCODE, L"\uED14" }, { CMD_DARKSITE, L"\uE708" }, { CMD_SETTINGS, L"\uE713" },
     };
@@ -321,6 +324,7 @@ bool HandleShortcut(const MSG& m) {
         if (k == 'O') { RunCommand(CMD_BOOKMARKS); return true; }
         if (k == 'N') { RunCommand(CMD_NEWPRIVATE); return true; }
         if (k == 'A') { RunCommand(CMD_TABSEARCH); return true; }
+        if (k == VK_SPACE) { RunCommand(CMD_OVERVIEW); return true; }
         if (k == 'S') { RunCommand(CMD_SCREENSHOT); return true; }
         if (k == 'B') { RunCommand(CMD_BOOKMARKSBAR); return true; }
         if (k == 'E') { RunCommand(CMD_SIDEBAR); return true; }
@@ -331,7 +335,7 @@ bool HandleShortcut(const MSG& m) {
     if (ctrl && !alt) {
         switch (k) {
         case 'T': RunCommand(CMD_NEWTAB); return true;
-        case 'W': RunCommand(CMD_CLOSETAB); return true;
+        case 'W': if (!OverviewCloseChosen()) RunCommand(CMD_CLOSETAB); return true;
         case 'L': ShowUrlEdit(); return true;
         case 'H': RunCommand(CMD_HISTORY); return true;
         case 'D': RunCommand(CMD_BOOKMARK_PAGE); return true;

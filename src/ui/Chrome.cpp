@@ -218,13 +218,14 @@ static RectF* ItemRect(Layout& L, int item) {
     case kItemMenu:      return &L.more;
     case kItemWorkspaces: return &L.workspacesBtn;
     case kItemProfile:   return &L.profileBtn;
+    case kItemOverview:  return &L.overviewBtn;
     }
     return nullptr;                                      // the extensions: L.ext
 }
 static const RectF* ItemRect(const Layout& L, int item) { return ItemRect(const_cast<Layout&>(L), item); }
 
 static const Hit::Kind kItemHit[kItemCount] = {
-    Hit::Back, Hit::Forward, Hit::Reload, Hit::Home, Hit::NewTab, Hit::Downloads, Hit::ExtAction, Hit::SidebarBtn, Hit::More, Hit::WorkspacesBtn, Hit::ProfileBtn
+    Hit::Back, Hit::Forward, Hit::Reload, Hit::Home, Hit::NewTab, Hit::Downloads, Hit::ExtAction, Hit::SidebarBtn, Hit::More, Hit::WorkspacesBtn, Hit::ProfileBtn, Hit::OverviewBtn
 };
 
 static size_t ExtCount() { return std::min<size_t>(ExtensionButtons().size(), 8); }
@@ -1335,6 +1336,7 @@ static bool HitDirtyRect(const Hit& h, RectF* out) {
     case Hit::Home:      *out = L.inField[kItemHome] ? L.pill : L.home; return true;
     case Hit::SidebarBtn: *out = L.inField[kItemSidebar] ? L.pill : L.sidebarBtn; return true;
     case Hit::WorkspacesBtn: *out = L.inField[kItemWorkspaces] ? L.pill : L.workspacesBtn; return true;
+    case Hit::OverviewBtn: *out = L.inField[kItemOverview] ? L.pill : L.overviewBtn; return true;
     case Hit::ProfileBtn: *out = L.inField[kItemProfile] ? L.pill : L.profileBtn; return true;
     case Hit::CapMin:    *out = L.capMin; return true;
     case Hit::CapMax:    *out = L.capMax; return true;
@@ -1445,6 +1447,19 @@ static const Color kPrivateTint(255, 138, 79, 191);
 static void DrawPrivateBadge(Graphics& g, const RectF& r) {
     FillRound(g, kPrivateTint, r, S(4));
     DrawGlyph(g, L"\uED1A", r, Color(255, 255, 255, 255), g_fCaption.get());
+}
+
+void DrawTabIcon(Graphics& g, const Tab& t, const RectF& r) {
+    if (!t.privateTab && r.Width > S(20)) {
+        if (Bitmap* icon = FaviconFor(t.url)) { g.DrawImage(icon, r); return; }
+    }
+    const float d = std::floor(S(16)), k = r.Width / d;  // (the letters' font is made for 16)
+    const GraphicsState st = g.Save();
+    g.TranslateTransform(r.X, r.Y);
+    if (k != 1) g.ScaleTransform(k, k);
+    if (t.privateTab) DrawPrivateBadge(g, RectF(0, 0, d, d));
+    else DrawSiteBadge(g, t, RectF(0, 0, d, d));
+    g.Restore(st);
 }
 
 // The piece of the window being painted (PaintChrome): parts outside it are skipped. GDI+ would
@@ -1599,6 +1614,7 @@ static void DrawChrome(Graphics& g, int w, int h) {
         case kItemHome:    toolButton(L.home, UiItemGlyph(item), true, Hit::Home, f, itemInk(item)); break;
         case kItemNewTab:  toolButton(L.newTab, L"\uE710", (int)g_tabs.size() < metrics::kMaxTabs, Hit::NewTab, f, itemInk(item)); break;
         case kItemSidebar: toolButton(L.sidebarBtn, UiItemGlyph(item), true, Hit::SidebarBtn, f, itemInk(item)); break;
+        case kItemOverview: toolButton(L.overviewBtn, UiItemGlyph(item), true, Hit::OverviewBtn, f, itemInk(item)); break;
         case kItemWorkspaces:                            // the active workspace's icon
             toolButton(L.workspacesBtn, CustomizeActive() ? UiItemGlyph(item) : WorkspaceIconGlyph(ActiveWorkspace().icon),
                        true, Hit::WorkspacesBtn, f, itemInk(item));

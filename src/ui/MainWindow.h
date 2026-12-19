@@ -15,5 +15,6 @@ extern int g_clientW;
 void LayoutWebViews();
 void RefreshLayout(bool animate = false);
 void FocusWebView();
+void TabContextMenu(HWND hWnd, int index, POINT screen);
 void ApplyChromeSettings();
 LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);

@@ -3,6 +3,7 @@
 #include "app/LaunchCheck.h"
 #include "app/Profiles.h"
 #include "browser/Touchpad.h"
+#include "ui/Overview.h"
 #include "ui/Sidebar.h"
 #include "ui/TabHoverCard.h"
 #include "browser/SystemProxy.h"
@@ -254,6 +255,7 @@ void SelectTab(int i) {
     }
     SessionLoadLazyTab(*g_tabs[i]);
     if (from != to) ExtensionsOnTabActivated(to);
+    OverviewTabSelected();
     if (IsEditing()) ShowWindow(g_urlEdit, SW_HIDE);
     UpdateWindowTitle();
     InvalidateChrome();
@@ -909,6 +911,7 @@ void CloseAllTabs() {
     std::vector<std::unique_ptr<Tab>> dead;
     dead.swap(g_tabs);
     if (s_spare) { dead.push_back(std::move(s_spare)); s_spareCtx = nullptr; }
+    OverviewShutdown();
     for (unsigned long long id : s_mru) TransitionForget(id);
     TransitionCancel();
     s_mru.clear();

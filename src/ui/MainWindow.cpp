@@ -1,4 +1,5 @@
 // Lyra — главное окно: оконная процедура, размещение страниц.
+#include "ui/Overview.h"
 #include "ui/MainWindow.h"
 #include "app/Profiles.h"
 #include "ui/ProfilesUi.h"
@@ -284,6 +285,7 @@ void LayoutWebViews() {
             if (t->hwnd) MoveWindow(t->hwnd, left, top, w, h, TRUE);
     if (!g_fullScreenView) ParkBackgroundViews(w, h);
     SidebarPositionViews();                              // the sidebar's panel (hidden in fullscreen)
+    if (g_fullScreenView) OverviewHide(); else OverviewAreaChanged();
 }
 
 void RefreshLayout(bool animate) {
@@ -304,6 +306,7 @@ void FocusWebView() {
 // Re-reads the toolbar size / tab layout settings: fonts, layout and a full repaint.
 void ApplyChromeSettings() {
     if (!g_hWnd) return;
+    OverviewHide();
     if (!LayoutMorphBegin()) CrossfadeBegin();   // the parts travel to their new places, or the old look dissolves over the new one (ui/Crossfade.cpp)
     RebuildResources();
     RefreshLayout();
@@ -418,6 +421,102 @@ static void PagesSeeMinimized(bool minimized) {
 // ----------------------------------------------------------------------------
 //  Window procedure
 // ----------------------------------------------------------------------------
+// A tab's context menu; `pt`: on the screen.
+void TabContextMenu(HWND hWnd, int at, POINT pt) {
+    const unsigned long long id = g_tabs[at]->id;
+    enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kMuteTab, kMuteSite, kWorkspaces = 900, kGroups = 1000 };
+    HMENU m = CreatePopupMenu();
+    AppendMenuW(m, MF_STRING, kReload, at == g_active ? Tr(L"Reload\tCtrl+R", L"Обновить\tCtrl+R") : Tr(L"Reload", L"Обновить"));
+    AppendMenuW(m, MF_STRING, kDuplicate, Tr(L"Duplicate", L"Дублировать"));
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    MenuSetIcon(m, kReload, L"\uE72C");
+    MenuSetIcon(m, kDuplicate, L"\uE8C8");
+    {
+        const Tab& target = *g_tabs[at];
+        const bool siteMuted = SiteMuteIs(target);
+        AppendMenuW(m, MF_STRING, kMuteTab, target.muted ? Tr(L"Unmute tab", L"\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0432\u043A\u043B\u0430\u0434\u043A\u0438") : Tr(L"Mute tab", L"\u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0432\u043A\u043B\u0430\u0434\u043A\u0438"));
+        if (!HostOf(target.lazyPending ? target.lazyUrl : target.url).empty())
+            AppendMenuW(m, MF_STRING, kMuteSite, siteMuted ? Tr(L"Unmute site", L"\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0441\u0430\u0439\u0442\u0430") : Tr(L"Mute site", L"\u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0441\u0430\u0439\u0442\u0430"));
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        MenuSetIcon(m, kMuteTab, target.muted ? L"\uE767" : L"\uE74F");
+        MenuSetIcon(m, kMuteSite, siteMuted ? L"\uE767" : L"\uE74F");
+    }
+    {
+        const Tab& target = *g_tabs[at];
+        const bool split = SplitHas(target) && SplitPartnerOf(target);
+        AppendMenuW(m, MF_STRING, kPin, target.pinned ? Tr(L"Unpin tab", L"Открепить вкладку")
+                                      : split ? Tr(L"Pin tab (ends split view)", L"Закрепить вкладку (разделённый экран закроется)")
+                                              : Tr(L"Pin tab", L"Закрепить вкладку"));
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        const Tab* open = ActiveTab();
+        if (target.pinned || (at != g_active && open && open->pinned)) {
+            // (pinned tabs do not join a split view)
+        } else if (split) {
+            AppendMenuW(m, MF_STRING, kSplitSwap, Tr(L"Swap sides", L"Поменять половины местами"));
+            AppendMenuW(m, MF_STRING, kSplitClose, Tr(L"Close split view", L"Закрыть разделённый экран"));
+        } else if (at != g_active) {
+            AppendMenuW(m, MF_STRING, kSplitWith, Tr(L"Open beside current tab (split view)", L"Открыть рядом с текущей (разделённый экран)"));
+        } else {
+            AppendMenuW(m, MF_STRING, kSplitWith, Tr(L"Split view with new tab", L"Разделённый экран с новой вкладкой"));
+        }
+        if (!(target.pinned || (at != g_active && open && open->pinned))) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        if (!target.pinned) TabGroupsAppendTabMenu(m, at, kGroups);   // tab groups
+        WorkspacesAppendTabMenu(m, at, kWorkspaces);
+        if (!target.pinned || g_workspaces.size() > 1) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    }
+    const std::wstring why = TabSleepBlocker(*g_tabs[at]);
+    std::wstring sleepText = Tr(L"Put tab to sleep", L"Усыпить вкладку");
+    if (!why.empty() && why != L"-") sleepText += L"  (" + why + L")";
+    AppendMenuW(m, MF_STRING | (why.empty() ? 0 : MF_GRAYED), kSleep, sleepText.c_str());
+    AppendMenuW(m, MF_STRING, kSleepOthers, Tr(L"Put other tabs to sleep", L"Усыпить остальные вкладки"));
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    if (SplitHas(*g_tabs[at]) && SplitPartnerOf(*g_tabs[at]))
+        AppendMenuW(m, MF_STRING, kClose, Tr(L"Close both pages", L"Закрыть обе страницы"));
+    else
+        AppendMenuW(m, MF_STRING, kClose, Tr(L"Close tab\tCtrl+W", L"Закрыть вкладку\tCtrl+W"));
+    {
+        bool others = false, right = false;
+        for (int i = 0; i < WsTabEnd(); ++i) {
+            if (i == at || g_tabs[i]->pinned) continue;
+            others = true;
+            if (i > at) right = true;
+        }
+        AppendMenuW(m, MF_STRING | (others ? 0 : MF_GRAYED), kCloseOthers, Tr(L"Close other tabs", L"Закрыть другие вкладки"));
+        AppendMenuW(m, MF_STRING | (right ? 0 : MF_GRAYED), kCloseRight, Tr(L"Close tabs to the right", L"Закрыть вкладки справа"));
+    }
+    MenuSetIcon(m, kPin, g_tabs[at]->pinned ? L"\uE77A" : L"\uE718");
+    MenuSetIcon(m, kSplitSwap, L"\uE8AB");
+    MenuSetIcon(m, kSplitClose, L"\uE8A0");
+    MenuSetIcon(m, kSplitWith, L"\uE8A0");
+    MenuSetIcon(m, kSleep, L"\uE708");
+    MenuSetIcon(m, kSleepOthers, L"\uE708");
+    MenuSetIcon(m, kClose, L"\uE711");
+            ClientToScreen(hWnd, &pt);
+    const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, hWnd);
+    DestroyMenu(m);
+    int index = -1;
+    Tab* t = FindTab(id, &index);
+    if (!t) return;
+    if (cmd == kReload) {                            // (a restored or sleeping one loads in place)
+        if (t->lazyPending) { SessionLoadLazyTab(*t); InvalidateChrome(); }
+        else if (t->page) WKPageReload(t->page);
+    }
+    else if (cmd == kDuplicate) DuplicateTab(index);
+    else if (cmd == kMuteTab) MediaToggleMute(index);
+    else if (cmd == kMuteSite) SiteMuteToggle(index);
+    else if (cmd == kCloseOthers) CloseOtherTabs(index);
+    else if (cmd == kCloseRight) CloseTabsToRight(index);
+    else if (cmd >= kGroups) TabGroupsTabMenuCommand((UINT)cmd, index, kGroups);
+    else if (cmd >= kWorkspaces) WorkspacesTabMenuCommand((UINT)cmd, index, kWorkspaces);
+    else if (cmd == kPin) SetTabPinned(index, !t->pinned);
+    else if (cmd == kSplitWith) { if (t == ActiveTab()) SplitWithNewTab(); else SplitWith(id); }
+    else if (cmd == kSplitSwap) SplitSwap();
+    else if (cmd == kSplitClose) SplitClose();
+    else if (cmd == kSleep) SleepTabNow(*t);
+    else if (cmd == kSleepOthers) SleepOtherTabs();
+    else if (cmd == kClose) CloseTabWithMouse(hWnd, index);
+}
+
 LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == ProfileTaskbarCreatedMessage()) { ProfileTaskbarButtonCreated(hWnd); return 0; }   // the profile badge
     if (msg == ProfilesChangedMessage()) { ProfilesChangedHere(); return 0; }   // another window renamed or added one
@@ -455,6 +554,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         BookmarkPopupClose();
         DownloadsPopupClose();
         TransitionCancel();
+        if (wParam == SIZE_MINIMIZED) OverviewHide();
         PagesSeeMinimized(wParam == SIZE_MINIMIZED);
         if (wParam != SIZE_MINIMIZED) RefreshLayout();
         FindBarReposition();
@@ -466,6 +566,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         BookmarkPopupClose();
         DownloadsPopupClose();
         TransitionCancel();
+        OverviewAreaChanged();
         FindBarReposition();
         CustomizeReposition();
         LinkPreviewReposition();
@@ -621,7 +722,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
 
     case WM_COMMAND:
         if ((HWND)lParam == g_urlEdit && HIWORD(wParam) == EN_CHANGE) {
-            SuggestUpdate();
+            if (!OverviewFilter()) SuggestUpdate();
             return 0;
         }
         // A command sent as a message (no control): the same as choosing it from the menu.
@@ -637,6 +738,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             SuggestHide();
             ShowWindow(g_urlEdit, SW_HIDE);
             InvalidateChrome();
+            OverviewFieldLeft();
             return 0;
         }
         break;
@@ -760,6 +862,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             case Hit::NewTab:   RunCommand(CMD_NEWTAB); break;
             case Hit::Home:     NavigateActive(g_homePage); break;
             case Hit::SidebarBtn: RunCommand(CMD_SIDEBAR); break;
+            case Hit::OverviewBtn: RunCommand(CMD_OVERVIEW); break;
             case Hit::WorkspacesBtn: {                   // the switcher, under the button
                 const RectF& r = g_L.inField[kItemWorkspaces] ? g_L.pill : g_L.workspacesBtn;
                 POINT p = { (LONG)r.X, (LONG)r.GetBottom() + 2 };
@@ -834,99 +937,9 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         }
         if (h.kind != Hit::TabBody && h.kind != Hit::TabClose && h.kind != Hit::TabAudio) break;
         if (h.index < 0 || h.index >= (int)g_tabs.size()) return 0;
-        const unsigned long long id = g_tabs[h.index]->id;
-        enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kMuteTab, kMuteSite, kWorkspaces = 900, kGroups = 1000 };
-        HMENU m = CreatePopupMenu();
-        AppendMenuW(m, MF_STRING, kReload, h.index == g_active ? Tr(L"Reload\tCtrl+R", L"Обновить\tCtrl+R") : Tr(L"Reload", L"Обновить"));
-        AppendMenuW(m, MF_STRING, kDuplicate, Tr(L"Duplicate", L"Дублировать"));
-        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        MenuSetIcon(m, kReload, L"\uE72C");
-        MenuSetIcon(m, kDuplicate, L"\uE8C8");
-        {
-            const Tab& target = *g_tabs[h.index];
-            const bool siteMuted = SiteMuteIs(target);
-            AppendMenuW(m, MF_STRING, kMuteTab, target.muted ? Tr(L"Unmute tab", L"\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0432\u043A\u043B\u0430\u0434\u043A\u0438") : Tr(L"Mute tab", L"\u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0432\u043A\u043B\u0430\u0434\u043A\u0438"));
-            if (!HostOf(target.lazyPending ? target.lazyUrl : target.url).empty())
-                AppendMenuW(m, MF_STRING, kMuteSite, siteMuted ? Tr(L"Unmute site", L"\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0441\u0430\u0439\u0442\u0430") : Tr(L"Mute site", L"\u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0441\u0430\u0439\u0442\u0430"));
-            AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-            MenuSetIcon(m, kMuteTab, target.muted ? L"\uE767" : L"\uE74F");
-            MenuSetIcon(m, kMuteSite, siteMuted ? L"\uE767" : L"\uE74F");
-        }
-        {
-            const Tab& target = *g_tabs[h.index];
-            const bool split = SplitHas(target) && SplitPartnerOf(target);
-            AppendMenuW(m, MF_STRING, kPin, target.pinned ? Tr(L"Unpin tab", L"Открепить вкладку")
-                                          : split ? Tr(L"Pin tab (ends split view)", L"Закрепить вкладку (разделённый экран закроется)")
-                                                  : Tr(L"Pin tab", L"Закрепить вкладку"));
-            AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-            const Tab* open = ActiveTab();
-            if (target.pinned || (h.index != g_active && open && open->pinned)) {
-                // (pinned tabs do not join a split view)
-            } else if (split) {
-                AppendMenuW(m, MF_STRING, kSplitSwap, Tr(L"Swap sides", L"Поменять половины местами"));
-                AppendMenuW(m, MF_STRING, kSplitClose, Tr(L"Close split view", L"Закрыть разделённый экран"));
-            } else if (h.index != g_active) {
-                AppendMenuW(m, MF_STRING, kSplitWith, Tr(L"Open beside current tab (split view)", L"Открыть рядом с текущей (разделённый экран)"));
-            } else {
-                AppendMenuW(m, MF_STRING, kSplitWith, Tr(L"Split view with new tab", L"Разделённый экран с новой вкладкой"));
-            }
-            if (!(target.pinned || (h.index != g_active && open && open->pinned))) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-            if (!target.pinned) TabGroupsAppendTabMenu(m, h.index, kGroups);   // tab groups
-            WorkspacesAppendTabMenu(m, h.index, kWorkspaces);
-            if (!target.pinned || g_workspaces.size() > 1) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        }
-        const std::wstring why = TabSleepBlocker(*g_tabs[h.index]);
-        std::wstring sleepText = Tr(L"Put tab to sleep", L"Усыпить вкладку");
-        if (!why.empty() && why != L"-") sleepText += L"  (" + why + L")";
-        AppendMenuW(m, MF_STRING | (why.empty() ? 0 : MF_GRAYED), kSleep, sleepText.c_str());
-        AppendMenuW(m, MF_STRING, kSleepOthers, Tr(L"Put other tabs to sleep", L"Усыпить остальные вкладки"));
-        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        if (SplitHas(*g_tabs[h.index]) && SplitPartnerOf(*g_tabs[h.index]))
-            AppendMenuW(m, MF_STRING, kClose, Tr(L"Close both pages", L"Закрыть обе страницы"));
-        else
-            AppendMenuW(m, MF_STRING, kClose, Tr(L"Close tab\tCtrl+W", L"Закрыть вкладку\tCtrl+W"));
-        {
-            bool others = false, right = false;
-            for (int i = 0; i < WsTabEnd(); ++i) {
-                if (i == h.index || g_tabs[i]->pinned) continue;
-                others = true;
-                if (i > h.index) right = true;
-            }
-            AppendMenuW(m, MF_STRING | (others ? 0 : MF_GRAYED), kCloseOthers, Tr(L"Close other tabs", L"Закрыть другие вкладки"));
-            AppendMenuW(m, MF_STRING | (right ? 0 : MF_GRAYED), kCloseRight, Tr(L"Close tabs to the right", L"Закрыть вкладки справа"));
-        }
-        MenuSetIcon(m, kPin, g_tabs[h.index]->pinned ? L"\uE77A" : L"\uE718");
-        MenuSetIcon(m, kSplitSwap, L"\uE8AB");
-        MenuSetIcon(m, kSplitClose, L"\uE8A0");
-        MenuSetIcon(m, kSplitWith, L"\uE8A0");
-        MenuSetIcon(m, kSleep, L"\uE708");
-        MenuSetIcon(m, kSleepOthers, L"\uE708");
-        MenuSetIcon(m, kClose, L"\uE711");
-        POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
-        ClientToScreen(hWnd, &pt);
-        const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, hWnd);
-        DestroyMenu(m);
-        int index = -1;
-        Tab* t = FindTab(id, &index);
-        if (!t) return 0;
-        if (cmd == kReload) {                            // (a restored or sleeping one loads in place)
-            if (t->lazyPending) { SessionLoadLazyTab(*t); InvalidateChrome(); }
-            else if (t->page) WKPageReload(t->page);
-        }
-        else if (cmd == kDuplicate) DuplicateTab(index);
-        else if (cmd == kMuteTab) MediaToggleMute(index);
-        else if (cmd == kMuteSite) SiteMuteToggle(index);
-        else if (cmd == kCloseOthers) CloseOtherTabs(index);
-        else if (cmd == kCloseRight) CloseTabsToRight(index);
-        else if (cmd >= kGroups) TabGroupsTabMenuCommand((UINT)cmd, index, kGroups);
-        else if (cmd >= kWorkspaces) WorkspacesTabMenuCommand((UINT)cmd, index, kWorkspaces);
-        else if (cmd == kPin) SetTabPinned(index, !t->pinned);
-        else if (cmd == kSplitWith) { if (t == ActiveTab()) SplitWithNewTab(); else SplitWith(id); }
-        else if (cmd == kSplitSwap) SplitSwap();
-        else if (cmd == kSplitClose) SplitClose();
-        else if (cmd == kSleep) SleepTabNow(*t);
-        else if (cmd == kSleepOthers) SleepOtherTabs();
-        else if (cmd == kClose) CloseTabWithMouse(hWnd, index);
+        POINT tp = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+        ClientToScreen(hWnd, &tp);
+        TabContextMenu(hWnd, h.index, tp);
         return 0;
     }
     case WM_MOUSEWHEEL:
@@ -1121,7 +1134,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     }
     case WM_ACTIVATE:
         if (LOWORD(wParam) == WA_INACTIVE) { SuggestHide(); TabHoverCardHide(); }
-        else if (!IsEditing()) FocusWebView();
+        else if (!IsEditing()) { if (!OverviewRefocus()) FocusWebView(); }
         break;
 
     case WM_APP_LINK_PREVIEW: {          // Alt+click on a link

@@ -11,6 +11,7 @@
 // Pictures are taken only of a tab that has been drawn, never while a cover is up, and from the
 // window itself (PrintWindow), so neither an empty frame nor an overlapping window gets in. One
 // change after another keeps the cover up and only swaps its picture: there is no gap between.
+#include "ui/Overview.h"
 #include "ui/TabTransition.h"
 #include "app/Log.h"
 #include "browser/Tab.h"
@@ -155,7 +156,7 @@ bool TakeFromFlight(unsigned long long id, DWORD wait);
 // Taking it would hold the window for 50 - 100 ms: the tab then goes without (coming back, the tab
 // left stays on the cover until this one has drawn).
 void Capture(const Tab& t, bool spare) {
-    if (CoverUp() || s_fresh.count(t.id) || !t.hwnd || !IsWindowVisible(t.hwnd)) return;
+    if (CoverUp() || OverviewActive() || s_fresh.count(t.id) || !t.hwnd || !IsWindowVisible(t.hwnd)) return;
     // Taken a moment ago (the pointer came to the tabs, or one switch right after another): it will do.
     auto had = s_pictures.find(t.id);
     const RECT pa = PageArea();
@@ -172,19 +173,20 @@ void Capture(const Tab& t, bool spare) {
         s_pictures.erase(t.id);
         return;
     }
+    OverviewKeepThumb(t.id, ThumbOf(s_pictures[t.id].bmp, OverviewThumbWidth()));
     Keep(t.id, IsStartPageUrl(t.url) ? CopyOf(s_pictures[t.id]) : nullptr);
 }
 
 // The same without holding up the window (30-100 ms): taken on another thread and kept only if
 // the tab is still the one on screen when it is there.
-struct Taken { unsigned long long id = 0; unsigned shot = 0; Picture pic; HBITMAP startCopy = nullptr; };
+struct Taken { unsigned long long id = 0; unsigned shot = 0; Picture pic; HBITMAP startCopy = nullptr; std::unique_ptr<TabThumb> thumb; };
 
 HANDLE s_flightDone = nullptr;                         // set when the latest picture has been posted
 unsigned long long s_flightId = 0;
 unsigned s_flightShot = 0;
 
 void CaptureLater(const Tab& t) {
-    if (CoverUp() || s_fresh.count(t.id) || !t.hwnd || !IsWindowVisible(t.hwnd)) return;
+    if (CoverUp() || OverviewActive() || s_fresh.count(t.id) || !t.hwnd || !IsWindowVisible(t.hwnd)) return;
     const RECT pa = PageArea();
     const bool foreground = GetForegroundWindow() == g_hWnd;
     auto* k = new Taken{ t.id, ++s_shot, {} };
@@ -192,8 +194,11 @@ void CaptureLater(const Tab& t) {
     if (s_flightDone) ResetEvent(s_flightDone);
     s_flightId = t.id;
     s_flightShot = s_shot;
-    std::thread([k, pa, foreground, start = IsStartPageUrl(t.url), wnd = g_hWnd] {
-        if (CaptureInto(k->pic, pa, foreground) && start) k->startCopy = CopyOf(k->pic);
+    std::thread([k, pa, foreground, start = IsStartPageUrl(t.url), wnd = g_hWnd, thumbW = OverviewThumbWidth()] {
+        if (CaptureInto(k->pic, pa, foreground)) {
+            if (start) k->startCopy = CopyOf(k->pic);
+            k->thumb = ThumbOf(k->pic.bmp, thumbW);    // for the tab overview
+        }
         if (!PostMessageW(wnd, WM_APP_TAB_PICTURE, 0, (LPARAM)k)) {
             FreePicture(k->pic);
             if (k->startCopy) DeleteObject(k->startCopy);
@@ -207,6 +212,7 @@ void Accept(Taken& k) {
     Picture& p = s_pictures[k.id];
     FreePicture(p);
     p = k.pic;
+    OverviewKeepThumb(k.id, std::move(k.thumb));
     Keep(k.id, k.startCopy);
 }
 
@@ -318,7 +324,7 @@ bool ShowCover(const Picture* pic) {
         HideCover();
         return false;
     }
-    SetWindowPos(s_cover, HWND_TOP, tl.x, tl.y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetWindowPos(s_cover, OverviewWindow() ? OverviewWindow() : HWND_TOP, tl.x, tl.y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     return true;
 }
 
@@ -352,6 +358,10 @@ void TransitionBegin(Tab* from, Tab* to) {
     // and only failing those the tab being left.
     const Picture* pic = PictureOf(to->id);
     if (!pic && IsStartPageUrl(to->url)) pic = Fitting(&s_startPicture);
+    if (!pic && OverviewActive()) {                 // (its card shows the tab meanwhile)
+        if (CoverUp()) HideCover();
+        return;
+    }
     if (!pic && from && !CoverUp()) pic = PictureOf(from->id);
     if (!to->page) { if (CoverUp()) HideCover(); return; }
     if (pic) { if (!ShowCover(pic)) return; }
@@ -460,6 +470,20 @@ void TransitionPictureTaken(LPARAM lParam) {
     Accept(*k);
 }
 
+HBITMAP TransitionPictureNow(const Tab& t) {
+    if (t.hwnd && IsWindowVisible(t.hwnd)) Capture(t, false);
+    ++s_shot;                                        // one still on its way would show the overview
+    const Picture* p = PictureOf(t.id);
+    return p ? p->bmp : nullptr;
+}
+
+HBITMAP TransitionPicture(unsigned long long tabId) {
+    const Picture* p = PictureOf(tabId);
+    const Tab* t = p ? nullptr : FindTab(tabId);
+    if (t && (IsStartPageUrl(t->url) || s_fresh.count(tabId))) p = Fitting(&s_startPicture);
+    return p ? p->bmp : nullptr;
+}
+
 bool TransitionCovering() { return CoverUp(); }
 
 void TransitionCancel() {
@@ -470,6 +494,7 @@ void TransitionCancel() {
 void TransitionForget(unsigned long long tabId) {
     SwipeNavForget(tabId);                           // its pages' pictures for swiping
     s_fresh.erase(tabId);
+    OverviewForget(tabId);
     auto it = s_pictures.find(tabId);
     if (it != s_pictures.end()) {
         FreePicture(it->second);

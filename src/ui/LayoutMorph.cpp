@@ -12,29 +12,15 @@
 #include "core/Settings.h"
 #include "ui/Animation.h"
 #include "ui/Chrome.h"
+#include "ui/Compositor.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
-
-#include <d3d11.h>
-#include <dcomp.h>
-#include <dxgi1_2.h>
-#include <wrl/client.h>
-#include <future>
-#pragma comment(lib, "d3d11.lib")
-#pragma comment(lib, "dcomp.lib")
 
 bool ChromeShotTake(ChromeShot& out);       // ui/Chrome.cpp
 
 using Microsoft::WRL::ComPtr;
 
 namespace {
-
-struct Device {
-    ComPtr<ID3D11Device> d3d;
-    ComPtr<ID3D11DeviceContext> ctx;
-    ComPtr<IDCompositionDevice> dc;
-};
-Device s_dev;
 
 struct Layer {                              // one picture of a piece
     ComPtr<IDCompositionVisual> v;
@@ -76,53 +62,9 @@ double NowMs() {
     return (double)n.QuadPart * 1000.0 / (double)f.QuadPart;
 }
 
-std::future<Device> s_warm;                 // being made ready on another thread (LayoutMorphWarm)
-bool MakeDevice(Device& d);
-
-bool EnsureDevice() {
-    if (s_warm.valid()) { Device d = s_warm.get(); if (!s_dev.dc) s_dev = d; }
-    if (s_dev.dc) {
-        BOOL ok = FALSE;
-        if (SUCCEEDED(s_dev.dc->CheckDeviceState(&ok)) && ok && s_dev.d3d->GetDeviceRemovedReason() == S_OK) return true;
-        s_dev = Device();
-    }
-    return MakeDevice(s_dev);
-}
-
-bool MakeDevice(Device& d) {
-    const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0 };
-    HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_SINGLETHREADED,
-                                   levels, ARRAYSIZE(levels), D3D11_SDK_VERSION, &d.d3d, nullptr, &d.ctx);
-    if (FAILED(hr)) { d = Device(); return false; }
-    ComPtr<IDXGIDevice> dxgi;
-    if (FAILED(d.d3d.As(&dxgi)) || FAILED(DCompositionCreateDevice(dxgi.Get(), IID_PPV_ARGS(&d.dc)))) { d = Device(); return false; }
-    return true;
-}
-
-ComPtr<IDCompositionSurface> Upload(const void* px, int stride, int w, int h) {
-    ComPtr<IDCompositionSurface> s;
-    if (w <= 0 || h <= 0 || FAILED(s_dev.dc->CreateSurface(w, h, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED, &s))) return nullptr;
-    ComPtr<ID3D11Texture2D> tex;
-    POINT at = {};
-    if (FAILED(s->BeginDraw(nullptr, IID_PPV_ARGS(&tex), &at))) return nullptr;
-    const D3D11_BOX box = { (UINT)at.x, (UINT)at.y, 0, (UINT)(at.x + w), (UINT)(at.y + h), 1 };
-    s_dev.ctx->UpdateSubresource(tex.Get(), 0, &box, px, stride, 0);
-    s->EndDraw();
-    return s;
-}
-
-ComPtr<IDCompositionSurface> Upload(Bitmap& b) {
-    BitmapData d;
-    Rect all(0, 0, (INT)b.GetWidth(), (INT)b.GetHeight());
-    if (b.LockBits(&all, ImageLockModeRead, PixelFormat32bppPARGB, &d) != Ok) return nullptr;
-    auto s = Upload(d.Scan0, d.Stride, all.Width, all.Height);
-    b.UnlockBits(&d);
-    return s;
-}
-
 bool MakeLayer(Layer& l, IDCompositionSurface* s, const RectF& src) {
     if (!s) return false;
-    if (FAILED(s_dev.dc->CreateVisual(&l.v)) || FAILED(s_dev.dc->CreateRectangleClip(&l.clip)) || FAILED(s_dev.dc->CreateEffectGroup(&l.fx))) return false;
+    if (FAILED(g_comp.dc->CreateVisual(&l.v)) || FAILED(g_comp.dc->CreateRectangleClip(&l.clip)) || FAILED(g_comp.dc->CreateEffectGroup(&l.fx))) return false;
     l.src = src;
     l.v->SetContent(s);
     l.v->SetClip(l.clip.Get());
@@ -170,7 +112,7 @@ void Finish() {
     for (Layer& l : s_fill) l = Layer();
     s_root.Reset();
     s_target.Reset();
-    if (s_dev.dc) s_dev.dc->Commit();
+    if (g_comp.dc) g_comp.dc->Commit();
     if (s_wnd) { DestroyWindow(s_wnd); s_wnd = nullptr; }
     s_old = ChromeShot();
     std::vector<DWORD>().swap(s_pagePx);
@@ -213,7 +155,7 @@ void Frame(float ms) {
             Place(p.b, r, rad, p.centre, p.a.v ? Ramp(t, 0, 170) : Ramp(t, 0, 140));
         }
     }
-    s_dev.dc->Commit();
+    g_comp.dc->Commit();
 }
 
 bool Tick() {
@@ -317,8 +259,7 @@ void LayoutMorphStep(const char* what) {
 }
 
 void LayoutMorphWarm() {
-    if (s_dev.dc || s_warm.valid() || !g_prefs.animations || !g_prefs.animTabs) return;
-    s_warm = std::async(std::launch::async, [] { Device d; MakeDevice(d); return d; });
+    if (g_prefs.animations && g_prefs.animTabs) CompWarm();
 }
 
 bool LayoutMorphBegin() {
@@ -327,7 +268,7 @@ bool LayoutMorphBegin() {
     if (s_wnd) Finish();                                   // another change on the way: from where it was going
     s_steps.clear();
     s_stepAt = NowMs();
-    if (!EnsureDevice()) return false;
+    if (!CompEnsure()) return false;
     LayoutMorphStep("device");
     RECT cr;
     GetClientRect(g_hWnd, &cr);
@@ -368,20 +309,20 @@ void LayoutMorphGo() {
                             L"LyraLayoutMorph", L"", WS_POPUP, o.x, o.y, s_w, s_h, g_hWnd, nullptr, hi, nullptr);
     if (!s_wnd) { Finish(); return; }
     SetLayeredWindowAttributes(s_wnd, 0, 255, LWA_ALPHA);
-    if (FAILED(s_dev.dc->CreateTargetForHwnd(s_wnd, TRUE, &s_target)) || FAILED(s_dev.dc->CreateVisual(&s_root))) { Finish(); return; }
+    if (FAILED(g_comp.dc->CreateTargetForHwnd(s_wnd, TRUE, &s_target)) || FAILED(g_comp.dc->CreateVisual(&s_root))) { Finish(); return; }
     s_target->SetRoot(s_root.Get());
 
     LayoutMorphStep("window");
     ComPtr<IDCompositionSurface> pagePic;
-    if (!s_pagePx.empty()) pagePic = Upload(s_pagePx.data(), s_w * 4, s_w, s_h);
-    const auto oldPic = Upload(*s_old.pic), newPic = Upload(*now.pic);
+    if (!s_pagePx.empty()) pagePic = CompUpload(s_pagePx.data(), s_w * 4, s_w, s_h);
+    const auto oldPic = CompUpload(*s_old.pic), newPic = CompUpload(*now.pic);
     if (!oldPic || !newPic) { Log("layout morph: no surfaces"); Finish(); return; }
     LayoutMorphStep("upload");
     MakeLayer(s_page, pagePic.Get(), s_c0);
     {
         const Color f = g_th.frame;
         std::vector<DWORD> sq(64, 0xFF000000u | ((DWORD)f.GetR() << 16) | ((DWORD)f.GetG() << 8) | f.GetB());
-        const auto fill = Upload(sq.data(), 32, 8, 8);
+        const auto fill = CompUpload(sq.data(), 32, 8, 8);
         for (Layer& l : s_fill) {
             MakeLayer(l, fill.Get(), RectF(0, 0, 8, 8));
             if (l.v) l.v->SetClip((IDCompositionClip*)nullptr);
@@ -434,7 +375,7 @@ void LayoutMorphGo() {
     while (above == s_wnd) above = GetWindow(above, GW_HWNDPREV);
     SetWindowPos(s_wnd, above ? above : HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     LayoutMorphStep("show");
-    s_dev.dc->WaitForCommitCompletion();
+    g_comp.dc->WaitForCommitCompletion();
     LayoutMorphStep("commit");
     UpdateWindow(g_hWnd);
     LayoutMorphStep("paint");

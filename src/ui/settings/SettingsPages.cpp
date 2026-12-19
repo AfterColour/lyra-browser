@@ -697,6 +697,10 @@ void BuildPages() {
             Tr(L"Spread two fingers to magnify the page around the pointer.",
                L"Разведите два пальца, чтобы увеличить страницу вокруг курсора."),
             &g_prefs.pinchZoom, save));
+        p.rows.push_back(RToggle(Tr(L"Pinch for the tab overview", L"Обзор вкладок щипком"),
+            Tr(L"Bring two fingers together on a page at its normal size to see all tabs.",
+               L"Сведите два пальца на странице обычного размера, чтобы увидеть все вкладки."),
+            &g_prefs.pinchOverview, save));
         g_pages.push_back(std::move(p));
     }
     {   // Webpages
