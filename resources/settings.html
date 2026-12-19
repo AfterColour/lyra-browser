@@ -199,6 +199,13 @@
         font: 500 12px "Segoe UI Variable Text", "Segoe UI", sans-serif; color: var(--text); background: var(--field);
         box-shadow: inset 0 -1.5px 0 var(--line2); }
 
+  .keyrow { display: flex; align-items: center; gap: 6px; flex: none; }
+  .keybtn { display: flex; align-items: center; min-height: 32px; padding: 3px 6px; border-radius: 9px; transition: background .15s, box-shadow .15s; }
+  .keybtn:hover { background: var(--field); }
+  .keybtn .unset { padding: 0 6px; color: var(--text3); }
+  .row.rec .keybtn { padding: 3px 12px; background: var(--field); box-shadow: 0 0 0 2px var(--accent); }
+  .keyask { display: flex; gap: 8px; margin-top: 9px; }
+
   /* colours (the theme editor) */
   .colr { display: flex; align-items: center; gap: 9px; flex: none; height: 30px; padding: 0 12px 0 5px; border-radius: 8px; background: var(--field);
           font-variant-numeric: tabular-nums; transition: background .15s; }
@@ -566,6 +573,38 @@ function makeRow(p, ri, r, hl) {
     if (r.kbd) row.appendChild(keysEl(r.r));
     else { const i = el("div", "info"); i.textContent = r.r; row.appendChild(i); update = (n) => (i.textContent = n.r); }
     break;
+  case "keys": {
+    const str = model.keyStr || {}, box = el("div", "keyrow");
+    const back = el("button", "kwdel", '<i class="ico">&#xE7A7;</i>'), b = el("button", "keybtn");
+    back.title = str.reset || ""; b.title = str.change || "";
+    const keys = (a, id) => send("keys", "a=" + a + (id ? "&id=" + encodeURIComponent(id) : ""));
+    back.addEventListener("click", () => keys("reset", r.id));
+    let st = 0;
+    b.addEventListener("click", () => keys(st ? "stop" : "record", r.id));
+    box.append(back, b);
+    row.appendChild(box);
+    const show = (n) => {
+      st = n.st;
+      row.classList.toggle("rec", !!st);
+      back.style.visibility = n.ch && !st ? "" : "hidden";
+      b.textContent = "";
+      if (st) b.appendChild(el("span", "held", esc(str.press || "")));
+      else if (n.r) b.appendChild(keysEl(n.r));
+      else b.appendChild(el("span", "unset", esc(str.none || "")));
+      setDesc(st ? n.m : "");
+      const old = row.querySelector(".keyask");
+      if (old) old.remove();
+      if (st === 2) {
+        const ask = el("div", "keyask"), yes = el("button", "btn"), no = el("button", "btn");
+        yes.textContent = str.take || ""; no.textContent = str.cancel || "";
+        yes.addEventListener("click", () => keys("take")); no.addEventListener("click", () => keys("stop"));
+        ask.append(yes, no);
+        row.querySelector(".txt").appendChild(ask);
+      }
+    };
+    show(r);
+    return { el: row, update: show };
+  }
   case "cards": return cardsRow(p, ri, r, hl);
   case "swatch": return swatchRow(p, ri, r, hl);
   case "custom": return customRow(r);
@@ -578,11 +617,22 @@ function keysEl(text) {
   const box = el("div", "keys");
   text.split(/\s+\/\s+/).forEach((alt, ai) => {
     if (ai) box.appendChild(el("span", "", "/"));
-    const parts = alt === "Ctrl++" ? ["Ctrl", "+"] : alt.split("+").filter((x, i, a) => x || i === a.length - 1);
+    const parts = alt.endsWith("++") ? alt.slice(0, -2).split("+").concat("+") : alt.split("+").filter((x, i, a) => x || i === a.length - 1);
     parts.forEach((k) => box.appendChild(el("kbd", "", esc(k || "+"))));
   });
   return box;
 }
+
+// The keys held down while a row records (Lyra sees them before the page does).
+window.lyraKeys = (held) => {
+  const h = document.querySelector(".row.rec .held");
+  if (h) h.textContent = held ? held.split("+").filter(Boolean).join(" + ") + " + …" : (model.keyStr || {}).press || "";
+};
+// A click anywhere else ends the recording.
+addEventListener("pointerdown", (e) => {
+  const rec = document.querySelector(".row.rec");
+  if (rec && !rec.contains(e.target)) send("keys", "a=stop");
+}, true);
 
 function cardsRow(p, ri, r, hl) {
   const row = el("div", "row wide", '<div class="head"><div class="l">' + (hl ? highlight(r.l, hl) : esc(r.l)) + "</div></div>");

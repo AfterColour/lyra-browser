@@ -58,6 +58,7 @@
 #include "core/StringUtils.h"
 #include "ui/Chrome.h"
 #include "ui/Commands.h"
+#include "ui/Shortcuts.h"
 #include "ui/MainWindow.h"
 #include "browser/TabSleep.h"
 #include "ui/Theme.h"
@@ -311,6 +312,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0)) {
         if (LinkPreviewHandleKey(msg)) continue;
+        if (ShortcutsCapture(msg)) continue;             // Settings > Keyboard: new keys for a command
         if (HandleShortcut(msg)) continue;
         TranslateMessage(&msg);
         if (!msgProf) { DispatchMessageW(&msg); continue; }

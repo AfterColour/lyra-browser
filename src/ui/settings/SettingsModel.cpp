@@ -40,6 +40,10 @@ SRow RButton(const wchar_t* label, const wchar_t* desc, const wchar_t* caption,
     return r;
 }
 
+SRow RKeys(const wchar_t* label, const char* id) {
+    SRow r; r.type = SRow::Keys; r.label = label; r.right = std::wstring(id, id + strlen(id));
+    return r;
+}
 SRow RInfo(const wchar_t* label, const std::wstring& right, bool kbd) {
     SRow r; r.type = SRow::Info; r.label = label; r.right = right; r.kbd = kbd;
     return r;

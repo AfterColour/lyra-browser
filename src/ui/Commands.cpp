@@ -36,6 +36,7 @@
 #include "browser/SplitView.h"
 #include "ui/MainWindow.h"
 #include "ui/Menu.h"
+#include "ui/Shortcuts.h"
 #include "ui/Theme.h"
 #include "ui/TabTransition.h"
 #include "ui/settings/SettingsWindow.h"
@@ -179,11 +180,11 @@ void ShowMoreMenu() {
         AppendMenuW(m, MF_STRING, CMD_UPDATE, label.c_str());
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     }
-    AppendMenuW(m, MF_STRING, CMD_NEWTAB,    Tr(L"New Tab\tCtrl+T", L"Новая вкладка\tCtrl+T"));
-    AppendMenuW(m, MF_STRING, CMD_NEWPRIVATE, Tr(L"New Private Tab\tCtrl+Shift+N", L"Новая приватная вкладка\tCtrl+Shift+N"));
-    AppendMenuW(m, MF_STRING, CMD_CLOSETAB,  Tr(L"Close Tab\tCtrl+W", L"Закрыть вкладку\tCtrl+W"));
+    AppendMenuW(m, MF_STRING, CMD_NEWTAB,    Keyed("new-tab", Tr(L"New Tab\tCtrl+T", L"Новая вкладка\tCtrl+T")).c_str());
+    AppendMenuW(m, MF_STRING, CMD_NEWPRIVATE, Keyed("private-tab", Tr(L"New Private Tab\tCtrl+Shift+N", L"Новая приватная вкладка\tCtrl+Shift+N")).c_str());
+    AppendMenuW(m, MF_STRING, CMD_CLOSETAB,  Keyed("close-tab", Tr(L"Close Tab\tCtrl+W", L"Закрыть вкладку\tCtrl+W")).c_str());
     AppendMenuW(m, MF_STRING | (g_closedTabs.empty() ? MF_GRAYED : 0), CMD_REOPENTAB,
-                Tr(L"Reopen Closed Tab\tCtrl+Shift+T", L"Вернуть закрытую вкладку\tCtrl+Shift+T"));
+                Keyed("reopen-tab", Tr(L"Reopen Closed Tab\tCtrl+Shift+T", L"Вернуть закрытую вкладку\tCtrl+Shift+T")).c_str());
     // The last closed tabs, newest first (a click brings that one back).
     constexpr UINT kClosedBase = 6000;
     const int closedShown = std::min<int>((int)g_closedTabs.size(), 10);
@@ -200,25 +201,25 @@ void ShowMoreMenu() {
         }
         AppendMenuW(m, MF_POPUP, (UINT_PTR)sub, Tr(L"Recently Closed", L"Недавно закрытые"));
     }
-    AppendMenuW(m, MF_STRING, CMD_HISTORY,   Tr(L"History\tCtrl+H", L"История\tCtrl+H"));
-    AppendMenuW(m, MF_STRING, CMD_BOOKMARKS, Tr(L"Bookmarks\tCtrl+Shift+O", L"Закладки\tCtrl+Shift+O"));
+    AppendMenuW(m, MF_STRING, CMD_HISTORY,   Keyed("history", Tr(L"History\tCtrl+H", L"История\tCtrl+H")).c_str());
+    AppendMenuW(m, MF_STRING, CMD_BOOKMARKS, Keyed("bookmarks", Tr(L"Bookmarks\tCtrl+Shift+O", L"Закладки\tCtrl+Shift+O")).c_str());
     AppendMenuW(m, MF_STRING | (BookmarksBarShown() ? MF_CHECKED : 0), CMD_BOOKMARKSBAR,
-                Tr(L"Show Bookmarks Bar\tCtrl+Shift+B", L"Панель закладок\tCtrl+Shift+B"));
+                Keyed("bookmarks-bar", Tr(L"Show Bookmarks Bar\tCtrl+Shift+B", L"Панель закладок\tCtrl+Shift+B")).c_str());
     AppendMenuW(m, MF_STRING | (SidebarPanelOpen() ? MF_CHECKED : 0), CMD_SIDEBAR,
-                Tr(L"Sidebar\tCtrl+Shift+E", L"Боковая панель\tCtrl+Shift+E"));
+                Keyed("sidebar", Tr(L"Sidebar\tCtrl+Shift+E", L"Боковая панель\tCtrl+Shift+E")).c_str());
     {
         const Tab* t = ActiveTab();
         AppendMenuW(m, MF_STRING | ((t && CanBookmark(t->url)) ? 0 : MF_GRAYED), CMD_READINGLIST,
                     Tr(L"Add to Reading List", L"Добавить в список для чтения"));
     }
     AppendMenuW(m, MF_STRING, CMD_PASSWORDS, Tr(L"Passwords", L"Пароли"));
-    AppendMenuW(m, MF_STRING, CMD_DOWNLOADS, Tr(L"Downloads\tCtrl+J", L"Загрузки\tCtrl+J"));
+    AppendMenuW(m, MF_STRING, CMD_DOWNLOADS, Keyed("downloads", Tr(L"Downloads\tCtrl+J", L"Загрузки\tCtrl+J")).c_str());
     {
         const Tab* t = ActiveTab();
         AppendMenuW(m, MF_STRING | ((t && CanBookmark(t->url)) ? 0 : MF_GRAYED), CMD_BOOKMARK_PAGE,
-                    (t && IsBookmarkedCached(t->url)) ? Tr(L"Edit Bookmark\tCtrl+D", L"Изменить закладку\tCtrl+D")
-                                                      : Tr(L"Bookmark This Page\tCtrl+D", L"Добавить в закладки\tCtrl+D"));
-        AppendMenuW(m, MF_STRING, CMD_BOOKMARK_ALL, Tr(L"Bookmark All Tabs\x2026\tCtrl+Shift+D", L"Все вкладки в закладки\x2026\tCtrl+Shift+D"));
+                    (t && IsBookmarkedCached(t->url)) ? Keyed("bookmark", Tr(L"Edit Bookmark\tCtrl+D", L"Изменить закладку\tCtrl+D")).c_str()
+                                                      : Keyed("bookmark", Tr(L"Bookmark This Page\tCtrl+D", L"Добавить в закладки\tCtrl+D")).c_str());
+        AppendMenuW(m, MF_STRING, CMD_BOOKMARK_ALL, Keyed("bookmark-all", Tr(L"Bookmark All Tabs\x2026\tCtrl+Shift+D", L"Все вкладки в закладки\x2026\tCtrl+Shift+D")).c_str());
     }
     if (g_prefs.adBlock) {
         const Tab* t = ActiveTab();
@@ -241,7 +242,7 @@ void ShowMoreMenu() {
         Tab* rt = ActiveTab();
         const bool inReader = rt && ReaderIsReaderUrl(rt->url);
         AppendMenuW(m, MF_STRING | (inReader ? MF_CHECKED : 0) | ((rt && (rt->readerable || inReader)) ? 0 : MF_GRAYED), CMD_READER,
-                    Tr(L"Reader View\tF9", L"Режим чтения\tF9"));
+                    Keyed("reader", Tr(L"Reader View\tF9", L"Режим чтения\tF9")).c_str());
     }
     {
         Tab* tt = ActiveTab();
@@ -252,24 +253,24 @@ void ShowMoreMenu() {
     }
     AppendMenuW(m, MF_STRING | (PipActive() ? MF_CHECKED : 0), CMD_PIP, Tr(L"Picture in Picture", L"Картинка в картинке"));
     AppendMenuW(m, MF_STRING | (SplitShown() ? MF_CHECKED : 0), CMD_SPLIT, Tr(L"Split View", L"Разделённый экран"));
-    AppendMenuW(m, MF_STRING, CMD_PALETTE,   Tr(L"Command Palette\x2026\tCtrl+K", L"Палитра команд\x2026\tCtrl+K"));
-    AppendMenuW(m, MF_STRING | (WindowFullScreen() ? MF_CHECKED : 0), CMD_FULLWINDOW, Tr(L"Full Screen\tF11", L"Во весь экран\tF11"));
-    AppendMenuW(m, MF_STRING, CMD_OVERVIEW, Tr(L"Tab Overview\tCtrl+Shift+Space", L"Обзор вкладок\tCtrl+Shift+Пробел"));
-    AppendMenuW(m, MF_STRING, CMD_TABSEARCH, Tr(L"Search Tabs\x2026\tCtrl+Shift+A", L"Поиск по вкладкам\x2026\tCtrl+Shift+A"));
-    AppendMenuW(m, MF_STRING, CMD_FIND,      Tr(L"Find on Page\x2026\tCtrl+F", L"Найти на странице\x2026\tCtrl+F"));
-    AppendMenuW(m, MF_STRING, CMD_SCREENSHOT, Tr(L"Screenshot\x2026\tCtrl+Shift+S", L"Снимок страницы\x2026\tCtrl+Shift+S"));
+    AppendMenuW(m, MF_STRING, CMD_PALETTE,   Keyed("palette", Tr(L"Command Palette\x2026\tCtrl+K", L"Палитра команд\x2026\tCtrl+K")).c_str());
+    AppendMenuW(m, MF_STRING | (WindowFullScreen() ? MF_CHECKED : 0), CMD_FULLWINDOW, Keyed("full-screen", Tr(L"Full Screen\tF11", L"Во весь экран\tF11")).c_str());
+    AppendMenuW(m, MF_STRING, CMD_OVERVIEW, Keyed("overview", Tr(L"Tab Overview\tCtrl+Shift+Space", L"Обзор вкладок\tCtrl+Shift+Пробел")).c_str());
+    AppendMenuW(m, MF_STRING, CMD_TABSEARCH, Keyed("search-tabs", Tr(L"Search Tabs\x2026\tCtrl+Shift+A", L"Поиск по вкладкам\x2026\tCtrl+Shift+A")).c_str());
+    AppendMenuW(m, MF_STRING, CMD_FIND,      Keyed("find", Tr(L"Find on Page\x2026\tCtrl+F", L"Найти на странице\x2026\tCtrl+F")).c_str());
+    AppendMenuW(m, MF_STRING, CMD_SCREENSHOT, Keyed("screenshot", Tr(L"Screenshot\x2026\tCtrl+Shift+S", L"Снимок страницы\x2026\tCtrl+Shift+S")).c_str());
     AppendMenuW(m, MF_STRING | (PrintInProgress() ? MF_GRAYED : 0), CMD_PRINT,
-                Tr(L"Print\x2026\tCtrl+P", L"Печать\x2026\tCtrl+P"));
+                Keyed("print", Tr(L"Print\x2026\tCtrl+P", L"Печать\x2026\tCtrl+P")).c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, CMD_ZOOMIN,    Tr(L"Zoom In\tCtrl++", L"Увеличить\tCtrl++"));
-    AppendMenuW(m, MF_STRING, CMD_ZOOMOUT,   Tr(L"Zoom Out\tCtrl+-", L"Уменьшить\tCtrl+-"));
-    AppendMenuW(m, MF_STRING, CMD_ZOOMRESET, Tr(L"Actual Size\tCtrl+0", L"Исходный размер\tCtrl+0"));
+    AppendMenuW(m, MF_STRING, CMD_ZOOMIN,    Keyed("zoom-in", Tr(L"Zoom In\tCtrl++", L"Увеличить\tCtrl++")).c_str());
+    AppendMenuW(m, MF_STRING, CMD_ZOOMOUT,   Keyed("zoom-out", Tr(L"Zoom Out\tCtrl+-", L"Уменьшить\tCtrl+-")).c_str());
+    AppendMenuW(m, MF_STRING, CMD_ZOOMRESET, Keyed("zoom-reset", Tr(L"Actual Size\tCtrl+0", L"Исходный размер\tCtrl+0")).c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    if (g_prefs.devExtras) AppendMenuW(m, MF_STRING, CMD_DEVTOOLS, Tr(L"Developer Tools\tF12", L"Инструменты разработчика\tF12"));
+    if (g_prefs.devExtras) AppendMenuW(m, MF_STRING, CMD_DEVTOOLS, Keyed("devtools", Tr(L"Developer Tools\tF12", L"Инструменты разработчика\tF12")).c_str());
     constexpr UINT kProfilesBase = 6100;            // the "Profiles" submenu (ui/ProfilesUi)
     ProfilesMenuAppend(m, kProfilesBase);
     AppendMenuW(m, MF_STRING | (CustomizeActive() ? MF_CHECKED : 0), CMD_CUSTOMIZE, Tr(L"Customize Toolbar\x2026", L"Настроить интерфейс\x2026"));
-    AppendMenuW(m, MF_STRING, CMD_SETTINGS,  Tr(L"Settings\x2026\tCtrl+,", L"Настройки\x2026\tCtrl+,"));
+    AppendMenuW(m, MF_STRING, CMD_SETTINGS,  Keyed("settings", Tr(L"Settings\x2026\tCtrl+,", L"Настройки\x2026\tCtrl+,")).c_str());
     static const struct { UINT id; const wchar_t* glyph; } icons[] = {
         { CMD_UPDATE, L"\uE72C" }, { CMD_NEWTAB, L"\uE710" }, { CMD_NEWPRIVATE, L"\uED1A" }, { CMD_CLOSETAB, L"\uE711" },
         { CMD_REOPENTAB, L"\uE7A7" }, { CMD_HISTORY, L"\uE81C" }, { CMD_BOOKMARKS, L"\uE728" }, { CMD_PASSWORDS, L"\uE8D7" },
@@ -317,58 +318,12 @@ bool HandleShortcut(const MSG& m) {
     if (!ctrl && !alt && !shift && k == VK_ESCAPE && g_fullScreenView) { ExitFullScreenForTabSwitch(); return true; }
     if (!ctrl && !alt && !shift && k == VK_ESCAPE && CustomizeActive()) { CustomizeEnd(); return true; }
 
-    if (!ctrl && !alt && !shift && k == VK_F9) { RunCommand(CMD_READER); return true; }
-    if (ctrl && shift && !alt) {
-        if (k == 'T') { ReopenClosedTab(); return true; }
-        if (k == 'I') { ShowWebInspector(); return true; }
-        if (k == 'O') { RunCommand(CMD_BOOKMARKS); return true; }
-        if (k == 'N') { RunCommand(CMD_NEWPRIVATE); return true; }
-        if (k == 'A') { RunCommand(CMD_TABSEARCH); return true; }
-        if (k == VK_SPACE) { RunCommand(CMD_OVERVIEW); return true; }
-        if (k == 'S') { RunCommand(CMD_SCREENSHOT); return true; }
-        if (k == 'B') { RunCommand(CMD_BOOKMARKSBAR); return true; }
-        if (k == 'E') { RunCommand(CMD_SIDEBAR); return true; }
-        if (k == 'D') { RunCommand(CMD_BOOKMARK_ALL); return true; }
-        if (k == VK_DELETE) { OpenClearDataSettings(); return true; }
+    const bool altGr = alt && (GetKeyState(VK_RMENU) & 0x8000);      // (it types a character: "{" on a German keyboard)
+    if (ctrl && alt && !shift && !altGr && k >= '1' && k <= '9') { WorkspaceSwitchByIndex((int)(k - '1')); return true; }
+    if (ctrl && !alt && k >= '1' && k <= '9') {
+        const int n = WsTabEnd(), want = k == '9' ? n - 1 : (int)(k - '1');
+        if (want < n) SelectTab(want);
+        return true;
     }
-    if (ctrl && alt && !shift && k >= '1' && k <= '9') { WorkspaceSwitchByIndex((int)(k - '1')); return true; }
-    if (ctrl && !alt) {
-        switch (k) {
-        case 'T': RunCommand(CMD_NEWTAB); return true;
-        case 'W': if (!OverviewCloseChosen()) RunCommand(CMD_CLOSETAB); return true;
-        case 'L': ShowUrlEdit(); return true;
-        case 'H': RunCommand(CMD_HISTORY); return true;
-        case 'D': RunCommand(CMD_BOOKMARK_PAGE); return true;
-        case 'J': RunCommand(CMD_DOWNLOADS); return true;
-        case 'F': RunCommand(CMD_FIND); return true;
-        case 'K': CommandPaletteShow(); return true;
-        case 'G': FindBarNext(shift); return true;
-        case 'P': RunCommand(CMD_PRINT); return true;
-        case VK_OEM_COMMA: RunCommand(CMD_SETTINGS); return true;
-        case 'R': ReloadActive(false); return true;
-        case VK_OEM_PLUS: case VK_ADD:         RunCommand(CMD_ZOOMIN); return true;
-        case VK_OEM_MINUS: case VK_SUBTRACT:   RunCommand(CMD_ZOOMOUT); return true;
-        case '0': case VK_NUMPAD0:             RunCommand(CMD_ZOOMRESET); return true;
-        case VK_TAB: {
-            int n = WsTabEnd();
-            if (n > 1) SelectTab(((g_active + (shift ? -1 : 1)) % n + n) % n);
-            return true;
-        }
-        }
-        if (k >= '1' && k <= '9') {
-            int n = WsTabEnd();
-            const int want = k == '9' ? n - 1 : (int)(k - '1');
-            if (want < n) SelectTab(want);
-            return true;
-        }
-    }
-    if (alt && !ctrl) {
-        if (k == VK_LEFT)  { GoBack(); return true; }
-        if (k == VK_RIGHT) { GoForward(); return true; }
-    }
-    if (k == VK_F5) { ReloadActive(false); return true; }
-    if (k == VK_F3 && !ctrl && !alt) { FindBarNext(shift); return true; }
-    if (k == VK_F11 && !ctrl && !alt && !shift) { WindowFullScreenToggle(); return true; }
-    if (k == VK_F12) { ShowWebInspector(); return true; }
-    return false;
+    return ShortcutsRun(ctrl, alt, shift, k);            // everything else: ui/Shortcuts.cpp
 }

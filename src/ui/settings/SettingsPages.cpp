@@ -43,6 +43,8 @@
 #include "ui/settings/SettingsWindow.h"
 #include "LyraVersion.h"
 #include "app/Updater.h"
+#include "ui/CommandPalette.h"
+#include "ui/Shortcuts.h"
 #include "app/BugReport.h"
 
 
@@ -57,6 +59,7 @@ static void ResetAllSettings() {
     g_dayTheme = L":light";
     g_nightTheme = L":dark";
     g_ctrlEnterSuffix = L".com";
+    ShortcutReset("");
     CustomThemeActivate(L"");
     if (!UiActiveIsBuiltin()) UiSelectBuiltin(0);
     AutoHideSettingsChanged();
@@ -589,10 +592,10 @@ void BuildPages() {
         SPage p; p.name = Tr(L"Bookmarks", L"Закладки"); p.icon = L"\uE734"; p.group = 2;
         p.rows.push_back(RHeader(L""));
         p.rows.push_back(RToggle(Tr(L"Show bookmarks bar", L"Показывать панель закладок"),
-            Tr(L"The Favorites folder under the address field. Ctrl+Shift+B", L"Папка «Избранное» под адресной строкой. Ctrl+Shift+B"),
+            KeyedDesc("bookmarks-bar", Tr(L"The Favorites folder under the address field. Ctrl+Shift+B", L"Папка «Избранное» под адресной строкой. Ctrl+Shift+B")).c_str(),
             &g_prefs.bookmarksBar, []() { SaveSettings(); RefreshLayout(); }));
         p.rows.push_back(RButton(Tr(L"All bookmarks", L"Все закладки"),
-            Tr(L"Folders, import and export. Ctrl+Shift+O", L"Папки, импорт и экспорт. Ctrl+Shift+O"), Tr(L"Open", L"Открыть"),
+            KeyedDesc("bookmarks", Tr(L"Folders, import and export. Ctrl+Shift+O", L"Папки, импорт и экспорт. Ctrl+Shift+O")).c_str(), Tr(L"Open", L"Открыть"),
             []() { OpenBookmarks(); if (g_hWnd) SetForegroundWindow(g_hWnd); }));
         g_pages.push_back(std::move(p));
     }
@@ -600,8 +603,8 @@ void BuildPages() {
         SPage p; p.name = Tr(L"Sidebar", L"Боковая панель"); p.icon = L"\uE90D"; p.group = 2;
         p.rows.push_back(RHeader(L""));
         p.rows.push_back(RToggle(Tr(L"Show sidebar", L"Показывать боковую панель"),
-            Tr(L"Bookmarks, history, downloads, notes and web panels beside the page. Ctrl+Shift+E",
-               L"Закладки, история, загрузки, заметки и веб-панели рядом со страницей. Ctrl+Shift+E"),
+            KeyedDesc("sidebar", Tr(L"Bookmarks, history, downloads, notes and web panels beside the page. Ctrl+Shift+E",
+               L"Закладки, история, загрузки, заметки и веб-панели рядом со страницей. Ctrl+Shift+E")).c_str(),
             &g_prefs.sidebar, []() { SaveSettings(); SidebarSettingsChanged(); }));
         p.rows.push_back(RChoice(Tr(L"Sidebar position", L"Положение боковой панели"), L"",
             { Tr(L"Right", L"Справа"), Tr(L"Left", L"Слева") },
@@ -639,7 +642,7 @@ void BuildPages() {
             Tr(L"Otherwise only the downloads button in the toolbar shows the progress.",
                L"Иначе прогресс видно только на кнопке загрузок в панели."),
             &g_prefs.downloadsPopup, save));
-        p.rows.push_back(RButton(Tr(L"All downloads", L"Все загрузки"), L"Ctrl+J", Tr(L"Open", L"Открыть"),
+        p.rows.push_back(RButton(Tr(L"All downloads", L"Все загрузки"), ShortcutText("downloads").c_str(), Tr(L"Open", L"Открыть"),
             []() { OpenDownloads(); }));
         g_pages.push_back(std::move(p));
     }
@@ -647,34 +650,22 @@ void BuildPages() {
         SPage p; p.group = 3;
         p.name = Tr(L"Keyboard", L"Клавиатура");
         p.icon = L"\uE765";
-       
-        p.rows.push_back(RHeader(Tr(L"Tabs", L"Вкладки")));
-        p.rows.push_back(RInfo(Tr(L"New tab", L"Новая вкладка"), L"Ctrl+T", true));
-        p.rows.push_back(RInfo(Tr(L"Close tab", L"Закрыть вкладку"), L"Ctrl+W", true));
-        p.rows.push_back(RInfo(Tr(L"Next tab", L"Следующая вкладка"), L"Ctrl+Tab", true));
-        p.rows.push_back(RInfo(Tr(L"Previous tab", L"Предыдущая вкладка"), L"Ctrl+Shift+Tab", true));
-        p.rows.push_back(RInfo(Tr(L"Go to tab 1-8", L"Перейти к вкладке 1–8"), L"Ctrl+1 … 8", true));
-        p.rows.push_back(RInfo(Tr(L"Go to last tab", L"Последняя вкладка"), L"Ctrl+9", true));
-        p.rows.push_back(RInfo(Tr(L"Reopen closed tab", L"Вернуть закрытую вкладку"), L"Ctrl+Shift+T", true));
-        p.rows.push_back(RInfo(Tr(L"Command palette", L"Палитра команд"), L"Ctrl+K", true));
-        p.rows.push_back(RInfo(Tr(L"History", L"История"), L"Ctrl+H", true));
-        p.rows.push_back(RInfo(Tr(L"Bookmarks", L"Закладки"), L"Ctrl+Shift+O", true));
-        p.rows.push_back(RInfo(Tr(L"Bookmark this page", L"Добавить в закладки"), L"Ctrl+D", true));
-        p.rows.push_back(RInfo(Tr(L"Downloads", L"Загрузки"), L"Ctrl+J", true));
-        p.rows.push_back(RInfo(Tr(L"Clear browsing data", L"Очистить данные браузера"), L"Ctrl+Shift+Del", true));
-        p.rows.push_back(RHeader(Tr(L"Navigation", L"Навигация")));
-        p.rows.push_back(RInfo(Tr(L"Address bar", L"Адресная строка"), L"Ctrl+L", true));
-        p.rows.push_back(RInfo(Tr(L"Reload", L"Обновить"), L"Ctrl+R  /  F5", true));
-        p.rows.push_back(RInfo(Tr(L"Back", L"Назад"), L"Alt+←", true));
-        p.rows.push_back(RInfo(Tr(L"Forward", L"Вперёд"), L"Alt+→", true));
-        p.rows.push_back(RHeader(Tr(L"View", L"Вид")));
-        p.rows.push_back(RInfo(Tr(L"Zoom in", L"Увеличить"), L"Ctrl++", true));
-        p.rows.push_back(RInfo(Tr(L"Zoom out", L"Уменьшить"), L"Ctrl+-", true));
-        p.rows.push_back(RInfo(Tr(L"Actual size", L"Исходный размер"), L"Ctrl+0", true));
-        p.rows.push_back(RInfo(Tr(L"Leave full screen", L"Выйти из полноэкранного режима"), L"Esc", true));
-        p.rows.push_back(RHeader(Tr(L"Browser", L"Браузер")));
-        p.rows.push_back(RInfo(Tr(L"Settings", L"Настройки"), L"Ctrl+,", true));
-        p.rows.push_back(RInfo(Tr(L"Developer tools", L"Инструменты разработчика"), L"F12  /  Ctrl+Shift+I", true));
+        p.rows.push_back(RCustom(L"note", Tr(L"Click a combination and press the new keys. Keys already in use are never taken without asking.",
+                                             L"Щёлкните по сочетанию и нажмите новые клавиши. Если они уже заняты, Lyra сначала спросит.")));
+        for (const ShortcutGroup& g : ShortcutGroups()) {
+            p.rows.push_back(RHeader(Tr(g.en, g.ru)));
+            for (const char* id : g.ids)
+                for (const CommandDef& c : Commands())
+                    if (!strcmp(c.id, id)) { p.rows.push_back(RKeys(Tr(c.en, c.ru), id)); break; }
+            if (&g == &ShortcutGroups().front()) {
+                p.rows.push_back(RInfo(Tr(L"Go to tab 1-8", L"Перейти к вкладке 1–8"), L"Ctrl+1 … 8", true));
+                p.rows.push_back(RInfo(Tr(L"Go to last tab", L"Последняя вкладка"), L"Ctrl+9", true));
+                p.rows.push_back(RInfo(Tr(L"Go to workspace 1-9", L"Перейти к пространству 1–9"), L"Ctrl+Alt+1 … 9", true));
+            }
+        }
+        p.rows.push_back(RHeader(L""));
+        p.rows.push_back(RButton(Tr(L"Default shortcuts", L"Стандартные сочетания"), Tr(L"All commands get back the keys they came with.", L"Все команды получат клавиши, которые были у них сначала."),
+            Tr(L"Restore", L"Вернуть"), []() { ShortcutReset(""); }));
         g_pages.push_back(std::move(p));
     }
     {   // Mouse and Touchpad
@@ -919,7 +910,7 @@ void BuildPages() {
             Tr(L"Visited pages, for the history page, suggestions and frequently visited sites.",
                L"Посещённые страницы — для истории, подсказок и часто посещаемых сайтов."),
             &g_prefs.recordHistory, save));
-        p.rows.push_back(RButton(Tr(L"History", L"История"), Tr(L"Ctrl+H", L"Ctrl+H"), Tr(L"Open", L"Открыть"),
+        p.rows.push_back(RButton(Tr(L"History", L"История"), ShortcutText("history").c_str(), Tr(L"Open", L"Открыть"),
             []() { OpenHistory(); }));
         p.rows.push_back(RButton(Tr(L"Import history", L"Импорт истории"),
             Tr(L"From Chrome, Edge, Yandex Browser, Brave, Opera, Vivaldi or Firefox on this PC.",

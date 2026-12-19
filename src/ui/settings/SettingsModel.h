@@ -15,7 +15,8 @@ struct SRow {
         Swatches,    // colour circles
         Slider, Text, Button, Info,
         ColorPick,   // one colour: getStr / setStr "#rrggbb"
-        Custom       // drawn by settings.html itself; `right` names it ("start-wallpaper", "start-layout")
+        Custom,      // drawn by settings.html itself; `right` names it ("start-wallpaper", "start-layout")
+        Keys         // a command's keys, recorded in the row; `right` is its id (ui/Shortcuts.h)
     };
     Type type = Info;
     std::wstring label, desc, right;
@@ -52,4 +53,5 @@ SRow RText(const wchar_t* label, const wchar_t* desc, std::function<std::wstring
 SRow RButton(const wchar_t* label, const wchar_t* desc, const wchar_t* caption, std::function<void()> action);
 SRow RInfo(const wchar_t* label, const std::wstring& right, bool kbd = false);
 SRow RColor(const wchar_t* label, const wchar_t* desc, std::function<std::wstring()> get, std::function<void(const std::wstring&)> set);
+SRow RKeys(const wchar_t* label, const char* id);
 SRow RCustom(const wchar_t* kind, const wchar_t* label);

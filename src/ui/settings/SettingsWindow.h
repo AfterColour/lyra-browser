@@ -17,5 +17,7 @@ void SettingsLanguageChanged();
 void SettingsRebuild();                 // the pages changed (a layout made, renamed or deleted)
 // A value changed outside the window (updater status...): the page is sent the current values.
 void SettingsRefresh();
+void SettingsPush();                    // the same, at once (the rows are as they were)
+void SettingsShowKeys(const std::wstring& held);   // Keyboard: the modifier keys held while recording
 // Light/dark or the accent colour changed.
 void SettingsThemeChanged();

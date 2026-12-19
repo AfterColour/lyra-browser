@@ -22,12 +22,92 @@
 #include "ui/Animation.h"
 #include "ui/Chrome.h"
 #include "ui/Commands.h"
+#include "ui/AddressBar.h"
+#include "ui/FindBar.h"
+#include "ui/Overview.h"
+#include "ui/Shortcuts.h"
+#include "ui/AutoHide.h"
 #include "ui/Sidebar.h"
 #include "ui/Draw.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 #include "ui/settings/SettingsPages.h"
 #include "app/BugReport.h"
+
+static void StepTab(int by) {
+    const int n = WsTabEnd();
+    if (n > 1) SelectTab(((g_active + by) % n + n) % n);
+}
+
+const std::vector<CommandDef>& Commands() {
+    static std::vector<CommandDef> list = {
+        { L"New tab", L"Новая вкладка", L"open create", "new-tab", [] { RunCommand(CMD_NEWTAB); }, L"\uE710" },
+        { L"New private tab", L"Новая приватная вкладка", L"incognito private инкогнито", "private-tab", [] { RunCommand(CMD_NEWPRIVATE); }, L"\uE72E" },
+        { L"Reopen closed tab", L"Вернуть закрытую вкладку", L"restore undo восстановить", "reopen-tab", [] { RunCommand(CMD_REOPENTAB); }, L"\uE7A7" },
+        { L"Search tabs", L"Поиск по вкладкам", L"tabs list find вкладки список найти", "search-tabs", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_TABSEARCH, 0); }, L"\uE773" },
+        { L"Tab overview", L"Обзор вкладок", L"grid thumbnails expose сетка миниатюры", "overview", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_OVERVIEW, 0); }, L"\uE7C4" },
+        { L"Close tab", L"Закрыть вкладку", L"", "close-tab", [] { if (!OverviewCloseChosen()) RunCommand(CMD_CLOSETAB); }, L"\uE711" },
+        { L"Reload page", L"Обновить страницу", L"refresh обновить перезагрузить", "reload", [] { ReloadActive(false); }, L"\uE72C" },
+        { L"Find on page", L"Найти на странице", L"search поиск", "find", [] { RunCommand(CMD_FIND); }, L"\uE721" },
+        { L"Print", L"Печать", L"pdf печать распечатать", "print", [] { RunCommand(CMD_PRINT); }, L"\uE749" },
+        { L"Screenshot", L"Снимок страницы", L"screenshot capture picture скриншот снимок картинка", "screenshot", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_SCREENSHOT, 0); }, L"\uE722" },
+        { L"Bookmark this page", L"Добавить в закладки", L"star favorite избранное", "bookmark", [] { RunCommand(CMD_BOOKMARK_PAGE); }, L"\uE734" },
+        { L"Bookmark all tabs", L"\u0412\u0441\u0435 \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u0432 \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0438", L"bookmark all tabs folder save session \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0432\u0441\u0435 \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u043F\u0430\u043F\u043A\u0430", "bookmark-all", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_BOOKMARK_ALL, 0); }, L"\uE8A4" },
+        { L"QR code for this page", L"QR-\u043A\u043E\u0434 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u044B", L"qr code phone share \u0442\u0435\u043B\u0435\u0444\u043E\u043D \u043F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F \u043A\u043E\u0434", "qr-code", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_QRCODE, 0); }, L"\uED14", [] { return QrPopupCanShow(); } },
+        { L"Dark theme on this site", L"Тёмная тема на этом сайте", L"dark mode night invert theme тёмный режим ночной затемнить", "darken", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_DARKSITE, 0); }, L"\uE708", [] { const Tab* t = ActiveTab(); return t && DarkPagesCan(*t); } },
+        { L"Copy page address", L"Копировать адрес страницы", L"url link ссылка", "copy-address", [] { RunCommand(CMD_COPYURL); }, L"\uE8C8" },
+        { L"History", L"История", L"visited посещённые", "history", [] { RunCommand(CMD_HISTORY); }, L"\uE81C" },
+        { L"Bookmarks", L"Закладки", L"favorites избранное", "bookmarks", [] { RunCommand(CMD_BOOKMARKS); }, L"\uE728" },
+        { L"Show or hide bookmarks bar", L"Показать или скрыть панель закладок", L"bookmarks bar toolbar панель закладок", "bookmarks-bar", [] { RunCommand(CMD_BOOKMARKSBAR); }, L"\uE728" },
+    { L"Show or hide sidebar", L"Показать или скрыть боковую панель", L"sidebar panel боковая панель", "sidebar", [] { RunCommand(CMD_SIDEBAR); }, L"\uE8A0" },
+    { L"Add page to reading list", L"Добавить страницу в список для чтения", L"reading list read later читать позже", "reading-list", [] { RunCommand(CMD_READINGLIST); }, L"\uE736" },
+    { L"New workspace", L"Новое пространство", L"workspace space create рабочее пространство создать", "new-workspace", [] { WorkspaceNew(); }, L"\uE710" },
+    { L"Next workspace", L"Следующее пространство", L"workspace space switch рабочее пространство переключить", "next-workspace", [] { WorkspaceSwitchRelative(1); }, L"\uE8A9", [] { return g_workspaces.size() > 1; } },
+    { L"Previous workspace", L"Предыдущее пространство", L"workspace space switch рабочее пространство переключить", "previous-workspace", [] { WorkspaceSwitchRelative(-1); }, L"\uE8A9", [] { return g_workspaces.size() > 1; } },
+    { L"Customize toolbar", L"Настроить интерфейс", L"customize toolbar layout buttons interface настроить интерфейс раскладка кнопки панель", "customize", [] { RunCommand(CMD_CUSTOMIZE); }, L"\uE771" },
+    { L"Notes", L"Заметки", L"notes заметки", "notes", [] { SidebarOpen(4); }, L"\uE70B" },
+        { L"Downloads", L"Загрузки", L"files файлы", "downloads", [] { RunCommand(CMD_DOWNLOADS); }, L"\uE896" },
+        { L"Settings", L"Настройки", L"preferences options параметры", "settings", [] { RunCommand(CMD_SETTINGS); }, L"\uE713" },
+        { L"Saved passwords", L"Сохранённые пароли", L"logins пароли логины", "passwords", [] { RunCommand(CMD_PASSWORDS); }, L"\uE8D7" },
+        { L"Report a problem", L"Сообщить о проблеме", L"bug issue crash freeze report ошибка баг зависает вылет", "", [] { ReportProblem(g_hWnd); }, L"\uEBE8" },
+        { L"Clear browsing data", L"Очистить данные браузера", L"cookies cache history кэш куки удалить", "clear-data", [] { OpenClearDataSettings(); }, L"\uE74D" },
+        { L"Reader view", L"Режим чтения", L"article статья читать", "reader", [] { RunCommand(CMD_READER); }, L"\uE736" },
+        { L"Hide elements on this page", L"Скрыть элементы на странице", L"hide element banner popup clean distraction скрыть элемент баннер чистка",
+          "hide-elements", [] { if (Tab* t = ActiveTab()) PageCleanupStart(*t); }, L"\uED1A" },
+        { L"Show hidden elements on this site", L"Показать скрытые элементы сайта", L"restore hidden elements unhide вернуть скрытые",
+          "", [] { if (Tab* t = ActiveTab()) PageCleanupReset(*t); }, L"\uE7B3" },
+        { L"Site information and permissions", L"Сведения о сайте и разрешения", L"site info lock certificate permissions cookies data сайт замок сертификат разрешения куки данные",
+          "site-info", [] { SiteInfoToggle(); }, L"\uE72E" },
+        { L"Translate page", L"Перевести страницу", L"translation перевод", "translate", [] { RunCommand(CMD_TRANSLATE); }, L"\uF2B7" },
+        { L"Picture in picture", L"Картинка в картинке", L"video pip видео", "pip", [] { RunCommand(CMD_PIP); }, L"\uE8B9" },
+        { L"Zoom in", L"Увеличить масштаб", L"bigger крупнее", "zoom-in", [] { RunCommand(CMD_ZOOMIN); }, L"\uE8A3" },
+        { L"Zoom out", L"Уменьшить масштаб", L"smaller мельче", "zoom-out", [] { RunCommand(CMD_ZOOMOUT); }, L"\uE71F" },
+        { L"Reset zoom", L"Сбросить масштаб", L"100%", "zoom-reset", [] { RunCommand(CMD_ZOOMRESET); }, L"\uE71E" },
+        { L"Split view with new tab", L"Разделённый экран с новой вкладкой", L"split side two рядом две половины", "split", [] { SplitToggle(); }, L"\uE8A0", [] { return !SplitShown() && ActiveTab() && !ActiveTab()->pinned; } },
+        { L"Swap split view sides", L"Поменять половины экрана местами", L"split swap разделённый", "split-swap", [] { SplitSwap(); }, L"\uE8AB", [] { return SplitShown(); } },
+        { L"Close split view", L"Закрыть разделённый экран", L"split разделённый", "", [] { SplitClose(); }, L"\uE8A0", [] { return SplitShown(); } },
+        { L"Pin tab", L"Закрепить вкладку", L"pin закрепить прикрепить", "pin-tab", [] { if (Tab* t = ActiveTab()) SetTabPinned(g_active, !t->pinned); }, L"\uE718",
+          [] { return ActiveTab() && !ActiveTab()->pinned; }, true },
+        { L"Unpin tab", L"Открепить вкладку", L"unpin pin открепить", "", [] { SetTabPinned(g_active, false); }, L"\uE77A",
+          [] { return ActiveTab() && ActiveTab()->pinned; } },
+        { L"Put other tabs to sleep", L"Усыпить остальные вкладки", L"memory sleep память усыпить", "sleep-others", [] { SleepOtherTabs(); }, L"\uE708" },
+        { L"Block ads on this site (on / off)", L"Блокировка рекламы на этом сайте (вкл. / выкл.)", L"adblock ad реклама", "adblock-site", [] { RunCommand(CMD_ADBLOCK_SITE); }, L"\uE72E" },
+        { L"Make this page the home page", L"Сделать домашней страницей", L"home домашняя", "", [] { RunCommand(CMD_SETHOME); }, L"\uE80F" },
+        { L"Developer tools", L"Инструменты разработчика", L"devtools inspector console консоль", "devtools", [] { RunCommand(CMD_DEVTOOLS); }, L"\uE943" },
+        { L"Next tab", L"Следующая вкладка", L"switch переключить", "next-tab", [] { StepTab(1); }, L"\uE76C" },
+        { L"Previous tab", L"Предыдущая вкладка", L"switch переключить", "previous-tab", [] { StepTab(-1); }, L"\uE76B" },
+        { L"Duplicate tab", L"Дублировать вкладку", L"copy clone копия", "duplicate-tab", [] { DuplicateTab(g_active); }, L"\uE8C8" },
+        { L"Back", L"Назад", L"previous page", "back", [] { GoBack(); }, L"\uE72B" },
+        { L"Forward", L"Вперёд", L"next page", "forward", [] { GoForward(); }, L"\uE72A" },
+        { L"Full screen", L"Во весь экран", L"window окно", "full-screen", [] { WindowFullScreenToggle(); }, L"\uE740" },
+        // Only keys: in the palette they would make no sense.
+        { L"Address bar", L"Адресная строка", L"", "address", [] { ShowUrlEdit(); }, L"", [] { return false; }, true },
+        { L"Find next", L"Найти далее", L"", "find-next", [] { FindBarNext(false); }, L"", [] { return false; }, true },
+        { L"Find previous", L"Найти ранее", L"", "find-previous", [] { FindBarNext(true); }, L"", [] { return false; }, true },
+        { L"Command palette", L"Палитра команд", L"", "palette", [] { CommandPaletteShow(); }, L"", [] { return false; }, true },
+    };
+    return list;
+}
 
 namespace {
 
@@ -37,13 +117,6 @@ struct Row {
     unsigned long long tabId = 0;
     int closedIndex = -1;                                // ClosedRow: the index in g_closedTabs
     std::function<void()> run;
-};
-
-struct CommandDef {
-    const wchar_t *en, *ru, *keys, *shortcut;
-    std::function<void()> run;
-    const wchar_t* glyph;
-    bool (*shown)() = nullptr;                           // listed only when this says so
 };
 
 HWND s_wnd = nullptr, s_edit = nullptr;
@@ -66,64 +139,6 @@ float RowH() { return std::floor(S(40)); }
 float Pad() { return std::floor(S(6)); }
 Color Bg() { return g_dark ? Color(37, 39, 44) : Color(255, 255, 255); }
 
-const std::vector<CommandDef>& Commands() {
-    static std::vector<CommandDef> list = {
-        { L"New tab", L"Новая вкладка", L"open create", L"Ctrl+T", [] { RunCommand(CMD_NEWTAB); }, L"\uE710" },
-        { L"New private tab", L"Новая приватная вкладка", L"incognito private инкогнито", L"Ctrl+Shift+N", [] { RunCommand(CMD_NEWPRIVATE); }, L"\uE72E" },
-        { L"Reopen closed tab", L"Вернуть закрытую вкладку", L"restore undo восстановить", L"Ctrl+Shift+T", [] { RunCommand(CMD_REOPENTAB); }, L"\uE7A7" },
-        { L"Search tabs", L"Поиск по вкладкам", L"tabs list find вкладки список найти", L"Ctrl+Shift+A", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_TABSEARCH, 0); }, L"\uE773" },
-        { L"Tab overview", L"Обзор вкладок", L"grid thumbnails expose сетка миниатюры", L"Ctrl+Shift+Space", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_OVERVIEW, 0); }, L"\uE7C4" },
-        { L"Close tab", L"Закрыть вкладку", L"", L"Ctrl+W", [] { RunCommand(CMD_CLOSETAB); }, L"\uE711" },
-        { L"Reload page", L"Обновить страницу", L"refresh обновить перезагрузить", L"Ctrl+R", [] { ReloadActive(false); }, L"\uE72C" },
-        { L"Find on page", L"Найти на странице", L"search поиск", L"Ctrl+F", [] { RunCommand(CMD_FIND); }, L"\uE721" },
-        { L"Print", L"Печать", L"pdf печать распечатать", L"Ctrl+P", [] { RunCommand(CMD_PRINT); }, L"\uE749" },
-        { L"Screenshot", L"Снимок страницы", L"screenshot capture picture скриншот снимок картинка", L"Ctrl+Shift+S", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_SCREENSHOT, 0); }, L"\uE722" },
-        { L"Bookmark this page", L"Добавить в закладки", L"star favorite избранное", L"Ctrl+D", [] { RunCommand(CMD_BOOKMARK_PAGE); }, L"\uE734" },
-        { L"Bookmark all tabs", L"\u0412\u0441\u0435 \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u0432 \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0438", L"bookmark all tabs folder save session \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0432\u0441\u0435 \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u043F\u0430\u043F\u043A\u0430", L"Ctrl+Shift+D", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_BOOKMARK_ALL, 0); }, L"\uE8A4" },
-        { L"QR code for this page", L"QR-\u043A\u043E\u0434 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u044B", L"qr code phone share \u0442\u0435\u043B\u0435\u0444\u043E\u043D \u043F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F \u043A\u043E\u0434", L"", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_QRCODE, 0); }, L"\uED14", [] { return QrPopupCanShow(); } },
-        { L"Dark theme on this site", L"Тёмная тема на этом сайте", L"dark mode night invert theme тёмный режим ночной затемнить", L"", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_DARKSITE, 0); }, L"\uE708", [] { const Tab* t = ActiveTab(); return t && DarkPagesCan(*t); } },
-        { L"Copy page address", L"Копировать адрес страницы", L"url link ссылка", L"", [] { RunCommand(CMD_COPYURL); }, L"\uE8C8" },
-        { L"History", L"История", L"visited посещённые", L"Ctrl+H", [] { RunCommand(CMD_HISTORY); }, L"\uE81C" },
-        { L"Bookmarks", L"Закладки", L"favorites избранное", L"Ctrl+Shift+O", [] { RunCommand(CMD_BOOKMARKS); }, L"\uE728" },
-        { L"Show or hide bookmarks bar", L"Показать или скрыть панель закладок", L"bookmarks bar toolbar панель закладок", L"Ctrl+Shift+B", [] { RunCommand(CMD_BOOKMARKSBAR); }, L"\uE728" },
-    { L"Show or hide sidebar", L"Показать или скрыть боковую панель", L"sidebar panel боковая панель", L"Ctrl+Shift+E", [] { RunCommand(CMD_SIDEBAR); }, L"\uE8A0" },
-    { L"Add page to reading list", L"Добавить страницу в список для чтения", L"reading list read later читать позже", L"", [] { RunCommand(CMD_READINGLIST); }, L"\uE736" },
-    { L"New workspace", L"Новое пространство", L"workspace space create рабочее пространство создать", L"", [] { WorkspaceNew(); }, L"\uE710" },
-    { L"Next workspace", L"Следующее пространство", L"workspace space switch рабочее пространство переключить", L"", [] { WorkspaceSwitchRelative(1); }, L"\uE8A9", [] { return g_workspaces.size() > 1; } },
-    { L"Previous workspace", L"Предыдущее пространство", L"workspace space switch рабочее пространство переключить", L"", [] { WorkspaceSwitchRelative(-1); }, L"\uE8A9", [] { return g_workspaces.size() > 1; } },
-    { L"Customize toolbar", L"Настроить интерфейс", L"customize toolbar layout buttons interface настроить интерфейс раскладка кнопки панель", L"", [] { RunCommand(CMD_CUSTOMIZE); }, L"\uE771" },
-    { L"Notes", L"Заметки", L"notes заметки", L"", [] { SidebarOpen(4); }, L"\uE70B" },
-        { L"Downloads", L"Загрузки", L"files файлы", L"Ctrl+J", [] { RunCommand(CMD_DOWNLOADS); }, L"\uE896" },
-        { L"Settings", L"Настройки", L"preferences options параметры", L"Ctrl+,", [] { RunCommand(CMD_SETTINGS); }, L"\uE713" },
-        { L"Saved passwords", L"Сохранённые пароли", L"logins пароли логины", L"", [] { RunCommand(CMD_PASSWORDS); }, L"\uE8D7" },
-        { L"Report a problem", L"Сообщить о проблеме", L"bug issue crash freeze report ошибка баг зависает вылет", L"", [] { ReportProblem(g_hWnd); }, L"\uEBE8" },
-        { L"Clear browsing data", L"Очистить данные браузера", L"cookies cache history кэш куки удалить", L"Ctrl+Shift+Del", [] { OpenClearDataSettings(); }, L"\uE74D" },
-        { L"Reader view", L"Режим чтения", L"article статья читать", L"F9", [] { RunCommand(CMD_READER); }, L"\uE736" },
-        { L"Hide elements on this page", L"Скрыть элементы на странице", L"hide element banner popup clean distraction скрыть элемент баннер чистка",
-          L"", [] { if (Tab* t = ActiveTab()) PageCleanupStart(*t); }, L"\uED1A" },
-        { L"Show hidden elements on this site", L"Показать скрытые элементы сайта", L"restore hidden elements unhide вернуть скрытые",
-          L"", [] { if (Tab* t = ActiveTab()) PageCleanupReset(*t); }, L"\uE7B3" },
-        { L"Site information and permissions", L"Сведения о сайте и разрешения", L"site info lock certificate permissions cookies data сайт замок сертификат разрешения куки данные",
-          L"", [] { SiteInfoToggle(); }, L"\uE72E" },
-        { L"Translate page", L"Перевести страницу", L"translation перевод", L"", [] { RunCommand(CMD_TRANSLATE); }, L"\uF2B7" },
-        { L"Picture in picture", L"Картинка в картинке", L"video pip видео", L"", [] { RunCommand(CMD_PIP); }, L"\uE8B9" },
-        { L"Zoom in", L"Увеличить масштаб", L"bigger крупнее", L"Ctrl++", [] { RunCommand(CMD_ZOOMIN); }, L"\uE8A3" },
-        { L"Zoom out", L"Уменьшить масштаб", L"smaller мельче", L"Ctrl+-", [] { RunCommand(CMD_ZOOMOUT); }, L"\uE71F" },
-        { L"Reset zoom", L"Сбросить масштаб", L"100%", L"Ctrl+0", [] { RunCommand(CMD_ZOOMRESET); }, L"\uE71E" },
-        { L"Split view with new tab", L"Разделённый экран с новой вкладкой", L"split side two рядом две половины", L"", [] { SplitWithNewTab(); }, L"\uE8A0", [] { return !SplitShown() && ActiveTab() && !ActiveTab()->pinned; } },
-        { L"Swap split view sides", L"Поменять половины экрана местами", L"split swap разделённый", L"", [] { SplitSwap(); }, L"\uE8AB", [] { return SplitShown(); } },
-        { L"Close split view", L"Закрыть разделённый экран", L"split разделённый", L"", [] { SplitClose(); }, L"\uE8A0", [] { return SplitShown(); } },
-        { L"Pin tab", L"Закрепить вкладку", L"pin закрепить прикрепить", L"", [] { SetTabPinned(g_active, true); }, L"\uE718",
-          [] { return ActiveTab() && !ActiveTab()->pinned; } },
-        { L"Unpin tab", L"Открепить вкладку", L"unpin pin открепить", L"", [] { SetTabPinned(g_active, false); }, L"\uE77A",
-          [] { return ActiveTab() && ActiveTab()->pinned; } },
-        { L"Put other tabs to sleep", L"Усыпить остальные вкладки", L"memory sleep память усыпить", L"", [] { SleepOtherTabs(); }, L"\uE708" },
-        { L"Block ads on this site (on / off)", L"Блокировка рекламы на этом сайте (вкл. / выкл.)", L"adblock ad реклама", L"", [] { RunCommand(CMD_ADBLOCK_SITE); }, L"\uE72E" },
-        { L"Make this page the home page", L"Сделать домашней страницей", L"home домашняя", L"", [] { RunCommand(CMD_SETHOME); }, L"\uE80F" },
-        { L"Developer tools", L"Инструменты разработчика", L"devtools inspector console консоль", L"F12", [] { RunCommand(CMD_DEVTOOLS); }, L"\uE943" },
-    };
-    return list;
-}
 
 std::wstring Lower(std::wstring s) {
     if (!s.empty()) CharLowerBuffW(&s[0], (DWORD)s.size());
@@ -254,7 +269,7 @@ void Rebuild() {
         Row r;
         r.kind = Row::Command;
         r.title = title;
-        r.detail = c.shortcut;
+        r.detail = ShortcutText(c.id);
         r.url = c.glyph;                                 // (commands: the glyph)
         r.run = c.run;
         cmds.push_back({ sc, r });
@@ -286,7 +301,7 @@ void Rebuild() {
             if ((int)s_rows.size() >= kMaxRows) break;
             for (const CommandDef& c : Commands())
                 if (wcscmp(c.en, name) == 0) {
-                    Row r; r.kind = Row::Command; r.title = Tr(c.en, c.ru); r.detail = c.shortcut; r.url = c.glyph; r.run = c.run;
+                    Row r; r.kind = Row::Command; r.title = Tr(c.en, c.ru); r.detail = ShortcutText(c.id); r.url = c.glyph; r.run = c.run;
                     s_rows.push_back(r);
                 }
         }

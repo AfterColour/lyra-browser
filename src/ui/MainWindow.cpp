@@ -61,6 +61,7 @@
 #include "ui/TabDrag.h"
 #include "ui/Theme.h"
 #include "ui/Menu.h"
+#include "ui/Shortcuts.h"
 #include "browser/CustomThemes.h"
 #include "ui/WindowFrame.h"
 #include "app/Updater.h"
@@ -426,7 +427,7 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
     const unsigned long long id = g_tabs[at]->id;
     enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kMuteTab, kMuteSite, kWorkspaces = 900, kGroups = 1000 };
     HMENU m = CreatePopupMenu();
-    AppendMenuW(m, MF_STRING, kReload, at == g_active ? Tr(L"Reload\tCtrl+R", L"Обновить\tCtrl+R") : Tr(L"Reload", L"Обновить"));
+    AppendMenuW(m, MF_STRING, kReload, at == g_active ? Keyed("reload", Tr(L"Reload\tCtrl+R", L"Обновить\tCtrl+R")).c_str() : Tr(L"Reload", L"Обновить"));
     AppendMenuW(m, MF_STRING, kDuplicate, Tr(L"Duplicate", L"Дублировать"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     MenuSetIcon(m, kReload, L"\uE72C");
@@ -473,7 +474,7 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
     if (SplitHas(*g_tabs[at]) && SplitPartnerOf(*g_tabs[at]))
         AppendMenuW(m, MF_STRING, kClose, Tr(L"Close both pages", L"Закрыть обе страницы"));
     else
-        AppendMenuW(m, MF_STRING, kClose, Tr(L"Close tab\tCtrl+W", L"Закрыть вкладку\tCtrl+W"));
+        AppendMenuW(m, MF_STRING, kClose, Keyed("close-tab", Tr(L"Close tab\tCtrl+W", L"Закрыть вкладку\tCtrl+W")).c_str());
     {
         bool others = false, right = false;
         for (int i = 0; i < WsTabEnd(); ++i) {

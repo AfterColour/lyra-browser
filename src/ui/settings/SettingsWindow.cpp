@@ -26,6 +26,7 @@
 #include "browser/DevProbe.h"
 #include "core/Json.h"
 #include "core/SearchKeywords.h"
+#include "ui/Shortcuts.h"
 #include "ui/Previews.h"
 #include "browser/WebContext.h"
 #include "core/Localization.h"
@@ -68,7 +69,7 @@ static std::wstring Strings(const std::vector<std::wstring>& v) {
 
 static std::wstring RowJson(const SRow& r) {
     static const wchar_t* kTypes[] = { L"header", L"toggle", L"gear", L"choice", L"seg", L"cards", L"swatch",
-                                       L"slider", L"text", L"button", L"info", L"color", L"custom" };
+                                       L"slider", L"text", L"button", L"info", L"color", L"custom", L"keys" };
     std::wstring j = L"{\"t\":\"" + std::wstring(kTypes[(int)r.type]) + L"\",\"l\":" + JsString(r.label);
     if (!r.desc.empty() || r.getStr) {
         const std::wstring desc = (r.type == SRow::Button && r.getStr) ? r.getStr() : r.desc;
@@ -107,6 +108,14 @@ static std::wstring RowJson(const SRow& r) {
     case SRow::Info:
         j += L",\"r\":" + JsString(r.right) + (r.kbd ? L",\"kbd\":1" : L"");
         break;
+    case SRow::Keys: {
+        const std::string id = ToUtf8(r.right);
+        std::wstring message;
+        const ShortcutState state = ShortcutRecording(id.c_str(), &message);
+        j += L",\"id\":" + JsString(r.right) + L",\"r\":" + JsString(ShortcutText(id.c_str())) + L",\"st\":" + std::to_wstring((int)state) +
+             (ShortcutChanged(id.c_str()) ? L",\"ch\":1" : L"") + L",\"m\":" + JsString(message);
+        break;
+    }
     case SRow::Custom:
         j += L",\"k\":" + JsString(r.right);
         break;
@@ -137,6 +146,9 @@ static std::wstring ModelJson() {
          L",\"url\":" + JsString(Tr(L"Search address (%s is the query)", L"Адрес поиска (%s \x2014 запрос)")) +
          L",\"add\":" + JsString(Tr(L"Add keyword", L"Добавить ключ")) + L",\"reset\":" + JsString(Tr(L"Restore defaults", L"Вернуть стандартные")) +
          L",\"remove\":" + JsString(Tr(L"Remove", L"Удалить")) + L"}";
+    j += L",\"keyStr\":{\"press\":" + JsString(Tr(L"Press the keys", L"Нажмите сочетание")) + L",\"none\":" + JsString(Tr(L"Not set", L"Не задано")) +
+         L",\"take\":" + JsString(Tr(L"Use here", L"Назначить сюда")) + L",\"cancel\":" + JsString(Tr(L"Cancel", L"Отмена")) +
+         L",\"change\":" + JsString(Tr(L"Change the keys", L"Изменить сочетание")) + L",\"reset\":" + JsString(Tr(L"Restore the default keys", L"Вернуть стандартное сочетание")) + L"}";
     // The installed themes for the previews in Settings > Themes.
     j += L",\"themes\":[";
     const std::vector<CustomTheme>& themes = CustomThemes();
@@ -278,6 +290,14 @@ static void OnCommand(const std::wstring& url) {
                 if (e.isObject()) list.push_back({ ToWide(e.str("k")), ToWide(e.str("n")), ToWide(e.str("u")) });
             SearchKeywordsSet(list);
         }
+        Push();
+    } else if (command == L"lyra://settings-keys") {       // Keyboard: record, stop, take over, restore
+        const std::wstring what = Param(query, L"a");
+        const std::string id = ToUtf8(Param(query, L"id"));
+        if (what == L"record") { ShortcutRecord(id); if (s_viewHwnd) SetFocus(s_viewHwnd); }
+        else if (what == L"take") ShortcutTake();
+        else if (what == L"reset" && !id.empty()) ShortcutReset(id);
+        else ShortcutRecord("");
         Push();
     } else if (command == L"lyra://settings-theme") {
         CustomThemeActivate(Param(query, L"id"));
@@ -427,6 +447,7 @@ static LRESULT CALLBACK SettingsWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPAR
         return 0;
     case WM_DESTROY:
         KillTimer(hWnd, kShowTimer);
+        ShortcutRecord("");
         DestroyView();
         g_setHwnd = nullptr;
         if (g_hWnd && IsWindowEnabled(g_hWnd)) SetForegroundWindow(g_hWnd);
@@ -496,6 +517,10 @@ void SettingsLanguageChanged() {
 
 // Which rows and pages there are can depend on a setting too, so the pages are built anew here as well.
 void SettingsRefresh() { SettingsRebuild(); }
+void SettingsPush() { Push(); }
+void SettingsShowKeys(const std::wstring& held) {
+    if (s_ready) RunScript("window.lyraKeys && lyraKeys(" + ToUtf8(JsString(held)) + ")");
+}
 
 void SettingsOpenTheme(const std::wstring& id) {
     s_openTheme = id;

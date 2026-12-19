@@ -15,6 +15,7 @@
 #include "ui/Draw.h"
 #include "ui/MainWindow.h"
 #include "ui/Menu.h"
+#include "ui/Shortcuts.h"
 #include "ui/Theme.h"
 
 namespace {
@@ -261,8 +262,8 @@ void BookmarksBarContextMenu(int index, POINT screenPt) {
         AppendMenuW(m, MF_STRING, kDelete, Tr(L"Delete folder", L"Удалить папку"));
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     }
-    AppendMenuW(m, MF_STRING, kManager, Tr(L"Bookmarks\tCtrl+Shift+O", L"Закладки\tCtrl+Shift+O"));
-    AppendMenuW(m, MF_STRING | MF_CHECKED, kHide, Tr(L"Show bookmarks bar\tCtrl+Shift+B", L"Показывать панель закладок\tCtrl+Shift+B"));
+    AppendMenuW(m, MF_STRING, kManager, Keyed("bookmarks", Tr(L"Bookmarks\tCtrl+Shift+O", L"Закладки\tCtrl+Shift+O")).c_str());
+    AppendMenuW(m, MF_STRING | MF_CHECKED, kHide, Keyed("bookmarks-bar", Tr(L"Show bookmarks bar\tCtrl+Shift+B", L"Показывать панель закладок\tCtrl+Shift+B")).c_str());
     MenuSetIcon(m, kOpenNew, L"");
     MenuSetIcon(m, kOpenPrivate, L"");
     MenuSetIcon(m, kOpenAll, L"");
