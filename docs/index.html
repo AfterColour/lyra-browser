@@ -331,8 +331,8 @@
 
   /* hero */
   .hero { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 34px 28px 20px; text-align: center; min-height: calc(100vh - 62px); display: flex; flex-direction: column; justify-content: center; }
-  /* the wordmark: the star of the icon is the L. A small star of the sky twinkles,
-     flares up, and the rays grow out of the flash; then faint background stars light up and join into "yra". */
+  /* the wordmark: the star of the icon is the L. A small star of the sky twinkles
+     and flares up, two passing stars catch its rays and pull them long (starIn()); then faint background stars light up and join into "yra". */
   .lyra { width: 400px; max-width: 82vw; margin: 0 auto 18px; display: block; overflow: visible; color: var(--ink); will-change: transform; }
   .lyra .ln { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-dashoffset: 1; }
   .lyra .ray { fill: currentColor; transform-box: view-box; transform-origin: 50px 146px; transform: scale(0); }
@@ -340,18 +340,11 @@
   .lyra .ln.thin { stroke-width: 1.7; opacity: .85; }
   .lyra .st { fill: currentColor; stroke: var(--paper); stroke-width: 3.5; paint-order: stroke; transform-box: fill-box; transform-origin: center; transform: scale(0); }
   .lyra .st.faint { transform: scale(.55); opacity: 0; }
-  .lyra.go .ln { animation: draw calc(var(--d) * 1s) cubic-bezier(.5, .1, .25, 1) forwards; animation-delay: calc(var(--t) * .62s); }
-  .lyra.go .st { animation: pop .7s var(--ease) forwards; animation-delay: calc(var(--t) * .62s); }
-  .lyra.go .st.faint { animation: faint .5s ease forwards, light .6s var(--ease) forwards; animation-delay: calc(.2s + var(--t) * .08s), calc(var(--t) * .62s); }
-  .lyra.go .ray { animation: grow .9s var(--ease) forwards; animation-delay: calc(var(--t) * .62s); }
-  @keyframes grow { to { transform: scale(1); } }
-  .lyra .glint { fill: currentColor; opacity: 0; transform-box: view-box; transform-origin: 50px 146px; }
-  .lyra.go .glint { animation: glint 1.7s linear .1s; }
-  @keyframes glint {
-    0% { transform: scale(.06); opacity: 0; } 12% { transform: scale(.13); opacity: .7; } 24% { transform: scale(.09); opacity: .4; }
-    34% { transform: scale(.12); opacity: .8; animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
-    54% { transform: scale(1) rotate(0); opacity: 1; animation-timing-function: ease-in-out; } 100% { transform: scale(.55) rotate(20deg); opacity: 0; }
-  }
+  .lyra.go .ln { animation: draw calc(var(--d) * 1s) cubic-bezier(.5, .1, .25, 1) forwards; animation-delay: calc(var(--t) * .4s + 1.15s); }
+  .lyra.go .st { animation: pop .7s var(--ease) forwards; animation-delay: calc(var(--t) * .4s + 1.15s); }
+  .lyra.go .st.faint { animation: faint .5s ease forwards, light .6s var(--ease) forwards; animation-delay: calc(.2s + var(--t) * .08s), calc(var(--t) * .4s + 1.15s); }
+  .lyra.go .ray { transform: none; }   /* starIn() moves it */
+  #flash, .comet { fill: currentColor; opacity: 0; }
   @keyframes faint { to { opacity: .4; } }
   @keyframes light { from { transform: scale(.55); } 60% { transform: scale(1.3); opacity: 1; } to { transform: scale(1); opacity: 1; } }
   @keyframes pop { 0% { transform: scale(0); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
@@ -581,11 +574,12 @@
     <svg class="lyra drawn" id="lyra" viewBox="0 0 394 210" role="img" aria-label="Lyra">
       <g filter="url(#rough-s)" transform="translate(-3 7.3) scale(.95)">
         <defs><radialGradient id="glow"><stop offset="0" stop-color="#aeb0ee" stop-opacity=".55"/><stop offset="1" stop-color="#aeb0ee" stop-opacity="0"/></radialGradient></defs>
-        <g class="glint"><circle cx="50" cy="146" r="58" fill="url(#glow)"/><path d="M50 78 Q51.6 144.4 118 146 Q51.6 147.6 50 214 Q48.4 147.6 -18 146 Q48.4 144.4 50 78Z"/></g>
-        <g class="ray" style="--t:1.5"><path class="sh" d="M50.0 146.0 L36.5 128.4 L41.1 116.8 L45.8 105.1 L50.6 93.3 L55.3 81.7 L60.2 70.0 L65.1 58.2 L70.1 46.5 L75.7 34.9Z"/><path d="M50.0 146.0 L71.6 128.4 L72.4 116.8 L73.1 105.1 L73.8 93.3 L74.4 81.7 L75.0 70.0 L75.4 58.2 L75.8 46.5 L75.7 34.9Z"/></g>
-        <g class="ray" style="--t:1.6"><path class="sh" d="M50.0 146.0 L71.6 128.4 L82.4 130.4 L93.1 132.4 L103.9 134.4 L114.6 136.5 L125.3 138.6 L136.0 140.8 L146.7 143.2 L157.2 146.0Z"/><path d="M50.0 146.0 L63.5 163.6 L75.2 161.6 L86.8 159.6 L98.5 157.6 L110.2 155.5 L121.9 153.4 L133.6 151.2 L145.4 148.8 L157.2 146.0Z"/></g>
-        <g class="ray" style="--t:1.55"><path class="sh" d="M50.0 146.0 L63.5 163.6 L38.7 194.8Z"/><path d="M50.0 146.0 L28.4 163.6 L38.7 194.8Z"/></g>
-        <g class="ray" style="--t:1.55"><path class="sh" d="M50.0 146.0 L28.4 163.6 L1.2 146.0Z"/><path d="M50.0 146.0 L36.5 128.4 L1.2 146.0Z"/></g>
+        <circle id="halo" cx="50" cy="146" r="80" fill="url(#glow)" opacity="0"/>
+        <g class="ray"><path class="sh" d="M50.0 146.0 L36.5 128.4 L41.1 116.8 L45.8 105.1 L50.6 93.3 L55.3 81.7 L60.2 70.0 L65.1 58.2 L70.1 46.5 L75.7 34.9Z"/><path d="M50.0 146.0 L71.6 128.4 L72.4 116.8 L73.1 105.1 L73.8 93.3 L74.4 81.7 L75.0 70.0 L75.4 58.2 L75.8 46.5 L75.7 34.9Z"/></g>
+        <g class="ray"><path class="sh" d="M50.0 146.0 L71.6 128.4 L82.4 130.4 L93.1 132.4 L103.9 134.4 L114.6 136.5 L125.3 138.6 L136.0 140.8 L146.7 143.2 L157.2 146.0Z"/><path d="M50.0 146.0 L63.5 163.6 L75.2 161.6 L86.8 159.6 L98.5 157.6 L110.2 155.5 L121.9 153.4 L133.6 151.2 L145.4 148.8 L157.2 146.0Z"/></g>
+        <g class="ray"><path class="sh" d="M50.0 146.0 L63.5 163.6 L38.7 194.8Z"/><path d="M50.0 146.0 L28.4 163.6 L38.7 194.8Z"/></g>
+        <g class="ray"><path class="sh" d="M50.0 146.0 L28.4 163.6 L1.2 146.0Z"/><path d="M50.0 146.0 L36.5 128.4 L1.2 146.0Z"/></g>
+        <path id="flash"/><path class="comet"/><path class="comet"/>
       </g>
       <g filter="url(#rough-s)">
         <path class="ln thin" style="--t:2.0;--d:.35" pathLength="1" d="M152 76 L179 132"/>
@@ -2752,7 +2746,69 @@ $("themeBtn").onclick = () => {
 if (!T[lang]) lang = pickLang();
 build();
 sky.recolor(); sky.start();
-requestAnimationFrame(() => $("lyra").classList.add("go"));
+// The star of the wordmark. A point twinkles among the others, flares up and cools into an
+// ordinary even star. One passing star catches its upper ray and pulls it long, a second one
+// the right ray, and flies on over "yra", which lights up behind it.
+function starIn() {
+  const rays = [...$("lyra").querySelectorAll(".ray")].map((g) => [...g.children]), comets = [...$("lyra").querySelectorAll(".comet")];
+  const last = rays.map((h) => h.map((p) => p.getAttribute("d"))), flash = $("flash"), halo = $("halo");
+  const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]], LEN = [57, 55, 25, 25], POW = [.88, .88, 1, 1], SLANT = .2309, S = 1.95, EVEN = 30;
+  const CATCH = [1.45, 1.95], PULL = .17, COME = .42, END = 3.6;
+  const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1), smooth = (x) => x * x * (3 - 2 * x);
+  // how far a ray is pulled: 0 even, 1 the logo; let go a little too far, it springs back
+  const pull = (t, k) => { const x = t - CATCH[k]; return x <= 0 ? 0 : x < PULL ? 1.16 * Math.pow(x / PULL, 1.4) : 1 + .16 * Math.exp(-7 * (x - PULL)) * Math.cos(17 * (x - PULL)); };
+  const len = (t, i) => EVEN + (LEN[i] - EVEN) * pull(t, i % 2);
+  const tip = (t, k) => k ? [50 + len(t, 1) * S, 146] : [50 + SLANT * pull(t, 0) * len(t, 0) * S, 146 - len(t, 0) * S];
+  const FROM = [[-150, 120], [10, 262]], BEND = [[30, 128.5], [85, 150]], AWAY = [[.44, -.9], [1, -.1]];
+  const comet = (t, k) => {   // where a passing star is: it comes in a curve, holds the tip, flies away
+    const x = t - CATCH[k];
+    if (x < 0) { const u = Math.max(0, 1 + x / COME), v = 1 - u, e = tip(CATCH[k], k); return [0, 1].map((c) => v * v * FROM[k][c] + 2 * u * v * BEND[k][c] + u * u * e[c]); }
+    if (x < PULL) return tip(t, k);
+    const y = x - PULL, e = tip(CATCH[k] + PULL - 1e-4, k), d = 420 * y + 500 * y * y;
+    return [e[0] + AWAY[k][0] * d, e[1] + AWAY[k][1] * d];
+  };
+  const t0 = performance.now();
+  const frame = (now) => {
+    const t = (now - t0) / 1000;
+    if (t >= END) {   // the exact outlines of the icon
+      rays.forEach((h, i) => h.forEach((p, k) => p.setAttribute("d", last[i][k])));
+      [flash, halo, ...comets].forEach((el) => el.style.opacity = 0); return;
+    }
+    const f = smooth(part(t, .55, .85));
+    const size = f ? lerp(.1, 1, f) + .3 * Math.sin(Math.PI * part(t, .68, 1.15)) : .09 * part(t, .05, .2) + .035 * Math.sin(t * 15) * part(t, .1, .25);
+    // each pull also makes the whole star sway
+    let turn = (1 - f) * -.5;
+    CATCH.forEach((c, k) => { const x = t - c - PULL; if (x > 0) turn += (k ? .05 : -.07) * Math.exp(-5 * x) * Math.sin(13 * x); });
+    const cos = Math.cos(turn) * Math.max(0, size) * S, sin = Math.sin(turn) * Math.max(0, size) * S, m = [pull(t, 0), pull(t, 1)], corner = 8 + (m[0] + m[1]) / 2;
+    let all = "";
+    DIR.forEach(([dx, dy], i) => {
+      const l = len(t, i), pow = 2 + (POW[i] - 2) * Math.min(1, m[i % 2]);
+      [1, -1].forEach((s, k) => {
+        let d = "M50 146";
+        for (let j = 0; j <= 8; j++) {
+          const a = corner + (l - corner) * j / 8, w = corner * Math.pow(1 - j / 8, pow) * s;
+          const y = dy * a - dx * w, x = dx * a + dy * w - SLANT * m[0] * y;
+          d += "L" + (50 + x * cos - y * sin).toFixed(2) + " " + (146 + x * sin + y * cos).toFixed(2);
+        }
+        rays[i][k].setAttribute("d", d + "Z"); all += d + "Z";
+      });
+    });
+    flash.setAttribute("d", all); flash.style.opacity = 1 - part(t, .9, 1.3);   // the facets show as it cools
+    halo.style.opacity = f * (1 - .97 * smooth(part(t, .85, 1.5)));
+    comets.forEach((el, k) => {
+      const x = t - CATCH[k], o = part(x, -COME, -COME + .15) * (1 - part(x, k ? .55 : .35, k ? .85 : .6));
+      el.style.opacity = o; if (!o) return;
+      const P = []; for (let j = 0; j <= 14; j++) P.push(comet(Math.max(t - j * .011, CATCH[k] - COME), k));
+      const [hx, hy] = P[0], side = (q) => P.map((c, j) => {
+        const n = P[Math.max(0, j - 1)], z = P[Math.min(14, j + 1)], vx = n[0] - z[0], vy = n[1] - z[1], v = Math.hypot(vx, vy) || 1, w = 2.6 * (1 - j / 14) * q;
+        return (c[0] - vy / v * w).toFixed(2) + " " + (c[1] + vx / v * w).toFixed(2); });
+      el.setAttribute("d", "M" + side(1).concat(side(-1).reverse()).join("L") + "ZM" + (hx - 3.2) + " " + hy + "a3.2 3.2 0 1 1 6.4 0a3.2 3.2 0 1 1 -6.4 0Z");
+    });
+    requestAnimationFrame(frame);
+  };
+  frame(t0); requestAnimationFrame(frame);
+}
+requestAnimationFrame(() => { $("lyra").classList.add("go"); if (!still) starIn(); });
 loadReleases();
 fetch("update.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).then((m) => { if (m && m.version) { manifest = m; heroMeta(); } }).catch(() => {});
 </script>
