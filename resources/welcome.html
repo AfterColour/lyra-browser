@@ -134,7 +134,7 @@
   h2 em { font-weight: 380; }
   .lead { margin: 14px 0 0; color: var(--ink2); font-size: 15.5px; line-height: 1.55; max-width: 540px; }
 
-  /* the wordmark from the website: the star of the icon is the L, its rays grow out of the middle;
+  /* the wordmark from the website: the star of the icon is the L, it comes in with starIn();
      then faint background stars light up and join into "yra". */
   .drawn path { stroke-dasharray: 1; }
   .lyra { width: 330px; max-width: 70vw; margin: 0 auto 22px; display: block; overflow: visible; color: var(--ink); }
@@ -144,11 +144,10 @@
   .lyra .ln.thin { stroke-width: 1.7; opacity: .85; }
   .lyra .st { fill: currentColor; stroke: var(--paper); stroke-width: 3.5; paint-order: stroke; transform-box: fill-box; transform-origin: center; transform: scale(0); }
   .lyra .st.faint { transform: scale(.55); opacity: 0; }
-  .lyra.go .ln { animation: draw calc(var(--d) * 1s) cubic-bezier(.5, .1, .25, 1) forwards; animation-delay: calc(var(--t) * .5s + .2s); }
-  .lyra.go .st { animation: pop .7s var(--ease) forwards; animation-delay: calc(var(--t) * .5s + .2s); }
-  .lyra.go .st.faint { animation: faint .5s ease forwards, light .6s var(--ease) forwards; animation-delay: calc(.4s + var(--t) * .08s), calc(var(--t) * .5s + .2s); }
-  .lyra.go .ray { animation: grow .9s var(--ease) forwards; animation-delay: calc(var(--t) * .5s + .2s); }
-  @keyframes grow { to { transform: scale(1); } }
+  .lyra.go .ln { animation: draw calc(var(--d) * 1s) cubic-bezier(.5, .1, .25, 1) forwards; animation-delay: calc(var(--t) * .5s + .6s); }
+  .lyra.go .st { animation: pop .7s var(--ease) forwards; animation-delay: calc(var(--t) * .5s + .6s); }
+  .lyra.go .st.faint { animation: faint .5s ease forwards, light .6s var(--ease) forwards; animation-delay: calc(.4s + var(--t) * .08s), calc(var(--t) * .5s + .6s); }
+  .lyra.go .ray { transform: none; }   /* starIn() moves it */
   @keyframes faint { to { opacity: .4; } }
   @keyframes light { from { transform: scale(.55); } 60% { transform: scale(1.3); opacity: 1; } to { transform: scale(1); opacity: 1; } }
   @keyframes pop { 0% { transform: scale(0); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
@@ -303,10 +302,12 @@
   <section class="step" data-step="0">
     <svg class="lyra drawn" id="lyra" viewBox="0 0 394 210" aria-hidden="true">
       <g transform="translate(-3 7.3) scale(.95)">
-        <g class="ray" style="--t:0.1"><path class="sh" d="M50.0 146.0 L36.5 128.4 L41.1 116.8 L45.8 105.1 L50.6 93.3 L55.3 81.7 L60.2 70.0 L65.1 58.2 L70.1 46.5 L75.7 34.9Z"/><path d="M50.0 146.0 L71.6 128.4 L72.4 116.8 L73.1 105.1 L73.8 93.3 L74.4 81.7 L75.0 70.0 L75.4 58.2 L75.8 46.5 L75.7 34.9Z"/></g>
-        <g class="ray" style="--t:0.45"><path class="sh" d="M50.0 146.0 L71.6 128.4 L82.4 130.4 L93.1 132.4 L103.9 134.4 L114.6 136.5 L125.3 138.6 L136.0 140.8 L146.7 143.2 L157.2 146.0Z"/><path d="M50.0 146.0 L63.5 163.6 L75.2 161.6 L86.8 159.6 L98.5 157.6 L110.2 155.5 L121.9 153.4 L133.6 151.2 L145.4 148.8 L157.2 146.0Z"/></g>
-        <g class="ray" style="--t:0.75"><path class="sh" d="M50.0 146.0 L63.5 163.6 L38.7 194.8Z"/><path d="M50.0 146.0 L28.4 163.6 L38.7 194.8Z"/></g>
-        <g class="ray" style="--t:0.9"><path class="sh" d="M50.0 146.0 L28.4 163.6 L1.2 146.0Z"/><path d="M50.0 146.0 L36.5 128.4 L1.2 146.0Z"/></g>
+        <defs><linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="-150" y1="146" x2="250" y2="146" spreadMethod="reflect"><stop offset="0" stop-color="#5f6be0"/><stop offset=".35" stop-color="#8f8cf2"/><stop offset=".6" stop-color="#d7a6ee"/><stop offset=".8" stop-color="#ffd2b0"/><stop offset="1" stop-color="#8f8cf2"/></linearGradient></defs>
+        <g class="ray"><path class="sh" d="M50.0 146.0 L36.5 128.4 L41.1 116.8 L45.8 105.1 L50.6 93.3 L55.3 81.7 L60.2 70.0 L65.1 58.2 L70.1 46.5 L75.7 34.9Z"/><path d="M50.0 146.0 L71.6 128.4 L72.4 116.8 L73.1 105.1 L73.8 93.3 L74.4 81.7 L75.0 70.0 L75.4 58.2 L75.8 46.5 L75.7 34.9Z"/></g>
+        <g class="ray"><path class="sh" d="M50.0 146.0 L71.6 128.4 L82.4 130.4 L93.1 132.4 L103.9 134.4 L114.6 136.5 L125.3 138.6 L136.0 140.8 L146.7 143.2 L157.2 146.0Z"/><path d="M50.0 146.0 L63.5 163.6 L75.2 161.6 L86.8 159.6 L98.5 157.6 L110.2 155.5 L121.9 153.4 L133.6 151.2 L145.4 148.8 L157.2 146.0Z"/></g>
+        <g class="ray"><path class="sh" d="M50.0 146.0 L63.5 163.6 L38.7 194.8Z"/><path d="M50.0 146.0 L28.4 163.6 L38.7 194.8Z"/></g>
+        <g class="ray"><path class="sh" d="M50.0 146.0 L28.4 163.6 L1.2 146.0Z"/><path d="M50.0 146.0 L36.5 128.4 L1.2 146.0Z"/></g>
+        <path id="sheen" fill="url(#flow)" style="opacity:0"/>
       </g>
       <g>
         <path class="ln thin" style="--t:2.0;--d:.35" pathLength="1" d="M152 76 L179 132"/>
@@ -562,6 +563,43 @@ function setup(extra) {
 // ---- steps ------------------------------------------------------------------------
 const steps = [...document.querySelectorAll(".step")];
 let cur = -1;
+// The star of the wordmark on the first screen. It turns up as a small soft star in flowing
+// colour, spins into place, then two of its rays stretch into the L and its facets show.
+function starIn() {
+  const rays = [...$("lyra").querySelectorAll(".ray")], halves = rays.map((r) => [...r.children]), sheen = $("sheen"), flow = $("flow");
+  const last = halves.map((h) => h.map((p) => p.getAttribute("d")));
+  const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]], LEN = [57, 55, 25, 25], POW = [.88, .88, 1, 1], SLANT = .2309, S = 1.95;
+  const part = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+  const out = (x) => 1 - Math.pow(1 - x, 4), back = (x) => 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2);
+  const t0 = performance.now();
+  const frame = (now) => {
+    const t = (now - t0) / 1000;
+    if (t >= 2.3) {   // the exact outlines of the icon
+      halves.forEach((h, i) => h.forEach((p, k) => p.setAttribute("d", last[i][k])));
+      sheen.style.opacity = 0; return;
+    }
+    const size = out(part(t, 0, 1)), turn = -(1 - out(part(t, 0, 1.25))) * Math.PI * 1.5, m = back(part(t, .85, 1.75));
+    const cos = Math.cos(turn) * size * S, sin = Math.sin(turn) * size * S, corner = 8 + m;
+    let all = "";
+    DIR.forEach(([dx, dy], i) => {
+      const len = 30 + (LEN[i] - 30) * m, pow = 2 + (POW[i] - 2) * m;
+      [1, -1].forEach((s, k) => {
+        let d = "M50 146";
+        for (let j = 0; j <= 8; j++) {
+          const a = corner + (len - corner) * j / 8, b = corner * Math.pow(1 - j / 8, pow) * s;
+          const y = dy * a - dx * b, x = dx * a + dy * b - SLANT * m * y;
+          d += "L" + (50 + x * cos - y * sin).toFixed(2) + " " + (146 + x * sin + y * cos).toFixed(2);
+        }
+        halves[i][k].setAttribute("d", d + "Z"); all += d + "Z";
+      });
+    });
+    sheen.setAttribute("d", all); sheen.style.opacity = 1 - part(t, 1.25, 2.2);
+    flow.setAttribute("gradientTransform", "translate(" + (-150 + 190 * t).toFixed(1) + " 0) rotate(-35 50 146)");
+    requestAnimationFrame(frame);
+  };
+  frame(t0); requestAnimationFrame(frame);
+}
+
 function go(n) {
   n = Math.max(0, Math.min(steps.length - 1, n));
   if (n === cur) return;
@@ -571,7 +609,7 @@ function go(n) {
   });
   cur = n;
   sky.target = n;
-  if (n === 0) $("lyra").classList.add("go");
+  if (n === 0 && !$("lyra").classList.contains("go")) { $("lyra").classList.add("go"); if (!document.documentElement.classList.contains("still")) starIn(); }
   const stars = $("pstars").children;
   for (let i = 0; i < stars.length; i++) {
     stars[i].setAttribute("class", i < n ? "past" : i === n ? "now" : "");
