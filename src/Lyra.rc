@@ -2,7 +2,7 @@
 #include <winver.h>
 #include "LyraVersion.h"
 
-// The app icon (drawn by tools/make-icon.ps1). Resource id 1: Explorer, the taskbar and
+// The app icon (drawn by tools/make-icon.py). Resource id 1: Explorer, the taskbar and
 // shortcuts take the first icon of the exe; main.cpp loads it by this id.
 1 ICON "Lyra.ico"
 

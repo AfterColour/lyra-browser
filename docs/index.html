@@ -14,7 +14,7 @@
 <meta property="og:title" content="Lyra">
 <meta property="og:description" content="A web browser for Windows on its own WebKit engine, with a built-in ad blocker, a sidebar and Chrome and Firefox extensions.">
 <meta property="og:image" content="https://aftercolour.github.io/lyra-browser/shots/dark-compact-open.webp">
-<link rel="icon" href="icon.png">
+<link rel="icon" href="icon.png?2">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script>
   (function () {
@@ -327,18 +327,20 @@
 
   /* hero */
   .hero { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 34px 28px 20px; text-align: center; min-height: calc(100vh - 62px); display: flex; flex-direction: column; justify-content: center; }
-  /* the wordmark: Lyra written as a constellation. The stars come out, a bold L is drawn
-     through the bright ones, then faint background stars light up and join into "yra". */
+  /* the wordmark: the star of the icon is the L, its rays grow out of the middle;
+     then faint background stars light up and join into "yra". */
   .lyra { width: 400px; max-width: 82vw; margin: 0 auto 18px; display: block; overflow: visible; color: var(--ink); will-change: transform; }
   .lyra .ln { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-dashoffset: 1; }
-  .lyra .ln.big { stroke-width: 4.6; }
+  .lyra .ray { fill: currentColor; transform-box: view-box; transform-origin: 50px 146px; transform: scale(0); }
+  .lyra .ray .sh { fill: #969be4; }
   .lyra .ln.thin { stroke-width: 1.7; opacity: .85; }
   .lyra .st { fill: currentColor; stroke: var(--paper); stroke-width: 3.5; paint-order: stroke; transform-box: fill-box; transform-origin: center; transform: scale(0); }
   .lyra .st.faint { transform: scale(.55); opacity: 0; }
   .lyra.go .ln { animation: draw calc(var(--d) * 1s) cubic-bezier(.5, .1, .25, 1) forwards; animation-delay: calc(var(--t) * .62s); }
   .lyra.go .st { animation: pop .7s var(--ease) forwards; animation-delay: calc(var(--t) * .62s); }
   .lyra.go .st.faint { animation: faint .5s ease forwards, light .6s var(--ease) forwards; animation-delay: calc(.2s + var(--t) * .08s), calc(var(--t) * .62s); }
-  .lyra.go .vega { animation: pop .8s var(--ease) forwards, breathe 5s ease-in-out 3s infinite; }
+  .lyra.go .ray { animation: grow .9s var(--ease) forwards; animation-delay: calc(var(--t) * .62s); }
+  @keyframes grow { to { transform: scale(1); } }
   @keyframes faint { to { opacity: .4; } }
   @keyframes light { from { transform: scale(.55); } 60% { transform: scale(1.3); opacity: 1; } to { transform: scale(1); opacity: 1; } }
   @keyframes pop { 0% { transform: scale(0); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
@@ -456,7 +458,7 @@
   @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } h1 { font-size: 42px; } .rel .date { display: none; } }
   @media (prefers-reduced-motion: reduce) {
     .reveal { opacity: 1; transform: none; filter: none; }
-    .lyra .st, .lyra .st.faint { transform: none; opacity: 1; } .lyra .ln, .divider path, .divider circle, .fcard svg * { stroke-dashoffset: 0; }
+    .lyra .ray, .lyra .st, .lyra .st.faint { transform: none; opacity: 1; } .lyra .ln, .divider path, .divider circle, .fcard svg * { stroke-dashoffset: 0; }
   }
 
   /* ---- 6. customizing: a window and its appearance panel; a cursor goes on changing things ---- */
@@ -552,7 +554,7 @@
   <filter id="rough-s" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="1.1"/></filter>
 </svg>
 <nav id="nav"><div class="in">
-  <a class="brand" href="#"><img src="icon.png" alt=""><span>Lyra</span></a>
+  <a class="brand" href="#"><img src="icon.png?2" alt=""><span>Lyra</span></a>
   <a class="link" href="#more" data-t="navFeatures"></a>
   <a class="link" href="#android">Android</a>
   <a class="link" href="#news" data-t="navNews"></a>
@@ -566,8 +568,11 @@
 
 <header class="hero snap" id="top">
     <svg class="lyra drawn" id="lyra" viewBox="0 0 394 210" role="img" aria-label="Lyra">
-      <g filter="url(#rough-s)">
-        <path class="ln big" style="--t:.7;--d:1.3" pathLength="1" d="M86 72 C97 52 98 22 84 22 C71 22 68 58 62 96 C57 128 38 147 24 147 C13 147 14 135 29 138 C54 143 82 151 106 150 C119 149 128 143 134 135"/>
+      <g filter="url(#rough-s)" transform="translate(-3 7.3) scale(.95)">
+        <g class="ray" style="--t:0.1"><path class="sh" d="M50.0 146.0 L36.5 128.4 L41.1 116.8 L45.8 105.1 L50.6 93.3 L55.3 81.7 L60.2 70.0 L65.1 58.2 L70.1 46.5 L75.7 34.9Z"/><path d="M50.0 146.0 L71.6 128.4 L72.4 116.8 L73.1 105.1 L73.8 93.3 L74.4 81.7 L75.0 70.0 L75.4 58.2 L75.8 46.5 L75.7 34.9Z"/></g>
+        <g class="ray" style="--t:0.45"><path class="sh" d="M50.0 146.0 L71.6 128.4 L82.4 130.4 L93.1 132.4 L103.9 134.4 L114.6 136.5 L125.3 138.6 L136.0 140.8 L146.7 143.2 L157.2 146.0Z"/><path d="M50.0 146.0 L63.5 163.6 L75.2 161.6 L86.8 159.6 L98.5 157.6 L110.2 155.5 L121.9 153.4 L133.6 151.2 L145.4 148.8 L157.2 146.0Z"/></g>
+        <g class="ray" style="--t:0.75"><path class="sh" d="M50.0 146.0 L63.5 163.6 L38.7 194.8Z"/><path d="M50.0 146.0 L28.4 163.6 L38.7 194.8Z"/></g>
+        <g class="ray" style="--t:0.9"><path class="sh" d="M50.0 146.0 L28.4 163.6 L1.2 146.0Z"/><path d="M50.0 146.0 L36.5 128.4 L1.2 146.0Z"/></g>
       </g>
       <g filter="url(#rough-s)">
         <path class="ln thin" style="--t:2.0;--d:.35" pathLength="1" d="M152 76 L179 132"/>
@@ -577,11 +582,6 @@
         <path class="ln thin" style="--t:3.8;--d:.9" pathLength="1" d="M348 80 L318 78 L300 113 L314 152 L344 146 L348 80 L352 154"/>
       </g>
       <g filter="url(#rough-s)">
-        <path class="st vega" style="--t:0" d="M110 14.8 Q113.2 27.6 126 30.8 Q113.2 34 110 46.8 Q106.8 34 94 30.8 Q106.8 27.6 110.0 14.8Z"/>
-        <circle class="st" style="--t:.15" cx="62" cy="96" r="5"/>
-        <circle class="st" style="--t:.3" cx="24" cy="147" r="5.5"/>
-        <circle class="st" style="--t:.45" cx="106" cy="150" r="5"/>
-        <path class="st" style="--t:.6" d="M135.2 122.8 Q137.4 131.6 146.2 133.8 Q137.4 136 135.2 144.8 Q133 136 124.2 133.8 Q133 131.6 135.2 122.8Z"/>
         <circle class="st faint" style="--t:2.0" cx="152" cy="76" r="3.3"/>
         <circle class="st faint" style="--t:2.3" cx="208" cy="76" r="3.3"/>
         <circle class="st faint" style="--t:2.5" cx="179" cy="132" r="3.6"/>
@@ -761,7 +761,7 @@ const T = {
     latest: "latest", allReleases: "All releases on GitHub →", notesFail: "The notes could not be loaded here. They are on GitHub.",
     pEyebrow: "On your phone", pTitle: "Now on <em>Android</em>",
     pText: "The same WebKit engine and the same night sky, in a browser made for one hand: the address bar floats at the bottom, tabs change with a swipe, ads and trackers are blocked.",
-    pGet: "Download the APK", pMeta: "An early version: extensions already run, though not all of them, and there are no themes yet. Android 12 or newer, 64-bit ARM; in English and Russian.",
+    pGet: "Download the APK", pMeta: "An early version: it takes themes and extensions, though some extensions do not work yet. Android 12 or newer, 64-bit ARM; in English and Russian.",
     openTitle: "Source <em>code</em>", openText: "The engine is open source. Lyra's own code is public to read, so you can see what runs on your computer.",
     privacy: "Privacy", chipLyra: "Lyra on GitHub", chipEngine: "The WebKit engine", chipLicense: "License",
     date: (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
@@ -831,7 +831,7 @@ const T = {
     latest: "последняя", allReleases: "Все версии на GitHub →", notesFail: "Заметки не загрузились. Они есть на GitHub.",
     pEyebrow: "На телефоне", pTitle: "Теперь и на <em>Android</em>",
     pText: "Тот же движок WebKit и то же ночное небо в браузере, которым удобно пользоваться одной рукой: адресная строка парит внизу, вкладки переключаются свайпом, реклама и трекеры заблокированы.",
-    pGet: "Скачать APK", pMeta: "Ранняя версия: расширения уже работают, но не все, а тем пока нет. Android 12 и новее, 64-разрядный ARM; на русском и английском.",
+    pGet: "Скачать APK", pMeta: "Ранняя версия: темы и расширения уже есть, но часть расширений пока не работает. Android 12 и новее, 64-разрядный ARM; на русском и английском.",
     openTitle: "Исходный <em>код</em>", openText: "У движка открытый исходный код. Код самой Lyra открыт для чтения: видно, что работает на вашем компьютере.",
     privacy: "Конфиденциальность", chipLyra: "Lyra на GitHub", chipEngine: "Движок WebKit", chipLicense: "Лицензия",
     date: (d) => d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }),
@@ -901,7 +901,7 @@ const T = {
     latest: "остання", allReleases: "Усі версії на GitHub →", notesFail: "Нотатки не завантажилися. Вони є на GitHub.",
     pEyebrow: "На телефоні", pTitle: "Тепер і на <em>Android</em>",
     pText: "Той самий рушій WebKit і те саме нічне небо в браузері, яким зручно користуватися однією рукою: адресний рядок ширяє внизу, вкладки перемикаються свайпом, рекламу й трекери заблоковано.",
-    pGet: "Завантажити APK", pMeta: "Рання версія: розширення вже працюють, але не всі, а тем поки немає. Android 12 і новіший, 64-розрядний ARM; англійською та російською.",
+    pGet: "Завантажити APK", pMeta: "Рання версія: теми й розширення вже є, але частина розширень поки не працює. Android 12 і новіший, 64-розрядний ARM; англійською та російською.",
     openTitle: "Вихідний <em>код</em>", openText: "Рушій має відкритий код. Код самої Lyra відкритий для читання: видно, що працює на вашому комп'ютері.",
     privacy: "Конфіденційність", chipLyra: "Lyra на GitHub", chipEngine: "Рушій WebKit", chipLicense: "Ліцензія",
     date: (d) => d.toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric" }),
@@ -971,7 +971,7 @@ const T = {
     latest: "neueste", allReleases: "Alle Versionen auf GitHub →", notesFail: "Die Notizen konnten hier nicht geladen werden. Sie stehen auf GitHub.",
     pEyebrow: "Auf dem Smartphone", pTitle: "Jetzt auch für <em>Android</em>",
     pText: "Dieselbe WebKit-Engine und derselbe Nachthimmel, in einem Browser für eine Hand: Die Adressleiste schwebt unten, Tabs wechseln Sie mit einem Wisch, Werbung und Tracker sind blockiert.",
-    pGet: "APK herunterladen", pMeta: "Eine frühe Version: Erweiterungen laufen bereits, aber noch nicht alle, und Designs fehlen noch. Android 12 oder neuer, 64-Bit-ARM; auf Englisch und Russisch.",
+    pGet: "APK herunterladen", pMeta: "Eine frühe Version: Designs und Erweiterungen gibt es schon, aber manche Erweiterungen laufen noch nicht. Android 12 oder neuer, 64-Bit-ARM; auf Englisch und Russisch.",
     openTitle: "Quell<em>code</em>", openText: "Die Engine ist Open Source. Lyras eigener Code ist öffentlich lesbar, Sie sehen also, was auf Ihrem Computer läuft.",
     privacy: "Datenschutz", chipLyra: "Lyra auf GitHub", chipEngine: "Die WebKit-Engine", chipLicense: "Lizenz",
     date: (d) => d.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" }),
@@ -1040,7 +1040,7 @@ const T = {
     latest: "dernière", allReleases: "Toutes les versions sur GitHub →", notesFail: "Les notes n’ont pas pu être chargées ici. Elles sont sur GitHub.",
     pEyebrow: "Sur votre téléphone", pTitle: "Désormais sur <em>Android</em>",
     pText: "Le même moteur WebKit et le même ciel nocturne, dans un navigateur pensé pour une seule main : la barre d’adresse flotte en bas, les onglets changent d’un glissement, les pubs et les traqueurs sont bloqués.",
-    pGet: "Télécharger l’APK", pMeta: "Une première version : les extensions fonctionnent déjà, mais pas toutes, et il n’y a pas encore de thèmes. Android 12 ou plus récent, ARM 64 bits ; en anglais et en russe.",
+    pGet: "Télécharger l’APK", pMeta: "Une première version : les thèmes et les extensions sont là, mais certaines extensions ne fonctionnent pas encore. Android 12 ou plus récent, ARM 64 bits ; en anglais et en russe.",
     openTitle: "Code <em>source</em>", openText: "Le moteur est open source. Le code de Lyra est public et lisible : vous voyez ce qui tourne sur votre ordinateur.",
     privacy: "Confidentialité", chipLyra: "Lyra sur GitHub", chipEngine: "Le moteur WebKit", chipLicense: "Licence",
     date: (d) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }),
@@ -1110,7 +1110,7 @@ const T = {
     latest: "última", allReleases: "Todas las versiones en GitHub →", notesFail: "Las notas no se pudieron cargar aquí. Están en GitHub.",
     pEyebrow: "En tu teléfono", pTitle: "Ahora en <em>Android</em>",
     pText: "El mismo motor WebKit y el mismo cielo nocturno, en un navegador pensado para una sola mano: la barra de direcciones flota abajo, las pestañas cambian con un gesto y los anuncios y rastreadores están bloqueados.",
-    pGet: "Descargar el APK", pMeta: "Una versión temprana: las extensiones ya funcionan, aunque no todas, y todavía no hay temas. Android 12 o posterior, ARM de 64 bits; en inglés y ruso.",
+    pGet: "Descargar el APK", pMeta: "Una versión temprana: ya admite temas y extensiones, aunque algunas extensiones aún no funcionan. Android 12 o posterior, ARM de 64 bits; en inglés y ruso.",
     openTitle: "Código <em>fuente</em>", openText: "El motor es de código abierto. El código de Lyra es público y se puede leer: ves qué se ejecuta en tu equipo.",
     privacy: "Privacidad", chipLyra: "Lyra en GitHub", chipEngine: "El motor WebKit", chipLicense: "Licencia",
     date: (d) => d.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }),
@@ -1179,7 +1179,7 @@ const T = {
     latest: "mais recente", allReleases: "Todas as versões no GitHub →", notesFail: "Não foi possível carregar as notas aqui. Elas estão no GitHub.",
     pEyebrow: "No seu celular", pTitle: "Agora no <em>Android</em>",
     pText: "O mesmo motor WebKit e o mesmo céu noturno, em um navegador feito para uma mão só: a barra de endereço flutua embaixo, as abas mudam com um deslize e anúncios e rastreadores são bloqueados.",
-    pGet: "Baixar o APK", pMeta: "Uma versão inicial: as extensões já funcionam, mas não todas, e ainda não há temas. Android 12 ou mais recente, ARM de 64 bits; em inglês e russo.",
+    pGet: "Baixar o APK", pMeta: "Uma versão inicial: já aceita temas e extensões, mas algumas extensões ainda não funcionam. Android 12 ou mais recente, ARM de 64 bits; em inglês e russo.",
     openTitle: "Código-<em>fonte</em>", openText: "O motor é de código aberto. O código do Lyra é público para leitura, então você vê o que roda no seu computador.",
     privacy: "Privacidade", chipLyra: "Lyra no GitHub", chipEngine: "O motor WebKit", chipLicense: "Licença",
     date: (d) => d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }),
@@ -1249,7 +1249,7 @@ const T = {
     latest: "ultima", allReleases: "Tutte le versioni su GitHub →", notesFail: "Non è stato possibile caricare le note qui. Si trovano su GitHub.",
     pEyebrow: "Sul telefono", pTitle: "Ora su <em>Android</em>",
     pText: "Lo stesso motore WebKit e lo stesso cielo notturno, in un browser pensato per una mano sola: la barra degli indirizzi fluttua in basso, le schede cambiano con uno scorrimento, pubblicità e tracker sono bloccati.",
-    pGet: "Scarica l’APK", pMeta: "Una prima versione: le estensioni funzionano già, ma non tutte, e i temi non ci sono ancora. Android 12 o successivo, ARM a 64 bit; in inglese e russo.",
+    pGet: "Scarica l’APK", pMeta: "Una prima versione: temi ed estensioni ci sono già, ma alcune estensioni non funzionano ancora. Android 12 o successivo, ARM a 64 bit; in inglese e russo.",
     openTitle: "Codice <em>sorgente</em>", openText: "Il motore è open source. Il codice di Lyra è pubblico e leggibile: vedi cosa gira sul tuo computer.",
     privacy: "Privacy", chipLyra: "Lyra su GitHub", chipEngine: "Il motore WebKit", chipLicense: "Licenza",
     date: (d) => d.toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }),
@@ -1318,7 +1318,7 @@ const T = {
     latest: "najnowsza", allReleases: "Wszystkie wersje na GitHubie →", notesFail: "Nie udało się tu wczytać informacji. Są na GitHubie.",
     pEyebrow: "Na telefonie", pTitle: "Teraz także na <em>Androidzie</em>",
     pText: "Ten sam silnik WebKit i to samo nocne niebo w przeglądarce wygodnej do obsługi jedną ręką: pasek adresu unosi się na dole, karty zmieniasz przesunięciem, a reklamy i elementy śledzące są blokowane.",
-    pGet: "Pobierz APK", pMeta: "Wczesna wersja: rozszerzenia już działają, choć nie wszystkie, a motywów jeszcze nie ma. Android 12 lub nowszy, 64-bitowy ARM; po angielsku i rosyjsku.",
+    pGet: "Pobierz APK", pMeta: "Wczesna wersja: motywy i rozszerzenia już są, ale część rozszerzeń jeszcze nie działa. Android 12 lub nowszy, 64-bitowy ARM; po angielsku i rosyjsku.",
     openTitle: "Kod <em>źródłowy</em>", openText: "Silnik jest open source. Kod samej Lyry jest publiczny do wglądu, więc widać, co działa na twoim komputerze.",
     privacy: "Prywatność", chipLyra: "Lyra na GitHubie", chipEngine: "Silnik WebKit", chipLicense: "Licencja",
     date: (d) => d.toLocaleDateString("pl-PL", { day: "numeric", month: "long", year: "numeric" }),
@@ -1387,7 +1387,7 @@ const T = {
     latest: "en yeni", allReleases: "GitHub'daki tüm sürümler →", notesFail: "Notlar burada yüklenemedi. GitHub'da bulabilirsiniz.",
     pEyebrow: "Telefonunuzda", pTitle: "Artık <em>Android'de</em>",
     pText: "Aynı WebKit motoru ve aynı gece gökyüzü, tek elle kullanılacak bir tarayıcıda: adres çubuğu altta durur, sekmeler kaydırarak değişir, reklamlar ve izleyiciler engellenir.",
-    pGet: "APK'yı indir", pMeta: "Erken bir sürüm: uzantılar çalışıyor ama henüz hepsi değil, temalar ise henüz yok. Android 12 veya üstü, 64 bit ARM; İngilizce ve Rusça.",
+    pGet: "APK'yı indir", pMeta: "Erken bir sürüm: temalar ve uzantılar var, ama bazı uzantılar henüz çalışmıyor. Android 12 veya üstü, 64 bit ARM; İngilizce ve Rusça.",
     openTitle: "Kaynak <em>kod</em>", openText: "Motor açık kaynaklı. Lyra'nın kendi kodu herkesin okumasına açık; bilgisayarınızda ne çalıştığını görebilirsiniz.",
     privacy: "Gizlilik", chipLyra: "GitHub'da Lyra", chipEngine: "WebKit motoru", chipLicense: "Lisans",
     date: (d) => d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }),
@@ -1457,7 +1457,7 @@ const T = {
     latest: "最新", allReleases: "GitHub のすべてのリリース →", notesFail: "ここではノートを読み込めませんでした。GitHub でご覧ください。",
     pEyebrow: "スマートフォンで", pTitle: "<em>Android</em> にも登場",
     pText: "同じ WebKit エンジンと同じ夜空を、片手で使いやすいブラウザーに。アドレスバーは画面の下に浮かび、タブはスワイプで切り替わり、広告とトラッカーはブロックされます。",
-    pGet: "APK をダウンロード", pMeta: "初期バージョンです。拡張機能はすでに動きますが、まだ一部は動作しません。テーマはまだありません。Android 12 以降、64 ビット ARM。英語とロシア語に対応。",
+    pGet: "APK をダウンロード", pMeta: "初期バージョンです。テーマと拡張機能に対応していますが、まだ動かない拡張機能もあります。Android 12 以降、64 ビット ARM。英語とロシア語に対応。",
     openTitle: "ソース<em>コード</em>", openText: "エンジンはオープンソース。Lyra 自体のコードも公開されていて、あなたのコンピューターで何が動いているかを確認できます。",
     privacy: "プライバシー", chipLyra: "GitHub の Lyra", chipEngine: "WebKit エンジン", chipLicense: "ライセンス",
     date: (d) => d.toLocaleDateString("ja-JP", { day: "numeric", month: "long", year: "numeric" }),
@@ -1526,7 +1526,7 @@ const T = {
     latest: "最新", allReleases: "GitHub 上的所有版本 →", notesFail: "无法在此加载发布说明，请前往 GitHub 查看。",
     pEyebrow: "在手机上", pTitle: "现已登陆 <em>Android</em>",
     pText: "同样的 WebKit 引擎，同样的夜空，一款适合单手使用的浏览器：地址栏浮在屏幕底部，滑动即可切换标签页，广告和跟踪器均被拦截。",
-    pGet: "下载 APK", pMeta: "早期版本：扩展已经可以运行，但并非全部可用；暂无主题。需要 Android 12 或更高版本、64 位 ARM；提供英文和俄文界面。",
+    pGet: "下载 APK", pMeta: "早期版本：已支持主题和扩展，但部分扩展还不能使用。需要 Android 12 或更高版本、64 位 ARM；提供英文和俄文界面。",
     openTitle: "源<em>代码</em>", openText: "引擎是开源的。Lyra 自身的代码公开可读，你能看到电脑上运行的究竟是什么。",
     privacy: "隐私", chipLyra: "GitHub 上的 Lyra", chipEngine: "WebKit 引擎", chipLicense: "许可证",
     date: (d) => d.toLocaleDateString("zh-CN", { day: "numeric", month: "long", year: "numeric" }),

@@ -1,8 +1,8 @@
 # The Lyra name and logo · Название и логотип Lyra
 
 Lyra's license (PolyForm Shield, see [LICENSE.md](LICENSE.md)) covers its code. It gives no rights
-to the name "Lyra" as the name of this browser, or to its logo (the letter L drawn as a
-constellation). They tell people that a copy of the browser comes from this project, so their
+to the name "Lyra" as the name of this browser, or to its logo (a star whose rays form
+the letter L). They tell people that a copy of the browser comes from this project, so their
 use has its own rules.
 
 **You may, without asking:**
@@ -26,9 +26,9 @@ For anything else, ask in [Issues](https://github.com/AfterColour/lyra-browser/i
 ---
 
 Лицензия Lyra (PolyForm Shield, см. [LICENSE.md](LICENSE.md)) распространяется на её код. Она не
-даёт прав на название «Lyra» как название этого браузера и на его логотип (буква L в виде созвездия).
-По ним люди узнают, что копия браузера получена от этого проекта, поэтому для них действуют
-отдельные правила.
+даёт прав на название «Lyra» как название этого браузера и на его логотип (звезда, лучи которой
+складываются в букву L). По ним люди узнают, что копия браузера получена от этого проекта, поэтому
+для них действуют отдельные правила.
 
 **Без спроса можно:**
 
