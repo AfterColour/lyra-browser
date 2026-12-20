@@ -507,6 +507,10 @@ void BuildPages() {
         p.rows.push_back(RToggle(Tr(L"Close button on every tab", L"Кнопка закрытия на всех вкладках"),
             Tr(L"Otherwise it appears on the tab under the pointer.", L"Иначе она появляется на вкладке под курсором."),
             &g_prefs.closeAlways, repaint));
+        p.rows.push_back(RToggle(Tr(L"Drag a tab out into its own window", L"Вытаскивание вкладки в отдельное окно"),
+            Tr(L"Pull a tab away from the tab list, hold it for a moment and let go. A short or quick pull leaves it in place. To bring it back, drag the window's header onto the tabs.",
+               L"Уведите вкладку подальше от списка вкладок, задержите на мгновение и отпустите. Короткий или быстрый рывок оставит её на месте. Чтобы вернуть вкладку, перетащите шапку окна на список."),
+            &g_prefs.tabTearOff, []() { SaveSettings(); }));
         g_pages.push_back(std::move(p));
     }
     {   // Address Bar

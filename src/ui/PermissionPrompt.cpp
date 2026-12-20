@@ -11,10 +11,13 @@
 #include "ui/Draw.h"
 #include "ui/MainWindow.h"
 #include "ui/Menu.h"
+#include "ui/MiniWindow.h"
 #include "ui/Theme.h"
 
 static HWND s_popup = nullptr;
 static unsigned long long s_seq = 0;          // the question shown
+static HWND s_host = nullptr;                // the window it belongs to: the main one, or a page's own
+static unsigned long long s_tabId = 0;        // whose question
 static int s_source = 0;                      // 0 a site permission, 1 a password
 static std::wstring s_title, s_what, s_no, s_yes;
 static const wchar_t* s_icon = L"";
@@ -138,7 +141,7 @@ static void Paint(HDC hdc) {
 // The menu of a device field: every camera (or microphone) WebKit offers, the chosen one checked.
 static void ChooseDevice(size_t row) {
     if (row >= s_rows.size()) return;
-    Tab* t = ActiveTab();
+    const Tab* t = FindTab(s_tabId);
     const PermissionAsk* ask = t ? PermissionsPendingForTab(t->id) : nullptr;
     if (!ask || ask->seq != s_seq || s_source != 0) return;
     const bool camera = s_rows[row].camera;
@@ -151,7 +154,7 @@ static void ChooseDevice(size_t row) {
     const RectF r = DeviceRect(row);
     POINT pt = { (LONG)r.X, (LONG)r.GetBottom() + (LONG)S(2) };
     ClientToScreen(s_popup, &pt);
-    const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, g_hWnd);
+    const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, s_host);
     DestroyMenu(m);
     if (cmd <= 0) return;
     PermissionsChooseDevice(seq, camera, cmd - 1);
@@ -231,6 +234,11 @@ static LRESULT CALLBACK PopupProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam
 
 // Under the left end of the address field, inside the window.
 static POINT PopupPosition() {
+    if (s_host != g_hWnd) {                              // a page in its own window: under its header
+        POINT tl = { (LONG)S(8), (LONG)(MiniWindowHeaderHeight(s_host) + S(6)) };
+        ClientToScreen(s_host, &tl);
+        return tl;
+    }
     RECT cr;
     GetClientRect(g_hWnd, &cr);
     float x = std::min(g_L.pill.X, (float)cr.right - S(8) - S(kW));
@@ -284,7 +292,7 @@ static void Open(const PromptView& v) {
     s_rows = v.rows;
     s_pos = PopupPosition();
     s_popup = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"LyraPermissionPrompt", L"", WS_POPUP,
-                              s_pos.x, s_pos.y, (int)S(kW), (int)S(PopupH()), g_hWnd, nullptr, hi, nullptr);
+                              s_pos.x, s_pos.y, (int)S(kW), (int)S(PopupH()), s_host, nullptr, hi, nullptr);
     if (!s_popup) { Log("prompt: window not created (%lu)", GetLastError()); s_seq = 0; return; }
     const DWORD round = 2;                               // DWMWCP_ROUND (Windows 11)
     DwmSetWindowAttribute(s_popup, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &round, sizeof(round));
@@ -295,9 +303,22 @@ static void Open(const PromptView& v) {
 
 void PermissionPromptUpdate() {
     if (!g_hWnd) return;
-    Tab* t = ActiveTab();
+    // Whose question: the page in its own window the user is at, the open tab, any other such page.
+    auto asks = [](const Tab* t) { return t && (PermissionsPendingForTab(t->id) || PasswordsPendingForTab(t->id)); };
+    const Tab* t = nullptr;
+    HWND host = g_hWnd;
+    if (!g_closing) {
+        const std::vector<Tab*> floating = FloatingTabs();
+        auto look = [&](bool front) {
+            for (const Tab* f : floating)
+                if (!t && f->window && (!front || GetForegroundWindow() == f->window) && !IsIconic(f->window) && asks(f)) { t = f; host = f->window; }
+        };
+        look(true);
+        if (!t && !IsIconic(g_hWnd) && asks(ActiveTab())) t = ActiveTab();
+        if (!t) look(false);
+    }
     PromptView v;
-    if (t && !g_closing && !IsIconic(g_hWnd)) {
+    if (t) {
         if (const PermissionAsk* ask = PermissionsPendingForTab(t->id)) {
             v.seq = ask->seq;
             v.source = 0;
@@ -341,8 +362,10 @@ void PermissionPromptUpdate() {
         PermissionPromptClose();
         return;
     }
-    if (v.seq != s_seq || v.source != s_source) {
+    if (v.seq != s_seq || v.source != s_source || host != s_host) {
         PermissionPromptClose();
+        s_host = host;
+        s_tabId = t->id;
         Open(v);
         return;
     }

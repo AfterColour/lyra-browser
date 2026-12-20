@@ -130,7 +130,13 @@ std::string Build(bool clean, std::string* signature) {
     const std::string groups = WorkspacesSessionLines() + TabGroupsSessionLines();
     out << groups;
     sig << g_active << '|' << groups;
-    for (auto& tp : g_tabs) {
+    // Tabs dragged out into windows of their own come back as tabs, after the workspace's others
+    // (the open one's place in the list stays right).
+    std::vector<const Tab*> all;
+    for (auto& tp : g_tabs) all.push_back(tp.get());
+    size_t end = (size_t)std::max(0, WsTabEnd());
+    for (const Tab* t : FloatingTabs()) if (t->detached) all.insert(all.begin() + std::min(end++, all.size()), t);
+    for (const Tab* tp : all) {
         const Tab& t = *tp;
         if (t.state != TabState::Live || t.privateTab) continue;
         std::wstring url = t.lazyPending ? t.lazyUrl : SavedUrl(t.url);
@@ -142,7 +148,8 @@ std::string Build(bool clean, std::string* signature) {
         out << "tab\nurl " << OneLine(url) << "\ntitle " << OneLine(t.title) << "\n";
         if (t.pinned) out << "pinned 1\n";
         if (t.group) out << "group " << t.group << "\n";
-        out << "ws " << t.workspace << "\n";
+        const unsigned ws = t.detached ? g_workspace : t.workspace;
+        out << "ws " << ws << "\n";
         const TabGroup* tg = t.group ? FindTabGroup(t.group) : nullptr;
         const bool front = tg && tg->stacked && tg->front == t.id;
         const Workspace* tw = t.workspace != g_workspace ? FindWorkspace(t.workspace) : nullptr;
@@ -151,7 +158,7 @@ std::string Build(bool clean, std::string* signature) {
         if (last) out << "last 1\n";
         if (!state.empty()) out << "state " << state << "\n";
         out << "end\n";
-        sig << OneLine(url) << '|' << state.size() << '|' << (t.canBack ? 1 : 0) << (t.canFwd ? 1 : 0) << (t.pinned ? 1 : 0) << '|' << t.group << '|' << t.workspace << (front ? "f" : "") << (last ? "l" : "") << '\n';
+        sig << OneLine(url) << '|' << state.size() << '|' << (t.canBack ? 1 : 0) << (t.canFwd ? 1 : 0) << (t.pinned ? 1 : 0) << '|' << t.group << '|' << ws << (front ? "f" : "") << (last ? "l" : "") << '\n';
     }
     if (signature) *signature = sig.str();
     return out.str();

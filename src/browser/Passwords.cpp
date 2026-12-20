@@ -212,13 +212,14 @@ SavedPassword* Find(const std::string& origin, const std::wstring& username) {
 
 Tab* TabOfPage(WKPageRef page) {
     for (auto& t : g_tabs) if (t->page == page && t->state == TabState::Live) return t.get();
+    for (Tab* t : FloatingTabs()) if (t->page == page) return t;
     return nullptr;
 }
 
 void Prune() {
     for (size_t i = 0; i < s_pending.size();) {
         bool live = false;
-        for (auto& t : g_tabs) if (t->id == s_pending[i].ask.tabId && t->state == TabState::Live) { live = true; break; }
+        if (const Tab* t = FindTab(s_pending[i].ask.tabId)) live = t->state == TabState::Live;
         if (live) ++i; else s_pending.erase(s_pending.begin() + i);
     }
 }

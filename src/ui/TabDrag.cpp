@@ -4,6 +4,7 @@
 #include "browser/SplitView.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
+#include "core/Localization.h"
 #include "ui/Animation.h"
 #include "ui/Chrome.h"
 #include "ui/Draw.h"
@@ -31,6 +32,10 @@ unsigned long long s_pulseId = 0;                    // the tab that has just la
 double s_pulseAt = 0;
 constexpr DWORD kPulseMs = 420;
 
+ULONGLONG s_awaySince = 0;        // far from the tab list since then (0: near it)
+float s_card = 0.f;               // 0 the tab .. 1 the small window it becomes when let go
+constexpr ULONGLONG kArmMs = 250;
+
 float Margin() { return std::ceil(S(20)); }
 
 LRESULT CALLBACK GhostProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
@@ -57,6 +62,8 @@ void Destroy() {
     FreeBitmap();
     s_phase = Phase::None;
     s_id = 0;
+    s_awaySince = 0;
+    s_card = 0.f;
     InvalidateChrome();
 }
 
@@ -85,7 +92,10 @@ void Render() {
     const float scale = 1.f + 0.06f * s_lift;
     const float m = Margin();
     const float w = s_size.Width * scale, h = s_size.Height * scale;
-    const int bw = (int)std::ceil(w + 2 * m), bh = (int)std::ceil(h + 2 * m);
+    // The card around it, once armed: the tab stays where it is under the pointer, its header.
+    const float pad = S(8) * s_card;
+    const float cw = w + (std::max(w, S(300)) - w) * s_card + 2 * pad, ch = h + S(150) * s_card + 2 * pad;
+    const int bw = (int)std::ceil(cw + 2 * m), bh = (int)std::ceil(ch + 2 * m);
     if (!EnsureBitmap(bw, bh)) return;
     memset(s_bits, 0, (size_t)s_bmpSize.cx * s_bmpSize.cy * 4);
     {
@@ -94,20 +104,39 @@ void Render() {
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);
-        const RectF face(m, m, w, h);
+        const RectF card(m, m, cw, ch), face(m + pad, m + pad, w, h);
         // A soft shadow, a little lower: more of it the higher the tab is lifted.
         const float dy = S(4) * s_lift;
         for (int k = 7; k >= 0; --k) {
             const float grow = S(1.6f) * (float)k;
             const BYTE a = (BYTE)std::clamp(s_lift * (g_dark ? 26.f : 16.f) * (1.f - k / 8.f), 0.f, 255.f);
-            FillRound(g, Color(a, 0, 0, 0), RectF(face.X - grow, face.Y - grow + dy, face.Width + grow * 2, face.Height + grow * 2),
-                      S(6) + grow);
+            FillRound(g, Color(a, 0, 0, 0), RectF(card.X - grow, card.Y - grow + dy, card.Width + grow * 2, card.Height + grow * 2),
+                      S(6) + S(4) * s_card + grow);
+        }
+        if (s_card > 0.01f) {
+            const Color bg = g_dark ? Color(37, 39, 44) : Color(255, 255, 255);
+            const BYTE a = (BYTE)std::lround(255 * s_card);
+            FillRound(g, Color(a, bg.GetR(), bg.GetG(), bg.GetB()), card, S(6) + S(4) * s_card);
+            GraphicsPath p;
+            AddRound(p, card, S(6) + S(4) * s_card);
+            const Color line = g_th.fieldBorder;
+            Pen pen(Color((BYTE)(line.GetA() * s_card), line.GetR(), line.GetG(), line.GetB()), 1.f);
+            g.DrawPath(&pen, &p);
+            const RectF body(card.X + S(14), face.GetBottom(), card.Width - S(28), card.GetBottom() - face.GetBottom());
+            if (s_card > 0.5f) {
+                const Color tc = g_th.text2;
+                SolidBrush tb(Color((BYTE)(tc.GetA() * (s_card - 0.5f) * 2), tc.GetR(), tc.GetG(), tc.GetB()));
+                StringFormat cf(StringFormat::GenericTypographic());
+                cf.SetAlignment(StringAlignmentCenter);
+                cf.SetLineAlignment(StringAlignmentCenter);
+                g.DrawString(Tr(L"Let go to open it in its own window", L"Отпустите, и вкладка откроется в отдельном окне"), -1, g_fTab.get(), body, &cf, &tb);
+            }
         }
         g.TranslateTransform(face.X, face.Y);
         g.ScaleTransform(scale, scale);
         DrawTabFace(g, *t, RectF(0, 0, s_size.Width, s_size.Height));
     }
-    POINT pos = { (LONG)std::lround(s_pos.X - (w - s_size.Width) / 2 - m), (LONG)std::lround(s_pos.Y - (h - s_size.Height) / 2 - m) };
+    POINT pos = { (LONG)std::lround(s_pos.X - (w - s_size.Width) / 2 - m - pad), (LONG)std::lround(s_pos.Y - (h - s_size.Height) / 2 - m - pad) };
     ClientToScreen(g_hWnd, &pos);
     SIZE size = { bw, bh };
     POINT src = { 0, 0 };
@@ -169,7 +198,8 @@ void TabDragStart(unsigned long long tabId, POINT grab, const RectF& tabRect) {
     s_grab = PointF(std::clamp(fx * w, S(10), w - S(10)), std::clamp((float)grab.y - tabRect.Y, S(4), tabRect.Height - S(4)));
     s_pos = PointF((float)grab.x - s_grab.X, tabRect.Y);
     s_goal = PointF((float)grab.x - s_grab.X, (float)grab.y - s_grab.Y);
-    s_lift = 0.f;
+    s_lift = s_card = 0.f;
+    s_awaySince = 0;
     s_alpha = 255;
     Render();
     ShowWindow(s_wnd, SW_SHOWNA);
@@ -183,8 +213,21 @@ void TabDragMoveTo(POINT pt) {
     AnimRequest();
 }
 
+void TabDragAway(bool away) {
+    if (!away) s_awaySince = 0;
+    else if (!s_awaySince && s_phase == Phase::Dragging) s_awaySince = GetTickCount64();
+}
+
+bool TabDragArmed() { return s_phase == Phase::Dragging && s_awaySince && GetTickCount64() - s_awaySince >= kArmMs; }
+
+void TabDragDismiss() {
+    s_phase = Phase::None;                               // (no pulse: nothing has landed)
+    Destroy();
+}
+
 void TabDragFinish(const RectF* into) {
     if (s_phase != Phase::Dragging) return;
+    s_awaySince = 0;
     if (into) {
         s_phase = Phase::Landing;
         s_goal = PointF(into->X, into->Y);
@@ -212,6 +255,8 @@ bool TabDragAnimStep(float dt) {
     }
     if (s_phase == Phase::None) return false;
     if (!FindTab(s_id)) { Destroy(); return false; }
+    s_card += ((TabDragArmed() ? 1.f : 0.f) - s_card) * AnimFactor(dt, 45.f);
+    if (s_card < 0.004f) s_card = 0.f;
     switch (s_phase) {
     case Phase::Dragging:
         s_lift += (1.f - s_lift) * AnimFactor(dt, 45.f);

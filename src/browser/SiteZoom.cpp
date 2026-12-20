@@ -83,6 +83,8 @@ void ApplyToSite(const std::wstring& site, bool privateTabs) {
         if (!t->page || t->privateTab != privateTabs || SiteOf(*t) != site) continue;
         WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
     }
+    for (Tab* t : FloatingTabs())
+        if (t->page && t->privateTab == privateTabs && SiteOf(*t) == site) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
     InvalidateChrome();
 }
 
@@ -116,8 +118,8 @@ void SiteZoomApply(Tab& t) {
     if (std::fabs(WKPageGetPageZoomFactor(t.page) - z) >= 0.001) WKPageSetPageZoomFactor(t.page, z);
 }
 
-void SiteZoomStep(int direction) {
-    Tab* t = ActiveTab();
+void SiteZoomStep(int direction, Tab* t) {
+    if (!t) t = ActiveTab();
     if (!t || !t->page) return;
     const double cur = WKPageGetPageZoomFactor(t->page);
     double next = cur;
@@ -131,8 +133,8 @@ void SiteZoomStep(int direction) {
     Set(*t, next);
 }
 
-void SiteZoomReset() {
-    Tab* t = ActiveTab();
+void SiteZoomReset(Tab* t) {
+    if (!t) t = ActiveTab();
     if (!t || !t->page) return;
     Set(*t, g_zoom);
     // A pinch zoom (touchpad) goes too, around the middle of the page.
@@ -145,5 +147,6 @@ void SiteZoomReset() {
 
 void SiteZoomDefaultChanged() {
     for (auto& t : g_tabs) if (t->page) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
+    for (Tab* t : FloatingTabs()) if (t->page) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
     InvalidateChrome();
 }

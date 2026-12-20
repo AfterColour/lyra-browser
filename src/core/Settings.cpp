@@ -141,6 +141,7 @@ void LoadSettings() {
     g_prefs.sidebarMode = std::max(0, std::min(3, geti(L"SidebarMode", 0)));
     g_prefs.swipeNav = geti(L"SwipeNavigation", 1) != 0;
     g_prefs.linkPreview = geti(L"LinkPreview", 1) != 0;
+    g_prefs.tabTearOff = geti(L"TabTearOff", 1) != 0;
     g_prefs.miniWindow = geti(L"MiniWindow", 0) != 0;
     g_prefs.miniW = std::clamp(geti(L"MiniWindowWidth", 920), 360, 4000);
     g_prefs.miniH = std::clamp(geti(L"MiniWindowHeight", 680), 260, 4000);
@@ -303,6 +304,7 @@ void SaveSettings() {
     puti(L"PrepareNewTab", g_prefs.spareTab); puti(L"MemorySaver", g_prefs.memorySaver); puti(L"SoftwareRendering", g_prefs.softwareRendering); puti(L"FrameRate", g_prefs.frameRate); puti(L"BookmarksBar", g_prefs.bookmarksBar);
     puti(L"Sidebar", g_prefs.sidebar); puti(L"SidebarRight", g_prefs.sidebarRight); puti(L"SidebarMode", g_prefs.sidebarMode);
     puti(L"SwipeNavigation", g_prefs.swipeNav); puti(L"LinkPreview", g_prefs.linkPreview);
+    puti(L"TabTearOff", g_prefs.tabTearOff);
     puti(L"MiniWindow", g_prefs.miniWindow); puti(L"MiniWindowWidth", g_prefs.miniW); puti(L"MiniWindowHeight", g_prefs.miniH);
     puti(L"MouseGestures", g_prefs.mouseGestures); puti(L"PinchZoom", g_prefs.pinchZoom); puti(L"PinchOverview", g_prefs.pinchOverview);
     puti(L"ClearOnExitHistory", g_prefs.clearExitHistory); puti(L"ClearOnExitCookies", g_prefs.clearExitCookies);

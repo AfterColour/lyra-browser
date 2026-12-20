@@ -14,6 +14,7 @@ struct Tab {
     WKPageRef    page = nullptr;
     HWND         hwnd = nullptr;
     HWND         window = nullptr;  // the mini window it is in (ui/MiniWindow); null: the main window
+    bool         detached = false;  // ...and it was a tab of the main window before (dragged out)
     HWND         pipHwnd = nullptr; // the view while it is in the picture-in-picture window (hwnd is null then)
     std::wstring title = L"New Tab";
     std::wstring url;               // what the address bar shows: pageUrl, or askedUrl until it loads

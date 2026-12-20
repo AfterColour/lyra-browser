@@ -3,9 +3,14 @@
 // The page belongs to a real tab (TabManager's CreatePreviewTab) that is not in the tab list but is
 // attached to its context (TabFloat): history, warnings about deceptive sites, error pages, dialogs
 // and downloads work as in a tab. "Open in a tab" moves the view into the main window as it is.
+//
+// The same window holds a tab dragged out of the tab list (Mini::detached): as big as the main one,
+// with forward, reload, minimise and maximise, and Esc leaves it alone.
 #include "ui/MiniWindow.h"
 #include "app/Log.h"
 #include "app/Profiles.h"
+#include "browser/Session.h"
+#include "browser/SiteZoom.h"
 #include "browser/StartPage.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
@@ -23,16 +28,23 @@
 
 namespace {
 
-enum Hit { kNone, kBack, kAdopt, kCloseBtn };
-constexpr UINT kMsgClose = WM_APP + 1, kMsgAdopt = WM_APP + 2;
-constexpr UINT_PTR kPollTimer = 1;
+enum Hit { kNone, kBack, kForward, kReload, kAdopt, kMin, kMax, kCloseBtn };
+constexpr UINT kMsgClose = WM_APP + 1, kMsgAdopt = WM_APP + 2;     // kMsgAdopt: wParam 1 + the place in the tab list
+constexpr UINT_PTR kPollTimer = 1, kDockTimer = 2, kNudgeTimer = 3;
+constexpr ULONGLONG kDockMs = 350;       // held over the tab list this long, the window is about to go in
 constexpr float kHeader = 44, kBtn = 32;
 
 struct Mini {
     HWND wnd = nullptr;
     std::unique_ptr<Tab> tab;
     std::wstring title, url;             // as drawn
-    bool canBack = false, loading = true;
+    bool canBack = false, canFwd = false, loading = true;
+    bool detached = false;               // a tab dragged out of the tab list
+    bool moving = false, dockFree = false;   // its header is dragged; it has been away from the tab list
+    POINT moveFrom = {};
+    ULONGLONG dockSince = 0;
+    int dockAt = -1;                     // let go now, it becomes a tab there
+    int nudge = 0;
     double progress = 0;
     int hover = kNone, down = kNone;
     bool tracking = false;
@@ -86,12 +98,17 @@ RectF ButtonRect(const Mini& m, int i) {
     const float b = kBtn * m.scale, pad = 8 * m.scale, y = (kHeader * m.scale - b) / 2;
     const float close = (float)rc.right - pad - b;
     switch (i) {
-    case kBack: return m.canBack ? RectF(pad, y, b, b) : RectF();
+    case kBack: return m.canBack || m.detached ? RectF(pad, y, b, b) : RectF();
+    case kForward: return m.detached ? RectF(pad + b + 2 * m.scale, y, b, b) : RectF();
+    case kReload: return m.detached ? RectF(pad + 2 * (b + 2 * m.scale), y, b, b) : RectF();
     case kCloseBtn: return RectF(close, y, b, b);
+    case kMax: return m.detached ? RectF(close - b - 2 * m.scale, y, b, b) : RectF();
+    case kMin: return m.detached ? RectF(close - 2 * (b + 2 * m.scale), y, b, b) : RectF();
     // A narrow window: only the icon stays.
     case kAdopt: {
-        const float w = (float)rc.right > 460 * m.scale ? m.adoptW : b;
-        return RectF(close - 4 * m.scale - w, y, w, b);
+        const float w = (float)rc.right > (m.detached ? 640 : 460) * m.scale ? m.adoptW : b;
+        const float end = m.detached ? ButtonRect(m, kMin).X : close;
+        return RectF(end - 4 * m.scale - w, y, w, b);
     }
     }
     return RectF();
@@ -99,7 +116,7 @@ RectF ButtonRect(const Mini& m, int i) {
 
 int HitAt(const Mini& m, int x, int y) {
     if (y >= HeaderH(m)) return kNone;
-    for (int i : { kBack, kAdopt, kCloseBtn }) if (ButtonRect(m, i).Contains((float)x, (float)y)) return i;
+    for (int i = kBack; i <= kCloseBtn; ++i) if (ButtonRect(m, i).Contains((float)x, (float)y)) return i;
     return kNone;
 }
 
@@ -134,7 +151,8 @@ void Paint(Mini& m, HDC hdc) {
         sf.SetLineAlignment(StringAlignmentCenter);
 
         // The title, then the site; the site is never pushed out (it says whose page this is).
-        const float left = m.canBack ? ButtonRect(m, kBack).GetRight() + 6 * k : 14 * k;
+        const RectF lead = ButtonRect(m, m.detached ? kReload : kBack);
+        const float left = lead.Width > 0 ? lead.GetRight() + (m.detached ? 10 : 6) * k : 14 * k;
         const float right = ButtonRect(m, kAdopt).X - 10 * k;
         const std::wstring site = ShownSite(m);
         const std::wstring title = !m.title.empty() ? m.title : m.loading ? std::wstring(Tr(L"Loading\x2026", L"Загрузка\x2026")) : site;
@@ -151,13 +169,17 @@ void Paint(Mini& m, HDC hdc) {
         if (showSite && siteW > 0)
             g.DrawString(site.c_str(), -1, m.fSite.get(), RectF(left + (titleW > 12 * k ? titleW + 10 * k : 0), 0, siteW, (float)hh), &sf, &text2);
 
-        for (int i : { kBack, kAdopt, kCloseBtn }) {
+        for (int i = kBack; i <= kCloseBtn; ++i) {
             const RectF b = ButtonRect(m, i);
             if (b.Width <= 0) continue;
             const bool label = i == kAdopt && b.Width > b.Height + 1;
-            if (m.down == i || m.hover == i) FillRound(g, m.down == i ? T.pressed : T.hover, b, 6 * k);
+            const bool off = (i == kBack && !m.canBack) || (i == kForward && !m.canFwd);
+            if (!off && (m.down == i || m.hover == i)) FillRound(g, m.down == i ? T.pressed : T.hover, b, 6 * k);
             const RectF icon(b.X + (label ? 2 * k : 0), b.Y, b.Height, b.Height);
-            DrawGlyph(g, i == kBack ? L"\uE72B" : i == kAdopt ? L"\uE8A7" : L"\uE711", icon, T.icon, m.fGlyph.get());
+            const wchar_t* glyph = i == kBack ? L"\uE72B" : i == kForward ? L"\uE72A" : i == kReload ? L"\uE72C" : i == kAdopt ? L"\uE8A7"
+                                 : i == kMin ? L"\uE921" : i == kMax ? (IsZoomed(m.wnd) ? L"\uE923" : L"\uE922") : L"\uE711";
+            const Color ic = off ? Color((BYTE)(T.icon.GetA() / 3), T.icon.GetR(), T.icon.GetG(), T.icon.GetB()) : T.icon;
+            DrawGlyph(g, glyph, icon, ic, m.fGlyph.get());
             if (label) g.DrawString(AdoptText(), -1, m.fSite.get(), RectF(icon.GetRight() + 2 * k, b.Y, b.Width, b.Height), &sf, &text);
         }
         Pen sep(T.sep, 1.f);
@@ -177,13 +199,14 @@ void Poll(Mini& m) {
     const bool loading = progress > 0 && progress < 1.0;
     std::wstring title;
     if (WKStringRef s = WKPageCopyTitle(t->page)) { title = WKStr(s); WKRelease(s); }
-    if (title == m.title && t->url == m.url && t->canBack == m.canBack && loading == m.loading &&
+    if (title == m.title && t->url == m.url && t->canBack == m.canBack && t->canFwd == m.canFwd && loading == m.loading &&
         (!loading || std::abs(progress - m.progress) < 0.01))
         return;
     if (title != m.title) SetWindowTextW(m.wnd, title.empty() ? kAppName : title.c_str());
     m.title = title;
     m.url = t->url;
     m.canBack = t->canBack;
+    m.canFwd = t->canFwd;
     m.loading = loading;
     m.progress = progress;
     Repaint(m);
@@ -194,7 +217,7 @@ void LayoutView(const Mini& m) {
     RECT rc;
     GetClientRect(m.wnd, &rc);
     const int top = HeaderH(m);
-    SetWindowPos(m.tab->hwnd, nullptr, 0, top, std::max<LONG>(1, rc.right), std::max<LONG>(1, rc.bottom - top),
+    SetWindowPos(m.tab->hwnd, nullptr, 0, top, std::max<LONG>(1, rc.right - m.nudge), std::max<LONG>(1, rc.bottom - top),
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
@@ -237,12 +260,14 @@ void Close(HWND h) {
     if (!m) return;
     KillTimer(h, kPollTimer);
     ShowWindow(h, SW_HIDE);
+    if (m->tab && m->detached) TabDetachedClosed(*m->tab);
     DestroyPreviewTab(std::move(m->tab));
     DestroyWindow(h);
 }
 
-void Adopt(HWND h) {
-    if (g_tabOp) { PostMessageW(h, kMsgAdopt, 0, 0); return; }
+// `at`: the place in the tab list, -1: after the last tab.
+void Adopt(HWND h, int at = -1) {
+    if (g_tabOp) { PostMessageW(h, kMsgAdopt, (WPARAM)(at + 1), 0); return; }
     if (g_modalDepth > 0) return;
     std::unique_ptr<Mini> m = Take(h);
     if (!m || !m->tab) return;
@@ -250,6 +275,7 @@ void Adopt(HWND h) {
     Log("mini window: opened as a tab");
     MainWindowForward();
     Tab* t = AdoptPreviewTab(std::move(m->tab));
+    if (t && at >= 0) DropTabAt(t->id, at);
     DestroyWindow(h);
     if (t && t->hwnd) SetFocus(t->hwnd);
     InvalidateChrome();
@@ -257,7 +283,7 @@ void Adopt(HWND h) {
 
 // The size the user gave the last one is the next one's.
 void RememberSize(const Mini& m) {
-    if (m.full || IsZoomed(m.wnd) || IsIconic(m.wnd)) return;
+    if (m.detached || m.full || IsZoomed(m.wnd) || IsIconic(m.wnd)) return;
     RECT r;
     GetWindowRect(m.wnd, &r);
     const int w = (int)std::lround((r.right - r.left) / m.scale), h = (int)std::lround((r.bottom - r.top) / m.scale);
@@ -265,6 +291,75 @@ void RememberSize(const Mini& m) {
     g_prefs.miniW = w;
     g_prefs.miniH = h;
     SaveSettings();
+}
+
+// ---- back into the tab list: the header dragged onto it ------------------------------------------
+UINT TestPointerMessage() {              // tests only (LYRA_TEST_AUTOHIDE): the pointer, client px of the main window
+    static const UINT m = [] { wchar_t v[4] = {}; return GetEnvironmentVariableW(L"LYRA_TEST_AUTOHIDE", v, 4) && v[0] == L'1'; }()
+        ? RegisterWindowMessageW(L"LyraMiniTestPointer") : 0;
+    return m;
+}
+bool s_testOn = false;
+POINT s_testPt = {};
+
+POINT Pointer() {
+    POINT pt = s_testPt;
+    if (!s_testOn) GetCursorPos(&pt);
+    return pt;
+}
+
+// Nothing but the dragged window itself covers the main one at `pt`.
+bool MainUnder(const Mini& m, POINT pt) {
+    for (HWND w = GetWindow(m.wnd, GW_HWNDNEXT); w; w = GetWindow(w, GW_HWNDNEXT)) {
+        if (!IsWindowVisible(w) || IsIconic(w)) continue;
+        if (w == g_hWnd) return true;
+        if (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_TRANSPARENT) continue;
+        DWORD cloaked = 0;
+        DwmGetWindowAttribute(w, 14 /* DWMWA_CLOAKED */, &cloaked, sizeof(cloaked));
+        RECT r;
+        if (!cloaked && GetWindowRect(w, &r) && PtInRect(&r, pt)) return false;
+    }
+    return false;
+}
+
+// About to go in, the window lets the tab list under it be seen.
+void SeeThrough(const Mini& m, bool on) {
+    const LONG_PTR ex = GetWindowLongPtrW(m.wnd, GWL_EXSTYLE);
+    if (((ex & WS_EX_LAYERED) != 0) == on) return;
+    SetWindowLongPtrW(m.wnd, GWL_EXSTYLE, on ? ex | WS_EX_LAYERED : ex & ~(LONG_PTR)WS_EX_LAYERED);
+    if (on) SetLayeredWindowAttributes(m.wnd, 0, 150, LWA_ALPHA);
+    else RedrawWindow(m.wnd, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
+}
+
+void DockSet(Mini& m, int at) {
+    if (at == m.dockAt) return;
+    m.dockAt = at;
+    SetTabInsertHint(at);
+    SeeThrough(m, at >= 0);
+}
+
+void DockTick(Mini& m) {
+    const POINT pt = Pointer();
+    const int at = MainUnder(m, pt) ? TabStripDropIndex(pt) : -1;
+    if (at < 0) {
+        m.dockFree = true;
+        m.dockSince = 0;
+        DockSet(m, -1);
+        return;
+    }
+    // A window that lay over the tab list already and is only put straight does not go in.
+    if (!m.dockFree && std::hypot((float)(pt.x - m.moveFrom.x), (float)(pt.y - m.moveFrom.y)) < 80 * m.scale) return;
+    if (!m.dockSince) m.dockSince = GetTickCount64();
+    if (GetTickCount64() - m.dockSince >= kDockMs) DockSet(m, at);
+}
+
+void MoveStarted(Mini& m) {
+    if (!m.detached || m.moving || m.full) return;
+    m.moving = true;
+    m.dockFree = false;
+    m.dockSince = 0;
+    m.moveFrom = Pointer();
+    SetTimer(m.wnd, kDockTimer, 30, nullptr);
 }
 
 LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -290,6 +385,13 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
     }
     }
     if (!m) return DefWindowProcW(h, msg, wParam, lParam);
+    if (const UINT test = TestPointerMessage(); test && msg == test) {
+        s_testOn = wParam != 0;
+        s_testPt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+        ClientToScreen(g_hWnd, &s_testPt);
+        if (wParam == 2) MoveStarted(*m);                // (WM_MOVING cannot be posted)
+        return 0;
+    }
     switch (msg) {
     case WM_NCHITTEST: {
         const LRESULT def = DefWindowProcW(h, msg, wParam, lParam);
@@ -310,9 +412,19 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
         LayoutView(*m);
         Repaint(*m);
         return 0;
-    case WM_EXITSIZEMOVE:
+    case WM_MOVING:
+        MoveStarted(*m);
+        break;
+    case WM_EXITSIZEMOVE: {
         RememberSize(*m);
+        if (!m->moving) return 0;
+        m->moving = false;
+        KillTimer(h, kDockTimer);
+        const int at = m->dockAt;
+        DockSet(*m, -1);
+        if (at >= 0 && !(GetAsyncKeyState(VK_ESCAPE) & 0x8000)) PostMessageW(h, kMsgAdopt, (WPARAM)(at + 1), 0);
         return 0;
+    }
     case WM_DPICHANGED: {
         MakeFonts(*m);
         const RECT* r = (const RECT*)lParam;
@@ -323,11 +435,17 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
     }
     case WM_GETMINMAXINFO: {
         auto* mm = (MINMAXINFO*)lParam;
-        mm->ptMinTrackSize = { (LONG)(360 * m->scale), (LONG)(260 * m->scale) };
+        mm->ptMinTrackSize = { (LONG)((m->detached ? 420 : 360) * m->scale), (LONG)(260 * m->scale) };
         return 0;
     }
     case WM_TIMER:
         if (wParam == kPollTimer) Poll(*m);
+        else if (wParam == kDockTimer) DockTick(*m);
+        else if (wParam == kNudgeTimer) {                // (see AdoptPreviewTab: a moved view needs a change of size)
+            m->nudge = m->nudge ? 0 : 1;
+            LayoutView(*m);
+            if (!m->nudge) KillTimer(h, kNudgeTimer);
+        }
         return 0;
     case WM_ACTIVATE:
         if (LOWORD(wParam) != WA_INACTIVE && m->tab && m->tab->hwnd) SetFocus(m->tab->hwnd);
@@ -340,7 +458,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
         Close(h);
         return 0;
     case kMsgAdopt:
-        Adopt(h);
+        Adopt(h, (int)wParam - 1);
         return 0;
     case WM_MOUSEMOVE: {
         const int hit = HitAt(*m, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
@@ -367,6 +485,10 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
         Repaint(*m);
         if (!hit || hit != down) return 0;
         if (hit == kBack) { if (WKPageCanGoBack(m->tab->page)) WKPageGoBack(m->tab->page); }
+        else if (hit == kForward) { if (WKPageCanGoForward(m->tab->page)) WKPageGoForward(m->tab->page); }
+        else if (hit == kReload) WKPageReload(m->tab->page);
+        else if (hit == kMin) ShowWindow(h, SW_MINIMIZE);
+        else if (hit == kMax) ShowWindow(h, IsZoomed(h) ? SW_RESTORE : SW_MAXIMIZE);
         else PostMessageW(h, hit == kAdopt ? kMsgAdopt : kMsgClose, 0, 0);
         return 0;
     }
@@ -447,6 +569,81 @@ bool MiniWindowOpen(const std::wstring& url) {
     return true;
 }
 
+bool MiniWindowDetachTab(unsigned long long tabId, const POINT* at) {
+    int index = -1;
+    if (!FindTab(tabId, &index) || !TabCanDetach(index) || s_minis.size() >= 20 || !Register()) { MessageBeep(MB_ICONWARNING); return false; }
+    // As big as the main window (a good part of the screen when that one fills it).
+    const HMONITOR mon = at ? MonitorFromPoint(*at, MONITOR_DEFAULTTONEAREST) : MonitorFromWindow(g_hWnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = { sizeof(mi) };
+    GetMonitorInfoW(mon, &mi);
+    const RECT& wa = mi.rcWork;
+    const int ww = wa.right - wa.left, wh = wa.bottom - wa.top;
+    auto owned = std::make_unique<Mini>();
+    Mini* m = owned.get();
+    m->detached = true;
+    m->wnd = CreateWindowExW(0, L"LyraMiniWindow", kAppName, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                             wa.left + 10, wa.top + 10, 500, 400, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!m->wnd) return false;
+    const HWND h = m->wnd;
+    MakeFonts(*m);
+    s_minis.push_back(std::move(owned));
+    FrameApply(h);
+    ApplyDwm(h);
+    ProfileSetupWindow(h);
+    WINDOWPLACEMENT wp = { sizeof(wp) };
+    GetWindowPlacement(g_hWnd, &wp);
+    const float k = m->scale / std::max(0.1f, (float)GetDpiForWindow(g_hWnd) / 96.f);
+    const bool big = IsZoomed(g_hWnd) || !wp.rcNormalPosition.right;
+    int w = big ? ww * 7 / 10 : (int)((wp.rcNormalPosition.right - wp.rcNormalPosition.left) * k);
+    int ht = big ? wh * 8 / 10 : (int)((wp.rcNormalPosition.bottom - wp.rcNormalPosition.top) * k);
+    w = std::clamp(w, std::min(ww, (int)(420 * m->scale)), ww * 9 / 10);
+    ht = std::clamp(ht, std::min(wh, (int)(260 * m->scale)), wh * 9 / 10);
+    int x, y;
+    if (at) {
+        x = at->x - std::min(w / 3, (int)(200 * m->scale));
+        y = at->y - (int)(kHeader * m->scale / 2);
+    } else {
+        RECT r;
+        GetWindowRect(g_hWnd, &r);
+        x = r.left + (int)(48 * m->scale);
+        y = r.top + (int)(48 * m->scale);
+    }
+    x = std::clamp<int>(x, wa.left, std::max<int>(wa.left, wa.right - w));
+    y = std::clamp<int>(y, wa.top, std::max<int>(wa.top, wa.bottom - ht));
+    SetWindowPos(h, nullptr, x, y, w, ht, SWP_NOZORDER | SWP_NOACTIVATE);
+
+    m->tab = TabTakeOut(index, h);
+    if (!m->tab) {
+        Take(h);
+        DestroyWindow(h);
+        return false;
+    }
+    SessionLoadLazyTab(*m->tab);                         // (asleep or not opened since the start)
+    m->title = m->tab->title;
+    m->url = m->tab->url;
+    m->canBack = m->tab->canBack;
+    m->canFwd = m->tab->canFwd;
+    m->loading = m->tab->loading;
+    SetWindowTextW(h, m->title.empty() ? kAppName : m->title.c_str());
+    LayoutView(*m);
+    ShowWindow(h, SW_SHOW);
+    SetForegroundWindow(h);
+    SetFocus(m->tab->hwnd);
+    SetTimer(h, kPollTimer, 150, nullptr);
+    SetTimer(h, kNudgeTimer, 60, nullptr);
+    return true;
+}
+
+bool MiniWindowDetachActive() {
+    const Tab* t = ActiveTab();
+    return t && MiniWindowDetachTab(t->id, nullptr);
+}
+
+int MiniWindowHeaderHeight(HWND h) {
+    const Mini* m = Of(h);
+    return m ? HeaderH(*m) : 0;
+}
+
 bool MiniWindowCloseTab(unsigned long long tabId) {
     for (auto& m : s_minis)
         if (m->tab && m->tab->id == tabId) { PostMessageW(m->wnd, kMsgClose, 0, 0); return true; }
@@ -485,11 +682,17 @@ bool MiniWindowHandleKey(const MSG& msg) {
     WKPageRef page = m->tab->page;
     if (!ctrl && !alt && !shift && k == VK_ESCAPE) {
         if (m->full) { WKPageRequestExitFullScreen(page); SetFull(*m, false); }
+        else if (m->detached) return false;              // (the page's own key, like in a tab)
         else Close(m->wnd);
         return true;
     }
     if (ctrl && !alt && !shift && k == 'W') { Close(m->wnd); return true; }
     if (ctrl && !alt && !shift && k == VK_RETURN && !m->full) { Adopt(m->wnd); return true; }
+    if (ctrl && !alt) {                                  // the zoom, as in a tab
+        if (k == VK_OEM_PLUS || k == VK_ADD) { SiteZoomStep(1, m->tab.get()); return true; }
+        if (k == VK_OEM_MINUS || k == VK_SUBTRACT) { SiteZoomStep(-1, m->tab.get()); return true; }
+        if (!shift && (k == '0' || k == VK_NUMPAD0)) { SiteZoomReset(m->tab.get()); return true; }
+    }
     if ((!ctrl && !alt && k == VK_F5) || (ctrl && !alt && !shift && k == 'R')) { WKPageReload(page); return true; }
     if (alt && !ctrl && !shift && k == VK_LEFT) { if (WKPageCanGoBack(page)) WKPageGoBack(page); return true; }
     if (alt && !ctrl && !shift && k == VK_RIGHT) { if (WKPageCanGoForward(page)) WKPageGoForward(page); return true; }

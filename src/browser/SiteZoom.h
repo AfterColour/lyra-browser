@@ -12,6 +12,6 @@ struct Tab;
 double SiteZoomFor(const Tab& t);                    // the zoom the tab's page should have
 bool   SiteZoomIsCustom(const Tab& t);               // its site has its own zoom (the badge shows)
 void   SiteZoomApply(Tab& t);                        // the page committed: its site's zoom
-void   SiteZoomStep(int direction);                  // +1 / -1: the open tab's site
-void   SiteZoomReset();                              // the open tab's site back to the default
+void   SiteZoomStep(int direction, Tab* t = nullptr);   // +1 / -1: the site of `t` (none: the open tab)
+void   SiteZoomReset(Tab* t = nullptr);              // ...back to the default
 void   SiteZoomDefaultChanged();                     // g_zoom changed: tabs without their own follow

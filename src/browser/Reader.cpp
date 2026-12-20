@@ -55,8 +55,8 @@ std::wstring FileName(const std::wstring& url) {
 }
 
 Tab* TabById(unsigned long long id) {
-    for (auto& t : g_tabs) if (t->id == id && t->state == TabState::Live) return t.get();
-    return nullptr;
+    Tab* t = FindTab(id);
+    return t && t->state == TabState::Live ? t : nullptr;
 }
 
 void OnProbe(WKTypeRef result, WKErrorRef, void* ctx) {

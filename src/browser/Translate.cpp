@@ -310,8 +310,8 @@ std::string Primary(const std::string& lang) {
 }
 
 Tab* TabById(unsigned long long id) {
-    for (auto& t : g_tabs) if (t->id == id && t->state == TabState::Live) return t.get();
-    return nullptr;
+    Tab* t = FindTab(id);
+    return t && t->state == TabState::Live ? t : nullptr;
 }
 
 bool WebPage(const Tab& t) {
@@ -476,7 +476,9 @@ void TranslateTick() {
     const DWORD now = GetTickCount();
     if (now - last < 1500) return;
     last = now;
-    for (auto& tp : g_tabs) {
+    std::vector<Tab*> all = FloatingTabs();
+    for (auto& tp : g_tabs) all.push_back(tp.get());
+    for (Tab* tp : all) {
         Tab& t = *tp;
         if (t.state != TabState::Live || !t.translated || !t.page) continue;
         // A page translated by "keep translating" starts here; later text arrives the same way.

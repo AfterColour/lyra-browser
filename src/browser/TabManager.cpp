@@ -284,6 +284,8 @@ void TabFloat(Tab& t, HWND window) {
     s_floating.push_back(&t);
 }
 
+const std::vector<Tab*>& FloatingTabs() { return s_floating; }
+
 static void TabUnfloat(Tab& t) {
     t.window = nullptr;
     std::erase(s_floating, &t);
@@ -919,6 +921,49 @@ void CloseTab(int i) {
     Log("CloseTab: done (tabs=%d)", (int)g_tabs.size());
 }
 
+bool TabCanDetach(int i) {
+    if (g_closing || g_tabOp || g_modalDepth > 0 || i < 0 || i >= (int)g_tabs.size()) return false;
+    const Tab& t = *g_tabs[i];
+    if (t.state != TabState::Live || t.pinned || !t.page || !t.hwnd || t.pipHwnd || t.hwnd == g_fullScreenView) return false;
+    return i < WsTabEnd() && WsTabEnd() > 1;             // (the window keeps at least one)
+}
+
+std::unique_ptr<Tab> TabTakeOut(int i, HWND window) {
+    if (!window || !TabCanDetach(i)) return nullptr;
+    const unsigned long long id = g_tabs[i]->id;
+    SplitDetach(id);                                     // ordinary tabs again
+    if (!FindTab(id, &i)) return nullptr;
+    TabGroupRemoveTab(i);
+    if (!FindTab(id, &i)) return nullptr;
+    TabOpGuard guard;
+    const bool wasActive = g_active == i;
+    // Like CloseTab, only the page lives on.
+    std::unique_ptr<Tab> out = std::move(g_tabs[i]);
+    g_tabs.erase(g_tabs.begin() + i);
+    s_mru.erase(std::remove(s_mru.begin(), s_mru.end(), id), s_mru.end());
+    s_parkedAt.erase(id);
+    if (g_active > i) --g_active;
+    else if (wasActive) g_active = std::min(i, std::max(0, WsTabEnd() - 1));
+    if (wasActive && g_active >= 0 && g_active < (int)g_tabs.size()) TransitionBegin(out.get(), g_tabs[g_active].get());
+    TransitionForget(id);
+    WKViewSetParentWindow(out->view, window);
+    TabFloat(*out, window);
+    out->detached = true;
+    out->hiddenSince = 0;
+    g_hover = Hit();
+    g_down = Hit();
+    RefreshLayout(true);
+    if (wasActive) SelectTab(g_active);
+    InvalidateChrome();
+    Log("tab#%llu taken out into its own window (tabs=%d)", id, (int)g_tabs.size());
+    return out;
+}
+
+void TabDetachedClosed(const Tab& t) {
+    RememberClosedTab(t, WsTabEnd());
+    ExtensionsOnTabRemoved(t.id);
+}
+
 void CloseAllTabs() {
     TabOpGuard guard;
     Log("CloseAllTabs: begin (tabs=%d)", (int)g_tabs.size());
@@ -1015,7 +1060,8 @@ Tab* AdoptPreviewTab(std::unique_ptr<Tab> tab) {
     }
     Tab* raw = tab.get();
     // A link from another program has nothing to do with the open tab: not into its group.
-    const bool floating = raw->window != nullptr;
+    const bool floating = raw->window != nullptr, returning = raw->detached;
+    raw->detached = false;
     TabUnfloat(*raw);
     Tab* opener = ActiveTab();
     WKViewSetParentWindow(raw->view, g_hWnd);
@@ -1031,7 +1077,7 @@ Tab* AdoptPreviewTab(std::unique_ptr<Tab> tab) {
     if (opener && !floating && !raw->privateTab && !opener->privateTab) TabGroupsTabOpenedFrom(*raw, opener);
     Log("tab#%llu CREATED from a %s (tabs=%d)", raw->id, floating ? "mini window" : "link preview", (int)g_tabs.size());
     SyncTab(*raw);
-    ExtensionsOnTabCreated(raw);
+    if (!returning) ExtensionsOnTabCreated(raw);        // (one dragged out never went away for them)
     RefreshLayout(true);
     int at = -1;
     if (FindTab(raw->id, &at)) SelectTab(at);

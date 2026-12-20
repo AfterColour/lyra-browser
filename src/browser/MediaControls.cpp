@@ -69,9 +69,8 @@ bool s_polling = false, s_shown = false, s_ok = false;
 
 Tab* MediaTab() {
     if (!s_tabId) return nullptr;
-    for (auto& t : g_tabs)
-        if (t->id == s_tabId && t->state == TabState::Live && t->page && !t->lazyPending) return t.get();
-    return nullptr;
+    Tab* t = FindTab(s_tabId);
+    return t && t->state == TabState::Live && t->page && !t->lazyPending ? t : nullptr;
 }
 
 bool PlaysAudio(const Tab& t) {
@@ -165,6 +164,7 @@ void MediaControlsTick() {
     if (Tab* a = ActiveTab()) if (PlaysAudio(*a)) playing = a;
     if (!playing) if (Tab* m = MediaTab()) if (PlaysAudio(*m)) playing = m;
     if (!playing) for (auto& t : g_tabs) if (PlaysAudio(*t)) { playing = t.get(); break; }
+    if (!playing) for (Tab* t : FloatingTabs()) if (PlaysAudio(*t)) { playing = t; break; }
     if (playing && playing->id != s_tabId) {
         s_tabId = playing->id;
         s_lastState.clear();

@@ -542,6 +542,7 @@ struct Request {
     DWORD uv = WEBAUTHN_USER_VERIFICATION_REQUIREMENT_PREFERRED;
     std::string appId;                                     // get: the U2F appid extension
     bool privateTab = false;
+    HWND owner = nullptr;                // the window of the asking page
 };
 
 std::string RunMakeCredential(const Request& q, GUID* cancelId) {
@@ -587,7 +588,7 @@ std::string RunMakeCredential(const Request& q, GUID* cancelId) {
     if (o.dwVersion >= 5) o.bBrowserInPrivateMode = q.privateTab;
 
     PWEBAUTHN_CREDENTIAL_ATTESTATION a = nullptr;
-    const HRESULT hr = s_api.makeCredential(g_hWnd, &rp, &user, &paramList, &cd, &o, &a);
+    const HRESULT hr = s_api.makeCredential(q.owner, &rp, &user, &paramList, &cd, &o, &a);
     if (FAILED(hr) || !a) {
         Log("webauthn: create for %s -> 0x%08lx", q.rpId.c_str(), (unsigned long)hr);
         if (a) s_api.freeAttestation(a);
@@ -640,7 +641,7 @@ std::string RunGetAssertion(const Request& q, GUID* cancelId) {
     if (o.dwVersion >= 6) o.bBrowserInPrivateMode = q.privateTab;
 
     PWEBAUTHN_ASSERTION a = nullptr;
-    const HRESULT hr = s_api.getAssertion(g_hWnd, rpId.c_str(), &cd, &o, &a);
+    const HRESULT hr = s_api.getAssertion(q.owner, rpId.c_str(), &cd, &o, &a);
     if (FAILED(hr) || !a) {
         Log("webauthn: get for %s -> 0x%08lx", q.rpId.c_str(), (unsigned long)hr);
         if (a) s_api.freeAssertion(a);
@@ -777,6 +778,7 @@ void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const 
     }
     Tab* tab = nullptr;
     for (auto& t : g_tabs) if (page && t->page == page) { tab = t.get(); break; }
+    if (!tab) for (Tab* t : FloatingTabs()) if (page && t->page == page) { tab = t; break; }
     bool secure = false;
     const std::string host = HostOf(origin, secure);
 
@@ -797,7 +799,7 @@ void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const 
     }
     if (op != "create" && op != "get") { Finish(reply, Error("NotSupportedError", "Unknown request.")); return; }
     if (!secure || host.empty()) { Finish(reply, Error("SecurityError", "Passkeys need a secure (https) page.")); return; }
-    if (!tab || tab != ActiveTab()) { Finish(reply, Error("NotAllowedError", "The page is not in the active tab.")); return; }
+    if (!tab || (tab->window ? GetForegroundWindow() != tab->window : tab != ActiveTab())) { Finish(reply, Error("NotAllowedError", "The page is not in the active tab.")); return; }
     if (!mainFrame) {
         // A frame may ask only if it has the same origin as the page itself.
         bool topSecure = false;
@@ -818,6 +820,7 @@ void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const 
     const std::string bad = ParseRequest(op == "create", *options, origin, host, q);
     if (!bad.empty()) { Finish(reply, bad); return; }
     q.privateTab = tab->privateTab;
+    q.owner = tab->window ? tab->window : g_hWnd;
 
     {
         std::lock_guard<std::mutex> lock(s_lock);

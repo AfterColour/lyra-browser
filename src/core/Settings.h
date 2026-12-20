@@ -61,6 +61,7 @@ struct Prefs {
     bool spareTab = true;
     bool softwareRendering = false; // pages drawn without the graphics card (app/Environment.cpp)
     bool memorySaver = true;     // idle WebKit processes give their memory back (browser/MemorySaver.cpp)        // a start page is prepared in the background for the next new tab
+    bool tabTearOff = true;        // a tab dragged away from the tab list gets a window of its own
     bool miniWindow = false;       // links from other programs open in a small window (ui/MiniWindow)
     int  miniW = 920, miniH = 680; // its last size, at 100 % scale
     bool linkPreview = true;       // Alt+click on a link opens it in a floating card (ui/LinkPreview)

@@ -159,8 +159,12 @@ std::wstring SiteName(const std::string& origin) {
     return ToWide(s);
 }
 
+// In front of the user: the open tab, or a page whose own window is the active one.
+bool InFront(const Tab* t) { return t && (t == ActiveTab() || (t->window && GetForegroundWindow() == t->window)); }
+
 Tab* TabOfPage(WKPageRef page) {
     for (auto& t : g_tabs) if (t->page == page) return t.get();
+    for (Tab* t : FloatingTabs()) if (t->page == page) return t;
     return nullptr;
 }
 
@@ -186,7 +190,7 @@ void Decide(const char* kind, WKPageRef page, WKSecurityOriginRef originRef, WKT
 void Prune() {
     for (size_t i = 0; i < s_pending.size();) {
         bool live = false;
-        for (auto& t : g_tabs) if (t->id == s_pending[i].ask.tabId && t->state == TabState::Live) { live = true; break; }
+        if (const Tab* t = FindTab(s_pending[i].ask.tabId)) live = t->state == TabState::Live;
         if (live) { ++i; continue; }
         Resolve(s_pending[i], false);
         s_pending.erase(s_pending.begin() + i);
@@ -312,6 +316,7 @@ void BringTabForward(WKPageRef page) {
     if (IsIconic(g_hWnd)) ShowWindow(g_hWnd, SW_RESTORE);
     SetForegroundWindow(g_hWnd);
     if (!page) return;
+    for (Tab* t : FloatingTabs()) if (t->page == page) { SetForegroundWindow(t->window); return; }
     for (int i = 0; i < (int)g_tabs.size(); ++i)
         if (g_tabs[i]->page == page) { if (i != g_active) SelectTab(i); break; }
 }
@@ -411,7 +416,7 @@ void PermissionsDecideUserMedia(WKPageRef page, WKSecurityOriginRef origin, WKUs
     if (WKUserMediaPermissionRequestRequiresDisplayCapture(request)) {
         Tab* t = TabOfPage(page);
         const std::string originKey = OriginKey(origin);
-        if (!t || t != ActiveTab() || s_screenShare.request || originKey.empty() || originKey == "null") {
+        if (!InFront(t) || s_screenShare.request || originKey.empty() || originKey == "null") {
             Log("permission: screen sharing %s denied (%s)", originKey.c_str(), s_screenShare.request ? "a picker is open" : "not the active tab");
             WKUserMediaPermissionRequestDeny(request, kWKPermissionDenied);
             return;
@@ -450,7 +455,7 @@ void PermissionsScreenSharePicker() {
         }
         WKRelease(audio);
     }
-    if (!t || !view || !IsWindow(view) || t != ActiveTab() || ids.empty() || MenuActive()) {
+    if (!t || !view || !IsWindow(view) || !InFront(t) || ids.empty() || MenuActive()) {
         Log("permission: screen sharing %ls not offered (%zu sources)", ask.site.c_str(), ids.size());
         WKUserMediaPermissionRequestDeny(r, ids.empty() ? kWKNoCaptureDevices : kWKPermissionDenied);
         WKRelease(r);

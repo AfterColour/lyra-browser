@@ -97,4 +97,9 @@ void DestroyPreviewTab(std::unique_ptr<Tab> tab);
 // ...except in a mini window (ui/MiniWindow.cpp): its callbacks do reach it, and FindTab without an
 // index finds it. It stays out of g_tabs until it is adopted.
 void TabFloat(Tab& t, HWND window);
+const std::vector<Tab*>& FloatingTabs();
+// A tab dragged out of the tab list (ui/MiniWindow.cpp): the live page goes over to `window` as it is.
+bool TabCanDetach(int index);            // not pinned, not the only one, not in picture-in-picture
+std::unique_ptr<Tab> TabTakeOut(int index, HWND window);
+void TabDetachedClosed(const Tab& t);    // its window closes: for Ctrl+Shift+T, and the extensions
 bool IsPreviewContext(const void* clientInfo, unsigned long long id);   // a callback of preview tab `id`

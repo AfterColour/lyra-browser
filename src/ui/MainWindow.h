@@ -19,3 +19,7 @@ void MainWindowForward();                                // restored if minimise
 void TabContextMenu(HWND hWnd, int index, POINT screen);
 void ApplyChromeSettings();
 LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
+// Tabs dragged with the mouse.
+bool TabDragCancel();                    // Esc: back to its place
+int TabStripDropIndex(POINT screen);     // where a page's own window would go in the tab list, -1: not over it

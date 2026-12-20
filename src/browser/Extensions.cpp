@@ -957,7 +957,7 @@ void EvalInWorld(WKPageRef page, const std::wstring& world, const std::string& s
 }
 
 // ---- tabs as the extensions see them --------------------------------------------------------
-bool Visible(const Tab& t) { return t.state == TabState::Live && !t.privateTab && !t.window; }
+bool Visible(const Tab& t) { return t.state == TabState::Live && !t.privateTab && (!t.window || t.detached); }
 
 std::string TabJson(const Tab& t) {
     int index = -1;
@@ -1632,6 +1632,8 @@ void StorageChanged(const Extension& e, const std::string& changes, const std::s
     if (w == s_storageWatchers.end() || w->second.empty()) return;
     for (auto& t : g_tabs)
         if (Visible(*t) && t->page && w->second.count(t->page)) EvalInWorld(t->page, World(e), script, nullptr, nullptr);
+    for (Tab* t : FloatingTabs())
+        if (Visible(*t) && t->page && w->second.count(t->page)) EvalInWorld(t->page, World(e), script, nullptr, nullptr);
 }
 
 // ---- messages ---------------------------------------------------------------------------------
@@ -1797,6 +1799,7 @@ void OnPortReached(WKTypeRef result, WKErrorRef, void* context) {
 
 Tab* TabOfPage(WKPageRef page) {
     for (auto& t : g_tabs) if (page && t->page == page) return Visible(*t) ? t.get() : nullptr;
+    for (Tab* t : FloatingTabs()) if (page && t->page == page) return Visible(*t) ? t : nullptr;
     return nullptr;
 }
 

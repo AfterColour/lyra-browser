@@ -151,7 +151,7 @@ static void TabDropAt(int dragged, int x, int y, int* target, bool* right, int* 
     *insertAt = -1;
     *right = false;
     const std::vector<StripItem> items = StripItems();
-    if (items.empty() || dragged < 0) return;
+    if (items.empty()) return;                           // (dragged -1: a page's own window)
     const bool vertical = g_L.mode == kLayoutVertical;
     const float px = (float)x, py = (float)y;
     int li = -1, ri = -1;
@@ -166,7 +166,7 @@ static void TabDropAt(int dragged, int x, int y, int* target, bool* right, int* 
         if (it.first == dragged && it.last == dragged) return;   // over its own place
         const bool horiz = !vertical || g_tabs[it.first]->pinned;
         const float rel = horiz ? (px - it.r.X) / std::max(1.f, it.r.Width) : (py - it.r.Y) / std::max(1.f, it.r.Height);
-        const bool canSplit = it.first == it.last && !g_tabs[it.first]->pinned && !g_tabs[dragged]->pinned;
+        const bool canSplit = dragged >= 0 && it.first == it.last && !g_tabs[it.first]->pinned && !g_tabs[dragged]->pinned;
         if (canSplit && rel >= 0.28f && rel <= 0.72f) {
             *target = it.first;
             *right = rel >= 0.5f;
@@ -195,13 +195,41 @@ static void TabDropAt(int dragged, int x, int y, int* target, bool* right, int* 
         }
     }
     // Nothing would change: next to its own place (and on the same side of the pinned tabs).
-    if (!draggedInPair && (insert == dragged || insert == dragged + 1)) {
+    if (dragged >= 0 && !draggedInPair && (insert == dragged || insert == dragged + 1)) {
         const int pinnedOthers = PinnedTabCount() - (g_tabs[dragged]->pinned ? 1 : 0);
         const int to = insert > dragged ? insert - 1 : insert;
         const bool pinned = to < pinnedOthers || (g_tabs[dragged]->pinned && to == pinnedOthers);
         if (pinned == g_tabs[dragged]->pinned) return;
     }
     *insertAt = insert;
+}
+
+int TabStripDropIndex(POINT screen) {
+    if (!g_hWnd || IsIconic(g_hWnd) || g_fullScreenView || OverviewActive()) return -1;
+    ScreenToClient(g_hWnd, &screen);
+    int target = -1, at = -1;
+    bool right = false;
+    TabDropAt(-1, screen.x, screen.y, &target, &right, &at);
+    return at < 0 ? -1 : std::max(at, PinnedTabCount());
+}
+
+// Far enough from the tab list that a tab dropped there is meant to leave it: across the list (not
+// along it, where a sloppy hand wanders while sorting tabs), or well outside the window.
+static bool FarFromTabs(int x, int y) {
+    const std::vector<StripItem> items = StripItems();
+    if (items.empty()) return false;
+    RECT cr;
+    GetClientRect(g_hWnd, &cr);
+    const float px = (float)x, py = (float)y;
+    float off;
+    if (g_L.mode == kLayoutVertical) {
+        off = std::max(std::max(g_L.sideX - px, px - g_L.sideX - g_L.sideW), std::max(-py, py - (float)cr.bottom));
+    } else {
+        float top = items.front().r.Y, bottom = items.front().r.GetBottom();
+        for (const StripItem& it : items) { top = std::min(top, it.r.Y); bottom = std::max(bottom, it.r.GetBottom()); }
+        off = std::max(std::max(top - py, py - bottom), std::max(-px, px - (float)cr.right));
+    }
+    return off >= S(90);
 }
 
 static void TabDragMove(int x, int y) {
@@ -218,6 +246,7 @@ static void TabDragMove(int x, int y) {
     }
     TabDragMoveTo({ x, y });
     s_tabLastPt = { x, y };
+    TabDragAway(g_prefs.tabTearOff && TabCanDetach(pressed) && FarFromTabs(x, y));
     int target = -1, insertAt = -1;
     bool right = false;
     TabDropAt(pressed, x, y, &target, &right, &insertAt);
@@ -231,6 +260,16 @@ static bool TabDragEnd(bool drop) {
     s_tabPressId = 0;
     s_tabDragging = false;
     if (!was) return false;
+    if (drop && TabDragArmed()) {                        // pulled out: a window of its own, under the pointer
+        SetTabInsertHint(-1);
+        SplitTabDragEnd(false);
+        TabDragDismiss();
+        if (GetCapture() == g_hWnd) ReleaseCapture();
+        POINT at = s_tabLastPt;
+        ClientToScreen(g_hWnd, &at);
+        MiniWindowDetachTab(pressedId, &at);
+        return true;
+    }
     // Where the lifted tab lands: on the tab it was dropped on, or back in its place.
     RectF into;
     bool onTarget = false;
@@ -269,6 +308,16 @@ static bool TabDragEnd(bool drop) {
     SplitTabDragEnd(drop);
     return true;
 }
+
+bool TabDragCancel() {
+    if (!s_tabDragging) return false;
+    TabDragEnd(false);
+    g_down = Hit();
+    if (GetCapture() == g_hWnd) ReleaseCapture();
+    InvalidateChrome();
+    return true;
+}
+
 static bool   g_trackingNc = false;      // TME_NONCLIENT tracking for the window buttons
 
 void LayoutWebViews() {
@@ -428,13 +477,15 @@ static void PagesSeeMinimized(bool minimized) {
 // A tab's context menu; `pt`: on the screen.
 void TabContextMenu(HWND hWnd, int at, POINT pt) {
     const unsigned long long id = g_tabs[at]->id;
-    enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kMuteTab, kMuteSite, kWorkspaces = 900, kGroups = 1000 };
+    enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kMuteTab, kMuteSite, kDetach, kWorkspaces = 900, kGroups = 1000 };
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING, kReload, at == g_active ? Keyed("reload", Tr(L"Reload\tCtrl+R", L"Обновить\tCtrl+R")).c_str() : Tr(L"Reload", L"Обновить"));
     AppendMenuW(m, MF_STRING, kDuplicate, Tr(L"Duplicate", L"Дублировать"));
+    if (!g_tabs[at]->pinned) AppendMenuW(m, MF_STRING | (TabCanDetach(at) ? 0 : MF_GRAYED), kDetach, Tr(L"Move to its own window", L"Открыть в отдельном окне"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     MenuSetIcon(m, kReload, L"\uE72C");
     MenuSetIcon(m, kDuplicate, L"\uE8C8");
+    MenuSetIcon(m, kDetach, L"\uE8A7");
     {
         const Tab& target = *g_tabs[at];
         const bool siteMuted = SiteMuteIs(target);
@@ -506,6 +557,7 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
         else if (t->page) WKPageReload(t->page);
     }
     else if (cmd == kDuplicate) DuplicateTab(index);
+    else if (cmd == kDetach) MiniWindowDetachTab(id, nullptr);
     else if (cmd == kMuteTab) MediaToggleMute(index);
     else if (cmd == kMuteSite) SiteMuteToggle(index);
     else if (cmd == kCloseOthers) CloseOtherTabs(index);
@@ -1314,8 +1366,8 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         BookmarkPopupClose();
         FindBarClose();
         LinkPreviewClose();
+        SessionSave(true);               // the tabs, for the next start (those in their own windows too)
         MiniWindowsCloseAll();
-        SessionSave(true);               // the tabs, for the next start
         CloseAllTabs();
         HistorySave();
         DownloadsSave();
