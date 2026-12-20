@@ -79,6 +79,10 @@
   .seg button { font-size: 13px; color: var(--ink2); background: none; border: 0; height: 30px; padding: 0 14px; border-radius: 999px; cursor: pointer;
                 transition: background-color .3s var(--ease), color .3s, box-shadow .3s; white-space: nowrap; }
   .seg button:hover { color: var(--ink); }
+  #tabs .controls { flex-direction: column; align-items: center; }
+  #tseg button { white-space: nowrap; }
+  @media (max-width: 900px) { #tseg { display: grid; grid-template-columns: repeat(3, auto); border-radius: 19px; } }
+  @media (max-width: 600px) { #tseg { grid-template-columns: auto auto; } #tseg button { padding: 0 10px; } #tpanel button { font-size: 12px; padding: 0 8px; white-space: nowrap; } }
   .seg button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line); }
   .seg.small button { font-size: 12px; height: 26px; padding: 0 10px; }
   .themeBtn { width: 34px; height: 34px; border-radius: 50%; border: 0; background: none; cursor: pointer; color: var(--ink2); display: grid; place-items: center; }
@@ -631,12 +635,13 @@
   </div>
 </section>
 
-<!-- 2. the three tab layouts, morphing into each other -->
+<!-- 2. the six built-in tab layouts, morphing into each other -->
 <section id="tabs">
   <div class="head snap"><div class="eyebrow" data-t="tEyebrow"></div><h2 data-t="tTitle"></h2><p data-t="tText"></p></div>
-  <div class="controls"><div class="seg" id="tseg"><button data-m="compact"></button><button data-m="row"></button><button data-m="side"></button></div>
+  <div class="controls"><div class="seg" id="tseg"><button data-m="compact"></button><button data-m="row"></button><button data-m="left"></button><button data-m="right"></button><button data-m="rowlow"></button><button data-m="compactlow"></button></div>
     <div class="seg" id="tpanel"><button data-p="right"></button><button data-p="left"></button><button data-p="off"></button></div></div>
   <div class="fit stage" id="tfit"><div class="cam" id="tcam"></div></div>
+  <div class="hint2" data-t="tOwn"></div>
 </section>
 
 <!-- 3. the start page: widgets you can pick up and throw into place, and their glass -->
@@ -781,7 +786,7 @@ const T = {
     lEngine: ["WebKit engine", "every part in a sandbox of its own"],
     engine: "WebKit, rebuilt for Windows", cells: [["Pages", "one sandbox per site"], ["Graphics", "GPU process"], ["Network", "its own process"], ["Media", "GStreamer"]],
     tEyebrow: "Tabs your way", tTitle: "In a row, at the side,<br><em>or out of sight</em>",
-    tText: "Six layouts, three of them here, and a sidebar on either side, or none. Switched in a click; everything moves to its new place.", modes: { row: "Row", side: "Side", compact: "Compact" }, panels: { right: "Panel right", left: "Panel left", off: "No panel" },
+    tText: "Six layouts, a click apart.", tOwn: "None of them fit? Make your own.", modes: { compact: "Compact", row: "Classic", left: "Tabs left", right: "Tabs right", rowlow: "Panels at the bottom", compactlow: "Compact at the bottom" }, panels: { right: "Panel right", left: "Panel left", off: "No panel" },
     wEyebrow: "The start page", wTitle: "Widgets that<br><em>stay where you put them</em>",
     wText: "Pick a widget up and throw it: the others make room. The glass is yours to tune.", wHint: "drag a widget",
     gClear: "Transparency", gBlur: "Blur", gShine: "Edge light",
@@ -790,7 +795,7 @@ const T = {
     fav: "Favorites", freq: "Frequently visited", notes: "A thought, a list, a number…", todo: "To-do", weather: "Lisbon", cloudy: "Clear, 12° tonight",
     todos: ["Pack the camera", "Call the bank", "Book the tickets"], newtab: "New tab",
     aEyebrow: "Ad blocker", aTitle: "The same page,<br><em>minus the noise</em>",
-    aText: "On the left, a news site the way most browsers show it. On the right, the same site in Lyra: ads and trackers are blocked before they load, so there is less to download and nothing jumps around.",
+    aText: "Feel the difference.",
     aHint: "drag the divider", aUsual: "As usual", aLyra: "In Lyra",
     raceTitle: "The same page, loading", lgPage: "the page itself", lgAds: "ads", lgTrk: "trackers", ready: "Ready",
     blocked: (n) => "Blocked on this page: " + n,
@@ -851,7 +856,7 @@ const T = {
     lEngine: ["Движок WebKit", "каждая часть в своей песочнице"],
     engine: "WebKit, пересобранный для Windows", cells: [["Страницы", "песочница на сайт"], ["Графика", "процесс GPU"], ["Сеть", "свой процесс"], ["Медиа", "GStreamer"]],
     tEyebrow: "Вкладки как удобно", tTitle: "В ряд, сбоку<br><em>или с глаз долой</em>",
-    tText: "Шесть раскладок, три из них здесь, и боковая панель слева, справа или вовсе без неё. Один щелчок, и всё переезжает на новое место.", modes: { row: "В ряд", side: "Сбоку", compact: "Компактно" }, panels: { right: "Панель справа", left: "Панель слева", off: "Без панели" },
+    tText: "Шесть раскладок, меняются одним щелчком.", tOwn: "Ни одна не подошла? Создайте свою.", modes: { compact: "Компактная", row: "Классическая", left: "Вкладки слева", right: "Вкладки справа", rowlow: "Панели снизу", compactlow: "Компактная снизу" }, panels: { right: "Панель справа", left: "Панель слева", off: "Без панели" },
     wEyebrow: "Стартовая страница", wTitle: "Виджеты<br><em>остаются там, где вы их оставили</em>",
     wText: "Возьмите виджет и бросьте: остальные подвинутся. Стекло настраивается под вас.", wHint: "перетащите виджет",
     gClear: "Прозрачность", gBlur: "Размытие", gShine: "Блик по краям",
@@ -860,7 +865,7 @@ const T = {
     fav: "Избранное", freq: "Часто посещаемые", notes: "Мысль, список, номер…", todo: "Дела", weather: "Лиссабон", cloudy: "Ясно, ночью 12°",
     todos: ["Взять фотоаппарат", "Позвонить в банк", "Купить билеты"], newtab: "Новая вкладка",
     aEyebrow: "Блокировщик рекламы", aTitle: "Та же страница,<br><em>только без шума</em>",
-    aText: "Слева новостной сайт, каким его показывает большинство браузеров. Справа тот же сайт в Lyra: реклама и трекеры блокируются ещё до загрузки, поэтому качать приходится меньше и ничего не прыгает.",
+    aText: "Почувствуйте разницу.",
     aHint: "потяните разделитель", aUsual: "Как обычно", aLyra: "В Lyra",
     raceTitle: "Та же страница, загрузка", lgPage: "сама страница", lgAds: "реклама", lgTrk: "трекеры", ready: "Готово",
     blocked: (n) => "Заблокировано на странице: " + n,
@@ -921,7 +926,7 @@ const T = {
     lEngine: ["Рушій WebKit", "кожна частина у своїй пісочниці"],
     engine: "WebKit, перезібраний для Windows", cells: [["Сторінки", "пісочниця на сайт"], ["Графіка", "процес GPU"], ["Мережа", "свій процес"], ["Медіа", "GStreamer"]],
     tEyebrow: "Вкладки як зручно", tTitle: "В ряд, збоку<br><em>або з очей геть</em>",
-    tText: "Шість розкладок, три з них тут, і бічна панель ліворуч, праворуч або взагалі без неї. Одне клацання, і все переїжджає на нове місце.", modes: { row: "В ряд", side: "Збоку", compact: "Компактно" }, panels: { right: "Панель праворуч", left: "Панель ліворуч", off: "Без панелі" },
+    tText: "Шість розкладок, змінюються одним клацанням.", tOwn: "Жодна не підійшла? Створіть свою.", modes: { compact: "Компактна", row: "Класична", left: "Вкладки ліворуч", right: "Вкладки праворуч", rowlow: "Панелі знизу", compactlow: "Компактна знизу" }, panels: { right: "Панель праворуч", left: "Панель ліворуч", off: "Без панелі" },
     wEyebrow: "Стартова сторінка", wTitle: "Віджети<br><em>лишаються там, де ви їх залишили</em>",
     wText: "Візьміть віджет і киньте: решта посунуться. Скло налаштовується під вас.", wHint: "перетягніть віджет",
     gClear: "Прозорість", gBlur: "Розмиття", gShine: "Відблиск по краях",
@@ -930,7 +935,7 @@ const T = {
     fav: "Обране", freq: "Часто відвідувані", notes: "Думка, список, номер…", todo: "Справи", weather: "Лісабон", cloudy: "Ясно, вночі 12°",
     todos: ["Взяти фотоапарат", "Подзвонити в банк", "Купити квитки"], newtab: "Нова вкладка",
     aEyebrow: "Блокувальник реклами", aTitle: "Та сама сторінка,<br><em>тільки без шуму</em>",
-    aText: "Ліворуч новинний сайт, яким його показує більшість браузерів. Праворуч той самий сайт у Lyra: реклама й трекери блокуються ще до завантаження, тож завантажувати доводиться менше і ніщо не стрибає.",
+    aText: "Відчуйте різницю.",
     aHint: "потягніть роздільник", aUsual: "Як зазвичай", aLyra: "У Lyra",
     raceTitle: "Та сама сторінка, завантаження", lgPage: "сама сторінка", lgAds: "реклама", lgTrk: "трекери", ready: "Готово",
     blocked: (n) => "Заблоковано на сторінці: " + n,
@@ -991,7 +996,7 @@ const T = {
     lEngine: ["WebKit-Engine", "jeder Teil in seiner eigenen Sandbox"],
     engine: "WebKit, neu gebaut für Windows", cells: [["Seiten", "eine Sandbox pro Website"], ["Grafik", "GPU-Prozess"], ["Netzwerk", "eigener Prozess"], ["Medien", "GStreamer"]],
     tEyebrow: "Tabs nach Ihrem Geschmack", tTitle: "In einer Reihe, seitlich<br><em>oder aus dem Blick</em>",
-    tText: "Sechs Anordnungen, drei davon hier, und eine Seitenleiste links, rechts oder gar keine. Ein Klick, und alles rückt an seinen neuen Platz.", modes: { row: "Reihe", side: "Seitlich", compact: "Kompakt" }, panels: { right: "Leiste rechts", left: "Leiste links", off: "Ohne Leiste" },
+    tText: "Sechs Anordnungen, Wechsel mit einem Klick.", tOwn: "Keine passt? Bauen Sie Ihre eigene.", modes: { compact: "Kompakt", row: "Klassisch", left: "Tabs links", right: "Tabs rechts", rowlow: "Leisten unten", compactlow: "Kompakt unten" }, panels: { right: "Leiste rechts", left: "Leiste links", off: "Ohne Leiste" },
     wEyebrow: "Die Startseite", wTitle: "Widgets, die<br><em>bleiben, wo Sie sie hinlegen</em>",
     wText: "Nehmen Sie ein Widget und werfen Sie es: Die anderen machen Platz. Das Glas stellen Sie selbst ein.", wHint: "ein Widget ziehen",
     gClear: "Transparenz", gBlur: "Unschärfe", gShine: "Kantenlicht",
@@ -1000,7 +1005,7 @@ const T = {
     fav: "Favoriten", freq: "Häufig besucht", notes: "Ein Gedanke, eine Liste, eine Nummer…", todo: "Aufgaben", weather: "Lissabon", cloudy: "Klar, nachts 12°",
     todos: ["Kamera einpacken", "Die Bank anrufen", "Tickets buchen"], newtab: "Neuer Tab",
     aEyebrow: "Werbeblocker", aTitle: "Dieselbe Seite,<br><em>nur ohne Lärm</em>",
-    aText: "Links eine Nachrichtenseite, wie die meisten Browser sie zeigen. Rechts dieselbe Seite in Lyra: Werbung und Tracker werden blockiert, bevor sie laden. Es gibt weniger herunterzuladen, und nichts springt herum.",
+    aText: "Spüren Sie den Unterschied.",
     aHint: "den Trenner ziehen", aUsual: "Wie üblich", aLyra: "In Lyra",
     raceTitle: "Dieselbe Seite beim Laden", lgPage: "die Seite selbst", lgAds: "Werbung", lgTrk: "Tracker", ready: "Fertig",
     blocked: (n) => "Auf dieser Seite blockiert: " + n,
@@ -1060,7 +1065,7 @@ const T = {
     lEngine: ["Moteur WebKit", "chaque partie dans son propre bac à sable"],
     engine: "WebKit, reconstruit pour Windows", cells: [["Pages", "un bac à sable par site"], ["Graphismes", "processus GPU"], ["Réseau", "son propre processus"], ["Médias", "GStreamer"]],
     tEyebrow: "Des onglets à votre façon", tTitle: "En ligne, sur le côté<br><em>ou hors de vue</em>",
-    tText: "Six dispositions, dont trois ici, et une barre latérale à gauche, à droite ou pas du tout. Un clic, et tout se déplace à sa nouvelle place.", modes: { row: "En ligne", side: "Côté", compact: "Compact" }, panels: { right: "Barre à droite", left: "Barre à gauche", off: "Sans barre" },
+    tText: "Six dispositions, un clic pour en changer.", tOwn: "Aucune ne convient ? Créez la vôtre.", modes: { compact: "Compact", row: "Classique", left: "Onglets à gauche", right: "Onglets à droite", rowlow: "Barres en bas", compactlow: "Compact en bas" }, panels: { right: "Barre à droite", left: "Barre à gauche", off: "Sans barre" },
     wEyebrow: "La page d’accueil", wTitle: "Des widgets qui<br><em>restent là où vous les posez</em>",
     wText: "Prenez un widget et lancez-le : les autres lui font de la place. Le verre se règle à votre goût.", wHint: "faites glisser un widget",
     gClear: "Transparence", gBlur: "Flou", gShine: "Lumière des bords",
@@ -1069,7 +1074,7 @@ const T = {
     fav: "Favoris", freq: "Sites fréquents", notes: "Une idée, une liste, un numéro…", todo: "À faire", weather: "Lisbonne", cloudy: "Dégagé, 12° cette nuit",
     todos: ["Prendre l’appareil photo", "Appeler la banque", "Réserver les billets"], newtab: "Nouvel onglet",
     aEyebrow: "Bloqueur de pubs", aTitle: "La même page,<br><em>sans le bruit</em>",
-    aText: "À gauche, un site d’actualité tel que le montrent la plupart des navigateurs. À droite, le même site dans Lyra : publicités et traqueurs sont bloqués avant de se charger. Il y a moins à télécharger, et rien ne saute.",
+    aText: "Sentez la différence.",
     aHint: "faites glisser le séparateur", aUsual: "Comme d’habitude", aLyra: "Dans Lyra",
     raceTitle: "La même page, au chargement", lgPage: "la page elle-même", lgAds: "publicités", lgTrk: "traqueurs", ready: "Prête",
     blocked: (n) => "Bloqués sur cette page : " + n,
@@ -1130,7 +1135,7 @@ const T = {
     lEngine: ["Motor WebKit", "cada parte en su propio entorno aislado"],
     engine: "WebKit, reconstruido para Windows", cells: [["Páginas", "un entorno aislado por sitio"], ["Gráficos", "proceso de GPU"], ["Red", "su propio proceso"], ["Multimedia", "GStreamer"]],
     tEyebrow: "Pestañas a tu manera", tTitle: "En fila, a un lado<br><em>o fuera de la vista</em>",
-    tText: "Seis disposiciones, tres de ellas aquí, y una barra lateral a la izquierda, a la derecha o ninguna. Un clic, y todo se mueve a su nuevo sitio.", modes: { row: "Fila", side: "Lateral", compact: "Compacta" }, panels: { right: "Barra a la derecha", left: "Barra a la izquierda", off: "Sin barra" },
+    tText: "Seis disposiciones, a un clic una de otra.", tOwn: "¿Ninguna te convence? Crea la tuya.", modes: { compact: "Compacta", row: "Clásica", left: "Pestañas a la izquierda", right: "Pestañas a la derecha", rowlow: "Barras abajo", compactlow: "Compacta abajo" }, panels: { right: "Barra a la derecha", left: "Barra a la izquierda", off: "Sin barra" },
     wEyebrow: "La página de inicio", wTitle: "Widgets que<br><em>se quedan donde los dejas</em>",
     wText: "Coge un widget y lánzalo: los demás le hacen sitio. El cristal lo ajustas tú.", wHint: "arrastra un widget",
     gClear: "Transparencia", gBlur: "Desenfoque", gShine: "Luz en los bordes",
@@ -1139,7 +1144,7 @@ const T = {
     fav: "Favoritos", freq: "Más visitados", notes: "Una idea, una lista, un número…", todo: "Pendientes", weather: "Lisboa", cloudy: "Despejado, 12° esta noche",
     todos: ["Llevar la cámara", "Llamar al banco", "Reservar los billetes"], newtab: "Nueva pestaña",
     aEyebrow: "Bloqueador de anuncios", aTitle: "La misma página,<br><em>sin el ruido</em>",
-    aText: "A la izquierda, un sitio de noticias tal como lo muestran la mayoría de los navegadores. A la derecha, el mismo sitio en Lyra: los anuncios y rastreadores se bloquean antes de cargarse, así que hay menos que descargar y nada salta.",
+    aText: "Nota la diferencia.",
     aHint: "arrastra el divisor", aUsual: "Lo de siempre", aLyra: "En Lyra",
     raceTitle: "La misma página, cargando", lgPage: "la página en sí", lgAds: "anuncios", lgTrk: "rastreadores", ready: "Lista",
     blocked: (n) => "Bloqueados en esta página: " + n,
@@ -1199,7 +1204,7 @@ const T = {
     lEngine: ["Motor WebKit", "cada parte na sua própria sandbox"],
     engine: "WebKit, refeito para Windows", cells: [["Páginas", "uma sandbox por site"], ["Gráficos", "processo de GPU"], ["Rede", "processo próprio"], ["Mídia", "GStreamer"]],
     tEyebrow: "Abas do seu jeito", tTitle: "Em linha, na lateral<br><em>ou fora de vista</em>",
-    tText: "Seis layouts, três deles aqui, e uma barra lateral à esquerda, à direita ou nenhuma. Um clique, e tudo vai para o novo lugar.", modes: { row: "Linha", side: "Lateral", compact: "Compacto" }, panels: { right: "Barra à direita", left: "Barra à esquerda", off: "Sem barra" },
+    tText: "Seis layouts, a um clique um do outro.", tOwn: "Nenhum serviu? Crie o seu.", modes: { compact: "Compacto", row: "Clássico", left: "Abas à esquerda", right: "Abas à direita", rowlow: "Barras embaixo", compactlow: "Compacto embaixo" }, panels: { right: "Barra à direita", left: "Barra à esquerda", off: "Sem barra" },
     wEyebrow: "A página inicial", wTitle: "Widgets que<br><em>ficam onde você os coloca</em>",
     wText: "Pegue um widget e jogue: os outros abrem espaço. O vidro você ajusta do seu jeito.", wHint: "arraste um widget",
     gClear: "Transparência", gBlur: "Desfoque", gShine: "Brilho nas bordas",
@@ -1208,7 +1213,7 @@ const T = {
     fav: "Favoritos", freq: "Mais visitados", notes: "Uma ideia, uma lista, um número…", todo: "Tarefas", weather: "Lisboa", cloudy: "Céu limpo, 12° à noite",
     todos: ["Levar a câmera", "Ligar para o banco", "Reservar as passagens"], newtab: "Nova aba",
     aEyebrow: "Bloqueador de anúncios", aTitle: "A mesma página,<br><em>sem o barulho</em>",
-    aText: "À esquerda, um site de notícias como a maioria dos navegadores o mostra. À direita, o mesmo site no Lyra: anúncios e rastreadores são bloqueados antes de carregar, então há menos para baixar e nada fica pulando.",
+    aText: "Sinta a diferença.",
     aHint: "arraste o divisor", aUsual: "Como sempre", aLyra: "No Lyra",
     raceTitle: "A mesma página, carregando", lgPage: "a própria página", lgAds: "anúncios", lgTrk: "rastreadores", ready: "Pronto",
     blocked: (n) => "Bloqueados nesta página: " + n,
@@ -1269,7 +1274,7 @@ const T = {
     lEngine: ["Motore WebKit", "ogni parte nella sua sandbox"],
     engine: "WebKit, ricostruito per Windows", cells: [["Pagine", "una sandbox per sito"], ["Grafica", "processo GPU"], ["Rete", "processo proprio"], ["Media", "GStreamer"]],
     tEyebrow: "Schede come piace a te", tTitle: "In fila, di lato<br><em>o fuori dalla vista</em>",
-    tText: "Sei disposizioni, tre delle quali qui, e una barra laterale a sinistra, a destra o nessuna. Un clic, e tutto si sposta al suo nuovo posto.", modes: { row: "In fila", side: "Di lato", compact: "Compatta" }, panels: { right: "Barra a destra", left: "Barra a sinistra", off: "Senza barra" },
+    tText: "Sei disposizioni, a un clic l'una dall'altra.", tOwn: "Nessuna fa per te? Crea la tua.", modes: { compact: "Compatto", row: "Classico", left: "Schede a sinistra", right: "Schede a destra", rowlow: "Barre in basso", compactlow: "Compatto in basso" }, panels: { right: "Barra a destra", left: "Barra a sinistra", off: "Senza barra" },
     wEyebrow: "La pagina iniziale", wTitle: "Widget che<br><em>restano dove li metti</em>",
     wText: "Prendi un widget e lancialo: gli altri gli fanno spazio. Il vetro lo regoli tu.", wHint: "trascina un widget",
     gClear: "Trasparenza", gBlur: "Sfocatura", gShine: "Luce sui bordi",
@@ -1278,7 +1283,7 @@ const T = {
     fav: "Preferiti", freq: "Visitati spesso", notes: "Un pensiero, una lista, un numero…", todo: "Da fare", weather: "Lisbona", cloudy: "Sereno, 12° stanotte",
     todos: ["Prendere la macchina fotografica", "Chiamare la banca", "Prenotare i biglietti"], newtab: "Nuova scheda",
     aEyebrow: "Blocco pubblicità", aTitle: "La stessa pagina,<br><em>senza il rumore</em>",
-    aText: "A sinistra, un sito di notizie come lo mostra la maggior parte dei browser. A destra, lo stesso sito in Lyra: pubblicità e tracker vengono bloccati prima di caricarsi, quindi c'è meno da scaricare e niente salta qua e là.",
+    aText: "Senti la differenza.",
     aHint: "trascina il divisore", aUsual: "Come al solito", aLyra: "In Lyra",
     raceTitle: "La stessa pagina, in caricamento", lgPage: "la pagina stessa", lgAds: "pubblicità", lgTrk: "tracker", ready: "Pronta",
     blocked: (n) => "Bloccati in questa pagina: " + n,
@@ -1338,7 +1343,7 @@ const T = {
     lEngine: ["Silnik WebKit", "każda część we własnej piaskownicy"],
     engine: "WebKit przebudowany dla Windows", cells: [["Strony", "piaskownica na stronę"], ["Grafika", "proces GPU"], ["Sieć", "własny proces"], ["Multimedia", "GStreamer"]],
     tEyebrow: "Karty po twojemu", tTitle: "W rzędzie, z boku<br><em>albo z oczu</em>",
-    tText: "Sześć układów, trzy z nich tutaj, i panel boczny po lewej, po prawej albo wcale. Jedno kliknięcie i wszystko przenosi się na nowe miejsce.", modes: { row: "Rząd", side: "Z boku", compact: "Kompaktowo" }, panels: { right: "Panel z prawej", left: "Panel z lewej", off: "Bez panelu" },
+    tText: "Sześć układów, zmiana jednym kliknięciem.", tOwn: "Żaden nie pasuje? Stwórz własny.", modes: { compact: "Kompaktowy", row: "Klasyczny", left: "Karty po lewej", right: "Karty po prawej", rowlow: "Paski na dole", compactlow: "Kompaktowy na dole" }, panels: { right: "Panel z prawej", left: "Panel z lewej", off: "Bez panelu" },
     wEyebrow: "Strona startowa", wTitle: "Widżety, które<br><em>zostają tam, gdzie je odłożysz</em>",
     wText: "Weź widżet i rzuć nim: pozostałe zrobią mu miejsce. Szkło ustawisz po swojemu.", wHint: "przeciągnij widżet",
     gClear: "Przezroczystość", gBlur: "Rozmycie", gShine: "Blask krawędzi",
@@ -1347,7 +1352,7 @@ const T = {
     fav: "Ulubione", freq: "Często odwiedzane", notes: "Myśl, lista, numer…", todo: "Do zrobienia", weather: "Lizbona", cloudy: "Bezchmurnie, w nocy 12°",
     todos: ["Spakować aparat", "Zadzwonić do banku", "Kupić bilety"], newtab: "Nowa karta",
     aEyebrow: "Bloker reklam", aTitle: "Ta sama strona,<br><em>tylko bez hałasu</em>",
-    aText: "Po lewej serwis informacyjny tak, jak pokazuje go większość przeglądarek. Po prawej ten sam serwis w Lyrze: reklamy i trackery są blokowane, zanim się wczytają, więc jest mniej do pobrania i nic nie skacze.",
+    aText: "Poczuj różnicę.",
     aHint: "przeciągnij rozdzielacz", aUsual: "Jak zwykle", aLyra: "W Lyrze",
     raceTitle: "Ta sama strona podczas wczytywania", lgPage: "sama strona", lgAds: "reklamy", lgTrk: "trackery", ready: "Gotowe",
     blocked: (n) => "Zablokowano na tej stronie: " + n,
@@ -1407,7 +1412,7 @@ const T = {
     lEngine: ["WebKit motoru", "her parça kendi korumalı alanında"],
     engine: "Windows için yeniden inşa edilmiş WebKit", cells: [["Sayfalar", "site başına bir korumalı alan"], ["Grafik", "GPU süreci"], ["Ağ", "kendi süreci"], ["Medya", "GStreamer"]],
     tEyebrow: "Sekmeler sizin tarzınızda", tTitle: "Sırada, yanda<br><em>ya da gözden uzak</em>",
-    tText: "Üçü burada gösterilen altı düzen ve solda, sağda ya da hiç olmayan bir kenar çubuğu. Tek tık, her şey yeni yerine geçer.", modes: { row: "Sıra", side: "Yan", compact: "Kompakt" }, panels: { right: "Çubuk sağda", left: "Çubuk solda", off: "Çubuk yok" },
+    tText: "Altı düzen, tek tıkla değişir.", tOwn: "Hiçbiri uymadı mı? Kendinizinkini oluşturun.", modes: { compact: "Kompakt", row: "Klasik", left: "Sekmeler solda", right: "Sekmeler sağda", rowlow: "Çubuklar altta", compactlow: "Altta kompakt" }, panels: { right: "Çubuk sağda", left: "Çubuk solda", off: "Çubuk yok" },
     wEyebrow: "Başlangıç sayfası", wTitle: "Widget'lar<br><em>bıraktığınız yerde kalır</em>",
     wText: "Bir widget'ı alıp fırlatın: diğerleri ona yer açar. Camı da siz ayarlarsınız.", wHint: "bir widget'ı sürükleyin",
     gClear: "Saydamlık", gBlur: "Bulanıklık", gShine: "Kenar ışığı",
@@ -1416,7 +1421,7 @@ const T = {
     fav: "Favoriler", freq: "Sık ziyaret edilenler", notes: "Bir düşünce, bir liste, bir numara…", todo: "Yapılacaklar", weather: "Lizbon", cloudy: "Açık, gece 12°",
     todos: ["Fotoğraf makinesini al", "Bankayı ara", "Biletleri ayırt"], newtab: "Yeni sekme",
     aEyebrow: "Reklam engelleyici", aTitle: "Aynı sayfa,<br><em>gürültüsü olmadan</em>",
-    aText: "Solda, çoğu tarayıcının gösterdiği hâliyle bir haber sitesi. Sağda, aynı site Lyra'da: reklamlar ve izleyiciler yüklenmeden engellenir, böylece indirilecek daha az şey olur ve hiçbir şey zıplamaz.",
+    aText: "Farkı hissedin.",
     aHint: "ayırıcıyı sürükleyin", aUsual: "Her zamanki gibi", aLyra: "Lyra'da",
     raceTitle: "Aynı sayfa, yüklenirken", lgPage: "sayfanın kendisi", lgAds: "reklamlar", lgTrk: "izleyiciler", ready: "Hazır",
     blocked: (n) => "Bu sayfada engellenen: " + n,
@@ -1477,7 +1482,7 @@ const T = {
     lEngine: ["WebKit エンジン", "各部分がそれぞれのサンドボックスに"],
     engine: "Windows 向けに作り直した WebKit", cells: [["ページ", "サイトごとにサンドボックス"], ["グラフィックス", "GPU プロセス"], ["ネットワーク", "専用プロセス"], ["メディア", "GStreamer"]],
     tEyebrow: "タブは思いのままに", tTitle: "横一列、サイド、<br><em>または見えないところに</em>",
-    tText: "6 つのレイアウト（ここではそのうち 3 つ）と、左・右・なしを選べるサイドバー。クリックひとつで、すべてが新しい位置へ動きます。", modes: { row: "横一列", side: "サイド", compact: "コンパクト" }, panels: { right: "パネル右", left: "パネル左", off: "パネルなし" },
+    tText: "6 つのレイアウトを、クリックひとつで。", tOwn: "合うものがなければ、自分で作れます。", modes: { compact: "コンパクト", row: "クラシック", left: "タブを左に", right: "タブを右に", rowlow: "バーを下に", compactlow: "下にコンパクト" }, panels: { right: "パネル右", left: "パネル左", off: "パネルなし" },
     wEyebrow: "スタートページ", wTitle: "ウィジェットは<br><em>置いた場所にとどまる</em>",
     wText: "ウィジェットをつかんで投げると、ほかのウィジェットが場所を空けます。ガラスの具合も自由に。", wHint: "ウィジェットをドラッグ",
     gClear: "透明度", gBlur: "ぼかし", gShine: "エッジの光",
@@ -1486,7 +1491,7 @@ const T = {
     fav: "お気に入り", freq: "よく見るサイト", notes: "思いつき、リスト、電話番号…", todo: "やること", weather: "リスボン", cloudy: "晴れ、今夜 12°",
     todos: ["カメラを持っていく", "銀行に電話する", "チケットを予約する"], newtab: "新しいタブ",
     aEyebrow: "広告ブロック", aTitle: "同じページから、<br><em>ノイズだけを消して</em>",
-    aText: "左は、ほとんどのブラウザーで見るニュースサイト。右は Lyra で開いた同じサイト。広告とトラッカーは読み込まれる前にブロックされるので、ダウンロードが減り、表示が跳ねることもありません。",
+    aText: "違いを感じてください。",
     aHint: "仕切りをドラッグ", aUsual: "いつもどおり", aLyra: "Lyra では",
     raceTitle: "同じページの読み込み", lgPage: "ページ本体", lgAds: "広告", lgTrk: "トラッカー", ready: "完了",
     blocked: (n) => "このページでブロック: " + n,
@@ -1546,7 +1551,7 @@ const T = {
     lEngine: ["WebKit 引擎", "每个部分都有自己的沙盒"],
     engine: "为 Windows 重新构建的 WebKit", cells: [["页面", "每个网站一个沙盒"], ["图形", "GPU 进程"], ["网络", "独立进程"], ["媒体", "GStreamer"]],
     tEyebrow: "标签页随你摆放", tTitle: "横排、侧边，<br><em>或者干脆藏起来</em>",
-    tText: "六种布局，这里展示其中三种；侧边栏可放在左侧、右侧或关闭。点一下，一切就移到新位置。", modes: { row: "横排", side: "侧边", compact: "紧凑" }, panels: { right: "侧栏在右", left: "侧栏在左", off: "无侧栏" },
+    tText: "六种布局，点一下即可切换。", tOwn: "都不合适？自己做一个。", modes: { compact: "紧凑", row: "经典", left: "标签页在左侧", right: "标签页在右侧", rowlow: "工具栏在底部", compactlow: "底部紧凑" }, panels: { right: "侧栏在右", left: "侧栏在左", off: "无侧栏" },
     wEyebrow: "起始页", wTitle: "小组件<br><em>放在哪里就留在哪里</em>",
     wText: "拿起一个小组件扔出去，其他组件会为它让出位置。玻璃效果由你调节。", wHint: "拖动小组件",
     gClear: "透明度", gBlur: "模糊", gShine: "边缘光",
@@ -1555,7 +1560,7 @@ const T = {
     fav: "收藏", freq: "常去网站", notes: "一个想法、一份清单、一个号码…", todo: "待办", weather: "里斯本", cloudy: "晴，今晚 12°",
     todos: ["带上相机", "给银行打电话", "订票"], newtab: "新标签页",
     aEyebrow: "广告拦截", aTitle: "同一个页面，<br><em>少了喧嚣</em>",
-    aText: "左边是大多数浏览器显示的新闻网站。右边是在 Lyra 中打开的同一网站：广告和跟踪器在加载前就被拦截，需要下载的内容更少，页面也不会跳动。",
+    aText: "感受一下区别。",
     aHint: "拖动分隔线", aUsual: "平常的样子", aLyra: "在 Lyra 中",
     raceTitle: "同一个页面的加载", lgPage: "页面本身", lgAds: "广告", lgTrk: "跟踪器", ready: "完成",
     blocked: (n) => "此页面已拦截：" + n,
@@ -1798,7 +1803,7 @@ function buildTabs() {
     '<div class="tab abs" id="tnew" style="color:var(--l-text2)">' + I.plus + "<span>" + s.newtab + "</span></div>" +
     '<div class="abs navb" id="tnav">' + I.back + I.fwd + '<span id="tgrid">' + I.grid + "</span></div>" +
     '<div class="abs addr" id="taddr">' + I.search + '<span class="c">' + s.addr + "</span>" + I.reload + "</div>" +
-    '<div class="abs winb">' + I.min + I.max + I.close + "</div>" + '<div class="abs" id="tmore">' + I.more + "</div>" +
+    '<div class="abs winb">' + I.min + I.max + I.close + "</div>" + '<div class="abs" id="tcap" style="left:200px;width:600px;top:0;line-height:32px;text-align:center;font-size:12px;color:var(--l-text2)">' + s.tabs[0] + "</div>" + '<div class="abs" id="tmore">' + I.more + "</div>" +
     '<div class="abs" id="tstrip" style="height:620px">' + strip() + "</div></div>";
   const fit = fitter($("tfit"), cam);
   const tilt = tilter($("tfit"), cam, { rx: 9, ry: -13 }, (s) => {
@@ -1811,39 +1816,42 @@ function buildTabs() {
     el.style.transform = "translate(" + s.x.v + "px," + s.y.v + "px) scale(" + s.sc.v + ")";
     el.style.width = Math.max(30, s.w.v) + "px"; el.style.height = "30px"; el.style.opacity = clamp(s.o.v, 0, 1);
   }));
-  const tbar = new Body({ y: sp(38, 200, 22), ax: sp(118, 200, 22), aw: sp(800, 200, 23), cx: sp(0, 170, 22), cy: sp(82, 170, 22), g: sp(0, 200, 20),
+  const tbar = new Body({ y: sp(38, 200, 22), ax: sp(118, 200, 22), aw: sp(800, 200, 23), cx: sp(0, 170, 22), cr: sp(0, 170, 22), cy: sp(82, 170, 22), fy: sp(620, 170, 22), g: sp(0, 200, 20),
                           ol: sp(0, 190, 22), rw: sp(48, 190, 22), sx: sp(952, 190, 22), so: sp(1, 190, 24) }, (s) => {
     $("tnav").style.transform = "translate(6px," + s.y.v + "px)";
     $("taddr").style.transform = "translate(" + s.ax.v + "px," + (s.y.v + 6) + "px)"; $("taddr").style.width = s.aw.v + "px";
     $("tmore").style.transform = "translate(" + (s.ax.v + s.aw.v + 18) + "px," + (s.y.v + 14) + "px)";
-    const cw = 1000 - s.ol.v - s.rw.v - s.cx.v;
-    const c = $("tcontent"); c.style.transform = "translate(" + (s.cx.v + s.ol.v) + "px," + s.cy.v + "px)"; c.style.width = cw + "px"; c.style.height = (620 - s.cy.v) + "px";
-    $("tstrip").style.transform = "translate(" + s.sx.v + "px," + s.cy.v + "px)"; $("tstrip").style.opacity = clamp(s.so.v, 0, 1);
+    const cw = 1000 - s.ol.v - s.rw.v - s.cx.v - s.cr.v;
+    const c = $("tcontent"); c.style.transform = "translate(" + (s.cx.v + s.ol.v) + "px," + s.cy.v + "px)"; c.style.width = cw + "px"; c.style.height = (s.fy.v - s.cy.v) + "px";
+    $("tcap").style.opacity = clamp((620 - s.fy.v) / 46, 0, 1);
+    $("tstrip").style.transform = "translate(" + s.sx.v + "px," + s.cy.v + "px)"; $("tstrip").style.height = (s.fy.v - s.cy.v) + "px"; $("tstrip").style.opacity = clamp(s.so.v, 0, 1);
     $("tsp").style.top = (s.cy.v > 60 ? 96 : 120) + "px";
     const sw = Math.min(400, cw - 80);
     $("tsearch").style.cssText = "height:44px;width:" + sw + "px;left:" + (cw - sw) / 2 + "px;top:" + (s.cy.v > 60 ? 236 : 260) + "px";
     $("tgrid").style.cssText = "display:inline-flex;opacity:" + clamp(s.g.v, 0, 1) + ";transform:scale(" + (.6 + .4 * s.g.v) + ")";
   });
   // where everything goes in each layout
-  const layout = (m) => {
+  const layout = (mode) => {
+    const low = mode.endsWith("low"), right = mode === "right", m = low ? mode.slice(0, -3) : right || mode === "left" ? "side" : mode;
     tabs.forEach((el, i) => {
       const s = tb[i].s, last = i === tabs.length - 1, d = still ? 0 : i * 45;
       setTimeout(() => {
         if (m === "row") {
-          if (last) { s.x.set(8 + 5 * 168 + 6); s.y.set(5); s.w.set(30); s.o.set(1); s.sc.set(1); el.querySelector("span").style.display = "none"; }
-          else { s.x.set(8 + i * 168); s.y.set(5); s.w.set(164); s.o.set(1); s.sc.set(1); }
+          if (last) { s.x.set(8 + 5 * 168 + 6); s.y.set(low ? 585 : 5); s.w.set(30); s.o.set(1); s.sc.set(1); el.querySelector("span").style.display = "none"; }
+          else { s.x.set(8 + i * 168); s.y.set(low ? 585 : 5); s.w.set(164); s.o.set(1); s.sc.set(1); }
         } else if (m === "side") {
-          s.x.set(8 + (tabPanel === "left" ? 48 : 0)); s.y.set(50 + i * 36); s.w.set(222); s.o.set(1); s.sc.set(1);
+          s.x.set(right ? 770 - (tabPanel === "right" ? 48 : 0) : 8 + (tabPanel === "left" ? 48 : 0)); s.y.set(50 + i * 36); s.w.set(222); s.o.set(1); s.sc.set(1);
           if (last) el.querySelector("span").style.display = "";
         } else {   // compact: the tabs fold into the grid button
-          s.x.set(78); s.y.set(8); s.w.set(30); s.o.set(0); s.sc.set(.4);
+          s.x.set(78); s.y.set(low ? 582 : 8); s.w.set(30); s.o.set(0); s.sc.set(.4);
         }
       }, d);
     });
     const b = tbar.s;
-    if (m === "row") { b.y.set(38); b.ax.set(118); b.aw.set(820); b.cx.set(0); b.cy.set(82); b.g.set(0); }
-    else if (m === "side") { b.y.set(0); b.ax.set(250); b.aw.set(540); b.cx.set(240); b.cy.set(46); b.g.set(0); }
-    else { b.y.set(0); b.ax.set(130); b.aw.set(660); b.cx.set(0); b.cy.set(46); b.g.set(1, 6); }
+    if (m === "row") { b.y.set(low ? 538 : 38); b.ax.set(118); b.aw.set(820); b.cx.set(0); b.cr.set(0); b.cy.set(low ? 32 : 82); b.g.set(0); }
+    else if (m === "side") { b.y.set(0); b.ax.set(250); b.aw.set(540); b.cx.set(right ? 0 : 240); b.cr.set(right ? 240 : 0); b.cy.set(46); b.g.set(0); }
+    else { b.y.set(low ? 574 : 0); b.ax.set(130); b.aw.set(low ? 808 : 660); b.cx.set(0); b.cr.set(0); b.cy.set(low ? 32 : 46); b.g.set(1, 6); }
+    b.fy.set(!low ? 620 : m === "row" ? 538 : 574);
     // the sidebar's strip: beside the page on the right or the left, or away
     const P = tabPanel;
     b.ol.set(P === "left" ? 48 : 0); b.rw.set(P === "right" ? 48 : 0); b.so.set(P === "off" ? 0 : 1);
@@ -1863,7 +1871,7 @@ function buildTabs() {
   // by itself, while it is on screen and nobody has touched it
   let seen = false;
   new IntersectionObserver((en) => { seen = en[0].isIntersecting; }, { threshold: .5 }).observe($("tfit"));
-  const order = [["compact", "right"], ["row", "right"], ["side", "right"], ["side", "left"], ["compact", "left"], ["compact", "off"], ["row", "off"]];
+  const order = [["compact", "right"], ["row", "right"], ["left", "right"], ["right", "left"], ["rowlow", "left"], ["compactlow", "off"]];
   let step = 0;
   setInterval(() => { if (tabAuto && seen && !document.hidden && !still) { step = (step + 1) % order.length; setMode(order[step][0], false, order[step][1]); } }, 3000);
 }
