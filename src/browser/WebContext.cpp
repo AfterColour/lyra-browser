@@ -88,11 +88,7 @@ void ApplyWebPrefs() {
     const bool wantGpuCanvas = GetEnvironmentVariableW(L"MYBROWSER_GPU_CANVAS", gpuCanvas, 4) && gpuCanvas[0] == L'1';
     WKPreferencesSetCanvasUsesAcceleratedDrawing(g_preferences, wantGpuCanvas && !cpuRaster);
 
-    // Animated mouse-wheel scrolling, as in other browsers (WebKit's Windows port has it off and
-    // there is no C API for it; the preference key is the generated one).
-    WKStringRef scrollAnimatorKey = WKStringCreateWithUTF8CString("ScrollAnimatorEnabled");
-    WKPreferencesSetBoolValueForKeyForTesting(g_preferences, true, scrollAnimatorKey);
-    WKRelease(scrollAnimatorKey);
+    ScrollSmoothly(g_preferences);
     // For comparing engine settings: LYRA_ENGINE_PREFS="+SomeFeatureEnabled,-OtherFeatureEnabled".
     char extra[512] = {};
     if (DWORD n = GetEnvironmentVariableA("LYRA_ENGINE_PREFS", extra, sizeof(extra)); n && n < sizeof(extra)) {
@@ -128,6 +124,14 @@ static void SetNear60(WKPreferencesRef p, bool near60) {
     WKStringRef near60Key = WKStringCreateWithUTF8CString("PreferPageRenderingUpdatesNear60FPSEnabled");
     WKPreferencesSetBoolValueForKeyForTesting(p, near60, near60Key);
     WKRelease(near60Key);
+}
+
+// Animated mouse-wheel scrolling, as in other browsers (WebKit's Windows port has it off and
+// there is no C API for it; the preference key is the generated one).
+void ScrollSmoothly(WKPreferencesRef prefs) {
+    WKStringRef key = WKStringCreateWithUTF8CString("ScrollAnimatorEnabled");
+    WKPreferencesSetBoolValueForKeyForTesting(prefs, true, key);
+    WKRelease(key);
 }
 
 void FollowFrameRate(WKPreferencesRef prefs) {

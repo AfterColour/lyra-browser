@@ -14,4 +14,6 @@ void ApplyWebPrefs();
 void ApplyFrameRate();
 // A page's own set of preferences (not the tabs' ones) follows that frame rate too.
 void FollowFrameRate(WKPreferencesRef prefs);
+// The wheel scrolls in a glide, not in steps. Off in fresh preferences: every set needs it.
+void ScrollSmoothly(WKPreferencesRef prefs);
 bool OnBatteryPower();

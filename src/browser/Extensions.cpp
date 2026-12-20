@@ -2933,6 +2933,7 @@ Host& EnsureHost(const Extension& e) {
         WKPreferencesSetUniversalAccessFromFileURLsAllowed(s_extPrefs, true);
         WKPreferencesSetWebSecurityEnabled(s_extPrefs, false);   // fetch() to the sites it works with, as Chrome lets it
         FollowFrameRate(s_extPrefs);                 // (popups at the display's rate, not WebKit's default 60 fps)
+        ScrollSmoothly(s_extPrefs);
     }
     h.ucc = WKUserContentControllerCreate();
     const std::string source = "(" + LoadApi() + ")(" + ExtJson(e, "extension") + ");";

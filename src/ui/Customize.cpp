@@ -399,6 +399,7 @@ static void CreateView() {
         WKPreferencesSetJavaScriptEnabled(p, true);
         WKPreferencesSetSuppressesIncrementalRendering(p, false);
         FollowFrameRate(p);
+        ScrollSmoothly(p);
         return p;
     }();
     WKPageConfigurationSetPreferences(conf, prefs);

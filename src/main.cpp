@@ -66,6 +66,7 @@
 #include "ui/WindowFrame.h"
 #include "ui/LinkPreview.h"
 #include "ui/MiniWindow.h"
+#include "ui/WindowPlace.h"
 #include "app/Updater.h"
 #include "browser/HistoryImport.h"
 #include "app/Profiles.h"
@@ -243,6 +244,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     }
     // Apply the custom frame (WM_NCCALCSIZE drops the system title bar) before the window shows.
     FrameApply(hwnd);
+    WindowPlaceRestore(hwnd);                          // where and as big as it was last time
     ProfileSetupWindow(hwnd);                          // whose window this is; its taskbar button
 
     // WebKit
@@ -282,7 +284,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     // (WKPreferencesSetAVFoundationEnabled was removed: AVFoundation is Apple-only and
     //  does nothing on the Windows port, which plays media through Media Foundation.)
 
-    ShowWindow(hwnd, nCmdShow);
+    WindowPlaceShow(hwnd, nCmdShow);
     UpdateWindow(hwnd);
 
     // First start: the welcome screen (language, theme, tab layout...) instead of the home page.

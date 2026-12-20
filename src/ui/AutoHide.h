@@ -19,6 +19,7 @@ void AutoHideTick();                // main window: every TIMER_UI tick (30 ms) 
 void AutoHideSettingsChanged();     // turned on / off or other parts: the panels show, then go
 // The whole window over the screen (F11), as opposed to a page's element (ui/FullScreen).
 bool WindowFullScreen();
+WINDOWPLACEMENT WindowFullScreenPlacement();     // the window as it was before
 void WindowFullScreenToggle();
 // Tests (LYRA_TEST_AUTOHIDE=1): a pretend pointer, set by the message this returns (wParam 0; lParam:
 // client coordinates), never the real one. wParam 1: the built-in layout lParam, 2: F11, 3: a command. 0 without the variable.

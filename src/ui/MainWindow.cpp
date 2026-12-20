@@ -18,6 +18,7 @@
 #include "ui/PermissionPrompt.h"
 #include "ui/LinkPreview.h"
 #include "ui/MiniWindow.h"
+#include "ui/WindowPlace.h"
 #include "ui/MouseGestures.h"
 #include "ui/SiteInfo.h"
 #include "ui/EditKeys.h"
@@ -566,10 +567,17 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (wParam == SIZE_MINIMIZED) OverviewHide();
         PagesSeeMinimized(wParam == SIZE_MINIMIZED);
         if (wParam != SIZE_MINIMIZED) RefreshLayout();
+        WindowPlaceSizeChanged(wParam);
         FindBarReposition();
         CustomizeReposition();
         LinkPreviewReposition();
         return 0;
+    case WM_EXITSIZEMOVE:                // the user let go of the window
+        WindowPlaceSave();
+        break;
+    case WM_ENDSESSION:                  // Windows shuts down or signs out
+        if (wParam) WindowPlaceSave();
+        break;
     case WM_MOVE:
         SuggestHide();
         BookmarkPopupClose();
@@ -1298,6 +1306,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             if (r != IDYES) { g_closeRequested = false; return 0; }
         }
         Log("WM_CLOSE: shutting down (tabs=%d active=%d)", (int)g_tabs.size(), g_active);
+        WindowPlaceSave();
         g_closing = true;
         KillTimer(hWnd, TIMER_UI);
         SuggestHide();

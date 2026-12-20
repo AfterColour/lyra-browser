@@ -191,6 +191,7 @@ void AutoHideSettingsChanged() {
 }
 
 bool WindowFullScreen() { return s_full; }
+WINDOWPLACEMENT WindowFullScreenPlacement() { return s_fullPlacement; }
 
 void WindowFullScreenToggle() {
     if (!g_hWnd || g_fullScreenView) return;
