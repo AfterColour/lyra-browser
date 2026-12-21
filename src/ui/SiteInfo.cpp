@@ -42,7 +42,7 @@
 namespace {
 
 enum Item {
-    kNone, kConnection, kPermFirst, kPermLast = kPermFirst + 3, kAdBlock, kDark, kLook, kZoomOut, kZoomValue, kZoomIn,
+    kNone, kConnection, kPermFirst, kPermLast = kPermFirst + 3, kAdBlock, kBlocked, kDark, kLook, kZoomOut, kZoomValue, kZoomIn,
     kHidden, kHide, kPasswords, kDataDelete, kSettings,
 };
 const char* const kPermKinds[4] = { "camera", "microphone", "geolocation", "notifications" };
@@ -199,6 +199,18 @@ const Row* RowOf(int id) {
     return nullptr;
 }
 
+// What the ad blocker stopped: on this page, and in all (without the page where it is switched off).
+constexpr float kBlockedH = 20;
+bool BlockedHere() { return g_prefs.adBlock && AdBlockAllowedOn(s_url); }
+
+std::wstring Grouped(long long n) {
+    std::wstring s = std::to_wstring(n);
+    wchar_t sep[8] = {};
+    if (!GetLocaleInfoEx(UiLocaleName(), LOCALE_STHOUSAND, sep, ARRAYSIZE(sep))) return s;
+    for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, sep);
+    return s;
+}
+
 // Rows from top to bottom; the window is as tall as they need.
 void Build() {
     s_rows.clear();
@@ -211,6 +223,8 @@ void Build() {
     y += S(9);                                             // separator
     s_rows.push_back({ kAdBlock, RectF(x, y, w, S(kRowH)) });
     y += S(kRowH);
+    s_rows.push_back({ kBlocked, RectF(x, y, w, S(kBlockedH * (BlockedHere() ? 2 : 1) + 6)) });
+    y += s_rows.back().r.Height;
     if (t && DarkPagesCan(*t)) {
         s_rows.push_back({ kDark, RectF(x, y, w, S(kRowH)) });
         y += S(kRowH);
@@ -242,6 +256,7 @@ int HitAt(int px, int py) {
         if (const Row* r = RowOf(id)) if (r->r.Contains(fx, fy)) return id;
     for (const Row& r : s_rows) {
         if (r.id == kZoomOut || r.id == kZoomValue || r.id == kZoomIn) continue;
+        if (r.id == kBlocked) continue;                         // (only says something)
         if (r.id == kConnection && s_chain.empty()) continue;   // nothing to open
         if (r.r.Contains(fx, fy)) return r.id;
     }
@@ -368,6 +383,17 @@ void Paint(HDC hdc) {
             hoverBg(kAdBlock, r->r);
             label(r->r, L"\uEA18", Tr(L"Block ads and trackers", L"Блокировать рекламу и трекеры"), T.icon);
             drawSwitch(r->r, AdBlockAllowedOn(s_url));
+        }
+        if (const Row* r = RowOf(kBlocked)) {
+            float y = r->r.Y;
+            auto line = [&](const wchar_t* name, long long n) {
+                const RectF box(r->r.X + S(40), y, r->r.Width - S(50), S(kBlockedH));
+                g.DrawString(name, -1, s_fSmall.get(), RectF(box.X, box.Y, box.Width - S(70), box.Height), &sf, &text2);
+                g.DrawString(Grouped(n).c_str(), -1, s_fSmall.get(), box, &rf, &text2);
+                y += S(kBlockedH);
+            };
+            if (BlockedHere()) line(Tr(L"Blocked on this page", L"Заблокировано на странице"), t ? t->blockedAds : 0);
+            line(Tr(L"Blocked in all", L"За всё время"), AdBlockTotalBlocked());
         }
         if (const Row* r = RowOf(kDark)) {
             hoverBg(kDark, r->r);
@@ -608,6 +634,10 @@ bool SiteInfoAvailable() {
     return t->url.compare(0, 7, L"http://") == 0 || t->url.compare(0, 8, L"https://") == 0;
 }
 
+void SiteInfoBlockedChanged() {
+    if (s_popup) InvalidateRect(s_popup, nullptr, FALSE);    // (the total counts every tab)
+}
+
 bool SiteInfoVisible() { return s_popup != nullptr; }
 
 void SiteInfoClose() {
@@ -635,7 +665,7 @@ void SiteInfoToggle() {
     s_host = HostOf(t->url);
     if (s_host.compare(0, 4, L"www.") == 0 && s_host.size() > 4) s_host = s_host.substr(4);
     s_origin = PermissionsOriginOfUrl(t->url);
-    s_https = t->url.compare(0, 8, L"https://") == 0;
+    s_https = t->url.compare(0, 8, L"https://") == 0 && !t->errorPage;   // (nothing came from the site)
     ReadCertificate(t->page);
     ++s_generation;
     s_deleting = false;

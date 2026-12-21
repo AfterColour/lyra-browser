@@ -32,6 +32,7 @@
 #include "ui/Draw.h"
 #include "ui/MainWindow.h"
 #include "ui/MiniWindow.h"
+#include "ui/AppDialog.h"
 #include "ui/Theme.h"
 #include "ui/settings/SettingsPages.h"
 #include "app/BugReport.h"
@@ -100,6 +101,7 @@ const std::vector<CommandDef>& Commands() {
         { L"Next tab", L"Следующая вкладка", L"switch переключить", "next-tab", [] { StepTab(1); }, L"\uE76C" },
         { L"Previous tab", L"Предыдущая вкладка", L"switch переключить", "previous-tab", [] { StepTab(-1); }, L"\uE76B" },
         { L"Duplicate tab", L"Дублировать вкладку", L"copy clone копия", "duplicate-tab", [] { DuplicateTab(g_active); }, L"\uE8C8" },
+        { L"Make this site an app", L"Сделать сайт приложением", L"install pwa shortcut установить ярлык пуск", "make-app", [] { AppDialogShowActive(); }, L"\uE7C4" },
         { L"Move tab to its own window", L"Открыть вкладку в отдельном окне", L"detach tear off window вытащить окно", "detach-tab", [] { MiniWindowDetachActive(); }, L"\uE8A7" },
         { L"Back", L"Назад", L"previous page", "back", [] { GoBack(); }, L"\uE72B" },
         { L"Forward", L"Вперёд", L"next page", "forward", [] { GoForward(); }, L"\uE72A" },

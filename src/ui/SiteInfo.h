@@ -12,4 +12,6 @@ void SiteInfoInit();                // the main window exists (test hook LYRA_TE
 void SiteInfoToggle();              // the lock, Ctrl+K "Site information"
 bool SiteInfoVisible();
 void SiteInfoClose();
+void SiteInfoBlockedChanged();      // the ad blocker stopped something more
+
 bool SiteInfoAvailable();           // the active tab shows an http(s) page

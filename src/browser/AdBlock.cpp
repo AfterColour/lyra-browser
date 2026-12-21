@@ -20,6 +20,7 @@
 #include "core/StringUtils.h"
 #include "core/Url.h"
 #include "ui/MainWindow.h"
+#include "ui/SiteInfo.h"
 
 #include <WebKit/WKUserContentControllerRef.h>
 #include <WebKit/WKUserScriptRef.h>
@@ -752,7 +753,9 @@ void AdBlockInit() {
     if (g_prefs.adBlock) ScheduleUpdates(false);
 }
 
+static void SaveTotal();
 void AdBlockShutdown() {
+    SaveTotal();
     for (auto& [id, filter] : s_filters) WKRelease(filter);
     s_filters.clear();
     for (auto& [id, filter] : s_extFilters) WKRelease(filter);
@@ -882,6 +885,49 @@ void AdBlockListsReady(LPARAM lParam) {
     WKUserContentExtensionStoreCompile(s_store, id, json, new LookupContext { built->id }, OnCompiled);
     WKRelease(json);
     WKRelease(id);
+}
+
+// ---- the counter ----------------------------------------------------------------------------------
+static long long s_total = -1;               // -1: not read yet
+static bool s_totalDirty = false;
+static ULONGLONG s_totalSaved = 0;
+
+static std::wstring TotalFile() { return g_settingsDir + L"\\blocked.txt"; }
+
+long long AdBlockTotalBlocked() {
+    if (s_total < 0) {
+        s_total = 0;
+        std::ifstream f(TotalFile());
+        if (f && !(f >> s_total && s_total >= 0)) s_total = 0;
+    }
+    return s_total;
+}
+
+static void SaveTotal() {
+    if (!s_totalDirty) return;
+    s_totalDirty = false;
+    s_totalSaved = GetTickCount64();
+    std::ofstream f(TotalFile(), std::ios::trunc);
+    f << s_total << "\n";
+}
+
+void AdBlockCountBlocked(Tab& t, WKArrayRef lists, WKArrayRef notes) {
+    static const std::string ours = RuleListId(L"");
+    int n = 0;
+    const size_t count = std::min(WKArrayGetSize(lists), WKArrayGetSize(notes));
+    for (size_t i = 0; i < count; ++i) {
+        const auto list = (WKStringRef)WKArrayGetItemAtIndex(lists, i), note = (WKStringRef)WKArrayGetItemAtIndex(notes, i);
+        if (WKStringIsEqualToUTF8CString(note, "blocked-load") && ToUtf8(WKStr(list)).compare(0, ours.size(), ours) == 0) { n = 1; break; }
+    }
+    if (!n) return;                          // (one request, however many lists named it)
+    ++t.blockedAds;
+    if (!t.privateTab) {
+        AdBlockTotalBlocked();
+        ++s_total;
+        s_totalDirty = true;
+        if (GetTickCount64() - s_totalSaved > 60000) SaveTotal();
+    }
+    SiteInfoBlockedChanged();
 }
 
 bool AdBlockAllowedOn(const std::wstring& url) {

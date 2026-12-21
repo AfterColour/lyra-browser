@@ -38,6 +38,8 @@
 #include "ui/AutoHide.h"
 #include "ui/ThemeSchedule.h"
 #include "browser/Extensions.h"
+#include "browser/WebApps.h"
+#include "ui/AppDialog.h"
 #include "browser/ExtensionStore.h"
 #include "ui/settings/SettingsModel.h"
 #include "ui/settings/SettingsWindow.h"
@@ -511,6 +513,14 @@ void BuildPages() {
             Tr(L"Pull a tab away from the tab list, hold it for a moment and let go. A short or quick pull leaves it in place. To bring it back, drag the window's header onto the tabs.",
                L"Уведите вкладку подальше от списка вкладок, задержите на мгновение и отпустите. Короткий или быстрый рывок оставит её на месте. Чтобы вернуть вкладку, перетащите шапку окна на список."),
             &g_prefs.tabTearOff, []() { SaveSettings(); }));
+        p.rows.push_back(RHeader(Tr(L"Sites as apps", L"Сайты как приложения")));
+        if (WebAppsList().empty())
+            p.rows.push_back(RInfo(Tr(L"None yet. Open a site, then “Make it an app” in the menu of its tab.",
+                                      L"Пока нет. Откройте сайт и выберите «Сделать приложением» в меню его вкладки."), L""));
+        for (const WebApp& a : WebAppsList()) {
+            const std::wstring id = a.id;
+            p.rows.push_back(RButton(a.name.c_str(), HostOf(a.url).c_str(), Tr(L"Remove", L"Удалить"), [id]() { WebAppAskRemove(g_setHwnd, id); }));
+        }
         g_pages.push_back(std::move(p));
     }
     {   // Address Bar

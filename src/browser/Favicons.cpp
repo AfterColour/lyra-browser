@@ -103,6 +103,9 @@ static bool LooksLikeImage(const std::string& b) {
            (u[0] == 'G' && u[1] == 'I' && u[2] == 'F') || (u[0] == 0xFF && u[1] == 0xD8) || (u[0] == 'B' && u[1] == 'M');
 }
 
+std::string FaviconDownload(const std::wstring& url, size_t limit) { return Get(url, limit); }
+bool FaviconLooksLikeImage(const std::string& bytes) { return LooksLikeImage(bytes); }
+
 // The icon a page names in <link rel="... icon ..." href="...">: a large PNG (apple-touch-icon) is
 // best, then any icon that is not an SVG (GDI+ cannot draw those). Returns an absolute address.
 static std::wstring IconFromPage(const std::string& html, const std::wstring& origin) {

@@ -15,8 +15,14 @@ bool MiniWindowOpen(const std::wstring& url);            // false: nothing opene
 // The header dragged back onto the tab list makes it a tab again.
 bool MiniWindowDetachTab(unsigned long long tabId, const POINT* at);
 bool MiniWindowDetachActive();
+// A site kept as an app (browser/WebApps): a window with back, reload, the title and a menu. Asked for
+// again, the window it has comes to the front.
+bool MiniWindowOpenApp(const std::wstring& appId);
+void MiniWindowCloseApp(const std::wstring& appId);
+bool MiniWindowAppsOpen();
+bool MiniWindowsOpen();                                  // any of them
 int  MiniWindowHeaderHeight(HWND h);                     // px, 0 in full screen
 bool MiniWindowCloseTab(unsigned long long tabId);       // window.close(), a link that became a download
-void MiniWindowsCloseAll();                              // Lyra closes
+void MiniWindowsCloseAll(bool keepApps = false);         // Lyra closes; keepApps: only the main window does
 void MiniWindowsThemeChanged();
 bool MiniWindowHandleKey(const MSG& m);                  // before dispatch: Esc, Ctrl+W, Ctrl+Enter, F5...

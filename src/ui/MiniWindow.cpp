@@ -6,29 +6,37 @@
 //
 // The same window holds a tab dragged out of the tab list (Mini::detached): as big as the main one,
 // with forward, reload, minimise and maximise, and Esc leaves it alone.
+//
+// And a site kept as an app (Mini::app, browser/WebApps): back and reload on the left, the title in
+// the middle, a menu, its own icon and taskbar button. It stays open when the main window closes.
 #include "ui/MiniWindow.h"
 #include "app/Log.h"
 #include "app/Profiles.h"
+#include "browser/MediaControls.h"
 #include "browser/Session.h"
 #include "browser/SiteZoom.h"
 #include "browser/StartPage.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
+#include "browser/WebApps.h"
 #include "core/Constants.h"
 #include "core/Localization.h"
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
+#include "ui/AppDialog.h"
 #include "ui/Chrome.h"
+#include "ui/Commands.h"
 #include "ui/Dialogs.h"
 #include "ui/Draw.h"
 #include "ui/MainWindow.h"
+#include "ui/Menu.h"
 #include "ui/Theme.h"
 #include "ui/WindowFrame.h"
 
 namespace {
 
-enum Hit { kNone, kBack, kForward, kReload, kAdopt, kMin, kMax, kCloseBtn };
+enum Hit { kNone, kBack, kForward, kReload, kAdopt, kMenu, kMin, kMax, kCloseBtn };
 constexpr UINT kMsgClose = WM_APP + 1, kMsgAdopt = WM_APP + 2;     // kMsgAdopt: wParam 1 + the place in the tab list
 constexpr UINT_PTR kPollTimer = 1, kDockTimer = 2, kNudgeTimer = 3;
 constexpr ULONGLONG kDockMs = 350;       // held over the tab list this long, the window is about to go in
@@ -45,6 +53,8 @@ struct Mini {
     ULONGLONG dockSince = 0;
     int dockAt = -1;                     // let go now, it becomes a tab there
     int nudge = 0;
+    std::wstring app;                    // the id of the app whose window this is
+    std::unique_ptr<Bitmap> appIcon;
     double progress = 0;
     int hover = kNone, down = kNone;
     bool tracking = false;
@@ -64,6 +74,9 @@ Mini* Of(HWND h) {
     for (auto& m : s_minis) if (m->wnd == h) return m.get();
     return nullptr;
 }
+
+bool Big(const Mini& m) { return m.detached || !m.app.empty(); }
+const WebApp* AppOf(const Mini& m) { return m.app.empty() ? nullptr : WebAppFind(m.app); }
 
 const wchar_t* AdoptText() { return Tr(L"Open in a tab", L"Открыть во вкладке"); }
 
@@ -98,14 +111,16 @@ RectF ButtonRect(const Mini& m, int i) {
     const float b = kBtn * m.scale, pad = 8 * m.scale, y = (kHeader * m.scale - b) / 2;
     const float close = (float)rc.right - pad - b;
     switch (i) {
-    case kBack: return m.canBack || m.detached ? RectF(pad, y, b, b) : RectF();
+    case kBack: return m.canBack || Big(m) ? RectF(pad, y, b, b) : RectF();
     case kForward: return m.detached ? RectF(pad + b + 2 * m.scale, y, b, b) : RectF();
-    case kReload: return m.detached ? RectF(pad + 2 * (b + 2 * m.scale), y, b, b) : RectF();
+    case kReload: return Big(m) ? RectF(pad + (m.detached ? 2 : 1) * (b + 2 * m.scale), y, b, b) : RectF();
+    case kMenu: return m.app.empty() ? RectF() : RectF(close - 3 * (b + 2 * m.scale) - 4 * m.scale, y, b, b);
     case kCloseBtn: return RectF(close, y, b, b);
-    case kMax: return m.detached ? RectF(close - b - 2 * m.scale, y, b, b) : RectF();
-    case kMin: return m.detached ? RectF(close - 2 * (b + 2 * m.scale), y, b, b) : RectF();
+    case kMax: return Big(m) ? RectF(close - b - 2 * m.scale, y, b, b) : RectF();
+    case kMin: return Big(m) ? RectF(close - 2 * (b + 2 * m.scale), y, b, b) : RectF();
     // A narrow window: only the icon stays.
     case kAdopt: {
+        if (!m.app.empty()) return RectF();
         const float w = (float)rc.right > (m.detached ? 640 : 460) * m.scale ? m.adoptW : b;
         const float end = m.detached ? ButtonRect(m, kMin).X : close;
         return RectF(end - 4 * m.scale - w, y, w, b);
@@ -151,10 +166,12 @@ void Paint(Mini& m, HDC hdc) {
         sf.SetLineAlignment(StringAlignmentCenter);
 
         // The title, then the site; the site is never pushed out (it says whose page this is).
-        const RectF lead = ButtonRect(m, m.detached ? kReload : kBack);
-        const float left = lead.Width > 0 ? lead.GetRight() + (m.detached ? 10 : 6) * k : 14 * k;
-        const float right = ButtonRect(m, kAdopt).X - 10 * k;
-        const std::wstring site = ShownSite(m);
+        // An app's own site is not named; any other one is (a sign-in page, a link followed there).
+        const RectF lead = ButtonRect(m, Big(m) ? kReload : kBack);
+        float left = lead.Width > 0 ? lead.GetRight() + (Big(m) ? 10 : 6) * k : 14 * k;
+        const float right = ButtonRect(m, m.app.empty() ? kAdopt : kMenu).X - 10 * k;
+        const WebApp* app = AppOf(m);
+        const std::wstring site = app && WebAppOwnUrl(*app, m.url) && _wcsnicmp(m.url.c_str(), L"https:", 6) == 0 ? std::wstring() : ShownSite(m);
         const std::wstring title = !m.title.empty() ? m.title : m.loading ? std::wstring(Tr(L"Loading\x2026", L"Загрузка\x2026")) : site;
         auto width = [&](const std::wstring& s, Font* f) {
             RectF box;
@@ -165,7 +182,18 @@ void Paint(Mini& m, HDC hdc) {
         const float siteW = showSite ? std::min(width(site, m.fSite.get()), std::max(0.f, (right - left) * 0.6f)) : 0;
         const float titleW = std::min(width(title, m.fTitle.get()), std::max(0.f, right - left - (showSite ? siteW + 10 * k : 0)));
         SolidBrush text(T.text), text2(T.text2);
-        if (titleW > 12 * k) g.DrawString(title.c_str(), -1, m.fTitle.get(), RectF(left, 0, titleW, (float)hh), &sf, &text);
+        if (!m.app.empty()) {            // in the middle of the window, as far as the buttons let it
+            const float icon = m.appIcon ? 18 * k : 0, all = icon + (icon ? 8 * k : 0) + titleW + (showSite ? 10 * k + siteW : 0);
+            left = std::max(left, std::min(((float)rc.right - all) / 2, right - all));
+            if (icon && right - left > icon + 30 * k) {
+                g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+                g.DrawImage(m.appIcon.get(), RectF(left, (hh - icon) / 2, icon, icon));
+                left += icon + 8 * k;
+            }
+        }
+        const float shownW = std::min(titleW, right - left);
+        if (shownW < titleW && !showSite && shownW > 12 * k) g.DrawString(title.c_str(), -1, m.fTitle.get(), RectF(left, 0, shownW, (float)hh), &sf, &text);
+        else if (titleW > 12 * k) g.DrawString(title.c_str(), -1, m.fTitle.get(), RectF(left, 0, titleW, (float)hh), &sf, &text);
         if (showSite && siteW > 0)
             g.DrawString(site.c_str(), -1, m.fSite.get(), RectF(left + (titleW > 12 * k ? titleW + 10 * k : 0), 0, siteW, (float)hh), &sf, &text2);
 
@@ -176,7 +204,7 @@ void Paint(Mini& m, HDC hdc) {
             const bool off = (i == kBack && !m.canBack) || (i == kForward && !m.canFwd);
             if (!off && (m.down == i || m.hover == i)) FillRound(g, m.down == i ? T.pressed : T.hover, b, 6 * k);
             const RectF icon(b.X + (label ? 2 * k : 0), b.Y, b.Height, b.Height);
-            const wchar_t* glyph = i == kBack ? L"\uE72B" : i == kForward ? L"\uE72A" : i == kReload ? L"\uE72C" : i == kAdopt ? L"\uE8A7"
+            const wchar_t* glyph = i == kBack ? L"\uE72B" : i == kForward ? L"\uE72A" : i == kReload ? L"\uE72C" : i == kAdopt ? L"\uE8A7" : i == kMenu ? L"\uE712"
                                  : i == kMin ? L"\uE921" : i == kMax ? (IsZoomed(m.wnd) ? L"\uE923" : L"\uE922") : L"\uE711";
             const Color ic = off ? Color((BYTE)(T.icon.GetA() / 3), T.icon.GetR(), T.icon.GetG(), T.icon.GetB()) : T.icon;
             DrawGlyph(g, glyph, icon, ic, m.fGlyph.get());
@@ -202,7 +230,10 @@ void Poll(Mini& m) {
     if (title == m.title && t->url == m.url && t->canBack == m.canBack && t->canFwd == m.canFwd && loading == m.loading &&
         (!loading || std::abs(progress - m.progress) < 0.01))
         return;
-    if (title != m.title) SetWindowTextW(m.wnd, title.empty() ? kAppName : title.c_str());
+    if (title != m.title) {
+        const WebApp* app = AppOf(m);
+        SetWindowTextW(m.wnd, !title.empty() ? title.c_str() : app ? app->name.c_str() : kAppName);
+    }
     m.title = title;
     m.url = t->url;
     m.canBack = t->canBack;
@@ -253,16 +284,24 @@ std::unique_ptr<Mini> Take(HWND h) {
     return nullptr;
 }
 
+void RememberAppPlace(const Mini& m) {
+    if (m.app.empty() || m.full) return;
+    WINDOWPLACEMENT wp = { sizeof(wp) };
+    if (GetWindowPlacement(m.wnd, &wp)) WebAppRemember(m.app, wp.rcNormalPosition, IsZoomed(m.wnd) || (IsIconic(m.wnd) && (wp.flags & WPF_RESTORETOMAXIMIZED)));
+}
+
 void Close(HWND h) {
     if (g_tabOp) { PostMessageW(h, kMsgClose, 0, 0); return; }
     if (g_modalDepth > 0 && !IsWindowEnabled(h)) return;      // its page shows a dialog
     std::unique_ptr<Mini> m = Take(h);
     if (!m) return;
     KillTimer(h, kPollTimer);
+    RememberAppPlace(*m);
     ShowWindow(h, SW_HIDE);
     if (m->tab && m->detached) TabDetachedClosed(*m->tab);
     DestroyPreviewTab(std::move(m->tab));
     DestroyWindow(h);
+    MainWindowMiniClosed();
 }
 
 // `at`: the place in the tab list, -1: after the last tab.
@@ -273,17 +312,19 @@ void Adopt(HWND h, int at = -1) {
     if (!m || !m->tab) return;
     KillTimer(h, kPollTimer);
     Log("mini window: opened as a tab");
+    MainWindowComeBack(false);
     MainWindowForward();
     Tab* t = AdoptPreviewTab(std::move(m->tab));
     if (t && at >= 0) DropTabAt(t->id, at);
     DestroyWindow(h);
+    if (t) t->appUrl.clear();
     if (t && t->hwnd) SetFocus(t->hwnd);
     InvalidateChrome();
 }
 
 // The size the user gave the last one is the next one's.
 void RememberSize(const Mini& m) {
-    if (m.detached || m.full || IsZoomed(m.wnd) || IsIconic(m.wnd)) return;
+    if (Big(m) || m.full || IsZoomed(m.wnd) || IsIconic(m.wnd)) return;
     RECT r;
     GetWindowRect(m.wnd, &r);
     const int w = (int)std::lround((r.right - r.left) / m.scale), h = (int)std::lround((r.bottom - r.top) / m.scale);
@@ -362,6 +403,36 @@ void MoveStarted(Mini& m) {
     SetTimer(m.wnd, kDockTimer, 30, nullptr);
 }
 
+// The app's menu (the dots).
+void AppMenu(Mini& mini) {
+    enum { kOpen = 1, kCopy, kSound, kRemove };
+    const HWND h = mini.wnd;
+    const std::wstring id = mini.app;
+    const unsigned long long tabId = mini.tab->id;
+    HMENU m = CreatePopupMenu();
+    AppendMenuW(m, MF_STRING, kOpen, Tr(L"Open in Lyra", L"Открыть в Lyra"));
+    AppendMenuW(m, MF_STRING, kCopy, Tr(L"Copy page link", L"Копировать ссылку на страницу"));
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, kSound, Tr(L"Volume", L"Громкость"));
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, kRemove, Tr(L"Remove app\x2026", L"Удалить приложение\x2026"));
+    MenuSetIcon(m, kOpen, L"\uE8A7");
+    MenuSetIcon(m, kCopy, L"\uE71B");
+    MenuSetIcon(m, kSound, L"\uE767");
+    MenuSetIcon(m, kRemove, L"\uE74D");
+    MenuSetSlider(m, kSound, mini.tab->volume, kMaxTabVolume, [tabId](int v) { if (Tab* t = FindTab(tabId)) MediaSetVolume(*t, v); });
+    const RectF b = ButtonRect(mini, kMenu);
+    POINT pt = { (LONG)b.GetRight(), (LONG)b.GetBottom() + 2 };
+    ClientToScreen(h, &pt);
+    const int cmd = MenuTrack(m, TPM_RIGHTALIGN | TPM_TOPALIGN, pt.x, pt.y, h);
+    DestroyMenu(m);
+    Mini* now = Of(h);                                   // (it may have closed meanwhile)
+    if (!now || !now->tab) return;
+    if (cmd == kOpen) PostMessageW(h, kMsgAdopt, 0, 0);
+    else if (cmd == kCopy) CopyToClipboard(now->tab->url);
+    else if (cmd == kRemove) WebAppAskRemove(h, id);
+}
+
 LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
     static const UINT fullScreen = RegisterWindowMessageW(L"WebKitFullScreen");   // (see OnFullScreenMessage)
     Mini* m = Of(h);
@@ -370,7 +441,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
         SetFull(*m, wParam != 0);
         return TRUE;
     }
-    if (msg == ProfileTaskbarCreatedMessage()) { ProfileTaskbarButtonCreated(h); return 0; }
+    if (msg == ProfileTaskbarCreatedMessage()) { if (!m || m->app.empty()) ProfileTaskbarButtonCreated(h); return 0; }
     switch (msg) {
     case WM_NCCALCSIZE:
         if (wParam) return FrameCalcSize(h, wParam, lParam, m && m->full);
@@ -435,7 +506,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
     }
     case WM_GETMINMAXINFO: {
         auto* mm = (MINMAXINFO*)lParam;
-        mm->ptMinTrackSize = { (LONG)((m->detached ? 420 : 360) * m->scale), (LONG)(260 * m->scale) };
+        mm->ptMinTrackSize = { (LONG)((Big(*m) ? 420 : 360) * m->scale), (LONG)(260 * m->scale) };
         return 0;
     }
     case WM_TIMER:
@@ -487,6 +558,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
         if (hit == kBack) { if (WKPageCanGoBack(m->tab->page)) WKPageGoBack(m->tab->page); }
         else if (hit == kForward) { if (WKPageCanGoForward(m->tab->page)) WKPageGoForward(m->tab->page); }
         else if (hit == kReload) WKPageReload(m->tab->page);
+        else if (hit == kMenu) AppMenu(*m);
         else if (hit == kMin) ShowWindow(h, SW_MINIMIZE);
         else if (hit == kMax) ShowWindow(h, IsZoomed(h) ? SW_RESTORE : SW_MAXIMIZE);
         else PostMessageW(h, hit == kAdopt ? kMsgAdopt : kMsgClose, 0, 0);
@@ -567,6 +639,88 @@ bool MiniWindowOpen(const std::wstring& url) {
     SetFocus(m->tab->hwnd);
     SetTimer(h, kPollTimer, 150, nullptr);
     return true;
+}
+
+bool MiniWindowOpenApp(const std::wstring& appId) {
+    const WebApp* app = WebAppFind(appId);
+    if (!app || !g_hWnd || g_closing || g_tabOp) return false;
+    for (auto& m : s_minis) if (m->app == appId) {
+        if (IsIconic(m->wnd)) ShowWindow(m->wnd, SW_RESTORE);
+        SetForegroundWindow(m->wnd);
+        return true;
+    }
+    if (s_minis.size() >= 20 || !Register()) return false;
+    // Where it was last time if that screen is there, else in the middle of the one the user is at.
+    const RECT last = app->place;
+    const bool known = last.right - last.left >= 200 && last.bottom - last.top >= 150 && MonitorFromRect(&last, MONITOR_DEFAULTTONULL);
+    POINT at = {};
+    GetCursorPos(&at);
+    MONITORINFO mi = { sizeof(mi) };
+    GetMonitorInfoW(known ? MonitorFromRect(&last, MONITOR_DEFAULTTONEAREST) : MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST), &mi);
+    const RECT& wa = mi.rcWork;
+    auto owned = std::make_unique<Mini>();
+    Mini* m = owned.get();
+    m->app = appId;
+    m->wnd = CreateWindowExW(0, L"LyraMiniWindow", app->name.c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                             wa.left + 10, wa.top + 10, 500, 400, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!m->wnd) return false;
+    const HWND h = m->wnd;
+    MakeFonts(*m);
+    s_minis.push_back(std::move(owned));
+    FrameApply(h);
+    ApplyDwm(h);
+    WebAppSetupWindow(h, *app);
+    {
+        auto file = std::make_unique<Bitmap>(WebAppIconFile(appId).c_str());       // (its largest picture is taken)
+        if (file->GetLastStatus() == Ok && file->GetWidth()) {
+            auto copy = std::make_unique<Bitmap>(64, 64, PixelFormat32bppPARGB);   // (the file is not kept open)
+            Graphics g(copy.get());
+            g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+            g.SetPixelOffsetMode(PixelOffsetModeHalf);
+            g.DrawImage(file.get(), Rect(0, 0, 64, 64));
+            m->appIcon = std::move(copy);
+        }
+    }
+    if (known) {
+        SetWindowPos(h, nullptr, last.left, last.top, last.right - last.left, last.bottom - last.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    } else {
+        const int w = std::min((int)(1100 * m->scale), (int)((wa.right - wa.left) * 0.9)), ht = std::min((int)(760 * m->scale), (int)((wa.bottom - wa.top) * 0.9));
+        SetWindowPos(h, nullptr, wa.left + (wa.right - wa.left - w) / 2, wa.top + (wa.bottom - wa.top - ht) / 2, w, ht, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    RECT rc;
+    GetClientRect(h, &rc);
+    RECT vr = { 0, HeaderH(*m), std::max<LONG>(1, rc.right), std::max<LONG>(HeaderH(*m) + 1, rc.bottom) };
+    m->tab = CreatePreviewTab(h, vr, false);
+    if (!m->tab) {
+        Take(h);
+        DestroyWindow(h);
+        return false;
+    }
+    m->tab->appUrl = app->url;
+    TabFloat(*m->tab, h);
+    m->url = app->url;
+    Log("web app %ls: window", appId.c_str());
+    if (WKURLRef u = WKURLCreateWithUTF8CString(ResolveNavigation(app->url).c_str())) {
+        WKPageLoadURL(m->tab->page, u);
+        WKRelease(u);
+    }
+    const bool max = app->maximized;
+    LayoutView(*m);
+    ShowWindow(h, max ? SW_SHOWMAXIMIZED : SW_SHOW);
+    SetForegroundWindow(h);
+    SetFocus(m->tab->hwnd);
+    SetTimer(h, kPollTimer, 150, nullptr);
+    return true;
+}
+
+void MiniWindowCloseApp(const std::wstring& appId) {
+    for (auto& m : s_minis) if (m->app == appId) { PostMessageW(m->wnd, kMsgClose, 0, 0); return; }
+}
+
+bool MiniWindowsOpen() { return !s_minis.empty(); }
+
+bool MiniWindowAppsOpen() {
+    return std::any_of(s_minis.begin(), s_minis.end(), [](const auto& m) { return !m->app.empty(); });
 }
 
 bool MiniWindowDetachTab(unsigned long long tabId, const POINT* at) {
@@ -650,11 +804,13 @@ bool MiniWindowCloseTab(unsigned long long tabId) {
     return false;
 }
 
-void MiniWindowsCloseAll() {
-    while (!s_minis.empty()) {
-        std::unique_ptr<Mini> m = std::move(s_minis.back());
-        s_minis.pop_back();
+void MiniWindowsCloseAll(bool keepApps) {
+    for (size_t i = s_minis.size(); i-- > 0;) {
+        if (keepApps && !s_minis[i]->app.empty()) continue;
+        std::unique_ptr<Mini> m = std::move(s_minis[i]);
+        s_minis.erase(s_minis.begin() + (ptrdiff_t)i);
         KillTimer(m->wnd, kPollTimer);
+        RememberAppPlace(*m);
         ShowWindow(m->wnd, SW_HIDE);
         DestroyPreviewTab(std::move(m->tab));
         DestroyWindow(m->wnd);
@@ -682,12 +838,12 @@ bool MiniWindowHandleKey(const MSG& msg) {
     WKPageRef page = m->tab->page;
     if (!ctrl && !alt && !shift && k == VK_ESCAPE) {
         if (m->full) { WKPageRequestExitFullScreen(page); SetFull(*m, false); }
-        else if (m->detached) return false;              // (the page's own key, like in a tab)
+        else if (Big(*m)) return false;              // (the page's own key, like in a tab)
         else Close(m->wnd);
         return true;
     }
     if (ctrl && !alt && !shift && k == 'W') { Close(m->wnd); return true; }
-    if (ctrl && !alt && !shift && k == VK_RETURN && !m->full) { Adopt(m->wnd); return true; }
+    if (ctrl && !alt && !shift && k == VK_RETURN && !m->full && m->app.empty()) { Adopt(m->wnd); return true; }
     if (ctrl && !alt) {                                  // the zoom, as in a tab
         if (k == VK_OEM_PLUS || k == VK_ADD) { SiteZoomStep(1, m->tab.get()); return true; }
         if (k == VK_OEM_MINUS || k == VK_SUBTRACT) { SiteZoomStep(-1, m->tab.get()); return true; }

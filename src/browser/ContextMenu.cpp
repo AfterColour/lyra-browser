@@ -227,6 +227,7 @@ WKArrayRef BuildMenu(WKArrayRef proposed, const Tab& t, Builder& b) {
         b.Separator();
     } else if (c.selection) {
         b.Engine(kWKContextMenuItemTagCopy, Tr(L"Copy", L"Копировать"));
+        b.Engine(kWKContextMenuItemTagCopyLinkWithHighlight, Tr(L"Copy link to text", L"Копировать ссылку на текст"));
         b.Lyra(kSearchSelection, Tr(L"Search for the selection with ", L"Найти выделенное в ") + SearchEngineName());
         b.Separator();
     }
@@ -319,7 +320,7 @@ const wchar_t* IconFor(WKContextMenuItemTag tag, const std::wstring& title) {
     case kWKContextMenuItemTagDownloadLinkToDisk: case kWKContextMenuItemTagDownloadImageToDisk:
     case kWKContextMenuItemTagDownloadMediaToDisk: return L"\uE74E";
     case kWKContextMenuItemTagCopyLinkToClipboard: case kWKContextMenuItemTagCopyImageURLToClipboard: case kCopyLinkAddress:
-    case kWKContextMenuItemTagCopyMediaLinkToClipboard: return L"\uE71B";
+    case kWKContextMenuItemTagCopyMediaLinkToClipboard: case kWKContextMenuItemTagCopyLinkWithHighlight: return L"\uE71B";
     case kWKContextMenuItemTagCopyImageToClipboard: case kWKContextMenuItemTagCopy: return L"\uE8C8";
     case kWKContextMenuItemTagCut: return L"\uE8C6";
     case kWKContextMenuItemTagPaste: return L"\uE77F";

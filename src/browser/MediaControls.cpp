@@ -197,6 +197,12 @@ void MediaToggleMute(int index) {
     InvalidateChrome();
 }
 
+// (The engine keeps the page's volume when its web process changes.)
+void MediaSetVolume(Tab& t, int percent) {
+    t.volume = std::clamp(percent, 0, kMaxTabVolume);
+    if (t.page) WKPageSetMediaVolume(t.page, (float)t.volume / 100.f);
+}
+
 unsigned MediaCaptureOf(WKPageRef page) {
     if (!page) return 0;
     const WKMediaState s = WKPageGetMediaState(page);

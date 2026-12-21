@@ -337,6 +337,7 @@ WKPageConfigurationRef CreatePageConfigurationForTab() { return CreatePageConfig
 
 Tab* CreateTabWithConfiguration(WKPageConfigurationRef conf, bool openedByPage, bool select) {
     if (g_closing) return nullptr;
+    if (MainWindowAway()) MainWindowComeBack(false);     // (an app window's link: the tab needs its window)
     if (g_tabOp) { Log("CreateTab re-entered during a tab operation -> ignored"); return nullptr; }
     if ((int)g_tabs.size() >= metrics::kMaxTabs) {
         Log("CreateTab: tab limit (%d) reached", metrics::kMaxTabs);
@@ -481,7 +482,7 @@ void TabsApplyAppearance() {
 }
 
 void PrepareSpareTab() {
-    if (!g_prefs.spareTab || s_spare || g_closing || g_tabOp || !g_hWnd || !g_context) return;
+    if (!g_prefs.spareTab || MainWindowAway() || s_spare || g_closing || g_tabOp || !g_hWnd || !g_context) return;
     TabOpGuard guard;
     RECT cr;
     GetClientRect(g_hWnd, &cr);
@@ -875,7 +876,7 @@ void CloseTab(int i) {
     if (g_tabs.size() == 1) {            // closing the last tab closes the window (like Safari)
         Log("CloseTab: last tab tab#%llu -> posting WM_CLOSE (already requested=%d)",
             g_tabs[0]->id, (int)g_closeRequested);
-        if (!g_closeRequested) { g_closeRequested = true; PostMessageW(g_hWnd, WM_CLOSE, 0, 0); }
+        if (!g_closeRequested) { g_closeRequested = true; PostMessageW(g_hWnd, WM_CLOSE, kCloseByUser, 0); }
         return;
     }
     TabOpGuard guard;

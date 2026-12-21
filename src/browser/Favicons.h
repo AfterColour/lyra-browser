@@ -13,6 +13,11 @@ std::wstring FaviconFolderUrl();
 // Name of the cached icon of `pageUrl` inside that folder ("" if not a web page).
 std::wstring FaviconKey(const std::wstring& pageUrl);
 
+// For other pictures of a site (browser/WebApps), on a thread of the caller's: GET, "" unless it is
+// a 200 no larger than `limit`; and whether GDI+ can decode the answer.
+std::string FaviconDownload(const std::wstring& url, size_t limit);
+bool FaviconLooksLikeImage(const std::string& bytes);
+
 // Main window: a download finished (lParam from WM_APP_FAVICON).
 void FaviconArrived(LPARAM lParam);
 void FaviconsShutdown();

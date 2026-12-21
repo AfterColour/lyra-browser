@@ -37,6 +37,10 @@ struct Tab {
     bool  audible = false;          // the page plays sound (speaker on the tab)
     bool  muted = false;            // muted with the tab's speaker
     bool  siteMuted = false;        // muted because its site is muted (Mute site)
+    int   volume = 100;             // per cent, the slider in its menu (browser/MediaControls.cpp)
+    std::wstring appUrl;             // the page of an app window (browser/WebApps): links to other sites open in Lyra
+    int   blockedAds = 0;           // requests the ad blocking lists stopped on this page
+    bool  errorPage = false, errorPageComing = false;   // Lyra's own page shows why the address did not open
     unsigned capture = 0;           // what the page captures: kCapture* bits (MediaControls.h)
     std::wstring hoverLink;         // the link under the pointer (mouseDidMoveOverElement), for Alt+click
     bool  pointerLocked = false;    // the page holds the mouse (Pointer Lock); Esc goes to the view to release it

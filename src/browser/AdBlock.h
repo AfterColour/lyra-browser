@@ -3,6 +3,8 @@
 
 #include "common/Platform.h"
 
+struct Tab;
+
 // WebKit's content blockers do the blocking (compiled rule lists, matched in the web process
 // without running any script). Lyra downloads the filter lists sites like uBlock and AdBlock use
 // (EasyList, EasyPrivacy, RU AdList), turns them into WebKit's JSON rules and compiles them;
@@ -32,4 +34,8 @@ void AdBlockListsReady(LPARAM);              // WM_APP_ADBLOCK (main thread)
 // Sites where nothing is blocked (by host, subdomains included).
 bool AdBlockAllowedOn(const std::wstring& url);   // true = blocking on for this page
 void AdBlockSetAllowedOn(const std::wstring& url, bool blocking);
+// The page (or a frame of it) had requests stopped by rule lists: counted for the tab and, unless it
+// is private, in the total of this profile. Only the filter lists count, not the extensions' rules.
+void AdBlockCountBlocked(Tab& t, WKArrayRef lists, WKArrayRef notes);
+long long AdBlockTotalBlocked();
 std::wstring AdBlockStatusText();            // for Settings: when the lists were updated, rule counts

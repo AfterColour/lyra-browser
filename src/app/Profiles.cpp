@@ -1,5 +1,6 @@
 // Lyra — профили: список, папки, окна других профилей, кнопка на панели задач.
 #include "app/Profiles.h"
+#include "browser/WebApps.h"
 #include "app/Log.h"
 #include "core/Localization.h"
 #include "core/Settings.h"
@@ -206,6 +207,7 @@ void ProfileSetColor(const std::wstring& id, int color) {
 
 bool ProfileDelete(const std::wstring& id) {
     if (!ValidId(id) || !ProfileExists(id) || id == g_profileId || ProfileFindWindow(id)) return false;
+    WebAppsForgetProfile(id);
     const std::wstring dir = ProfileDir(id);
     std::wstring from = dir + L'\0';                   // double-null terminated
     SHFILEOPSTRUCTW op = {};

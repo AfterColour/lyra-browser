@@ -412,6 +412,36 @@ void CheckLaunch(const std::wstring& dir) {
     DeleteFileW(file);
 }
 
+// The shortcuts of sites kept as apps (Lyra's browser/WebApps.cpp): "Lyra.exe --profile=... --app=...".
+static void RemoveAppShortcuts(const std::wstring& dir) {
+    const std::wstring exe = dir + L"\\Lyra.exe";
+    for (const KNOWNFOLDERID& where : { FOLDERID_Programs, FOLDERID_Desktop }) {
+        PWSTR path = nullptr;
+        if (FAILED(SHGetKnownFolderPath(where, 0, nullptr, &path))) continue;
+        const std::wstring folder = path;
+        CoTaskMemFree(path);
+        WIN32_FIND_DATAW fd;
+        HANDLE find = FindFirstFileW((folder + L"\\*.lnk").c_str(), &fd);
+        if (find == INVALID_HANDLE_VALUE) continue;
+        do {
+            const std::wstring lnk = folder + L"\\" + fd.cFileName;
+            IShellLinkW* link = nullptr;
+            if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link)))) break;
+            IPersistFile* file = nullptr;
+            bool ours = false;
+            if (SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(&file)))) {
+                wchar_t target[MAX_PATH] = {}, args[1024] = {};
+                ours = SUCCEEDED(file->Load(lnk.c_str(), STGM_READ)) && SUCCEEDED(link->GetPath(target, MAX_PATH, nullptr, 0)) &&
+                       SUCCEEDED(link->GetArguments(args, 1024)) && _wcsicmp(target, exe.c_str()) == 0 && wcsstr(args, L" --app=");
+                file->Release();
+            }
+            link->Release();
+            if (ours) DeleteFileW(lnk.c_str());
+        } while (FindNextFileW(find, &fd));
+        FindClose(find);
+    }
+}
+
 bool Uninstall(const Options& o, Progress& pr, std::wstring& err) {
     if (!CloseLyra(o.dir, 8000)) {
         err = Tr(L"Lyra could not be closed. Close it and try again.", L"Не удалось закрыть Lyra. Закройте её и попробуйте снова.");
@@ -429,6 +459,7 @@ bool Uninstall(const Options& o, Progress& pr, std::wstring& err) {
     DeleteFileW((o.dir + L"\\" + kManifest).c_str());
     RemoveDirectoryW(o.dir.c_str());            // only if nothing else is left in it
     if (o.registerApp) {
+        RemoveAppShortcuts(o.dir);
         Unregister();
         DeleteAppContainerProfile(L"WebKit.WebContent");   // the sandbox of the pages; made anew when Lyra starts
     }

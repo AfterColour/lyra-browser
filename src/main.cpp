@@ -28,6 +28,7 @@
 #include "browser/DarkPages.h"
 #include "browser/SiteLook.h"
 #include "browser/WebAuthn.h"
+#include "browser/WebApps.h"
 #include "ui/Sidebar.h"
 #include "browser/PictureInPicture.h"
 #include "browser/Reader.h"
@@ -152,6 +153,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     const bool profileAsked = cmdLine.find(L"--profile=") != std::wstring::npos;
     std::wstring profileArg;
     const bool profileValid = ProfileTakeArg(cmdLine, profileArg);
+    const std::wstring appArg = WebAppTakeArg(cmdLine);   // "--app=<id>": a site kept as an app (browser/WebApps.h)
     SafeModeTakeArgs(cmdLine);                         // --safe-mode, --after=<pid> (app/SafeMode.h)
     InitPaths();                                       // g_appDir, where the list of profiles is
     if (profileValid && ProfileExists(profileArg)) g_profileId = profileArg;
@@ -170,7 +172,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     if (HWND running = profileAsked ? ProfileFindWindow(g_profileId) : ProfileFindTopWindow()) {
         std::wstring arg;                              // one input per line (MainWindow's WM_COPYDATA)
         for (const std::wstring& input : StartInputs(cmdLine)) arg += (arg.empty() ? L"" : L"\n") + input;
-        COPYDATASTRUCT cds = { kOpenUrlCopyData, (DWORD)((arg.size() + 1) * sizeof(wchar_t)), (void*)arg.c_str() };
+        if (!appArg.empty()) arg = appArg;
+        COPYDATASTRUCT cds = { appArg.empty() ? kOpenUrlCopyData : kOpenAppCopyData, (DWORD)((arg.size() + 1) * sizeof(wchar_t)), (void*)arg.c_str() };
         DWORD pid = 0;
         GetWindowThreadProcessId(running, &pid);
         AllowSetForegroundWindow(pid);                // so it may bring itself to the front
@@ -284,8 +287,15 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     // (WKPreferencesSetAVFoundationEnabled was removed: AVFoundation is Apple-only and
     //  does nothing on the Windows port, which plays media through Media Foundation.)
 
-    WindowPlaceShow(hwnd, nCmdShow);
-    UpdateWindow(hwnd);
+    // Started for an app: only its window opens, the main one when it is needed.
+    if (!appArg.empty()) MainWindowStartAway();
+    const bool appOnly = !appArg.empty() && MiniWindowOpenApp(appArg);
+    if (appArg.empty()) {
+        WindowPlaceShow(hwnd, nCmdShow);
+        UpdateWindow(hwnd);
+    } else if (!appOnly) {
+        MainWindowForward();                           // the app was removed
+    }
 
     // First start: the welcome screen (language, theme, tab layout...) instead of the home page.
     std::wstring startUrl = g_prefs.onboarded ? g_homePage : StartPageUrl(true);
@@ -293,12 +303,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     const bool fromCommandLine = !startInputs.empty();
     if (fromCommandLine) startUrl = startInputs.front();
     // The tabs of the last session (always after a crash; after a normal exit if Settings say so).
-    const bool restored = g_prefs.onboarded && SessionRestore(fromCommandLine);
+    const bool restored = !appArg.empty() || (g_prefs.onboarded && SessionRestore(fromCommandLine));
     if (!restored) {
         CreateTab(startUrl);
         for (size_t i = 1; i < startInputs.size(); ++i) CreateTab(startInputs[i]);
     }
-    ScheduleSpareTab(3000);              // the next new tab, once the first page is up
+    if (!appOnly) ScheduleSpareTab(3000);              // the next new tab, once the first page is up
     UpdaterInit();                       // installed copies look for updates (app/Updater.cpp)
     LaunchWatchStart();                  // no page process after 20 s: say what Windows blocks (app/LaunchCheck.cpp)
     UpdaterRelaunchProfiles();           // after an update: the other profiles that were open

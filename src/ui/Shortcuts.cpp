@@ -211,7 +211,7 @@ void Finish(const Combos& keys) {
 const std::vector<ShortcutGroup>& ShortcutGroups() {
     static const std::vector<ShortcutGroup> groups = {
         { L"Tabs", L"Вкладки", { "new-tab", "private-tab", "close-tab", "reopen-tab", "next-tab", "previous-tab", "search-tabs", "overview",
-                                 "duplicate-tab", "detach-tab", "pin-tab", "sleep-others", "split", "split-swap", "new-workspace", "next-workspace", "previous-workspace" } },
+                                 "duplicate-tab", "detach-tab", "make-app", "pin-tab", "sleep-others", "split", "split-swap", "new-workspace", "next-workspace", "previous-workspace" } },
         { L"Page", L"Страница", { "address", "back", "forward", "reload", "find", "find-next", "find-previous", "reader", "translate", "darken",
                                   "print", "screenshot", "bookmark", "bookmark-all", "reading-list", "copy-address", "qr-code", "pip",
                                   "hide-elements", "site-info", "adblock-site" } },

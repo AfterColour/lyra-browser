@@ -23,12 +23,19 @@ constexpr float kRightPad = 14, kArrowW = 18, kKeysGap = 32;
 constexpr float kMinW = 210, kMaxW = 460;
 constexpr UINT kTimerPill = 1, kTimerSub = 2;
 constexpr UINT kSubDelayMs = 230;
+constexpr float kSliderH = 50;                 // an item with a slider: text, then the track
+constexpr int kSliderStep = 5;
+
+struct Slider { HMENU menu; UINT id; int value, max; std::function<void(int)> changed; };
+std::vector<std::unique_ptr<Slider>> s_sliders;
+int s_dragLevel = -1, s_dragItem = -1;         // the slider under the pressed button
 
 struct Item {
     std::wstring text, keys;
     const wchar_t* icon = nullptr;
     UINT id = 0;
     HMENU sub = nullptr;
+    Slider* slider = nullptr;
     bool sep = false, enabled = true, checked = false;
     wchar_t mnemonic = 0;
     int pos = 0;
@@ -114,6 +121,7 @@ std::vector<Item> ReadMenu(HMENU m) {
         it.enabled = !(mi.fState & (MFS_DISABLED | MFS_GRAYED));
         it.checked = (mi.fState & MFS_CHECKED) != 0;
         it.icon = (const wchar_t*)mi.dwItemData;
+        for (auto& s : s_sliders) if (s->menu == m && s->id == it.id) it.slider = s.get();
         out.push_back(it);
     }
     while (!out.empty() && out.back().sep) out.pop_back();
@@ -132,7 +140,7 @@ void Layout(Level& L, float itemH = kItemH) {
             if (it.sep) continue;
             RectF b;
             g.MeasureString(it.text.c_str(), -1, s_fText.get(), PointF(0, 0), &sf, &b);
-            textW = std::max(textW, b.Width);
+            textW = std::max(textW, b.Width + (it.slider ? S(80) : 0));    // (room for "300 %")
             if (!it.keys.empty()) {
                 g.MeasureString(it.keys.c_str(), -1, s_fKeys.get(), PointF(0, 0), &sf, &b);
                 keysW = std::max(keysW, b.Width);
@@ -147,13 +155,42 @@ void Layout(Level& L, float itemH = kItemH) {
     float y = S(kPad);
     for (auto& it : L.items) {
         it.y = y;
-        it.h = it.sep ? S(kSepH * itemH / kItemH) : S(itemH);
+        it.h = it.sep ? S(kSepH * itemH / kItemH) : S(it.slider ? kSliderH * itemH / kItemH : itemH);
         y += it.h;
     }
     L.h = (int)std::ceil(y + S(kPad));
 }
 
 RectF ItemRect(const Level& L, const Item& it) { return RectF(S(kPad), it.y, (float)L.w - S(kPad) * 2, it.h); }
+
+// The track of a slider item: under its text, from there to the right edge.
+RectF TrackRect(const Level& L, const Item& it) {
+    const RectF r = ItemRect(L, it);
+    const float x = L.iconCol ? r.X + S(kIconX) - S(kPad) + S(kIconW + kTextGap) : r.X + S(kRightPad) - S(kPad);
+    return RectF(x + S(7), r.Y + r.Height * 0.68f, std::max(1.f, r.GetRight() - S(kRightPad) + S(kPad) - S(9) - x), S(4));
+}
+
+void SliderSet(int li, int idx, int value) {
+    Level& L = s_levels[li];
+    Slider& s = *L.items[idx].slider;
+    value = std::clamp(value, 0, s.max);
+    if (value == s.value) return;
+    s.value = value;
+    InvalidateRect(L.wnd, nullptr, FALSE);
+    if (s.changed) s.changed(value);
+}
+
+void SliderDrag(POINT pt) {
+    if (s_dragLevel < 0 || s_dragLevel >= (int)s_levels.size()) return;
+    const Level& L = s_levels[s_dragLevel];
+    const Item& it = L.items[s_dragItem];
+    ScreenToClient(L.wnd, &pt);
+    const RectF t = TrackRect(L, it);
+    int v = (int)std::lround(std::clamp(((float)pt.x - t.X) / t.Width, 0.f, 1.f) * it.slider->max);
+    v = (v + kSliderStep / 2) / kSliderStep * kSliderStep;
+    if (std::abs(v - 100) <= std::max(5, it.slider->max / 40)) v = 100;    // the usual value is easy to hit
+    SliderSet(s_dragLevel, s_dragItem, v);
+}
 
 int LevelOf(HWND h) {
     for (size_t i = 0; i < s_levels.size(); ++i) if (s_levels[i].wnd == h) return (int)i;
@@ -189,6 +226,25 @@ void Paint(Level& L, HDC hdc) {
                 continue;
             }
             const Color text = it.enabled ? T.text : T.iconDis;
+            if (it.slider) {
+                const Slider& s = *it.slider;
+                const RectF t = TrackRect(L, it);
+                const float line = r.Height * 0.52f, cy = t.Y + t.Height / 2;
+                if (it.icon) DrawGlyph(g, it.icon, RectF(r.X + S(kIconX) - S(kPad), r.Y, S(kIconW), line), T.icon, s_fIcon.get());
+                SolidBrush tb2(text), vb(s.value == 100 ? T.text2 : T.accent), fill(T.accent), knob(Color(255, 255, 255));
+                g.DrawString(it.text.c_str(), -1, s_fText.get(), RectF(t.X - S(7), r.Y, t.Width, line), &sf, &tb2);
+                g.DrawString((std::to_wstring(s.value) + L"%").c_str(), -1, s_fKeys.get(), RectF(t.X, r.Y, t.Width + S(7), line), &rf, &vb);
+                const float at = t.X + t.Width * (float)s.value / (float)std::max(1, s.max);
+                FillRound(g, Color(70, T.text2.GetR(), T.text2.GetG(), T.text2.GetB()), t, S(2));
+                if (at > t.X + 1) FillRound(g, T.accent, RectF(t.X, t.Y, at - t.X, t.Height), S(2));
+                // The mark of 100 %.
+                const float usual = t.X + t.Width * 100.f / (float)std::max(1, s.max);
+                if (s.max > 100) g.FillRectangle(&vb, usual - S(0.5f), t.GetBottom() + S(3), S(1), S(3));
+                const float kr = S(7);
+                g.FillEllipse(&fill, at - kr, cy - kr, kr * 2, kr * 2);
+                g.FillEllipse(&knob, at - S(3), cy - S(3), S(6), S(6));
+                continue;
+            }
             float x = r.X + S(kRightPad) - S(kPad);
             if (L.iconCol) {
                 const RectF ir(r.X + S(kIconX) - S(kPad), r.Y, S(kIconW), r.Height);
@@ -386,6 +442,7 @@ void Activate(int li, int idx, bool keyboard) {
     if (li < 0 || idx < 0 || idx >= (int)s_levels[li].items.size()) return;
     const Item& it = s_levels[li].items[idx];
     if (!it.Selectable()) return;
+    if (it.slider) return;
     if (it.sub) OpenSub(li, idx, keyboard);
     else Choose(li, idx);
 }
@@ -433,10 +490,12 @@ bool HandleKey(UINT msg, WPARAM vk) {
     case VK_HOME: SetHover(last, -1); MoveHover(1); break;
     case VK_END: SetHover(last, -1); MoveHover(-1); break;
     case VK_RIGHT:
-        if (L.hover >= 0 && L.items[L.hover].sub) OpenSub(last, L.hover, true);
+        if (L.hover >= 0 && L.items[L.hover].slider) SliderSet(last, L.hover, L.items[L.hover].slider->value + kSliderStep);
+        else if (L.hover >= 0 && L.items[L.hover].sub) OpenSub(last, L.hover, true);
         break;
     case VK_LEFT:
-        if (last > 0) CloseLevelsFrom(last);
+        if (L.hover >= 0 && L.items[L.hover].slider) SliderSet(last, L.hover, L.items[L.hover].slider->value - kSliderStep);
+        else if (last > 0) CloseLevelsFrom(last);
         break;
     case VK_ESCAPE:
         if (last > 0) CloseLevelsFrom(last); else Cancel();
@@ -465,6 +524,7 @@ void HandleChar(wchar_t ch) {
 bool Filter(MSG& m) {
     switch (m.message) {
     case WM_MOUSEMOVE: case WM_NCMOUSEMOVE:
+        if (s_dragLevel >= 0) { SliderDrag(m.pt); return true; }
         OnMouseMove(m.pt);
         return true;
     case WM_LBUTTONDOWN: case WM_RBUTTONDOWN: case WM_MBUTTONDOWN: case WM_XBUTTONDOWN:
@@ -474,10 +534,17 @@ bool Filter(MSG& m) {
         HitAt(m.pt, li, idx);
         if (li < 0) { Cancel(); return true; }
         s_downInside = true;
+        if (idx >= 0 && s_levels[li].items[idx].slider) {
+            s_dragLevel = li;
+            s_dragItem = idx;
+            SliderDrag(m.pt);
+            return true;
+        }
         if (idx >= 0) InvalidateRect(s_levels[li].wnd, nullptr, FALSE);
         return true;
     }
     case WM_LBUTTONUP: case WM_RBUTTONUP: case WM_NCLBUTTONUP: case WM_NCRBUTTONUP: {
+        if (s_dragLevel >= 0) { s_dragLevel = s_dragItem = -1; s_downInside = false; OnMouseMove(m.pt); return true; }
         int li, idx;
         HitAt(m.pt, li, idx);
         // The release of the click that opened the menu does not choose anything.
@@ -488,7 +555,14 @@ bool Filter(MSG& m) {
         else if (li >= 0) InvalidateRect(s_levels[li].wnd, nullptr, FALSE);
         return true;
     }
-    case WM_MBUTTONUP: case WM_XBUTTONUP: case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL:
+    case WM_MOUSEWHEEL: {
+        int li, idx;
+        HitAt(m.pt, li, idx);
+        if (idx >= 0 && s_levels[li].items[idx].slider)
+            SliderSet(li, idx, s_levels[li].items[idx].slider->value + (GET_WHEEL_DELTA_WPARAM(m.wParam) > 0 ? kSliderStep : -kSliderStep));
+        return true;
+    }
+    case WM_MBUTTONUP: case WM_XBUTTONUP: case WM_MOUSEHWHEEL:
         return true;
     case WM_KEYDOWN: case WM_SYSKEYDOWN:
         return HandleKey(m.message, m.wParam);
@@ -546,6 +620,10 @@ void MenuSetIcon(HMENU menu, UINT id, const wchar_t* glyph) {
     SetMenuItemInfoW(menu, id, FALSE, &mi);
 }
 
+void MenuSetSlider(HMENU menu, UINT id, int value, int max, std::function<void(int)> changed) {
+    s_sliders.push_back(std::make_unique<Slider>(Slider{ menu, id, std::clamp(value, 0, max), max, std::move(changed) }));
+}
+
 bool MenuActive() { return s_active; }
 void MenuCancel() { if (s_active) Cancel(); }
 
@@ -586,6 +664,7 @@ int MenuTrack(HMENU menu, UINT flags, int x, int y, HWND owner, HMENU* chosenMen
     s_resultMenu = nullptr;
     s_resultPos = -1;
     s_subLevel = s_subItem = -1;
+    s_dragLevel = s_dragItem = -1;
     s_openedAt = GetTickCount();
     GetCursorPos(&s_openPt);
     if (!OpenLevel(menu, x, y, flags, nullptr)) { s_active = false; return 0; }
@@ -614,6 +693,7 @@ int MenuTrack(HMENU menu, UINT flags, int x, int y, HWND owner, HMENU* chosenMen
 
     if (GetCapture() == root) ReleaseCapture();
     CloseLevelsFrom(0);
+    s_sliders.clear();
     s_active = false;
     if (chosenMenu) *chosenMenu = s_resultMenu;
     if (chosenPos) *chosenPos = s_resultPos;

@@ -53,6 +53,7 @@ constexpr UINT WM_APP_TAB_PAINTED  = WM_APP + 6;   // a switched-to tab has draw
 constexpr UINT WM_APP_WALLPAPER    = WM_APP + 18;  // the picture of the day arrived: start pages show it
 constexpr UINT WM_APP_UPDATE       = WM_APP + 17;  // the update state changed (app/Updater.cpp)
 constexpr UINT WM_APP_WEBAUTHN     = WM_APP + 26;  // a passkey request finished; lParam see browser/WebAuthn.cpp
+constexpr UINT WM_APP_WEBAPP       = WM_APP + 31;  // a site told its name and icon; lParam see browser/WebApps.cpp
 constexpr UINT WM_APP_REVOCATION    = WM_APP + 29;  // certificates were looked up; lParam see browser/Revocation.cpp
 constexpr UINT WM_APP_SANDBOX       = WM_APP + 30;  // an engine process runs without the sandbox (app/SandboxCheck.cpp)
 constexpr UINT WM_APP_LINK_PREVIEW = WM_APP + 28;  // Alt+click on a link (ui/LinkPreview); lParam new std::wstring* (the link)
@@ -66,7 +67,9 @@ constexpr UINT WM_APP_THEME        = WM_APP + 20;  // a theme was downloaded; wP
 constexpr UINT WM_APP_PAGE_MENU    = WM_APP + 19;  // a page's context menu is ready to be shown (browser/ContextMenu.cpp)
 constexpr UINT WM_APP_OPEN_URL     = WM_APP + 16;  // a second Lyra.exe handed over a URL; lParam new std::wstring*
 // WM_COPYDATA tag of that hand-over (main.cpp -> MainWindow.cpp): 'LYRA'
+constexpr WPARAM kCloseByUser = 1;                  // WM_CLOSE: the user closed the main window (or its last tab)
 constexpr ULONG_PTR kOpenUrlCopyData = 0x4C595241;
+constexpr ULONG_PTR kOpenAppCopyData = 0x4C595242;   // the same for "--app=<id>" (browser/WebApps)
 constexpr UINT WM_APP_LYRA_URL     = WM_APP + 4;   // a start page asked for lyra://...; wParam tab id, lParam new std::wstring*
 
 enum Cmd {

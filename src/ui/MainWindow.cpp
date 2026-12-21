@@ -74,6 +74,8 @@
 #include "ui/Sidebar.h"
 #include "ui/Customize.h"
 #include "ui/AutoHide.h"
+#include "ui/AppDialog.h"
+#include "browser/WebApps.h"
 #include "ui/LayoutMorph.h"
 #include "ui/ThemeSchedule.h"
 #include "browser/Workspaces.h"
@@ -477,11 +479,15 @@ static void PagesSeeMinimized(bool minimized) {
 // A tab's context menu; `pt`: on the screen.
 void TabContextMenu(HWND hWnd, int at, POINT pt) {
     const unsigned long long id = g_tabs[at]->id;
-    enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kMuteTab, kMuteSite, kDetach, kWorkspaces = 900, kGroups = 1000 };
+    enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kMuteTab, kMuteSite, kVolume, kMakeApp, kDetach, kWorkspaces = 900, kGroups = 1000 };
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING, kReload, at == g_active ? Keyed("reload", Tr(L"Reload\tCtrl+R", L"Обновить\tCtrl+R")).c_str() : Tr(L"Reload", L"Обновить"));
     AppendMenuW(m, MF_STRING, kDuplicate, Tr(L"Duplicate", L"Дублировать"));
     if (!g_tabs[at]->pinned) AppendMenuW(m, MF_STRING | (TabCanDetach(at) ? 0 : MF_GRAYED), kDetach, Tr(L"Move to its own window", L"Открыть в отдельном окне"));
+    if (g_tabs[at]->page && !g_tabs[at]->lazyPending && !g_tabs[at]->privateTab && WebAppPossible(g_tabs[at]->url)) {
+        AppendMenuW(m, MF_STRING, kMakeApp, Tr(L"Make it an app\x2026", L"Сделать приложением\x2026"));
+        MenuSetIcon(m, kMakeApp, L"\uE7C4");
+    }
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     MenuSetIcon(m, kReload, L"\uE72C");
     MenuSetIcon(m, kDuplicate, L"\uE8C8");
@@ -492,6 +498,9 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
         AppendMenuW(m, MF_STRING, kMuteTab, target.muted ? Tr(L"Unmute tab", L"\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0432\u043A\u043B\u0430\u0434\u043A\u0438") : Tr(L"Mute tab", L"\u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0432\u043A\u043B\u0430\u0434\u043A\u0438"));
         if (!HostOf(target.lazyPending ? target.lazyUrl : target.url).empty())
             AppendMenuW(m, MF_STRING, kMuteSite, siteMuted ? Tr(L"Unmute site", L"\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0441\u0430\u0439\u0442\u0430") : Tr(L"Mute site", L"\u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0441\u0430\u0439\u0442\u0430"));
+        AppendMenuW(m, MF_STRING, kVolume, Tr(L"Tab volume", L"Громкость вкладки"));
+        MenuSetIcon(m, kVolume, L"\uE767");
+        MenuSetSlider(m, kVolume, target.volume, kMaxTabVolume, [id](int v) { if (Tab* tab = FindTab(id)) MediaSetVolume(*tab, v); });
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
         MenuSetIcon(m, kMuteTab, target.muted ? L"\uE767" : L"\uE74F");
         MenuSetIcon(m, kMuteSite, siteMuted ? L"\uE767" : L"\uE74F");
@@ -558,6 +567,7 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
     }
     else if (cmd == kDuplicate) DuplicateTab(index);
     else if (cmd == kDetach) MiniWindowDetachTab(id, nullptr);
+    else if (cmd == kMakeApp) AppDialogShow(id);
     else if (cmd == kMuteTab) MediaToggleMute(index);
     else if (cmd == kMuteSite) SiteMuteToggle(index);
     else if (cmd == kCloseOthers) CloseOtherTabs(index);
@@ -573,8 +583,50 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
     else if (cmd == kClose) CloseTabWithMouse(hWnd, index);
 }
 
+static bool s_away = false;
+
+void MainWindowStartAway() { s_away = true; }
+bool MainWindowAway() { return s_away; }
+
+void MainWindowComeBack(bool withStartPage) {
+    if (!s_away || !g_hWnd || g_closing || g_tabOp) return;
+    s_away = false;
+    Log("main window: back");
+    WindowPlaceShow(g_hWnd, SW_SHOWNORMAL);
+    UpdateWindow(g_hWnd);
+    if (!SessionRestore(false) && withStartPage) CreateTab(g_prefs.onboarded ? g_homePage : StartPageUrl(true));
+    ScheduleSpareTab(3000);
+}
+
+// The user closed the main window (or its last tab) while app windows are open.
+static void MainWindowGoAway(HWND hWnd) {
+    Log("main window: away (tabs=%d), app windows stay", (int)g_tabs.size());
+    WindowPlaceSave();
+    if (g_fullScreenView) ExitFullScreenForTabSwitch();
+    SuggestHide();
+    DownloadsPopupClose();
+    BookmarkPopupClose();
+    SiteInfoClose();
+    FindBarClose();
+    LinkPreviewClose();
+    KillTimer(hWnd, TIMER_SPARE_TAB);
+    SessionSave(true);
+    s_away = true;
+    ShowWindow(hWnd, SW_HIDE);
+    MiniWindowsCloseAll(true);
+    CloseAllTabs();
+    HistorySave();
+    DownloadsSave();
+    g_closeRequested = false;
+}
+
+void MainWindowMiniClosed() {
+    if (s_away && g_hWnd && !g_closing && !MiniWindowsOpen()) PostMessageW(g_hWnd, WM_CLOSE, 0, 0);
+}
+
 void MainWindowForward() {
     if (!g_hWnd) return;
+    MainWindowComeBack(true);
     if (IsIconic(g_hWnd)) ShowWindow(g_hWnd, SW_RESTORE);
     SetForegroundWindow(g_hWnd);
 }
@@ -1297,16 +1349,22 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
 
     case WM_COPYDATA: {                  // a second Lyra.exe started: open its URL here (main.cpp)
         const auto* cds = (const COPYDATASTRUCT*)lParam;
-        if (!cds || cds->dwData != kOpenUrlCopyData) break;
+        if (!cds || (cds->dwData != kOpenUrlCopyData && cds->dwData != kOpenAppCopyData)) break;
         std::wstring url;
         if (cds->lpData && cds->cbData >= sizeof(wchar_t))
             url.assign((const wchar_t*)cds->lpData, cds->cbData / sizeof(wchar_t));
         while (!url.empty() && url.back() == L'\0') url.pop_back();
+        if (cds->dwData == kOpenAppCopyData) {               // a site kept as an app: its window
+            PostMessageW(hWnd, WM_APP_OPEN_URL, 2, (LPARAM)new std::wstring(url));
+            return TRUE;
+        }
         if (MiniWindowTakes(url)) {      // in a small window of its own: this one stays where it is
             PostMessageW(hWnd, WM_APP_OPEN_URL, 1, (LPARAM)new std::wstring(url));
             return TRUE;
         }
-        MainWindowForward();
+        if (url.empty()) PostMessageW(hWnd, WM_APP_OPEN_URL, 3, 0);
+        // (with an address the main window comes to the front as well, but without a start page)
+        if (!MainWindowAway()) MainWindowForward();
         // Not inside the other process's SendMessage: the tab is created on our own turn.
         // Several links come one per line (main.cpp StartInputs), a tab for each.
         for (size_t start = 0; start <= url.size() && !g_closing;) {
@@ -1320,6 +1378,9 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     case WM_APP_UPDATE:
         UpdaterChanged();
         return 0;
+    case WM_APP_WEBAPP:
+        WebAppAnswered(lParam);
+        return 0;
     case WM_APP_WALLPAPER:
         RefreshStartPages();
         return 0;
@@ -1328,25 +1389,46 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return 0;
     case WM_APP_OPEN_URL: {
         std::unique_ptr<std::wstring> url((std::wstring*)lParam);
-        if (!url || url->empty() || g_closing) return 0;
-        if (wParam == 1) {
-            if (MiniWindowOpen(*url)) return 0;
+        if (g_closing) return 0;
+        if (g_tabOp) {                   // (from a nested message loop: once that is over)
+            PostMessageW(hWnd, msg, wParam, (LPARAM)url.release());
+            return 0;
+        }
+        if (wParam == 3) { MainWindowForward(); return 0; }
+        if (!url || url->empty()) return 0;
+        if (wParam == 2) {
+            if (!MiniWindowOpenApp(*url)) MainWindowForward();
+            return 0;
+        }
+        if (wParam == 1 && MiniWindowOpen(*url)) return 0;
+        if (wParam || MainWindowAway()) {
+            MainWindowComeBack(false);
             MainWindowForward();
         }
         CreateTab(*url);
         return 0;
     }
 
+    case WM_SYSCOMMAND:
+        if ((wParam & 0xFFF0) == SC_CLOSE) {     // the user, not an update or the installer: apps may stay
+            PostMessageW(hWnd, WM_CLOSE, kCloseByUser, 0);
+            return 0;
+        }
+        break;
     case WM_CLOSE:
         if (g_closing) return 0;         // repeated Ctrl+W / extra WM_CLOSE must not run teardown twice
         if (g_tabOp) {                   // arrived from a nested message loop inside a tab operation
             Log("WM_CLOSE during a tab operation -> re-posted");
-            PostMessageW(hWnd, WM_CLOSE, 0, 0);
+            PostMessageW(hWnd, WM_CLOSE, wParam, 0);
             return 0;
         }
         if (g_modalDepth > 0) {          // a page dialog (alert, file chooser...) is still open
             Log("WM_CLOSE while a page dialog is open -> ignored");
             g_closeRequested = false;
+            return 0;
+        }
+        if (wParam == kCloseByUser && !s_away && MiniWindowAppsOpen()) {
+            MainWindowGoAway(hWnd);
             return 0;
         }
         if (const int running = DownloadsRunning()) {
@@ -1355,7 +1437,11 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                                Tr(L".\n\nClose Lyra and stop them?", L".\n\nЗакрыть Lyra и прервать их?");
             int r;
             { ModalScope modal; r = MessageBoxW(hWnd, msg.c_str(), kAppName, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2); }
-            if (r != IDYES) { g_closeRequested = false; return 0; }
+            if (r != IDYES) {
+                g_closeRequested = false;
+                if (s_away && !MiniWindowsOpen()) MainWindowForward();   // (Lyra must not stay without any window)
+                return 0;
+            }
         }
         Log("WM_CLOSE: shutting down (tabs=%d active=%d)", (int)g_tabs.size(), g_active);
         WindowPlaceSave();

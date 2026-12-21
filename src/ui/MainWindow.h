@@ -15,7 +15,14 @@ extern int g_clientW;
 void LayoutWebViews();
 void RefreshLayout(bool animate = false);
 void FocusWebView();
-void MainWindowForward();                                // restored if minimised, in front
+void MainWindowForward();               // shows it too if only app windows were open
+// The main window can be away while sites kept as apps (browser/WebApps) are open: Lyra started for one
+// of them, or the user closed the main window and they stay. Its tabs are saved and closed then; it
+// comes back with them when it is needed, and Lyra ends with the last small window.
+void MainWindowStartAway();             // before it is ever shown
+bool MainWindowAway();
+void MainWindowComeBack(bool withStartPage);   // withStartPage: no tab is about to be opened
+void MainWindowMiniClosed();                                // restored if minimised, in front
 void TabContextMenu(HWND hWnd, int index, POINT screen);
 void ApplyChromeSettings();
 LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);

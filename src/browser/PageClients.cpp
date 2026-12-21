@@ -43,6 +43,8 @@
 #include "app/SandboxCheck.h"
 #include "browser/SiteWarnings.h"
 #include "browser/StartPage.h"
+#include "browser/WebApps.h"
+#include "browser/WebAuthn.h"
 
 static void OnDidStart(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci);
 static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci);
@@ -88,6 +90,7 @@ void LoadInfoPage(Tab& t, const std::wstring& heading, const std::wstring& text,
 
     WKStringRef body = WKStringCreateWithUTF8CString(ToUtf8(html).c_str());
     WKURLRef unreachable = failedUrl.empty() ? nullptr : WKURLCreateWithUTF8CString(ToUtf8(failedUrl).c_str());
+    t.errorPageComing = true;
     WKPageLoadAlternateHTMLString(t.page, body, nullptr, unreachable);
     if (unreachable) WKRelease(unreachable);
     WKRelease(body);
@@ -123,6 +126,8 @@ static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     Tab* t = ResolveTab(ci, "didCommit");
     if (!t) return;
     t->readerable = false;               // the new page is checked when it finishes
+    t->blockedAds = 0;
+    t->errorPage = std::exchange(t->errorPageComing, false);
     TranslatePageCommitted(*t);
     ExtensionsOnTabCommitted(t);
     if (WKURLRef u = WKPageCopyCommittedURL(t->page)) {   // (SyncTab leaves pageUrl alone if another load waits)
@@ -313,6 +318,14 @@ static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action
         if (WKFrameInfoRef fi = WKNavigationActionCopyTargetFrameInfo(action)) {
             mainFrame = WKFrameInfoGetIsMainFrame(fi);
             WKRelease(fi);
+        }
+        // A link in an app window that leads to another site opens in Lyra (what the site itself does,
+        // such as a sign-in through another site, stays in the window).
+        if (mainFrame && !c->tab->appUrl.empty() && WebAppPossible(url) && WKNavigationActionGetNavigationType(action) == kWKFrameNavigationTypeLinkClicked &&
+            WKNavigationActionHasUnconsumedUserGesture(action) && !SameSite(ToUtf8(HostOf(c->tab->appUrl)), ToUtf8(HostOf(url)))) {
+            WKFramePolicyListenerIgnore(listener);
+            PostMessageW(g_hWnd, WM_APP_OPEN_URL, 4, (LPARAM)new std::wstring(url));
+            return;
         }
         if (mainFrame && SiteWarningsDecide(*c->tab, url, method)) {
             WKFramePolicyListenerIgnore(listener);
@@ -578,6 +591,9 @@ void SetPageClients(WKPageRef page, TabCtx* ctx) {
     nc.navigationActionDidBecomeDownload   = OnActionBecameDownload;
     nc.navigationResponseDidBecomeDownload = OnResponseBecameDownload;
     nc.contextMenuDidCreateDownload        = OnContextMenuDownload;
+    nc.contentRuleListNotification = [](WKPageRef, WKURLRef, WKArrayRef lists, WKArrayRef notes, const void* ci) {
+        if (Tab* t = ResolveTab(ci, "ruleList")) AdBlockCountBlocked(*t, lists, notes);
+    };
     WKPageSetPageNavigationClient(page, &nc.base);
 
     WKPageUIClientV13 ui = {};
