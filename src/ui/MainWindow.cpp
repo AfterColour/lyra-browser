@@ -30,6 +30,7 @@
 #include "ui/Suggestions.h"
 #include "browser/StartPage.h"
 #include "app/Log.h"
+#include "app/GraphicsWatch.h"
 #include "app/LaunchCheck.h"
 #include "browser/WebContext.h"
 #include "browser/ClearData.h"
@@ -1164,6 +1165,10 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         }
         if (wParam == TIMER_LAUNCH_WATCH) {
             LaunchWatchTimer();
+            return 0;
+        }
+        if (wParam == TIMER_GRAPHICS_WATCH) {
+            GraphicsWatchTimer();
             return 0;
         }
         if (wParam == TIMER_TRANSITION) {

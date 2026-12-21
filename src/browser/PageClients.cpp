@@ -40,6 +40,7 @@
 #include "ui/LinkPreview.h"
 #include "browser/PageCleanup.h"
 #include "browser/Revocation.h"
+#include "app/GraphicsWatch.h"
 #include "app/SandboxCheck.h"
 #include "browser/SiteWarnings.h"
 #include "browser/StartPage.h"
@@ -162,6 +163,7 @@ static void OnDidFinish(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     // The finished page's title names its history entry (the title seen when the address
     // changed may still have been the previous page's).
     if (WKStringRef ts = WKPageCopyTitle(t->page)) { HistorySetTitle(t->url, WKStr(ts)); WKRelease(ts); }
+    GraphicsWatchPageLoaded(*t);         // does it reach the screen?
     TransitionLoaded(t->id);             // a new tab with a Lyra page: its cover can go
     ReaderPageLoaded(*t);                // an article? (the book in the address field)
     TranslatePageLoaded(*t);             // another language? (or keep translating)

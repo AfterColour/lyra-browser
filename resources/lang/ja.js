@@ -43,6 +43,7 @@ window.LYRA_L10N = {
 "**What happened:**\n\n\n**What you did before it (steps):**\n\n\n": "**何が起きたか:**\n\n\n**その前に何をしていたか (手順):**\n\n\n",
 "Report file: drag ": "レポート ファイル: ",
 " from the Explorer window into this box.": " をエクスプローラーのウィンドウからこの欄にドラッグしてください。",
+"The graphics driver does not show pages: Lyra draws them without the graphics card (Settings > Performance)": "グラフィックドライバーがページを表示しないため、Lyra はグラフィックカードを使わずに描画します ([設定] > [パフォーマンス])",
 "the connection broke off": "接続が切れました",
 "no connection": "接続がありません",
 "Lyra cannot open pages": "Lyra はページを開けません",

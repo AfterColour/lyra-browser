@@ -43,6 +43,7 @@ window.LYRA_L10N = {
 "**What happened:**\n\n\n**What you did before it (steps):**\n\n\n": "**Ne oldu:**\n\n\n**Öncesinde ne yapıyordunuz (adımlar):**\n\n\n",
 "Report file: drag ": "Rapor dosyası: ",
 " from the Explorer window into this box.": " dosyasını Gezgin penceresinden bu alana sürükleyin.",
+"The graphics driver does not show pages: Lyra draws them without the graphics card (Settings > Performance)": "Grafik sürücüsü sayfaları göstermiyor: Lyra onları ekran kartı olmadan çiziyor (Ayarlar > Performans)",
 "the connection broke off": "bağlantı koptu",
 "no connection": "bağlantı yok",
 "Lyra cannot open pages": "Lyra sayfaları açamıyor",

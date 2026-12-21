@@ -43,6 +43,7 @@ window.LYRA_L10N = {
 "**What happened:**\n\n\n**What you did before it (steps):**\n\n\n": "**Co się stało:**\n\n\n**Co robiłeś wcześniej (kroki):**\n\n\n",
 "Report file: drag ": "Plik raportu: przeciągnij ",
 " from the Explorer window into this box.": " z okna Eksploratora do tego pola.",
+"The graphics driver does not show pages: Lyra draws them without the graphics card (Settings > Performance)": "Sterownik graficzny nie wyświetla stron: Lyra rysuje je bez karty graficznej (Ustawienia > Wydajność)",
 "the connection broke off": "połączenie zostało przerwane",
 "no connection": "brak połączenia",
 "Lyra cannot open pages": "Lyra nie może otwierać stron",

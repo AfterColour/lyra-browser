@@ -129,6 +129,10 @@ void ConfigureGraphicsEnvironment() {
                                      L"MYBROWSER_DISABLE_FLIP_PRESENT", L"MYBROWSER_DISABLE_D3D11_VIDEO" })
             SetEnvironmentVariableW(name, L"1");
         Log("graphics: pages are drawn without the graphics card%ls", g_safeMode ? L" (safe mode)" : L"");
+    } else if (g_prefs.plainFrames) {
+        // This card's driver never showed the flip-model frames here (app/GraphicsWatch.cpp).
+        SetEnvironmentVariableW(L"MYBROWSER_DISABLE_FLIP_PRESENT", L"1");
+        Log("graphics: frames are copied to the window");
     }
     if (GetEnvironmentVariableW(L"WEBKIT_SHADER_CACHE_DIR", nullptr, 0)) return;
     const std::wstring dir = g_appDir + L"\\ShaderCache";

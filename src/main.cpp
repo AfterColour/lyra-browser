@@ -46,6 +46,7 @@
 #include "app/StallWatch.h"
 #include "browser/Extensions.h"
 #include "app/Environment.h"
+#include "app/GraphicsWatch.h"
 #include "app/Log.h"
 #include "app/LaunchCheck.h"
 #include "browser/DevProbe.h"
@@ -260,6 +261,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     // Tuned for a browser with back/forward navigation (bigger page/memory caches)
     // instead of the conservative "document viewer" default.
     WKContextSetCacheModel(g_context, kWKCacheModelPrimaryWebBrowser);
+
+    GraphicsWatchInit();                               // pages that stay black: another way of drawing (app/GraphicsWatch.cpp)
 
     g_dataStore = CreateWebsiteDataStore();
     SystemProxyInit();                                 // the Windows proxy (VPN clients' "system proxy" mode)

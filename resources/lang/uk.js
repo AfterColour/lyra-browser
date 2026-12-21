@@ -43,6 +43,7 @@ window.LYRA_L10N = {
 "**What happened:**\n\n\n**What you did before it (steps):**\n\n\n": "**Що сталося:**\n\n\n**Що ви робили перед цим (кроки):**\n\n\n",
 "Report file: drag ": "Файл звіту: перетягніть ",
 " from the Explorer window into this box.": " з вікна Провідника в це поле.",
+"The graphics driver does not show pages: Lyra draws them without the graphics card (Settings > Performance)": "Драйвер відеокарти не показує сторінки: Lyra малює їх без відеокарти (Налаштування > Продуктивність)",
 "the connection broke off": "з'єднання обірвалося",
 "no connection": "немає з'єднання",
 "Lyra cannot open pages": "Lyra не може відкривати сторінки",

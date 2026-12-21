@@ -17,6 +17,7 @@ constexpr UINT_PTR TIMER_SPLIT_REPAINT = 5;  // split view: both halves draw aga
 constexpr UINT_PTR TIMER_EXIT_CLEAR = 8;      // closing: data clearing took too long, close anyway
 constexpr UINT_PTR TIMER_UPDATE = 7;          // look for an update (app/Updater.cpp)
 constexpr UINT_PTR TIMER_LAUNCH_WATCH = 9;    // 20 s after the start: are the engine processes there? (app/LaunchCheck.cpp)
+constexpr UINT_PTR TIMER_GRAPHICS_WATCH = 10; // do the pages reach the screen? (app/GraphicsWatch.cpp)
 constexpr UINT_PTR TIMER_TAB_PICTURE = 0x7E1;   // the tab's picture for the next switch, once nothing moves (see TabTransition)
 constexpr UINT_PTR TIMER_TRANSITION = 4;     // the tab switch cover fades (see TabTransition)
 

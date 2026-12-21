@@ -43,6 +43,7 @@ window.LYRA_L10N = {
 "**What happened:**\n\n\n**What you did before it (steps):**\n\n\n": "**发生了什么：**\n\n\n**之前你在做什么（步骤）：**\n\n\n",
 "Report file: drag ": "报告文件：将 ",
 " from the Explorer window into this box.": " 从资源管理器窗口拖到此处。",
+"The graphics driver does not show pages: Lyra draws them without the graphics card (Settings > Performance)": "显卡驱动无法显示网页：Lyra 将不使用显卡进行绘制（设置 > 性能）",
 "the connection broke off": "连接已中断",
 "no connection": "无网络连接",
 "Lyra cannot open pages": "Lyra 无法打开网页",

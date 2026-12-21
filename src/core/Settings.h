@@ -59,6 +59,7 @@ struct Prefs {
     int  loadIndicator = 0;      // page loading in the address field: 0 glowing line, 1 fill (Safari)
     int  warmTabs = 2;           // recently used tabs kept rendered for instant switching (0..4)
     bool spareTab = true;
+    bool plainFrames = false;       // the page's frames are copied to the window: with a driver that never shows the others (app/GraphicsWatch.cpp)
     bool softwareRendering = false; // pages drawn without the graphics card (app/Environment.cpp)
     bool memorySaver = true;     // idle WebKit processes give their memory back (browser/MemorySaver.cpp)        // a start page is prepared in the background for the next new tab
     bool tabTearOff = true;        // a tab dragged away from the tab list gets a window of its own
