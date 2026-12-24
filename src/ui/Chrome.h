@@ -35,6 +35,8 @@ struct Layout {
     RectF back, fwd, more, pill, reload, newTab;
     RectF star;                      // bookmark star at the right end of the address field
     RectF downloads;                 // downloads button left of "more" (empty while there are none)
+    RectF update;                    // "Restart" beside the menu button while an update is ready
+    bool  updateText = false;        // ... with its text; else only the icon (a narrow window)
     std::vector<RectF> ext;          // extensions' buttons, left of downloads (ExtensionButtons())
     RectF capMin, capMax, capClose;
     RectF bmBar;                     // the bookmarks bar under the toolbar (ui/BookmarksBar), empty when hidden
@@ -65,7 +67,7 @@ extern Layout g_L;
 RectF SiteInfoAnchor();
 
 struct Hit {
-    enum Kind { None, Back, Forward, Reload, More, NewTab, Pill, TabBody, TabClose, CapMin, CapMax, CapClose, Star, Downloads, TabAudio, Key, Reader, Translate, ExtAction, GroupLabel, Zoom, BookmarkItem, SideItem, SideButton, SideResize, Home, SidebarBtn, WorkspacesBtn, SiteInfo, ProfileBtn, OverviewBtn, Look };
+    enum Kind { None, Back, Forward, Reload, More, NewTab, Pill, TabBody, TabClose, CapMin, CapMax, CapClose, Star, Downloads, TabAudio, Key, Reader, Translate, ExtAction, GroupLabel, Zoom, BookmarkItem, SideItem, SideButton, SideResize, Home, SidebarBtn, WorkspacesBtn, SiteInfo, ProfileBtn, OverviewBtn, Look, Update };
     Kind kind = None;
     int  index = -1;
     bool operator==(const Hit& o) const { return kind == o.kind && index == o.index; }

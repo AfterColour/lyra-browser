@@ -7,6 +7,10 @@
 #include "core/Localization.h"
 #include "core/Settings.h"
 #include "app/Profiles.h"
+#include "browser/Downloads.h"
+#include "browser/Tab.h"
+#include "browser/TabManager.h"
+#include "ui/Dialogs.h"
 #include "ui/MainWindow.h"
 #include "ui/settings/SettingsWindow.h"
 #include "LyraVersion.h"
@@ -26,6 +30,16 @@ St s_state = St::Idle;
 std::wstring s_version, s_error, s_setup;               // under s_mu
 std::atomic<int> s_percent{0};
 std::atomic<bool> s_running{false}, s_restarting{false};
+
+// LYRA_TEST_UPDATE (see Updater.h): "" in normal use.
+const std::wstring& TestMode() {
+    static const std::wstring mode = [] {
+        wchar_t v[16] = {};
+        GetEnvironmentVariableW(L"LYRA_TEST_UPDATE", v, 16);
+        return std::wstring(v);
+    }();
+    return mode;
+}
 
 std::wstring ExeDir() {
     wchar_t buf[MAX_PATH * 2];
@@ -165,9 +179,15 @@ bool SignatureOk(const std::string& message, const std::string& sigB64) {
 void Work(bool manual) {
     std::wstring err;
     std::string json;
+    if (!TestMode().empty()) {
+        s_percent = 0;
+        Set(St::Downloading, L"9.9.9");
+        for (int i = 1; i <= 100; ++i) { Sleep(80); s_percent = i; }
+        Set(St::Ready, L"9.9.9");
+        return;
+    }
     wchar_t env[2048];
     const std::wstring manifestUrl = GetEnvironmentVariableW(L"LYRA_UPDATE_URL", env, 2048) ? env : kManifestUrl;
-    if (manual) Set(St::Checking);
     if (!HttpFetch(manifestUrl, &json, L"", 0, nullptr, err)) {
         Log("update: manifest %ls: %ls", manifestUrl.c_str(), err.c_str());
         Set(manual ? St::Failed : St::Idle, L"", err);
@@ -233,6 +253,7 @@ void Work(bool manual) {
 
 void Start(bool manual) {
     if (!UpdaterSupported() || s_running.exchange(true)) return;
+    if (manual) Set(St::Checking);
     std::thread([manual] {
         // Every profile is a Lyra process of its own and may look at the same time: one at a time,
         // so only the first downloads and the others find the download ready.
@@ -276,13 +297,17 @@ bool RunSetup(bool restart) {
 }  // namespace
 
 bool UpdaterSupported() {
-    static const bool installed = FileExists(ExeDir() + L"\\install.files");
+    static const bool installed = !TestMode().empty() || FileExists(ExeDir() + L"\\install.files");
     return installed;
 }
 
 void UpdaterInit() {
     UpdaterJustRestarted();                                 // uses up the restart mark in any case
     if (!UpdaterSupported() || !g_hWnd) return;
+    if (!TestMode().empty()) {
+        if (TestMode() == L"ready") Set(St::Ready, L"9.9.9");
+        return;
+    }
     SetTimer(g_hWnd, TIMER_UPDATE, 20 * 1000, nullptr);     // the first look soon after start
 }
 
@@ -303,7 +328,28 @@ void UpdaterCheckNow() { Start(true); }
 
 void UpdaterChanged() {
     SettingsRefresh();
-    if (g_hWnd) InvalidateRect(g_hWnd, nullptr, FALSE);
+    if (!g_hWnd || g_closing) return;
+    if (UpdaterDownloading()) SetTimer(g_hWnd, TIMER_UPDATE_PROGRESS, 250, nullptr);
+    // The toolbar has a "Restart" button while an update is ready. (While a tab opens or closes
+    // the layout is computed again anyway, when it is done.)
+    static bool shown = false;
+    if (UpdaterReady() != shown) {
+        shown = !shown;
+        if (!g_tabOp) RefreshLayout(true);
+    }
+}
+
+void UpdaterProgressTimer() {
+    static int last = -1;
+    if (!UpdaterDownloading()) {
+        KillTimer(g_hWnd, TIMER_UPDATE_PROGRESS);
+        last = -1;
+        return;
+    }
+    const int now = s_percent;
+    if (now == last) return;
+    last = now;
+    SettingsPush();
 }
 
 bool UpdaterReady() {
@@ -317,6 +363,11 @@ std::wstring UpdaterReadyVersion() {
 }
 
 bool UpdaterBusy() { return s_running; }
+
+bool UpdaterDownloading() {
+    std::lock_guard<std::mutex> lock(s_mu);
+    return s_state == St::Downloading;
+}
 
 std::wstring UpdaterStatus() {
     if (!UpdaterSupported())
@@ -337,7 +388,24 @@ std::wstring UpdaterStatus() {
 }
 
 void UpdaterRestartAndInstall() {
-    if (!UpdaterReady() || s_restarting.exchange(true)) return;
+    if (!UpdaterReady() || s_restarting || g_modalDepth > 0) return;
+    // What a restart loses is asked before the installer runs: once it does, it ends a Lyra that
+    // does not close.
+    std::wstring ask;
+    if (const int running = DownloadsRunning())
+        ask = std::wstring(Tr(L"Downloads in progress: ", L"Идут загрузки: ")) + std::to_wstring(running) +
+              Tr(L".\n\nClose Lyra and stop them?", L".\n\nЗакрыть Lyra и прервать их?");
+    if (std::any_of(g_tabs.begin(), g_tabs.end(), [](const auto& t) { return t->privateTab; })) {
+        if (!ask.empty()) ask += L"\n\n";
+        ask += Tr(L"Private tabs will not come back after the restart. Restart anyway?",
+                  L"Приватные вкладки после перезапуска не вернутся. Всё равно перезапустить?");
+    }
+    if (!ask.empty()) {
+        ModalScope modal;
+        if (MessageBoxW(g_hWnd, ask.c_str(), kAppName, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
+    }
+    if (!TestMode().empty()) { Log("update: test - would restart now"); return; }
+    if (g_closing || s_restarting.exchange(true)) return;
     // The next start restores every tab, as if Lyra had never closed: in every profile that is
     // open (the installer closes them all). The installer starts the main profile; it starts the
     // others that were open (UpdaterRelaunchProfiles).
@@ -357,6 +425,8 @@ void UpdaterRestartAndInstall() {
     }
     PostMessageW(g_hWnd, WM_CLOSE, 0, 0);
 }
+
+bool UpdaterRestarting() { return s_restarting; }
 
 void UpdaterOnExit() {
     if (s_restarting || !UpdaterReady()) return;

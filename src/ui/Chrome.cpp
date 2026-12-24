@@ -48,6 +48,7 @@
 #include "ui/Customize.h"
 #include "ui/ProfilesUi.h"
 #include "app/Profiles.h"
+#include <commctrl.h>
 #include <intrin.h>
 
 Layout g_L;
@@ -282,6 +283,24 @@ static void PutItem(Layout& L, int item, int zone, int index, float x, float row
     L.slots.push_back({ item, zone, index, RectF(x, y, span, sz) });
 }
 
+// The "Restart" button while an update waits (app/Updater): beside the menu button, or first in the
+// right zone when the menu is elsewhere. A narrow window gets only the icon, a very narrow one the
+// dot on the menu button.
+static const wchar_t* UpdateLabel() { return Tr(L"Restart", L"Перезапустить"); }
+
+static float UpdateWidth(float btn, bool* text) {
+    *text = false;
+    if (!UpdaterReady() || CustomizeActive() || g_clientW < S(560)) return 0.f;
+    if (g_clientW < S(860) || !g_fTab) return btn;
+    static Bitmap bmp(1, 1, PixelFormat32bppPARGB);
+    Graphics mg(&bmp);
+    StringFormat sf(StringFormat::GenericTypographic());
+    RectF box;
+    mg.MeasureString(UpdateLabel(), -1, g_fTab.get(), PointF(0, 0), &sf, &box);
+    *text = true;
+    return std::ceil(box.Width) + S(9) + S(16) + S(5) + S(11);
+}
+
 // Places the zone's items in a row from `x`: rightwards (dir > 0) or leftwards (dir < 0, `x` is
 // the right end). Returns the far end (`x` when nothing was placed and not customizing).
 static float PlaceZone(Layout& L, int z, float x, float rowY, float rowH, int dir, float btn, float gap, int skip = -1) {
@@ -289,6 +308,14 @@ static float PlaceZone(Layout& L, int z, float x, float rowY, float rowH, int di
     float cur = x;
     bool any = false;
     const int n = (int)items.size();
+    auto putUpdate = [&] {                               // (the right zone is always filled leftwards)
+        const float uw = UpdateWidth(btn, &L.updateText);
+        if (uw <= 0.f) return;
+        cur -= uw;
+        L.update = RectF(cur, rowY + std::floor((rowH - btn) / 2), uw, btn);
+        cur -= gap;
+        any = true;
+    };
     for (int k = 0; k < n; ++k) {
         const int idx = dir > 0 ? k : n - 1 - k;
         const int item = items[idx];
@@ -297,7 +324,9 @@ static float PlaceZone(Layout& L, int z, float x, float rowY, float rowH, int di
         if (dir > 0) { PutItem(L, item, z, idx, cur, rowY, rowH, btn, gap); cur += span + gap; }
         else { cur -= span; PutItem(L, item, z, idx, cur, rowY, rowH, btn, gap); cur -= gap; }
         any = true;
+        if (z == kZoneRight && item == kItemMenu) putUpdate();
     }
+    if (z == kZoneRight && L.update.Width <= 0) putUpdate();
     const float y = rowY + std::floor((rowH - btn) / 2);
     float end = any ? (dir > 0 ? cur - gap : cur + gap) : x;
     if (!any && CustomizeActive()) end = dir > 0 ? x + btn : x - btn;   // a place to drop onto
@@ -825,6 +854,8 @@ static RectF Lerp(const RectF& a, const RectF& b, float k) {
                  a.Width + (b.Width - a.Width) * k, a.Height + (b.Height - a.Height) * k);
 }
 
+static void UpdateTipFollow();
+
 void ComputeLayout(int clientW, bool animate) {
     g_clientW = clientW;
     const int oldMode = s_target.mode;
@@ -865,7 +896,36 @@ void ComputeLayout(int clientW, bool animate) {
     else if (!Near(s_tabEndCur, s_target.zoneRect[kZoneTabEnd])) moving = true;
     s_haveCur = true;
     ApplyCurrent();
+    UpdateTipFollow();
     if (moving) AnimRequest();
+}
+
+// What the "Restart" button does, as a tooltip: its text is short.
+static void UpdateTipFollow() {
+    static HWND tip = nullptr;
+    static std::wstring text;
+    if (!g_hWnd || (!tip && g_L.update.Width <= 0)) return;
+    TOOLINFOW ti = { sizeof(ti) };
+    ti.hwnd = g_hWnd;
+    ti.uId = 1;
+    if (!tip) {
+        tip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+                              CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, g_hWnd, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (!tip) return;
+        ti.uFlags = TTF_SUBCLASS;
+        ti.lpszText = (LPWSTR)L"";
+        SendMessageW(tip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
+        SendMessageW(tip, TTM_SETMAXTIPWIDTH, 0, (LPARAM)S(320));
+    }
+    const RectF& r = g_L.update;                         // (empty: never shown)
+    ti.rect = { (LONG)r.X, (LONG)r.Y, (LONG)r.GetRight(), (LONG)r.GetBottom() };
+    SendMessageW(tip, TTM_NEWTOOLRECTW, 0, (LPARAM)&ti);
+    const std::wstring now = std::wstring(Tr(L"Restart to Update to ", L"Перезапустить и обновить до ")) + UpdaterReadyVersion() +
+                             L"\n" + Tr(L"Your tabs will open again.", L"Вкладки откроются снова.");
+    if (now == text) return;
+    text = now;
+    ti.lpszText = text.data();
+    SendMessageW(tip, TTM_UPDATETIPTEXTW, 0, (LPARAM)&ti);
 }
 
 void FreezeTabWidths() {
@@ -1305,6 +1365,7 @@ Hit HitTest(int px, int py) {
         if (L.capClose.Contains(x, y)) return MakeHit(Hit::CapClose);
         if (L.capMax.Contains(x, y))   return MakeHit(Hit::CapMax);
         if (L.capMin.Contains(x, y))   return MakeHit(Hit::CapMin);
+        if (L.update.Width > 0 && L.update.Contains(x, y)) return MakeHit(Hit::Update);
     }
     // The layout's buttons (in the vertical layout also above and under the tab list).
     for (int item = 0; item < kItemCount; ++item) {
@@ -1360,6 +1421,7 @@ static bool HitDirtyRect(const Hit& h, RectF* out) {
     case Hit::WorkspacesBtn: *out = L.inField[kItemWorkspaces] ? L.pill : L.workspacesBtn; return true;
     case Hit::OverviewBtn: *out = L.inField[kItemOverview] ? L.pill : L.overviewBtn; return true;
     case Hit::ProfileBtn: *out = L.inField[kItemProfile] ? L.pill : L.profileBtn; return true;
+    case Hit::Update:    *out = L.update; return true;
     case Hit::CapMin:    *out = L.capMin; return true;
     case Hit::CapMax:    *out = L.capMax; return true;
     case Hit::CapClose:  *out = L.capClose; return true;
@@ -1625,6 +1687,21 @@ static void DrawChrome(Graphics& g, int w, int h) {
     // Window buttons (with Mica DWM draws the system ones)
     drawCaps();
 
+    if (L.update.Width > 0 && InPaint(L.update, 2.f)) {   // an update is ready: "Restart"
+        const RectF& r = L.update;
+        FillRound(g, Faded(T.accent, g_dark ? 0.24f : 0.16f), r, btnRad);
+        hoverFill(r, MakeHit(Hit::Update, -1), dwn(Hit::Update, -1), btnRad);
+        DrawGlyph(g, L"\uE72C", L.updateText ? RectF(r.X + S(9), r.Y, S(16), r.Height) : r, T.accent, g_fIconSm.get());
+        if (L.updateText) {
+            StringFormat uf(StringFormat::GenericTypographic());
+            uf.SetLineAlignment(StringAlignmentCenter);
+            uf.SetFormatFlags(uf.GetFormatFlags() | StringFormatFlagsNoWrap);
+            SolidBrush ink(T.text);
+            const float tx = r.X + S(9) + S(16) + S(5);
+            g.DrawString(UpdateLabel(), -1, g_fTab.get(), RectF(tx, r.Y, r.GetRight() - tx, r.Height), &uf, &ink);
+        }
+    }
+
     // The layout's buttons; those inside the address field are drawn with it (below), a "New
     // tab" row under the vertical list with the tabs.
     auto drawItem = [&](int item, bool inField) {
@@ -1664,7 +1741,7 @@ static void DrawChrome(Graphics& g, int w, int h) {
         }
         case kItemMenu:
             toolButton(L.more, L"\uE712", true, Hit::More, f, itemInk(item));
-            if (UpdaterReady() && L.more.Width > 0) {    // an update is waiting: a small dot on the menu button
+            if (UpdaterReady() && L.update.Width <= 0 && L.more.Width > 0) {   // an update waits, no room for its button: a small dot
                 const float d = S(6);
                 SolidBrush dot(g_th.accent);
                 g.FillEllipse(&dot, L.more.GetRight() - S(7) - d / 2, L.more.Y + S(7) - d / 2, d, d);

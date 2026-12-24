@@ -1122,7 +1122,7 @@ void BuildPages() {
                 else if (UpdaterSupported() && !UpdaterBusy()) UpdaterCheckNow();
             });
             r.getStr = []() { return UpdaterStatus(); };
-            r.fmt = [](int) { return std::wstring(UpdaterReady() ? Tr(L"Restart", L"Перезапустить") : Tr(L"Check now", L"Проверить")); };
+            r.fmt = [](int) { return UpdaterDownloading() ? std::wstring() : std::wstring(UpdaterReady() ? Tr(L"Restart", L"Перезапустить") : Tr(L"Check now", L"Проверить")); };
             p.rows.push_back(r);
         }
         p.rows.push_back(RToggle(Tr(L"Update automatically", L"Обновлять автоматически"),

@@ -981,6 +981,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             case Hit::Downloads: DownloadsPopupToggle(); break;
             case Hit::ExtAction: ExtensionButtonClick(up.index); break;
             case Hit::More:     ShowMoreMenu(); break;
+            case Hit::Update:   RunCommand(CMD_UPDATE); break;
             case Hit::NewTab:   RunCommand(CMD_NEWTAB); break;
             case Hit::Home:     NavigateActive(g_homePage); break;
             case Hit::SidebarBtn: RunCommand(CMD_SIDEBAR); break;
@@ -1161,6 +1162,10 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     case WM_TIMER: {
         if (wParam == TIMER_UPDATE) {
             UpdaterTimer();
+            return 0;
+        }
+        if (wParam == TIMER_UPDATE_PROGRESS) {
+            UpdaterProgressTimer();
             return 0;
         }
         if (wParam == TIMER_LAUNCH_WATCH) {
@@ -1436,7 +1441,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             MainWindowGoAway(hWnd);
             return 0;
         }
-        if (const int running = DownloadsRunning()) {
+        if (const int running = UpdaterRestarting() ? 0 : DownloadsRunning()) {
             // Closing stops them: ask first.
             std::wstring msg = std::wstring(Tr(L"Downloads in progress: ", L"Идут загрузки: ")) + std::to_wstring(running) +
                                Tr(L".\n\nClose Lyra and stop them?", L".\n\nЗакрыть Lyra и прервать их?");
