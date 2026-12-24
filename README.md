@@ -28,6 +28,7 @@ the Chrome Web Store and Firefox Add-ons, and updates itself in the background.
 - Light and dark, eight accent colours, three toolbar sizes, a bookmarks bar
 - A start page with widgets you arrange yourself (favorites, notes, to-do, weather and more),
   adjustable glass and built-in wallpapers, among them a night sky in light and dark
+- Tabs, toolbar and sidebar that let the desktop (Mica) or the start page wallpaper show through
 - Themes from themes.vivaldi.net, and a dark version of any site
 
 **Privacy**
