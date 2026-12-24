@@ -250,8 +250,10 @@ void MergeBookmarks() {
     s_bookmarks = g_bookmarksVersion;
 }
 
+bool s_last = false;                            // it was the only device (the thread of the drive)
+
 void GiveUp(bool first = false) {               // not part of it any more
-    Do([] { s_core.Forget(); s_drive.SignOut(); return SyncResult::Ok; }, [](SyncResult) {
+    Do([] { s_core.Forget(); s_drive.SignOut(std::exchange(s_last, false)); return SyncResult::Ok; }, [](SyncResult) {
         s_on = s_fresh = false;
         s_okAt = 0;
         s_lastRound = 0;
@@ -481,7 +483,7 @@ void SyncCancel() {
     if (s_now.phase == SyncStatus::ShowQr || s_now.phase == SyncStatus::Confirm || s_now.phase == SyncStatus::Approve) { Phase(SyncStatus::Choose); return; }
     s_now.busy = false;
     s_now.phase = SyncStatus::Off;
-    Do([] { s_drive.SignOut(); return SyncResult::Ok; }, [](SyncResult) { Show(); });
+    Do([] { s_drive.SignOut(false); return SyncResult::Ok; }, [](SyncResult) { Show(); });
     Tell();
 }
 
@@ -551,7 +553,7 @@ void SyncRemoveDevice(const std::string& id) {
 void SyncTurnOff(bool everything) {
     EndPairing();
     Busy();
-    Do([everything] { return s_core.Leave(s_drive, everything); }, [everything](SyncResult r) {
+    Do([everything] { return s_core.Leave(s_drive, everything, &s_last); }, [everything](SyncResult r) {
         // Without a connection it can still be turned off here; what is on the drive stays then.
         if (r != SyncResult::Ok && everything) { s_now.trouble = TroubleOf(r); Phase(SyncStatus::On); return; }
         GiveUp(true);

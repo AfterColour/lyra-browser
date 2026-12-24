@@ -87,7 +87,7 @@ SyncResult SyncCore::Join(SyncDrive& drive, const std::string& newSecret) {
     return SyncResult::Ok;
 }
 
-SyncResult SyncCore::Leave(SyncDrive& drive, bool everything) {
+SyncResult SyncCore::Leave(SyncDrive& drive, bool everything, bool* last) {
     std::vector<SyncFile> files;
     if (const SyncResult r = drive.List(files); !Fine(r)) return r;
     const std::string own = "dev-" + id;
@@ -96,6 +96,7 @@ SyncResult SyncCore::Leave(SyncDrive& drive, bool everything) {
     for (auto& f : files)
         if (everything || (others && (f.name == own || f.name == "tabs-" + id)) || Starts(f.name, ("send-" + id + "-").c_str()))
             if (const SyncResult r = drive.Delete(f.id); !Fine(r)) return r;
+    if (last) *last = !others;
     Forget();
     return SyncResult::Ok;
 }

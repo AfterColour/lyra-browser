@@ -123,8 +123,8 @@ static void Story() {
     CHECK(pc.core.Code() == phone.core.Code() && tablet.core.Code() == pc.core.Code() && old.Round(m) == SyncResult::Removed);
     CHECK(pc.core.peers.size() == 2 && phone.core.peers.size() == 2 && tablet.core.peers.size() == 2);
     // off: the others go on; the last one leaves the data unless told otherwise
-    OK(tablet.core.Leave(m, false)); CHECK(!tablet.core.On() && tablet.core.name == "Tablet"); OK(pc.Round(m)); CHECK(pc.core.peers.size() == 1);
-    OK(phone.core.Leave(m, false)); const std::string last = pc.core.secret; OK(pc.core.Leave(m, false)); CHECK(m.Count("dev-") == 1);
+    bool only = true; OK(tablet.core.Leave(m, false, &only)); CHECK(!only && !tablet.core.On() && tablet.core.name == "Tablet"); OK(pc.Round(m)); CHECK(pc.core.peers.size() == 1);
+    OK(phone.core.Leave(m, false)); const std::string last = pc.core.secret; OK(pc.core.Leave(m, false, &only)); CHECK(only && m.Count("dev-") == 1);
     Device fresh("New", "pc"); OK(fresh.core.Join(m, last)); OK(fresh.Round(m)); CHECK(fresh.items.size() == 4);
     OK(fresh.core.Leave(m, true)); CHECK(m.files.empty());
 }

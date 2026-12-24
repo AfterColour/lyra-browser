@@ -149,7 +149,8 @@ SyncResult GoogleDrive::Token(const std::string& form) {
     const int status = Http("POST", Where().token, "Content-Type: application/x-www-form-urlencoded\r\n", body, answer);
     JsonValue v;
     if (status != 200 || !JsonParse(answer, v)) {
-        Log("sync: token HTTP %d", status);
+        JsonValue why;
+        Log("sync: token HTTP %d %s", status, JsonParse(answer, why) ? why.str("error").substr(0, 40).c_str() : "");
         m_access.clear();
         return !status || status >= 500 ? SyncResult::Offline : SyncResult::SignedOut;
     }
@@ -175,9 +176,9 @@ SyncResult GoogleDrive::FinishSignIn(const SignIn& s, const std::string& url) {
     return SyncResult::Ok;
 }
 
-void GoogleDrive::SignOut() {
+void GoogleDrive::SignOut(bool last) {
     std::string answer;
-    if (!refreshToken.empty()) Http("POST", Where().revoke, "Content-Type: application/x-www-form-urlencoded\r\n", "token=" + Encode(refreshToken), answer);
+    if (last && !refreshToken.empty()) Http("POST", Where().revoke, "Content-Type: application/x-www-form-urlencoded\r\n", "token=" + Encode(refreshToken), answer);
     *this = GoogleDrive();
 }
 

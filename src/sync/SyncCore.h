@@ -77,7 +77,8 @@ public:
 
     SyncResult Send(SyncDrive& drive, const std::string& device, const SyncedTab& page);
     SyncResult RemoveDevice(SyncDrive& drive, const std::string& device, long long nowMs);       // makes a new key
-    SyncResult Leave(SyncDrive& drive, bool everything);          // off again; `everything`: nothing stays on the drive
+    // Off again. `everything`: nothing stays on the drive; `last` tells whether this was the only device.
+    SyncResult Leave(SyncDrive& drive, bool everything, bool* last = nullptr);
     void Forget();                                                // this device has no part in it any more
 
     // To be kept, encrypted, on this device. The tabs and bookmarks of the others are read again.

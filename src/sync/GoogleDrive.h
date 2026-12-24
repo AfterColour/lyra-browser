@@ -19,7 +19,9 @@ public:
     static SignIn BeginSignIn();              // url: the page to open
     static bool IsAnswer(const SignIn& s, const std::string& url);        // the address the page goes to at the end
     SyncResult FinishSignIn(const SignIn& s, const std::string& url);     // SignedOut: the user said no
-    void SignOut();                           // tells Google that the token is not needed any more
+    // `last`: no other device is left. Only then is Google told: it takes the right back from Lyra as a
+    // whole, and every other device of the user would be signed out with this one.
+    void SignOut(bool last);
 
     SyncResult List(std::vector<SyncFile>& files) override;
     SyncResult Read(const SyncFile& file, std::string& data) override;

@@ -110,7 +110,8 @@ class Handler(BaseHTTPRequestHandler):
             access[out['access_token']] = 1
             return self.answer(200, out)
         if path == '/revoke':
-            refresh.discard(form.get('token'))
+            if form.get('token') in refresh:                 # like Google: the right of Lyra as a whole, on every device
+                access.clear(); refresh.clear()
             keep()
             return self.answer(200, {})
 
