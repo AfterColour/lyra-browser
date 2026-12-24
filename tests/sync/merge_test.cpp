@@ -110,6 +110,14 @@ static void Cases() {
         both(d, 4000);
         CHECK(d[0].Tree() == "F{} B{Work{w1 x } x y z same late }" && d[1].Tree() == d[0].Tree(), "%s | %s", d[0].Tree().c_str(), d[1].Tree().c_str());
     }
+    {   // the file with the bookmarks is missing (they were never changed, or it is lost): nothing doubles, all comes back
+        auto one = std::vector<Device>{ Device(1) }; one[0].Add(1, "a"); one[0].Add(1, "b"); one[0].Add(one[0].Add(2, "Work", true), "w"); one[0].Sync(one, 1000);
+        const std::string tree = one[0].Tree(), file = one[0].file;
+        one[0].state.joined = false;
+        CHECK(!one[0].Sync(one, 2000) && one[0].Tree() == tree && one[0].file == file, "%s", one[0].Tree().c_str());
+        one[0].state.joined = false; one[0].items.clear(); one[0].Sync(one, 3000);
+        CHECK(one[0].Tree() == tree, "%s", one[0].Tree().c_str());
+    }
     {   // renamed here, moved there: both stay
         auto d = two(); start(d);
         d[0].Named("x")->name = "x2";

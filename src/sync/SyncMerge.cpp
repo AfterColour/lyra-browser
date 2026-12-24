@@ -195,7 +195,11 @@ bool SyncMergeStep(SyncState& state, std::vector<SyncItem>& items, const std::ve
     // 1. What this device has that is there already: the same address (a folder: the same name) in
     // the same folder. For a device that comes to the others with bookmarks of its own, for a page
     // bookmarked on two devices, and for a merge that was not written down before Lyra was ended.
-    if (joining) state.links.clear();
+    // Or the file with the bookmarks was lost: then the records of this device are what is there.
+    if (joining) {
+        state.links.clear();
+        for (auto& [id, r] : mine) MergeInto(theirs, r);
+    }
     std::set<long long> adopted;
     if (std::any_of(items.begin(), items.end(), [&](auto& i) { return !state.links.count(i.id); }) && !theirs.empty()) {
         const auto there = Visible(theirs);
