@@ -16,8 +16,8 @@
 
 namespace {
 
-constexpr const wchar_t* kHost = L"raw.githubusercontent.com";
-constexpr const wchar_t* kPath = L"/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt";
+constexpr const wchar_t* kHost = L"phish.co.za";
+constexpr const wchar_t* kPath = L"/latest/phishing-domains-ACTIVE.txt";
 constexpr ULONGLONG kRefreshMs = 12ull * 3600 * 1000;    // twice a day
 constexpr DWORD kRetryMs = 3600 * 1000;                  // after a failed download, and the check interval
 
