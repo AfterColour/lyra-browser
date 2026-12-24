@@ -202,3 +202,21 @@ if (EXISTS "${WEBKIT_VCPKG_DIR}/plugins/gstreamer")
     )
     add_dependencies(Lyra gstreamer_runtime)
 endif ()
+
+# The client id of Lyra at Google, for the synchronization: the JSON file that Google gives for a "Desktop app". It stays
+# outside the repository; without it Lyra is built all the same and does not show the synchronization.
+set(LYRA_GOOGLE_JSON "${CMAKE_SOURCE_DIR}/../keys/lyra-google.json" CACHE FILEPATH "OAuth client of the Google Cloud project")
+set(LYRA_GOOGLE_ID "")
+set(LYRA_GOOGLE_SECRET "")
+if(EXISTS "${LYRA_GOOGLE_JSON}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LYRA_GOOGLE_JSON}")
+    file(READ "${LYRA_GOOGLE_JSON}" google)
+    string(JSON LYRA_GOOGLE_ID GET "${google}" installed client_id)
+    string(JSON LYRA_GOOGLE_SECRET GET "${google}" installed client_secret)
+else()
+    message(STATUS "No ${LYRA_GOOGLE_JSON}: this Lyra has no synchronization")
+endif()
+file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/generated/GoogleClient.h" CONTENT [[static const char kClientId[] = "@LYRA_GOOGLE_ID@";
+static const char kClientSecret[] = "@LYRA_GOOGLE_SECRET@";
+]] @ONLY)
+target_include_directories(Lyra PRIVATE "${CMAKE_BINARY_DIR}/generated")

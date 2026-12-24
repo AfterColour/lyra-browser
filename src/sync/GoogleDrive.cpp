@@ -9,9 +9,8 @@
 #include <winhttp.h>
 
 // The id of Lyra at Google. It is no secret, and neither is the "secret" of a desktop program:
-// every copy has it, which is why the sign-in has its own proof (PKCE).
-static const char kClientId[] = "";
-static const char kClientSecret[] = "";
+// every copy has it, which is why the sign-in has its own proof (PKCE). Made by CMakeLists.txt.
+#include "GoogleClient.h"
 
 struct Place { std::string sign, token, revoke, api; };
 
