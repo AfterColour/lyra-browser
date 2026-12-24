@@ -65,6 +65,8 @@ bool s_join = false, s_again = false;          // the sign-in is for joining / f
 bool s_fresh = false;                          // the code of a new synchronization was not written down yet
 bool s_pairs = false;                          // a code is shown
 ULONGLONG s_nextRound = 0, s_lastRound = 0, s_nextPoll = 0, s_nextLook = 0;
+ULONGLONG s_awaitUntil = 0;                    // a device was just connected and has not put its file there yet
+size_t s_awaitMore = 0;                        // than this many devices
 long long s_okAt = 0;                          // Unix ms of the last round that went well
 long long s_bookmarks = 0;                     // the version the last round had
 std::string s_tabs;                            // the list the last round had
@@ -327,6 +329,8 @@ void Ended(SyncResult r) {
     s_nextRound = s_lastRound + (r == SyncResult::Ok ? 5 * 60000ULL : std::min(30000ULL << std::min(s_failed, 6), 30 * 60000ULL));
     Save();
     Show();
+    if (s_now.devices.size() > s_awaitMore || s_lastRound > s_awaitUntil) s_awaitUntil = 0;
+    else if (r == SyncResult::Ok) s_nextRound = s_lastRound + 8000;
 }
 
 void Round() {
@@ -412,7 +416,9 @@ void PairingMoved(SyncResult) {
         if (!secret.empty()) { s_now.busy = true; Join(secret); }
         else {
             ShowToast(Fill(Tr(L"{device} is connected", L"Устройство «{device}» подключено"), L"{device}", ToWide(s_pairing.otherName)));
-            s_nextRound = GetTickCount64() + 8000;            // it has put its file there by then
+            s_nextRound = GetTickCount64() + 8000;            // most have put their file there by then
+            s_awaitUntil = GetTickCount64() + 2 * 60000;
+            s_awaitMore = s_now.devices.size();
         }
         EndPairing();
     } else {
