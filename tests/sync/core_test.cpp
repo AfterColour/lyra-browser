@@ -1,6 +1,7 @@
 // Whole sets of devices with a drive in memory: turning on, connecting, removing, sending.
 #include "sync/SyncCore.h"
 #include "sync/SyncCrypto.h"
+#include "sync/WebDav.h"
 
 #include <cstdio>
 #include <random>
@@ -172,7 +173,28 @@ static void Unreliable(int seed) {
     CHECK(added == (int)d[0].items.size());
 }
 
+static void Places() {
+    CHECK(SyncIsFileName("dev-0a1b") && SyncIsFileName("pair-0a-n"));
+    CHECK(!SyncIsFileName("notes.txt") && !SyncIsFileName("dev-0a (1)") && !SyncIsFileName("dev-0a.tmp") && !SyncIsFileName(""));
+    Memory m;
+    Device pc("pc", "pc");
+    SyncPairing a;
+    OK(a.Show(m, pc.core, s_now, "whttps://cloud.example.com/remote.php/webdav/\nanna"));
+    CHECK(SyncPairing::Where(a.Qr()) == "whttps://cloud.example.com/remote.php/webdav/\nanna");
+    CHECK(SyncPairing::Where("https://example.com/").empty() && SyncPairing::Where("LYRA:AAAA").empty() && SyncPairing::Where("").empty());
+    // Two servers, as they answer.
+    auto f = WebDavFiles("<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\" xmlns:oc=\"x\"><d:response><d:href>/remote.php/webdav/Lyra/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype>"
+        "<d:getetag>&quot;1&quot;</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat><d:propstat><d:prop><d:getcontentlength/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response>"
+        "<d:response><d:href>/remote.php/webdav/Lyra/dev-0a1b</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>&quot;ab&amp;c&quot;</d:getetag><d:getlastmodified>Thu, 24 Dec 2026 18:03:07 GMT</d:getlastmodified>"
+        "<d:getcontentlength>12</d:getcontentlength></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>");
+    CHECK(f.size() == 1 && f[0].id == "dev-0a1b" && f[0].name == "dev-0a1b" && f[0].version == "\"ab&c\"/Thu, 24 Dec 2026 18:03:07 GMT/12" && f[0].modified == 1798135387000LL);
+    f = WebDavFiles("<!-- <response> --><multistatus xmlns=\"DAV:\">\r\n<response>\r\n<href>\r\n https://x.example/a/Lyra/a%20b.txt </href><propstat><prop><getlastmodified>Sun, 29 Feb 2032 00:00:00 GMT</getlastmodified></prop></propstat></response></multistatus>");
+    CHECK(f.size() == 1 && f[0].name == "a b.txt" && f[0].modified == 1961625600000LL);
+    CHECK(WebDavFiles("<html><body>Sign in</body></html>").empty() && WebDavFiles("<response").empty() && WebDavFiles("").empty() && WebDavFiles("<").empty());
+}
+
 int main() {
+    Places();
     for (int i = 0; i < 5; ++i) Story();
     Pairings();
     for (int seed = 1; seed <= 60 && s_failed < 9; ++seed) Unreliable(seed);

@@ -1,8 +1,8 @@
 // Lyra - synchronization of bookmarks and open tabs between the user's devices.
 //
-// Everything lies, encrypted, in a hidden folder on the user's own Google Drive; there is no server
-// of Lyra's. The parts: SyncMerge (many devices, one set of bookmarks), SyncCrypto, SyncCore (the
-// files, the devices, connecting one), GoogleDrive. This file ties them to the browser: when to look
+// Everything lies, encrypted, in a place of the user's own; there is no server of Lyra's. The parts:
+// SyncMerge (many devices, one set of bookmarks), SyncCrypto, SyncCore (the files, the devices,
+// connecting one), and the places: WebDav, FolderDrive, GoogleDrive. This file ties them to the browser: when to look
 // at the drive, on which thread, what the settings page and the sidebar show. All functions are for
 // the main thread; the drive is talked to on another one, a step at a time.
 #pragma once
@@ -11,7 +11,7 @@
 
 struct SyncedTab;
 
-bool SyncAvailable();                 // this build can do it: the settings page is there
+bool SyncGoogleOffered();             // this build can sign in to Google
 void SyncInit();                      // after the tabs are there
 void SyncTick();                      // the main timer
 void SyncWindowActivated();
@@ -20,9 +20,13 @@ bool SyncTakesNavigation(const std::wstring& url);       // the end of the sign-
 
 struct SyncDevice { std::string id; std::wstring name, about; bool phone = false; };
 struct SyncStatus {
-    enum Phase { Off, SigningIn, Choose, ShowQr, Confirm, Approve, NewCode, On } phase = Off;
+    // Places: where are the files to be? Server: its address, the login, the app password (On before: only that).
+    enum Phase { Off, Places, Server, SigningIn, Choose, ShowQr, Confirm, Approve, NewCode, On } phase = Off;
+    enum Place { None, Google, WebDav, Folder } place = None;
     bool busy = false, needsSignIn = false;
-    std::wstring account, text, trouble;     // text: "Updated a minute ago"; trouble: what went wrong
+    std::wstring account;                    // of Google; the host; the folder
+    std::wstring address, user;              // WebDav
+    std::wstring text, trouble;              // text: "Updated a minute ago"; trouble: what went wrong
     std::wstring deviceName, code;           // code: the recovery code
     std::wstring otherName;                  // Confirm / Approve: the device being connected
     int number = 0;
@@ -32,7 +36,11 @@ struct SyncStatus {
 const SyncStatus& SyncNow();
 bool SyncOn();
 
-void SyncTurnOn(bool join);                  // opens the sign-in; `join`: there is a synchronization already
+void SyncTurnOn(bool join);                  // to Places; `join`: there is a synchronization already
+void SyncUseGoogle();                        // Places: opens the sign-in
+void SyncUseServer();                        // Places: to Server
+void SyncUseFolder(const std::wstring& path);
+void SyncConnectServer(const std::wstring& address, const std::wstring& user, const std::wstring& password);
 void SyncCancel();                           // back from any step before it is on
 void SyncStartAnew();                        // Choose: removes what is on the drive, turns on
 void SyncJoinByCode(const std::wstring& code);

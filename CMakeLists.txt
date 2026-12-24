@@ -204,17 +204,17 @@ if (EXISTS "${WEBKIT_VCPKG_DIR}/plugins/gstreamer")
 endif ()
 
 # The client id of Lyra at Google, for the synchronization: the JSON file that Google gives for a "Desktop app". It stays
-# outside the repository; without it Lyra is built all the same and does not show the synchronization.
+# outside the repository. Google has blocked the project (2026-12-24, the appeal is on its way): until it works again
+# Lyra offers the other places for the files only. -DLYRA_GOOGLE_DRIVE=ON brings Google Drive back.
+option(LYRA_GOOGLE_DRIVE "Offer Google Drive for the synchronization" OFF)
 set(LYRA_GOOGLE_JSON "${CMAKE_SOURCE_DIR}/../keys/lyra-google.json" CACHE FILEPATH "OAuth client of the Google Cloud project")
 set(LYRA_GOOGLE_ID "")
 set(LYRA_GOOGLE_SECRET "")
-if(EXISTS "${LYRA_GOOGLE_JSON}")
+if(LYRA_GOOGLE_DRIVE)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LYRA_GOOGLE_JSON}")
     file(READ "${LYRA_GOOGLE_JSON}" google)
     string(JSON LYRA_GOOGLE_ID GET "${google}" installed client_id)
     string(JSON LYRA_GOOGLE_SECRET GET "${google}" installed client_secret)
-else()
-    message(STATUS "No ${LYRA_GOOGLE_JSON}: this Lyra has no synchronization")
 endif()
 file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/generated/GoogleClient.h" CONTENT [[static const char kClientId[] = "@LYRA_GOOGLE_ID@";
 static const char kClientSecret[] = "@LYRA_GOOGLE_SECRET@";

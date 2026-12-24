@@ -342,7 +342,7 @@ void BuildPages() {
     }
     const int appearancePage = (int)g_pages.size();
     s_syncPageIndex = -1;
-    if (SyncAvailable()) {
+    {   // Synchronization
         SPage p; p.name = Tr(L"Sync", L"Синхронизация"); p.icon = L"\uE895"; p.group = 0;
         SyncPageRows(p);
         s_syncPageIndex = (int)g_pages.size();

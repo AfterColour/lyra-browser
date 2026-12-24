@@ -17,7 +17,7 @@ exit /b %errorlevel%
 if not exist "%out%\%1" mkdir "%out%\%1"
 set files="%src%\sync\SyncMerge.cpp" "%src%\core\Json.cpp"
 if %1==crypto set files="%src%\sync\SyncCrypto.cpp"
-if %1==core set files=%files% "%src%\sync\SyncCrypto.cpp" "%src%\sync\SyncCore.cpp"
+if %1==core set files=%files% "%src%\sync\SyncCrypto.cpp" "%src%\sync\SyncCore.cpp" "%src%\sync\WebDavXml.cpp"
 cl /nologo /MP /std:c++20 /EHsc /utf-8 /O2 /W3 /DNOMINMAX /I"%src%" "%~dp0%1_test.cpp" %files% /Fo"%out%\%1\\" /Fe"%out%\%1_test.exe" || exit /b 1
 set args=
 if %1==crypto set args=%2 "%~dp0vectors.txt"

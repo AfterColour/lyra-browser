@@ -21,6 +21,7 @@ struct SRow {
     Type type = Info;
     std::wstring label, desc, right;
     bool kbd = false;
+    bool secret = false;                  // Text: shown as dots
     int  cardKind = 0;                    // Cards: 0 theme previews, 1 tab layout previews
     std::vector<std::wstring> options;    // Choice / Segmented / Cards labels, Swatches names
     std::vector<Color> colors;            // Swatches

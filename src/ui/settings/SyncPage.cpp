@@ -10,6 +10,9 @@
 #include "ui/settings/SettingsWindow.h"
 
 static bool s_codeKept = false, s_codeShown = false;
+static std::wstring s_address, s_user, s_password;       // typed for the server
+
+static void Wipe(std::wstring& s) { if (!s.empty()) SecureZeroMemory(s.data(), s.size() * sizeof(wchar_t)); s.clear(); }
 
 static bool Ask(const wchar_t* text, UINT icon = MB_ICONQUESTION) {
     return MessageBoxW(g_setHwnd, text, Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_DEFBUTTON2 | icon) == IDYES;
@@ -20,10 +23,10 @@ static void TurnOff() {
                 L"Выключить синхронизацию на этом компьютере?\n\nЗакладки и вкладки останутся, но перестанут обновляться вместе с другими устройствами."))) return;
     const bool alone = SyncNow().devices.empty();
     const int all = MessageBoxW(g_setHwnd,
-        alone ? Tr(L"Also delete the encrypted data on Google Drive?\n\nIf you keep it, the recovery code brings it back later.",
-                   L"Удалить и зашифрованные данные на Google Диске?\n\nЕсли оставить, их можно будет вернуть по коду восстановления.")
-              : Tr(L"Also delete the encrypted data on Google Drive?\n\nThe other devices will put theirs there again while sync is on on them.",
-                   L"Удалить и зашифрованные данные на Google Диске?\n\nДругие устройства снова запишут туда свои, пока синхронизация на них включена."),
+        alone ? Tr(L"Also delete the encrypted data in the storage?\n\nIf you keep it, the recovery code brings it back later.",
+                   L"Удалить и зашифрованные данные в хранилище?\n\nЕсли оставить, их можно будет вернуть по коду восстановления.")
+              : Tr(L"Also delete the encrypted data in the storage?\n\nThe other devices will put theirs there again while sync is on on them.",
+                   L"Удалить и зашифрованные данные в хранилище?\n\nДругие устройства снова запишут туда свои, пока синхронизация на них включена."),
         Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNOCANCEL | MB_DEFBUTTON2 | MB_ICONQUESTION);
     if (all != IDCANCEL) SyncTurnOff(all == IDYES);
 }
@@ -35,6 +38,7 @@ void SyncPageRows(SPage& p) {
     const std::wstring wait = Tr(L"One moment\x2026", L"Секунду\x2026");
     if (now.phase != SyncStatus::NewCode) s_codeKept = false;
     if (now.phase != SyncStatus::On) s_codeShown = false;
+    if (now.phase != SyncStatus::Server) { Wipe(s_password); s_address.clear(); s_user.clear(); }
     p.rows.push_back(RHeader(L""));
     if (!now.trouble.empty()) { p.rows.push_back(RCustom(L"sync-trouble", L"")); p.rows.push_back(RHeader(L"")); }
     if (now.busy && now.phase != SyncStatus::On && now.phase != SyncStatus::NewCode) {
@@ -43,23 +47,60 @@ void SyncPageRows(SPage& p) {
     }
     switch (now.phase) {
     case SyncStatus::Off:
-        p.rows.push_back(RButton(Tr(L"Turn on with Google Drive", L"Включить через Google Диск"),
+        p.rows.push_back(RButton(Tr(L"Turn on sync", L"Включить синхронизацию"),
             Tr(L"Your bookmarks and open tabs on every device with Lyra.", L"Ваши закладки и открытые вкладки на всех устройствах с Lyra."),
             Tr(L"Turn on", L"Включить"), [] { SyncTurnOn(false); }));
         p.rows.push_back(RButton(Tr(L"Connect this computer", L"Подключить этот компьютер"),
             Tr(L"Sync is already on on another device.", L"Синхронизация уже включена на другом устройстве."),
             Tr(L"Connect", L"Подключить"), [] { SyncTurnOn(true); }));
-        note(Tr(L"Everything is encrypted before it leaves the device, with a key that only your devices have. Google keeps files it cannot read, and Lyra has no server of its own. Private tabs are never sent.",
-                L"Всё шифруется ещё на устройстве ключом, который есть только у ваших устройств. Google хранит файлы, которые не может прочитать, а своего сервера у Lyra нет. Приватные вкладки не отправляются никогда."));
+        note(Tr(L"Everything is encrypted before it leaves the device, with a key that only your devices have. You choose the storage for the files, and it cannot read them; Lyra has no server of its own. Private tabs are never sent.",
+                L"Всё шифруется ещё на устройстве ключом, который есть только у ваших устройств. Где хранить файлы, решаете вы, и прочитать их там нельзя; своего сервера у Lyra нет. Приватные вкладки не отправляются никогда."));
         break;
+    case SyncStatus::Places:
+        p.rows.back().label = Tr(L"Where to keep the encrypted data", L"Где хранить зашифрованные данные");
+        if (SyncGoogleOffered())
+            p.rows.push_back(RButton(Tr(L"Google Drive", L"Google Диск"), Tr(L"One sign-in. Lyra sees only a hidden folder of its own.", L"Вход в одно нажатие. Lyra видит только свою скрытую папку."),
+                Tr(L"Sign in", L"Войти"), [] { SyncUseGoogle(); }));
+        p.rows.push_back(RButton(Tr(L"Your own server (WebDAV)", L"Свой сервер (WebDAV)"),
+            Tr(L"Nextcloud and others. You need the address, the login and an app password.", L"Nextcloud и другие. Нужны адрес, логин и пароль приложения."),
+            Tr(L"Set up", L"Настроить"), [] { SyncUseServer(); }));
+        p.rows.push_back(RButton(Tr(L"A folder on this computer", L"Папка на компьютере"),
+            Tr(L"The program of a cloud keeps it in sync, Proton Drive for example. For computers only.", L"Её синхронизирует программа облака, например Proton Drive. Только для компьютеров."),
+            Tr(L"Choose\x2026", L"Выбрать\x2026"), [] {
+                const std::wstring folder = PickFolder(g_setHwnd, Tr(L"A folder that the program of your cloud keeps in sync", L"Папка, которую синхронизирует программа облака"));
+                if (!folder.empty()) SyncUseFolder(folder);
+            }));
+        cancel();
+        note(Tr(L"All devices need the same storage. To change it later, turn sync off and on again: bookmarks stay on the devices.",
+                L"Хранилище у всех устройств одно. Чтобы сменить его, выключите синхронизацию и включите снова: закладки останутся на устройствах."));
+        break;
+    case SyncStatus::Server: {
+        p.rows.back().label = SyncOn() ? now.account : Tr(L"Your own server (WebDAV)", L"Свой сервер (WebDAV)");
+        if (!SyncOn()) {
+            p.rows.push_back(RText(Tr(L"Address", L"Адрес"), Tr(L"Only https", L"Только https"), [] { return s_address; }, [](const std::wstring& s) { s_address = s; }));
+            p.rows.back().right = L"https://cloud.example.com";
+            p.rows.push_back(RText(Tr(L"Login", L"Логин"), Tr(L"As on the server", L"Как на сервере"), [] { return s_user; }, [](const std::wstring& s) { s_user = s; }));
+        }
+        p.rows.push_back(RText(Tr(L"App password", L"Пароль приложения"), Tr(L"Make one for Lyra in the settings of the cloud", L"Создайте отдельный в настройках облака"),
+            [] { return s_password; }, [](const std::wstring& s) { s_password = s; }));
+        p.rows.back().secret = true;
+        const wchar_t* kept = Tr(L"The password is kept encrypted on this computer.", L"Пароль хранится зашифрованным на этом компьютере.");
+        p.rows.push_back(RButton(SyncOn() ? kept : Tr(L"Lyra makes a folder \x201CLyra\x201D on the server", L"Lyra создаст на сервере папку Lyra"), SyncOn() ? L"" : kept,
+            Tr(L"Check and connect", L"Проверить и подключить"), [] {
+                const bool on = SyncOn();
+                SyncConnectServer(on ? SyncNow().address : s_address, on ? SyncNow().user : s_user, s_password);
+            }));
+        cancel();
+        break;
+    }
     case SyncStatus::SigningIn:
         p.rows.push_back(RButton(Tr(L"Sign in to Google in the tab that has opened", L"Войдите в Google во вкладке, которая открылась"),
             Tr(L"Lyra asks for a hidden folder of its own only. It cannot see your other files.", L"Lyra просит доступ только к собственной скрытой папке. Других ваших файлов она не видит."),
             Tr(L"Cancel", L"Отмена"), [] { SyncCancel(); }));
         break;
     case SyncStatus::Choose:
-        p.rows.back().label = Tr(L"This Google Drive already has Lyra sync", L"На этом Google Диске уже есть синхронизация Lyra");
-        p.rows.push_back(RButton(Tr(L"From another device", L"С другого устройства"),
+        p.rows.back().label = Tr(L"This storage already has Lyra sync", L"В этом хранилище уже есть синхронизация Lyra");
+        if (now.place != SyncStatus::Folder) p.rows.push_back(RButton(Tr(L"From another device", L"С другого устройства"),
             Tr(L"Scan a QR code with the phone that is already connected.", L"Отсканируйте QR-код телефоном, который уже подключён."),
             Tr(L"Show the code", L"Показать код"), [] { SyncShowQr(); }));
         p.rows.push_back(RText(Tr(L"Recovery code", L"Код восстановления"),
@@ -67,10 +108,10 @@ void SyncPageRows(SPage& p) {
             [] { return std::wstring(); }, [](const std::wstring& s) { if (!s.empty()) SyncJoinByCode(s); }));
         p.rows.push_back(RHeader(L""));
         p.rows.push_back(RButton(Tr(L"Start anew", L"Начать заново"),
-            Tr(L"If the code is lost. Deletes what the other devices have put on the drive.", L"Если код потерян. Удалит с Диска то, что записали другие устройства."),
+            Tr(L"If the code is lost. Deletes what the other devices have put in the storage.", L"Если код потерян. Удалит из хранилища то, что записали другие устройства."),
             Tr(L"Start anew\x2026", L"Начать заново\x2026"), [] {
-                if (Ask(Tr(L"Delete the Lyra data on Google Drive and start anew?\n\nThis cannot be undone. Bookmarks on your devices stay where they are.",
-                           L"Удалить данные Lyra с Google Диска и начать заново?\n\nОтменить это нельзя. Закладки на самих устройствах останутся."), MB_ICONWARNING)) SyncStartAnew();
+                if (Ask(Tr(L"Delete the Lyra data in the storage and start anew?\n\nThis cannot be undone. Bookmarks on your devices stay where they are.",
+                           L"Удалить данные Lyra из хранилища и начать заново?\n\nОтменить это нельзя. Закладки на самих устройствах останутся."), MB_ICONWARNING)) SyncStartAnew();
             }));
         cancel();
         break;
@@ -90,11 +131,12 @@ void SyncPageRows(SPage& p) {
         p.rows.push_back(RCustom(L"sync-code", L""));
         p.rows.push_back(RToggle(Tr(L"The code is in a safe place", L"Код сохранён в надёжном месте"), L"", &s_codeKept, [] { SettingsRefresh(); }));
         if (s_codeKept) p.rows.push_back(RButton(Tr(L"Sync is on", L"Синхронизация включена"), L"", Tr(L"Done", L"Готово"), [] { SyncCodeSaved(); }));
-        note(Tr(L"With this code you get your data back if all your devices are lost. Nobody can restore it for you: neither Google nor Lyra knows it.",
-                L"По этому коду вы вернёте данные, если потеряете все устройства. Восстановить его за вас нельзя: его не знают ни Google, ни Lyra."));
+        note(Tr(L"With this code you get your data back if all your devices are lost. Nobody can restore it for you: neither the storage nor Lyra knows it.",
+                L"По этому коду вы вернёте данные, если потеряете все устройства. Восстановить его за вас нельзя: его не знают ни хранилище, ни Lyra."));
         break;
     case SyncStatus::On: {
-        const std::wstring drive = std::wstring(Tr(L"Google Drive", L"Google Диск")) + (now.account.empty() ? L"" : L": " + now.account);
+        const std::wstring drive = now.place == SyncStatus::WebDav ? now.account
+            : std::wstring(now.place == SyncStatus::Folder ? Tr(L"Folder", L"Папка") : Tr(L"Google Drive", L"Google Диск")) + (now.account.empty() ? L"" : L": " + now.account);
         if (now.needsSignIn) p.rows.push_back(RButton(drive.c_str(), Tr(L"Paused", L"Приостановлена"), Tr(L"Sign in", L"Войти"), [] { SyncSignInAgain(); }));
         else p.rows.push_back(RButton(drive.c_str(), (now.busy || now.text.empty() ? wait : now.text).c_str(), Tr(L"Refresh", L"Обновить"), [] { SyncRefresh(); }));
         p.rows.push_back(RHeader(Tr(L"What to sync", L"Что синхронизировать")));
@@ -110,8 +152,12 @@ void SyncPageRows(SPage& p) {
                 if (Ask(Fill(Tr(L"Disconnect \x201C{device}\x201D?\n\nWhat it already has stays on it, but it gets nothing new. The recovery code changes: you will see the new one.",
                                 L"Отключить «{device}»?\n\nТо, что на нём уже есть, останется, но нового оно не получит. Код восстановления сменится: Lyra покажет новый."), L"{device}", d.name).c_str())) SyncRemoveDevice(d.id);
             }));
-        p.rows.push_back(RButton(Tr(L"Connect a device", L"Подключить устройство"), Tr(L"Shows a QR code for the phone.", L"Покажет QR-код для телефона."),
+        if (now.place == SyncStatus::Folder)
+            p.rows.push_back(RInfo(Tr(L"Connect a computer", L"Подключить компьютер"), L""));
+        else p.rows.push_back(RButton(Tr(L"Connect a device", L"Подключить устройство"), Tr(L"Shows a QR code for the phone.", L"Покажет QR-код для телефона."),
             Tr(L"Add", L"Добавить"), [] { SyncShowQr(); }));
+        if (now.place == SyncStatus::Folder)
+            p.rows.back().desc = Tr(L"Choose the same folder there and enter the recovery code. Phones cannot use a folder.", L"Выберите там ту же папку и введите код восстановления. Телефон к папке не подключить.");
         p.rows.push_back(RHeader(Tr(L"Recovery", L"Восстановление")));
         if (s_codeShown) p.rows.push_back(RCustom(L"sync-code", L""));
         p.rows.push_back(RButton(Tr(L"Recovery code", L"Код восстановления"),
@@ -127,7 +173,6 @@ void SyncPageRows(SPage& p) {
 
 std::wstring SyncPageJson() {
     const SyncStatus& now = SyncNow();
-    if (!SyncAvailable()) return L"null";
     std::wstring j = L"{";
     auto str = [&](const wchar_t* k, const std::wstring& v) { j += (j.back() == L'{' ? L"\"" : L",\"") + std::wstring(k) + L"\":" + JsString(v); };
     if (!now.trouble.empty()) str(L"trouble", now.trouble);

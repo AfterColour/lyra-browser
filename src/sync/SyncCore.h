@@ -44,6 +44,9 @@ public:
     virtual SyncResult Delete(const std::string& id) = 0;         // Ok when it is gone already
 };
 
+// Whether a file could be one of ours. A drive that the user can put things on lists no others: they are left alone.
+bool SyncIsFileName(const std::string& name);
+
 struct SyncedTab { std::string title, url; };
 struct SyncPeer {
     std::string id, name, kind, pub;          // kind: "pc" or "phone"
@@ -99,8 +102,8 @@ private:
 
 // Connecting a device. One shows a QR code, the other scans it; either of them may be the one that
 // has the key. Both then show the same two digits, and the one with the key asks its user.
-//   The code holds a random password (it opens the files of this pairing) and the hash of the
-// public key of the one that shows it, so the scanning side knows whom it talks to. The other way
+//   The code holds a random password (it opens the files of this pairing), the hash of the
+// public key of the one that shows it, so the scanning side knows whom it talks to, and where the drive is. The other way
 // round the two digits tell: they come from both public keys and a number that the showing side
 // gives away only after it has seen the other's key, so nobody can try keys until the digits match.
 class SyncPairing {
@@ -108,8 +111,10 @@ public:
     enum class Step { Waiting, Confirm, Approve, Done, Failed };
     enum class Trouble { None, Drive, BadCode, OtherAccount, NobodyHasKey, TwoKeys, Expired };
 
-    // Shows a code. `me.secret` empty: this device wants to join.
-    SyncResult Show(SyncDrive& drive, const SyncCore& me, long long nowMs);
+    // Shows a code. `me.secret` empty: this device wants to join. `where`: the drive, for one that is not on it
+    // yet: "g" (Google Drive) or "w<address>\n<user>" (WebDAV). Never a password.
+    SyncResult Show(SyncDrive& drive, const SyncCore& me, long long nowMs, const std::string& where = "g");
+    static std::string Where(const std::string& text);          // of a code; empty when it is none
     std::string Qr() const { return m_qr; }
     // Scans one.
     SyncResult Scan(SyncDrive& drive, const SyncCore& me, const std::string& text, long long nowMs);

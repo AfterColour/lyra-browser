@@ -86,7 +86,7 @@ static std::wstring RunFileDialog(IFileDialog* dlg, HWND owner, const wchar_t* t
     dlg->SetOptions(opts | FOS_FORCEFILESYSTEM);
     if (title) dlg->SetTitle(title);
     COMDLG_FILTERSPEC types[] = { { typeName, spec }, { Tr(L"All files", L"Все файлы"), L"*.*" } };
-    dlg->SetFileTypes(2, types);
+    if (typeName) dlg->SetFileTypes(2, types);
     ModalScope modal;
     if (SUCCEEDED(dlg->Show(owner))) {
         IShellItem* item = nullptr;
@@ -109,6 +109,22 @@ std::wstring PickOpenFile(HWND owner, const wchar_t* title, const wchar_t* typeN
         dlg->GetOptions(&opts);
         dlg->SetOptions(opts | FOS_FILEMUSTEXIST);
         result = RunFileDialog(dlg, owner, title, typeName, spec);
+        dlg->Release();
+    }
+    if (SUCCEEDED(co)) CoUninitialize();
+    return result;
+}
+
+std::wstring PickFolder(HWND owner, const wchar_t* title) {
+    if (std::wstring test; TestPick(test)) return test;
+    const HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    std::wstring result;
+    IFileOpenDialog* dlg = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dlg)))) {
+        DWORD opts = 0;
+        dlg->GetOptions(&opts);
+        dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
+        result = RunFileDialog(dlg, owner, title, nullptr, nullptr);
         dlg->Release();
     }
     if (SUCCEEDED(co)) CoUninitialize();

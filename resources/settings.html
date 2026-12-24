@@ -126,7 +126,7 @@
   .sync .ic { font: 17px "Segoe Fluent Icons", "Segoe MDL2 Assets"; color: var(--accent); }
   .sync .code { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; font: 600 19px/1.4 Consolas, monospace; letter-spacing: .08em;
                 -webkit-user-select: text; user-select: text; }
-  .sync canvas { width: 230px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line2); image-rendering: pixelated; }
+  .sync canvas { width: 280px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line2); image-rendering: pixelated; }
   .sync .how { max-width: 440px; color: var(--text2); }
   .sync .num { font: 600 54px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: .06em; }
   .sync .acts { display: flex; gap: 8px; }
@@ -551,6 +551,8 @@ function makeRow(p, ri, r, hl) {
   case "text": {
     const inp = el("input", "txtin");
     inp.value = r.s; inp.spellcheck = false;
+    if (r.h) inp.placeholder = r.h;                  // what it may look like
+    if (r.pw) { inp.type = "password"; inp.autocomplete = "off"; }
     let last = r.s;
     const commit = () => { if (inp.value !== last) { last = inp.value; send("text", "p=" + p + "&r=" + ri + "&s=" + encodeURIComponent(inp.value)); } };
     inp.addEventListener("keydown", (e) => {
@@ -564,7 +566,8 @@ function makeRow(p, ri, r, hl) {
   }
   case "button": {
     const b = el("button", "btn");
-    const show = (n) => { b.textContent = n.b; b.style.display = n.b ? "" : "none"; b.classList.toggle("danger", /^(Reset all|Сбросить все|Clear the chosen)/.test(n.l) || n.l.indexOf("выбранные данные") >= 0); };
+    // The text only when it is another one: a new one between pressing and letting go would swallow the click.
+    const show = (n) => { if (b.textContent !== n.b) b.textContent = n.b; b.style.display = n.b ? "" : "none"; b.classList.toggle("danger", /^(Reset all|Сбросить все|Clear the chosen)/.test(n.l) || n.l.indexOf("выбранные данные") >= 0); };
     show(r);
     b.addEventListener("click", () => send("press", "p=" + p + "&r=" + ri));
     row.appendChild(b);

@@ -20,6 +20,11 @@ static const SyncFile* Newest(const std::vector<SyncFile>& files, const std::str
     for (auto& f : files) if (f.name == name && (!best || std::tie(f.modified, f.id) > std::tie(best->modified, best->id))) best = &f;
     return best;
 }
+bool SyncIsFileName(const std::string& name) {
+    bool known = false;
+    for (const char* start : { "dev-", "tabs-", "key-", "send-", "pair-" }) known = known || Starts(name, start);
+    return known && std::all_of(name.begin(), name.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
+}
 const SyncFile* SyncCore::Find(const std::string& name) const { return Newest(m_files, name); }
 
 SyncResult SyncCore::Put(SyncDrive& drive, const std::string& name, const std::string& sealed) {
@@ -380,7 +385,7 @@ SyncResult SyncPairing::Get(SyncDrive& drive, const std::vector<SyncFile>& files
     return SyncResult::Ok;
 }
 
-SyncResult SyncPairing::Show(SyncDrive& drive, const SyncCore& me, long long nowMs) {
+SyncResult SyncPairing::Show(SyncDrive& drive, const SyncCore& me, long long nowMs, const std::string& where) {
     *this = SyncPairing();
     m_shows = true;
     m_secret = me.secret;
@@ -392,9 +397,17 @@ SyncResult SyncPairing::Show(SyncDrive& drive, const SyncCore& me, long long now
     m_until = nowMs + kSyncPairingMs;
     SyncNewKeyPair(m_priv, m_pub);
     if (const SyncResult r = Put(drive, "a", m_password, Hello()); !Fine(r)) { Fail(Trouble::Drive); return r; }
-    m_qr = kQrStart + To32('\1' + m_password + SyncSha256(m_pub).substr(0, 16));
+    m_qr = kQrStart + To32('\1' + m_password + SyncSha256(m_pub).substr(0, 16) + where);
     return SyncResult::Ok;
 }
+
+// What the code says, or nothing.
+static std::string Inside(const std::string& text) {
+    const std::string code = Starts(text, kQrStart) ? From32(text.substr(sizeof kQrStart - 1)) : std::string();
+    return code.size() > 33 && code[0] == 1 ? code : std::string();
+}
+
+std::string SyncPairing::Where(const std::string& text) { return Inside(text).empty() ? std::string() : Inside(text).substr(33); }
 
 bool SyncPairing::Meet(const std::string& json) {
     JsonValue v;
@@ -423,8 +436,8 @@ SyncResult SyncPairing::Scan(SyncDrive& drive, const SyncCore& me, const std::st
     m_kind = me.kind;
     m_until = nowMs + kSyncPairingMs;
     SyncNewKeyPair(m_priv, m_pub);
-    const std::string code = Starts(text, kQrStart) ? From32(text.substr(sizeof kQrStart - 1)) : std::string();
-    if (code.size() != 33 || code[0] != 1) { Fail(Trouble::BadCode); return SyncResult::Ok; }
+    const std::string code = Inside(text);
+    if (code.empty()) { Fail(Trouble::BadCode); return SyncResult::Ok; }
     m_password = code.substr(1, 16);
     m_id = SyncHex(SyncSha256("lyra pair" + m_password).substr(0, 8));
     std::vector<SyncFile> files;
@@ -435,7 +448,7 @@ SyncResult SyncPairing::Scan(SyncDrive& drive, const SyncCore& me, const std::st
     if (!Fine(r)) { Fail(Trouble::Drive); return r; }
     if (!there) { Fail(Trouble::OtherAccount); return r; }
     if (Newest(files, File("b"))) { Fail(Trouble::Expired); return r; }          // the code was used already
-    if (!Meet(json) || SyncSha256(m_otherPub).substr(0, 16) != code.substr(17)) { Fail(Trouble::BadCode); return r; }
+    if (!Meet(json) || SyncSha256(m_otherPub).substr(0, 16) != code.substr(17, 16)) { Fail(Trouble::BadCode); return r; }
     if (step == Step::Failed) return r;
     if (r = Put(drive, "b", m_password, Hello()); !Fine(r)) Fail(Trouble::Drive);
     return r;

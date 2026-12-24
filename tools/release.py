@@ -168,8 +168,6 @@ def main():
         print("  note: " + msg + " - needed before a real release")
 
     step("2/6 build")
-    if not os.path.exists(os.path.join(LYRA, "..", "keys", "lyra-google.json")):
-        fail("keys\\lyra-google.json is missing: Lyra would be without the synchronization")
     # Full path and input from nul ("echo.| build.bat" made cmd run it from the pipe, which
     # did not always find it); nul answers build.bat's closing pause.
     run(["cmd", "/c", os.path.join(LYRA, "build.bat") + " < nul"], cwd=LYRA)

@@ -102,7 +102,7 @@ static std::wstring RowJson(const SRow& r) {
         break;
     }
     case SRow::Text: case SRow::ColorPick:
-        j += L",\"s\":" + JsString(r.getStr ? r.getStr() : L"");
+        j += L",\"s\":" + JsString(r.getStr ? r.getStr() : L"") + (r.right.empty() ? L"" : L",\"h\":" + JsString(r.right)) + (r.secret ? L",\"pw\":1" : L"");
         break;
     case SRow::Button:
         j += L",\"b\":" + JsString(r.fmt ? r.fmt(0) : r.right);

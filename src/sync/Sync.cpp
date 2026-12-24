@@ -11,8 +11,10 @@
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
+#include "sync/FolderDrive.h"
 #include "sync/GoogleDrive.h"
 #include "sync/SyncCrypto.h"
+#include "sync/WebDav.h"
 #include "ui/Chrome.h"
 #include "ui/MainWindow.h"
 #include "ui/Menu.h"
@@ -32,7 +34,18 @@ namespace {
 // While a step runs on the other thread these three belong to it: the main thread takes what it
 // shows from s_now and the copies below, which Show() makes between two steps.
 SyncCore s_core;
-GoogleDrive s_drive;
+// The places, and the one in use. Like s_core they belong to the step that runs.
+GoogleDrive s_google;
+WebDavDrive s_dav;
+FolderDrive s_folder;
+SyncStatus::Place s_place = SyncStatus::None;
+SyncDrive& Drive() { return s_place == SyncStatus::WebDav ? (SyncDrive&)s_dav : s_place == SyncStatus::Folder ? (SyncDrive&)s_folder : s_google; }
+void LeavePlace(bool last) {
+    if (s_place == SyncStatus::Google) s_google.SignOut(last);
+    s_dav = WebDavDrive();
+    s_folder = FolderDrive();
+    s_place = SyncStatus::None;
+}
 SyncPairing s_pairing;
 
 struct Step {
@@ -72,7 +85,8 @@ std::string Protect(const std::string& in, bool encrypt) {
 
 void Save() {
     if (!s_core.On()) { DeleteFileW(File().c_str()); return; }
-    const std::string sealed = Protect("{\"v\":1,\"google\":" + JsonQuote(s_drive.refreshToken) + ",\"account\":" + JsonQuote(s_drive.account) +
+    const std::string sealed = Protect("{\"v\":1,\"place\":" + std::to_string((int)s_place) + ",\"google\":" + JsonQuote(s_google.refreshToken) + ",\"account\":" + JsonQuote(s_google.account) +
+        ",\"url\":" + JsonQuote(s_dav.url) + ",\"user\":" + JsonQuote(s_dav.user) + ",\"password\":" + JsonQuote(s_dav.password) + ",\"folder\":" + JsonQuote(s_folder.path) +
         ",\"fresh\":" + (s_fresh ? "true" : "false") + ",\"core\":" + s_core.Save() + "}", true);
     const std::wstring path = File(), tmp = path + L".tmp";
     HANDLE f = sealed.empty() ? INVALID_HANDLE_VALUE : CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
@@ -97,8 +111,14 @@ bool Load() {
     const std::string plain = Protect(data, false);
     const JsonValue* core = JsonParse(plain, v) ? v.get("core") : nullptr;
     if (!core || !s_core.Load(core->raw)) { Log("sync: the saved state cannot be read"); return false; }
-    s_drive.refreshToken = v.str("google");
-    s_drive.account = v.str("account");
+    const JsonValue* place = v.get("place");
+    s_place = place && place->n >= 1 && place->n <= 3 ? (SyncStatus::Place)(int)place->n : SyncStatus::Google;
+    s_google.refreshToken = v.str("google");
+    s_google.account = v.str("account");
+    s_dav.url = v.str("url");
+    s_dav.user = v.str("user");
+    s_dav.password = v.str("password");
+    s_folder.path = v.str("folder");
     s_fresh = v.flag("fresh");
     return true;
 }
@@ -132,16 +152,21 @@ std::wstring Ago(long long ms) {
 std::wstring TroubleOf(SyncResult r) {
     switch (r) {
     case SyncResult::Ok: return std::wstring();
-    case SyncResult::Offline: return Tr(L"Google Drive cannot be reached. Lyra will try again.", L"Не удаётся связаться с Google Диском. Lyra попробует ещё раз.");
-    case SyncResult::SignedOut: return Tr(L"Google asks you to sign in again.", L"Google просит войти снова.");
-    case SyncResult::Full: return Tr(L"Google Drive is full: free some space on it.", L"Google Диск заполнен: освободите на нём место.");
+    case SyncResult::Offline: return Tr(L"The storage cannot be reached. Lyra will try again.", L"Не удаётся связаться с хранилищем. Lyra попробует ещё раз.");
+    case SyncResult::SignedOut: return s_now.place == SyncStatus::WebDav
+        ? Tr(L"The server no longer accepts the app password.", L"Сервер больше не принимает пароль приложения.")
+        : Tr(L"Google asks you to sign in again.", L"Google просит войти снова.");
+    case SyncResult::Full: return Tr(L"The storage is full: free some space in it.", L"Хранилище заполнено: освободите в нём место.");
     case SyncResult::Removed: return Tr(L"This device was disconnected from another one. Its bookmarks stay here.", L"Это устройство отключили с другого. Закладки остались здесь.");
-    case SyncResult::NothingThere: return Tr(L"There is no Lyra sync on this Google Drive yet. Turn it on, or sign in with another account.",
-                                             L"На этом Google Диске ещё нет синхронизации Lyra. Включите её или войдите в другой аккаунт.");
+    case SyncResult::NothingThere: return s_now.place == SyncStatus::Folder
+        ? Tr(L"There is no Lyra sync in this folder yet. If it is on on another computer, wait until the cloud program has brought the files here.",
+             L"В этой папке ещё нет синхронизации Lyra. Если она включена на другом компьютере, подождите, пока программа облака принесёт сюда файлы.")
+        : Tr(L"There is no Lyra sync in this storage yet. Turn it on, or choose another storage.",
+             L"В этом хранилище ещё нет синхронизации Lyra. Включите её или выберите другое хранилище.");
     case SyncResult::WrongCode: return Tr(L"This code does not fit. Check the letters and digits.", L"Код не подходит. Проверьте буквы и цифры.");
     case SyncResult::OldCode: return Tr(L"This code is no longer valid: it changed when a device was disconnected. Take the new one from a connected device.",
                                         L"Этот код уже не действует: он сменился, когда отключили одно из устройств. Возьмите новый на подключённом устройстве.");
-    default: return Tr(L"Google Drive answered with an error. Lyra will try again.", L"Google Диск ответил ошибкой. Lyra попробует ещё раз.");
+    default: return Tr(L"The storage answered with an error. Lyra will try again.", L"Хранилище ответило ошибкой. Lyra попробует ещё раз.");
     }
 }
 
@@ -152,6 +177,24 @@ std::wstring TroubleOf(SyncPairing::Trouble t) {
     case T::NobodyHasKey: return Tr(L"Sync is not on on either device. Turn it on on one of them first.", L"Синхронизация не включена ни на одном из устройств. Сначала включите её на одном.");
     case T::TwoKeys: return Tr(L"Sync is already on on both devices. To join them, turn it off on one.", L"Синхронизация уже включена на обоих устройствах. Чтобы объединить их, выключите её на одном.");
     default: return Tr(L"The device could not be connected. Try again.", L"Не удалось подключить устройство. Попробуйте ещё раз.");
+    }
+}
+
+std::wstring TroubleOf(WebDavDrive::Trouble t) {
+    using T = WebDavDrive::Trouble;
+    switch (t) {
+    case T::BadAddress: return Tr(L"Enter the address of the server, the login and the app password.", L"Введите адрес сервера, логин и пароль приложения.");
+    case T::NotSecure: return Tr(L"The address has to begin with https://, or anybody on the way could read the password.",
+                                 L"Адрес должен начинаться с https://, иначе пароль сможет прочитать любой по пути.");
+    case T::Untrusted: return Tr(L"The certificate of this server is not trusted. Lyra does not send the password there.",
+                                 L"Сертификату этого сервера нельзя доверять. Lyra не отправит туда пароль.");
+    case T::NotWebDav: return Tr(L"The server answers, but not with WebDAV. Look up the WebDAV address in the settings of the cloud.",
+                                 L"Сервер отвечает, но не по WebDAV. Посмотрите адрес WebDAV в настройках облака.");
+    case T::WrongPassword: return Tr(L"The server does not accept this login and password. If the account has two-step sign-in, only an app password will do.",
+                                     L"Сервер не принимает этот логин и пароль. Если в аккаунте включён двухэтапный вход, подойдёт только пароль приложения.");
+    case T::NoFolder: return Tr(L"Lyra could not make its folder on the server. Is there space, and may this account write?",
+                                L"Lyra не смогла создать на сервере свою папку. Есть ли там место и может ли этот аккаунт записывать файлы?");
+    default: return Tr(L"The server does not answer. Check the address and the connection.", L"Сервер не отвечает. Проверьте адрес и подключение.");
     }
 }
 
@@ -170,7 +213,10 @@ void Tell() {
 // The copies for the settings page and the sidebar.
 void Show() {
     if (s_running) { Tell(); return; }
-    s_now.account = ToWide(s_drive.account);
+    s_now.place = s_place;
+    s_now.account = ToWide(s_place == SyncStatus::WebDav ? s_dav.Host() : s_place == SyncStatus::Folder ? s_folder.path : s_google.account);
+    s_now.address = ToWide(s_dav.url);
+    s_now.user = ToWide(s_dav.user);
     s_now.deviceName = ToWide(s_core.name);
     s_now.code = ToWide(s_core.Code());
     s_peers.clear();
@@ -253,7 +299,7 @@ void MergeBookmarks() {
 bool s_last = false;                            // it was the only device (the thread of the drive)
 
 void GiveUp(bool first = false) {               // not part of it any more
-    Do([] { s_core.Forget(); s_drive.SignOut(std::exchange(s_last, false)); return SyncResult::Ok; }, [](SyncResult) {
+    Do([] { s_core.Forget(); LeavePlace(std::exchange(s_last, false)); return SyncResult::Ok; }, [](SyncResult) {
         s_on = s_fresh = false;
         s_okAt = 0;
         s_lastRound = 0;
@@ -286,7 +332,7 @@ void Ended(SyncResult r) {
 void Round() {
     if (!s_on || s_now.needsSignIn) return;
     s_nextRound = ~0ULL;                        // none until this one has ended
-    Do([] { return s_core.Fetch(s_drive, NowUnixMs()); }, [](SyncResult r) {
+    Do([] { return s_core.Fetch(Drive(), NowUnixMs()); }, [](SyncResult r) {
         for (const SyncSent& page : std::exchange(s_core.received, {})) {
             const std::wstring url = ToWide(page.url);
             if (!Web(url)) continue;            // another device, but still: web pages only
@@ -296,7 +342,7 @@ void Round() {
         if (r != SyncResult::Ok) { Ended(r); return; }
         if (g_prefs.syncBookmarks) { MergeBookmarks(); Save(); }
         s_tabs = TabsMark();
-        Do([tabs = OpenTabs()] { return s_core.Push(s_drive, tabs, NowUnixMs()); }, Ended, true);
+        Do([tabs = OpenTabs()] { return s_core.Push(Drive(), tabs, NowUnixMs()); }, Ended, true);
     });
 }
 
@@ -312,7 +358,7 @@ void Started() {                                // it is on now
 
 // ---- turning on --------------------------------------------------------------------------------
 void Create() {
-    Do([] { return s_core.Create(s_drive); }, [](SyncResult r) {
+    Do([] { return s_core.Create(Drive()); }, [](SyncResult r) {
         if (r == SyncResult::Ok) { s_fresh = true; Started(); return; }
         if (r != SyncResult::AlreadyThere) s_now.trouble = TroubleOf(r);
         Phase(r == SyncResult::AlreadyThere ? SyncStatus::Choose : SyncStatus::Off);
@@ -320,7 +366,7 @@ void Create() {
 }
 
 void Join(const std::string& secret) {
-    Do([secret] { return s_core.Join(s_drive, secret); }, [](SyncResult r) {
+    Do([secret] { return s_core.Join(Drive(), secret); }, [](SyncResult r) {
         if (r == SyncResult::Ok) { s_fresh = false; Started(); return; }
         s_now.trouble = TroubleOf(r);
         Phase(SyncStatus::Choose);
@@ -331,7 +377,7 @@ void Join(const std::string& secret) {
 void Look() {
     Do([] {
         std::vector<SyncFile> files;
-        const SyncResult r = s_drive.List(files);
+        const SyncResult r = Drive().List(files);
         if (r != SyncResult::Ok) return r;
         return std::any_of(files.begin(), files.end(), [](auto& f) { return f.name.compare(0, 4, "dev-") == 0; }) ? SyncResult::AlreadyThere : SyncResult::NothingThere;
     }, [](SyncResult r) {
@@ -350,7 +396,7 @@ void OpenSignIn() {
 void EndPairing() {
     if (!s_pairs) return;
     s_pairs = false;
-    Do([] { s_pairing.End(s_drive); s_pairing = SyncPairing(); return SyncResult::Ok; }, [](SyncResult) { Show(); });
+    Do([] { s_pairing.End(Drive()); s_pairing = SyncPairing(); return SyncResult::Ok; }, [](SyncResult) { Show(); });
 }
 
 void PairingMoved(SyncResult) {
@@ -378,7 +424,7 @@ void PairingMoved(SyncResult) {
 } // namespace
 
 // ---- public ------------------------------------------------------------------------------------
-bool SyncAvailable() { return GoogleDrive::Available(); }
+bool SyncGoogleOffered() { return GoogleDrive::Available(); }
 bool SyncOn() { return s_on; }
 
 const SyncStatus& SyncNow() {
@@ -387,7 +433,6 @@ const SyncStatus& SyncNow() {
 }
 
 void SyncInit() {
-    if (!SyncAvailable()) return;
     const bool on = Load();
     if (s_core.name.empty()) s_core.name = ToUtf8(ComputerName());
     s_core.kind = "pc";
@@ -412,11 +457,10 @@ void SyncStepDone(LPARAM lp) {
 }
 
 void SyncTick() {
-    if (!SyncAvailable()) return;
     const ULONGLONG now = GetTickCount64();
     if (s_pairs && now >= s_nextPoll) {
         s_nextPoll = ~0ULL;
-        Do([] { return s_pairing.Poll(s_drive, NowUnixMs()); }, PairingMoved);
+        Do([] { return s_pairing.Poll(Drive(), NowUnixMs()); }, PairingMoved);
     }
     if (!s_on || now < s_nextLook || s_nextRound == ~0ULL) return;
     s_nextLook = now + 2000;
@@ -440,17 +484,17 @@ bool SyncTakesNavigation(const std::wstring& url) {
     const std::string answer = ToUtf8(url);
     PostMessageW(g_hWnd, WM_APP_CLOSE_TAB, (WPARAM)std::exchange(s_signInTab, 0), 0);
     Busy();
-    Do([sign, answer] { return s_drive.FinishSignIn(sign, answer); }, [before = s_now.account](SyncResult r) {
+    Do([sign, answer] { return s_google.FinishSignIn(sign, answer); }, [before = s_now.account](SyncResult r) {
         OpenSyncSettings();
         if (s_again) {
             s_again = false;
             s_now.needsSignIn = r != SyncResult::Ok;
             if (r != SyncResult::Ok) s_now.trouble = TroubleOf(r);
-            else if (!before.empty() && ToWide(s_drive.account) != before) {
+            else if (!before.empty() && ToWide(s_google.account) != before) {
                 // The files are on the other drive; a new set here would look like everything is gone.
                 s_now.trouble = Fill(Tr(L"This is another Google account. Sign in as {account}.", L"Это другой аккаунт Google. Войдите как {account}."), L"{account}", before);
                 s_now.needsSignIn = true;
-                s_drive.account = ToUtf8(before);
+                s_google.account = ToUtf8(before);
             } else Save();
             Phase(SyncStatus::On);
             Round();
@@ -468,28 +512,70 @@ void SyncTurnOn(bool join) {
     s_join = join;
     s_again = false;
     s_now.trouble.clear();
-    Phase(SyncStatus::SigningIn);
-    OpenSignIn();
+    Phase(SyncStatus::Places);
 }
 
-void SyncSignInAgain() { s_again = true; OpenSignIn(); }
+void SyncUseGoogle() {
+    s_now.trouble.clear();
+    Do([] { s_place = SyncStatus::Google; return SyncResult::Ok; }, [](SyncResult) { Phase(SyncStatus::SigningIn); OpenSignIn(); });
+}
+
+void SyncUseServer() { s_now.trouble.clear(); Phase(SyncStatus::Server); }
+
+void SyncConnectServer(const std::wstring& address, const std::wstring& user, const std::wstring& password) {
+    if (s_now.busy) return;
+    Busy();
+    auto trouble = std::make_shared<WebDavDrive::Trouble>();
+    Do([=, address = ToUtf8(address), user = ToUtf8(user), password = ToUtf8(password)] {
+        *trouble = s_dav.Connect(address, user, password);
+        if (*trouble != WebDavDrive::Trouble::None) return SyncResult::Failed;
+        s_place = SyncStatus::WebDav;
+        return SyncResult::Ok;
+    }, [trouble](SyncResult r) {
+        if (r != SyncResult::Ok) { s_now.trouble = TroubleOf(*trouble); Phase(SyncStatus::Server); return; }
+        if (!s_on) { Show(); Look(); return; }
+        s_again = s_now.needsSignIn = false;
+        Save();
+        Phase(SyncStatus::On);
+        Round();
+    });
+}
+
+void SyncUseFolder(const std::wstring& path) {
+    Busy();
+    Do([path = ToUtf8(path)] {
+        if (!s_folder.Open(path)) return SyncResult::Failed;
+        s_place = SyncStatus::Folder;
+        return SyncResult::Ok;
+    }, [](SyncResult r) {
+        if (r == SyncResult::Ok) { Show(); Look(); return; }
+        s_now.trouble = Tr(L"Lyra cannot write to this folder. Choose another one.", L"Lyra не может записывать в эту папку. Выберите другую.");
+        Phase(SyncStatus::Places);
+    });
+}
+
+void SyncSignInAgain() {
+    s_again = true;
+    if (s_now.place == SyncStatus::WebDav) SyncUseServer(); else OpenSignIn();
+}
 
 void SyncCancel() {
     s_signIn = {};
+    s_again = false;
     s_now.trouble.clear();
     EndPairing();
     if (s_on) { Phase(SyncStatus::On); return; }
     // From the QR code back to the ways to connect, from those out of the account.
     if (s_now.phase == SyncStatus::ShowQr || s_now.phase == SyncStatus::Confirm || s_now.phase == SyncStatus::Approve) { Phase(SyncStatus::Choose); return; }
     s_now.busy = false;
-    s_now.phase = SyncStatus::Off;
-    Do([] { s_drive.SignOut(false); return SyncResult::Ok; }, [](SyncResult) { Show(); });
+    s_now.phase = s_now.phase == SyncStatus::Server || s_now.phase == SyncStatus::SigningIn ? SyncStatus::Places : SyncStatus::Off;
+    Do([] { LeavePlace(false); return SyncResult::Ok; }, [](SyncResult) { Show(); });
     Tell();
 }
 
 void SyncStartAnew() {
     Busy();
-    Do([] { return s_core.Leave(s_drive, true); }, [](SyncResult r) {
+    Do([] { return s_core.Leave(Drive(), true); }, [](SyncResult r) {
         if (r == SyncResult::Ok) { Create(); return; }
         s_now.trouble = TroubleOf(r);
         Phase(SyncStatus::Choose);
@@ -505,7 +591,7 @@ void SyncJoinByCode(const std::wstring& code) {
 
 void SyncShowQr() {
     Busy();
-    Do([] { return s_pairing.Show(s_drive, s_core, NowUnixMs()); }, [](SyncResult r) {
+    Do([] { return s_pairing.Show(Drive(), s_core, NowUnixMs(), s_place == SyncStatus::WebDav ? "w" + s_dav.url + "\n" + s_dav.user : "g"); }, [](SyncResult r) {
         s_now.busy = false;
         s_pairs = r == SyncResult::Ok;
         s_nextPoll = GetTickCount64() + 2000;
@@ -517,7 +603,7 @@ void SyncShowQr() {
 void SyncAnswer(bool yes) {
     if (!yes) { SyncCancel(); return; }
     Busy();
-    Do([] { return s_pairing.Allow(s_drive); }, [](SyncResult r) {
+    Do([] { return s_pairing.Allow(Drive()); }, [](SyncResult r) {
         s_now.busy = false;
         if (r != SyncResult::Ok) s_now.trouble = TroubleOf(r);
         PairingMoved(r);
@@ -539,7 +625,7 @@ void SyncRename(const std::wstring& name) {
 
 void SyncRemoveDevice(const std::string& id) {
     Busy();
-    Do([id] { return s_core.RemoveDevice(s_drive, id, NowUnixMs()); }, [id](SyncResult r) {
+    Do([id] { return s_core.RemoveDevice(Drive(), id, NowUnixMs()); }, [id](SyncResult r) {
         s_now.busy = false;
         Save();                                        // the new key, whatever else happened
         if (s_core.peers.count(id)) { s_now.trouble = TroubleOf(r); Show(); return; }
@@ -553,7 +639,7 @@ void SyncRemoveDevice(const std::string& id) {
 void SyncTurnOff(bool everything) {
     EndPairing();
     Busy();
-    Do([everything] { return s_core.Leave(s_drive, everything, &s_last); }, [everything](SyncResult r) {
+    Do([everything] { return s_core.Leave(Drive(), everything, &s_last); }, [everything](SyncResult r) {
         // Without a connection it can still be turned off here; what is on the drive stays then.
         if (r != SyncResult::Ok && everything) { s_now.trouble = TroubleOf(r); Phase(SyncStatus::On); return; }
         GiveUp(true);
@@ -567,7 +653,7 @@ void SyncSend(const std::string& device, const std::wstring& url, const std::wst
     std::wstring name;
     for (auto& d : s_now.devices) if (d.id == device) name = d.name;
     if (name.empty() || !Web(url)) return;
-    Do([device, page = SyncedTab{ ToUtf8(title), ToUtf8(url) }] { return s_core.Send(s_drive, device, page); }, [name](SyncResult r) {
+    Do([device, page = SyncedTab{ ToUtf8(title), ToUtf8(url) }] { return s_core.Send(Drive(), device, page); }, [name](SyncResult r) {
         ShowToast(r == SyncResult::Ok ? Fill(Tr(L"Sent to {device}", L"Отправлено на устройство «{device}»"), L"{device}", name) : TroubleOf(r));
     });
 }
