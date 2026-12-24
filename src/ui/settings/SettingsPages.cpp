@@ -20,6 +20,7 @@
 #include "browser/StartPage.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
+#include "browser/TrackingProtection.h"
 #include "browser/WebContext.h"
 #include "core/Constants.h"
 #include "core/Localization.h"
@@ -831,6 +832,10 @@ void BuildPages() {
             Tr(L"EasyList, EasyPrivacy and RU AdList. Turn it off for one site in the “More” menu.",
                L"EasyList, EasyPrivacy и RU AdList. Для отдельного сайта: меню «Ещё»."),
             &g_prefs.adBlock, [save]() { AdBlockSetEnabled(g_prefs.adBlock); save(); }));
+        p.rows.push_back(RToggle(Tr(L"Protect from tracking", L"Защита от слежки"),
+            Tr(L"Your computer is harder to recognize, and embedded content from other sites gets no cookies.",
+               L"Узнать ваш компьютер труднее, а вставки с других сайтов не получают cookie."),
+            &g_prefs.hideFromTrackers, [save]() { TrackingProtectionApply(); save(); }));
         p.rows.push_back(RToggle(Tr(L"Remove tracking from links", L"Убирать метки слежки из ссылок"),
             Tr(L"utm_source, fbclid, gclid and similar are dropped when a page opens and when a link is copied.",
                L"utm_source, fbclid, gclid и подобные убираются при открытии страницы и копировании ссылки."),

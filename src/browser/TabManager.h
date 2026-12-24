@@ -47,6 +47,7 @@ void NavigateActive(const std::wstring& input);
 Tab* CreateTabWithConfiguration(WKPageConfigurationRef conf, bool openedByPage, bool select = true);
 WKPageConfigurationRef CreatePageConfigurationForTab();   // the settings every tab gets (caller releases)
 void CreateTab(const std::wstring& input);
+WKWebsiteDataStoreRef PrivateDataStore();        // the private tabs' store; null without them
 void CreatePrivateTab();             // Ctrl+Shift+N: a private (incognito) tab
 // The page's context menu: `input` (an address or a search) in a new tab, in the background (the
 // open tab stays) or in front, and private or not.

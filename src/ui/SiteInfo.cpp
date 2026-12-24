@@ -14,6 +14,7 @@
 #include "browser/SiteZoom.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
+#include "browser/TrackingProtection.h"
 #include "core/Localization.h"
 #include "core/Settings.h"
 #include "core/StringUtils.h"
@@ -42,7 +43,7 @@
 namespace {
 
 enum Item {
-    kNone, kConnection, kPermFirst, kPermLast = kPermFirst + 3, kAdBlock, kBlocked, kDark, kLook, kZoomOut, kZoomValue, kZoomIn,
+    kNone, kConnection, kPermFirst, kPermLast = kPermFirst + 3, kAdBlock, kBlocked, kTracking, kDark, kLook, kZoomOut, kZoomValue, kZoomIn,
     kHidden, kHide, kPasswords, kDataDelete, kSettings,
 };
 const char* const kPermKinds[4] = { "camera", "microphone", "geolocation", "notifications" };
@@ -225,6 +226,7 @@ void Build() {
     y += S(kRowH);
     s_rows.push_back({ kBlocked, RectF(x, y, w, S(kBlockedH * (BlockedHere() ? 2 : 1) + 6)) });
     y += s_rows.back().r.Height;
+    if (g_prefs.hideFromTrackers) { s_rows.push_back({ kTracking, RectF(x, y, w, S(kRowH)) }); y += S(kRowH); }
     if (t && DarkPagesCan(*t)) {
         s_rows.push_back({ kDark, RectF(x, y, w, S(kRowH)) });
         y += S(kRowH);
@@ -395,6 +397,11 @@ void Paint(HDC hdc) {
             if (BlockedHere()) line(Tr(L"Blocked on this page", L"Заблокировано на странице"), t ? t->blockedAds : 0);
             line(Tr(L"Blocked in all", L"За всё время"), AdBlockTotalBlocked());
         }
+        if (const Row* r = RowOf(kTracking)) {
+            hoverBg(kTracking, r->r);
+            label(r->r, L"\uE928", Tr(L"Fingerprinting protection", L"Защита от отпечатка"), T.icon);
+            drawSwitch(r->r, TrackingProtectionOn(s_url));
+        }
         if (const Row* r = RowOf(kDark)) {
             hoverBg(kDark, r->r);
             label(r->r, L"\uE708", Tr(L"Dark theme", L"Тёмная тема"), T.icon);
@@ -529,6 +536,10 @@ void Act(int id) {
     switch (id) {
     case kConnection: SiteInfoClose(); ShowCertificate(); return;
     case kAdBlock: AdBlockSetAllowedOn(s_url, !AdBlockAllowedOn(s_url)); break;
+    case kTracking:                                           // the page counts what it reads from its start
+        TrackingProtectionSet(s_url, !TrackingProtectionOn(s_url));
+        if (t->page) WKPageReload(t->page);
+        break;
     case kDark: DarkPagesToggle(*t); break;
     case kLook: SiteInfoClose(); LookPanelToggle(); return;
     case kZoomOut: SiteZoomStep(-1); break;

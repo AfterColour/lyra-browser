@@ -32,6 +32,8 @@ the Chrome Web Store and Firefox Add-ons, and updates itself in the background.
 
 **Privacy**
 - Ad and tracker blocking, YouTube ads included; tracking parameters removed from links
+- Protection from tracking: content from other sites gets no cookies unless you allow it, and
+  fingerprints drawn from graphics and sound differ from site to site
 - Private tabs; passwords and passkeys kept encrypted on the computer or in Bitwarden or Proton
   Pass, sign-in with Windows Hello
 - Every part of the engine runs in a sandbox: pages in an AppContainer, graphics and network in

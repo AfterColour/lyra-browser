@@ -13,7 +13,7 @@
 struct PermissionAsk {
     unsigned long long seq = 0;      // unique per question
     unsigned long long tabId = 0;
-    std::string kind;                // "notifications" | "geolocation" | "camera" | "microphone" | "camera+microphone"
+    std::string kind;                // "notifications" | "geolocation" | "camera" | "microphone" | "camera+microphone" | "cookies"
     std::string origin;              // "https://example.com"
     std::wstring site;               // "example.com"
     // Camera / microphone asks: the devices WebKit offers (UIDs and names, same order) and the
@@ -37,6 +37,10 @@ void PermissionsDecideNotifications(WKPageRef page, WKSecurityOriginRef origin, 
 void PermissionsDecideGeolocation(WKPageRef page, WKSecurityOriginRef origin, WKGeolocationPermissionRequestRef request);
 // getUserMedia: the camera, the microphone or both; remembered per site for each device kind.
 void PermissionsDecideUserMedia(WKPageRef page, WKSecurityOriginRef origin, WKUserMediaPermissionRequestRef request);
+
+// document.requestStorageAccess: embedded content of another site (`domain`) wants its cookies here.
+// WebKit remembers a yes; a no counts once.
+void PermissionsDecideStorageAccess(WKPageRef page, WKStringRef domain, WKPageRequestStorageAccessConfirmResultListenerRef listener);
 
 // getDisplayMedia: the picker of screens and windows (WM_APP_SCREEN_SHARE, main window). Not
 // remembered: every request asks.

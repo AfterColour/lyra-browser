@@ -335,6 +335,9 @@ void PermissionPromptUpdate() {
             } else if (ask->kind == "camera+microphone") {
                 v.icon = L"\uE714";
                 v.what = Tr(L"Use your camera and microphone", L"Доступ к камере и микрофону");
+            } else if (ask->kind == "cookies") {
+                v.icon = L"\uE8B7";
+                v.what = Tr(L"Use its cookies on this page", L"Доступ к своим cookie на странице");
             } else {
                 v.icon = L"\uEA8F";
                 v.what = Tr(L"Show notifications", L"Показ уведомлений");

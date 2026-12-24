@@ -85,6 +85,7 @@ struct Prefs {
     bool clearExitHistory = false, clearExitCookies = false, clearExitCache = false, clearExitDownloads = false;
     bool adBlock = true;         // block ads and trackers (Settings > Privacy, browser/AdBlock.cpp)
     int  darkPages = 0;          // dark theme for sites: 0 off, 1 with Lyra's dark theme, 2 always (browser/DarkPages)
+    bool hideFromTrackers = true; // no cookies for other sites' content, a changed fingerprint, GPC (browser/TrackingProtection)
     bool stripTracking = true;   // utm_*, fbclid, gclid ... dropped from opened and copied links (core/CleanUrl)
     bool httpsOnly = true;       // http:// pages open as https://, with a warning before plain HTTP (browser/SiteWarnings)
     bool revokedCertificates = true;  // look pages' certificates up in the issuers' revocation lists (browser/Revocation)

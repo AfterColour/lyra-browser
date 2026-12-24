@@ -55,6 +55,7 @@
 #include <string>
 #include <vector>
 #include "browser/TabManager.h"
+#include "browser/TrackingProtection.h"
 #include "browser/WebContext.h"
 #include "core/Constants.h"
 #include "core/Settings.h"
@@ -265,6 +266,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     GraphicsWatchInit();                               // pages that stay black: another way of drawing (app/GraphicsWatch.cpp)
 
     g_dataStore = CreateWebsiteDataStore();
+    TrackingProtectionInit();
+    TrackingProtectionApply();
     SystemProxyInit();                                 // the Windows proxy (VPN clients' "system proxy" mode)
 
     g_preferences = WKPreferencesCreate();

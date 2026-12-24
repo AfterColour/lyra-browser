@@ -31,6 +31,7 @@
 #include "browser/Tab.h"
 #include "browser/TabGroups.h"
 #include "browser/TabManager.h"
+#include "browser/TrackingProtection.h"
 #include "core/Constants.h"
 #include "core/StringUtils.h"
 #include "ui/TabTransition.h"
@@ -356,7 +357,11 @@ static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action
         }
     }
     // Sites the user turned ad blocking off for: the page loads without the content blockers.
-    if (g_prefs.adBlock && !AdBlockAllowedOn(url)) {
+    // The others, unless the user turned that off, are loaded with the protection from tracking.
+    const bool blockersOff = g_prefs.adBlock && !AdBlockAllowedOn(url);
+    const bool own = _wcsnicmp(url.c_str(), L"file:", 5) == 0 || _wcsnicmp(url.c_str(), L"lyra-extension:", 15) == 0;
+    const bool protect = !own && TrackingProtectionOn(url);
+    if (blockersOff || protect) {
         bool mainFrame = false;
         if (WKFrameInfoRef fi = WKNavigationActionCopyTargetFrameInfo(action)) {
             mainFrame = WKFrameInfoGetIsMainFrame(fi);
@@ -364,7 +369,8 @@ static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action
         }
         if (mainFrame) {
             WKWebsitePoliciesRef policies = WKWebsitePoliciesCreate();
-            WKWebsitePoliciesSetContentBlockersEnabled(policies, false);
+            if (blockersOff) WKWebsitePoliciesSetContentBlockersEnabled(policies, false);
+            if (protect) TrackingProtectionAddTo(policies, url);
             WKFramePolicyListenerUseWithPolicies(listener, policies);
             WKRelease(policies);
             return;
@@ -655,6 +661,8 @@ void SetPageClients(WKPageRef page, TabCtx* ctx) {
             WKGeolocationPermissionRequestRef request, const void*) { PermissionsDecideGeolocation(page, origin, request); };
     ui.decidePolicyForUserMediaPermissionRequest = [](WKPageRef page, WKFrameRef, WKSecurityOriginRef origin, WKSecurityOriginRef,
             WKUserMediaPermissionRequestRef request, const void*) { PermissionsDecideUserMedia(page, origin, request); };
+    ui.requestStorageAccessConfirm = [](WKPageRef page, WKFrameRef, WKStringRef requesting, WKStringRef,
+            WKPageRequestStorageAccessConfirmResultListenerRef listener, const void*) { PermissionsDecideStorageAccess(page, requesting, listener); };
     WKPageSetPageUIClient(page, &ui.base);
 
     WKPageFindClientV0 fc = {};

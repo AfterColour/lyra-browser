@@ -127,6 +127,12 @@ std::vector<Pending> s_pending;
 unsigned long long s_nextSeq = 1;
 
 void Resolve(const Pending& p, bool allowed) {
+    if (p.ask.kind == "cookies") {
+        Log("permission cookies %s: %s", p.ask.origin.c_str(), allowed ? "allowed" : "denied");
+        WKPageRequestStorageAccessConfirmResultListenerCall((WKPageRequestStorageAccessConfirmResultListenerRef)p.request, allowed);
+        WKRelease(p.request);
+        return;
+    }
     if (p.ask.kind == "geolocation") {
         if (allowed) WKGeolocationPermissionRequestAllow((WKGeolocationPermissionRequestRef)p.request);
         else WKGeolocationPermissionRequestDeny((WKGeolocationPermissionRequestRef)p.request);
@@ -385,6 +391,20 @@ void PermissionsDecideNotifications(WKPageRef page, WKSecurityOriginRef origin, 
 
 void PermissionsDecideGeolocation(WKPageRef page, WKSecurityOriginRef origin, WKGeolocationPermissionRequestRef request) {
     Decide("geolocation", page, origin, request);
+}
+
+void PermissionsDecideStorageAccess(WKPageRef page, WKStringRef domain, WKPageRequestStorageAccessConfirmResultListenerRef listener) {
+    Pending p;
+    p.ask.kind = "cookies";
+    p.ask.origin = WKStrUtf8(domain);
+    p.request = WKRetain(listener);
+    const Tab* t = TabOfPage(page);
+    if (!t || p.ask.origin.empty()) { Resolve(p, false); return; }
+    p.ask.tabId = t->id;
+    p.ask.site = ToWide(p.ask.origin);
+    p.ask.seq = s_nextSeq++;
+    s_pending.push_back(std::move(p));
+    PermissionPromptUpdate();
 }
 
 namespace {

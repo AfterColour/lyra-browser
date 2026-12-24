@@ -1,5 +1,6 @@
 // Lyra — список вкладок: создание, закрытие, переключение, навигация, восстановление.
 #include "browser/TabManager.h"
+#include "browser/TrackingProtection.h"
 #include "app/LaunchCheck.h"
 #include "app/Profiles.h"
 #include "browser/Touchpad.h"
@@ -591,8 +592,15 @@ void CreateTab(const std::wstring& input) {
 // dropped with the last private tab, so whatever they kept is gone.
 static WKWebsiteDataStoreRef s_privateStore = nullptr;
 
+static void CreatePrivateStore() {
+    s_privateStore = WKWebsiteDataStoreCreateNonPersistentDataStore();
+    TrackingProtectionApplyTo(s_privateStore);
+}
+
+WKWebsiteDataStoreRef PrivateDataStore() { return s_privateStore; }
+
 void CreatePrivateTab() {
-    if (!s_privateStore) s_privateStore = WKWebsiteDataStoreCreateNonPersistentDataStore();
+    if (!s_privateStore) CreatePrivateStore();
     SystemProxyApply(s_privateStore);
     WKPageConfigurationRef conf = CreatePageConfiguration();
     if (s_privateStore) WKPageConfigurationSetWebsiteDataStore(conf, s_privateStore);
@@ -605,7 +613,7 @@ void CreatePrivateTab() {
 }
 
 Tab* OpenInNewTab(const std::wstring& input, bool background, bool privateTab) {
-    if (privateTab && !s_privateStore) s_privateStore = WKWebsiteDataStoreCreateNonPersistentDataStore();
+    if (privateTab && !s_privateStore) CreatePrivateStore();
     if (privateTab) SystemProxyApply(s_privateStore);
     WKPageConfigurationRef conf = CreatePageConfiguration();
     if (privateTab && s_privateStore) WKPageConfigurationSetWebsiteDataStore(conf, s_privateStore);
@@ -1009,7 +1017,7 @@ void HandleTabCrashed(unsigned long long id, int reason) {
 std::unique_ptr<Tab> CreatePreviewTab(HWND parent, const RECT& r, bool privateTab) {
     if (g_closing || g_tabOp || !g_context || !parent) return nullptr;
     TabOpGuard guard;
-    if (privateTab && !s_privateStore) s_privateStore = WKWebsiteDataStoreCreateNonPersistentDataStore();
+    if (privateTab && !s_privateStore) CreatePrivateStore();
     if (privateTab) SystemProxyApply(s_privateStore);
     WKPageConfigurationRef conf = CreatePageConfiguration();
     if (privateTab && s_privateStore) WKPageConfigurationSetWebsiteDataStore(conf, s_privateStore);
