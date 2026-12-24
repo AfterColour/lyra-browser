@@ -49,6 +49,7 @@
 #include "browser/Downloads.h"
 #include "browser/Extensions.h"
 #include "browser/ExtensionStore.h"
+#include "ui/Glass.h"
 #include "ui/Previews.h"
 #include "ui/Animation.h"
 #include "ui/Chrome.h"
@@ -342,6 +343,7 @@ void LayoutWebViews() {
     if (!g_fullScreenView) ParkBackgroundViews(w, h);
     SidebarPositionViews();                              // the sidebar's panel (hidden in fullscreen)
     if (g_fullScreenView) OverviewHide(); else OverviewAreaChanged();
+    if (!g_fullScreenView) GlassInsetsSync();             // (a start page's wallpaper goes on under the panels)
 }
 
 void RefreshLayout(bool animate) {
@@ -1327,6 +1329,9 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return 0;
     case WM_APP_DNR:
         ExtensionsDnrReady(lParam);
+        return 0;
+    case WM_APP_GLASS:
+        GlassPictureReady();
         return 0;
     case WM_APP_PREVIEWS:
         PreviewsReady();

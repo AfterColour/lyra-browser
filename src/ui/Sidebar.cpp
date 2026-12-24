@@ -43,6 +43,7 @@
 #include "ui/Chrome.h"
 #include "ui/Dialogs.h"
 #include "ui/Draw.h"
+#include "ui/Glass.h"
 #include "ui/MainWindow.h"
 #include "ui/Menu.h"
 #include "ui/Theme.h"
@@ -719,8 +720,7 @@ SideHit HitAll(float x, float y, int& index) {
 void PaintStrip(Graphics& g, bool fill, int hKind, int hIdx, int dKind, int dIdx) {
     const Theme& T = g_th;
     if (fill) {
-        SolidBrush b(MicaActive() ? PageColor() : T.frame);
-        g.FillRectangle(&b, s_strip);
+        GlassFill(g, s_strip, MicaActive() ? PageColor() : T.frame);
     }
     Pen sep(T.sep, 1.f);
     const float x2 = s_left ? s_strip.GetRight() - 0.5f : s_strip.X + 0.5f;
@@ -756,7 +756,7 @@ void PaintPanel(Graphics& g, int hKind, int hIdx, int dKind, int dIdx) {
     const Theme& T = g_th;
     SolidBrush page(PageColor());
     g.FillRectangle(&page, s_panel);
-    if (!MicaActive()) { SolidBrush frame(T.frame); g.FillRectangle(&frame, s_header); }
+    if (!MicaActive()) GlassFill(g, s_header, T.frame);
     Pen sep(T.sep, 1.f);
     const float ex = s_left ? s_panel.GetRight() - 0.5f : s_panel.X + 0.5f;
     g.DrawLine(&sep, ex, s_panel.Y, ex, s_panel.GetBottom());

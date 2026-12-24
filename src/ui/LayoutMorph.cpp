@@ -13,6 +13,7 @@
 #include "ui/Animation.h"
 #include "ui/Chrome.h"
 #include "ui/Compositor.h"
+#include "ui/Glass.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 
@@ -43,6 +44,7 @@ ComPtr<IDCompositionTarget> s_target;
 ComPtr<IDCompositionVisual> s_root;
 std::vector<Piece> s_pieces;
 Layer s_page, s_fill[4];                    // the old page, the frame around it while it is under way
+bool s_fillPic = false;                       // ... shows the wallpaper behind the panels (ui/Glass), not a colour
 RectF s_c0, s_c1;                           // the page area before and after
 ChromeShot s_old;
 std::vector<DWORD> s_pagePx;
@@ -110,6 +112,7 @@ void Finish() {
     s_pieces.clear();
     s_page = Layer();
     for (Layer& l : s_fill) l = Layer();
+    s_fillPic = false;
     s_root.Reset();
     s_target.Reset();
     if (g_comp.dc) g_comp.dc->Commit();
@@ -135,6 +138,11 @@ void Frame(float ms) {
     for (int i = 0; i < 4; ++i) {
         const bool any = gap[i].Width > 0.5f && gap[i].Height > 0.5f;
         if (!s_fill[i].v) continue;
+        if (s_fillPic) {                                   // the wallpaper behind the panels: its part there
+            s_fill[i].src = any ? gap[i] : RectF(0, 0, 1, 1);
+            Place(s_fill[i], s_fill[i].src, 0, false, any ? 1.f : 0.f);
+            continue;
+        }
         if (any) {                                         // a small square of the colour, stretched
             s_fill[i].v->SetOffsetX(0.f);
             D2D_MATRIX_3X2_F m = {};
@@ -322,10 +330,12 @@ void LayoutMorphGo() {
     {
         const Color f = g_th.frame;
         std::vector<DWORD> sq(64, 0xFF000000u | ((DWORD)f.GetR() << 16) | ((DWORD)f.GetG() << 8) | f.GetB());
-        const auto fill = CompUpload(sq.data(), 32, 8, 8);
+        const auto glass = GlassPicture();
+        const auto fill = glass ? CompUpload(*glass) : CompUpload(sq.data(), 32, 8, 8);
+        s_fillPic = glass != nullptr;
         for (Layer& l : s_fill) {
             MakeLayer(l, fill.Get(), RectF(0, 0, 8, 8));
-            if (l.v) l.v->SetClip((IDCompositionClip*)nullptr);
+            if (l.v && !s_fillPic) l.v->SetClip((IDCompositionClip*)nullptr);
         }
     }
 

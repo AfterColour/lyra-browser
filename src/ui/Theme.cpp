@@ -8,6 +8,7 @@
 #include "browser/TabManager.h"
 #include "core/Settings.h"
 #include "ui/AddressBar.h"
+#include "ui/Glass.h"
 #include "ui/MainWindow.h"
 #include "ui/UiLayout.h"
 #include "ui/settings/SettingsWindow.h"
@@ -138,7 +139,7 @@ bool MicaSupported() {
 bool MicaActive() {
     HIGHCONTRASTW hc = { sizeof(hc) };
     if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON)) return false;
-    return g_prefs.mica && MicaSupported() && !CustomThemeColorsOn()      // a theme brings its own colours
+    return g_prefs.mica && !g_prefs.panelWallpaper && MicaSupported() && !CustomThemeColorsOn()      // a theme brings its own colours
         && !AutoHideNow().on                                               // (the page slides over the rows: in a backdrop area it is see-through)
         && !UiFrameColorSet();                                            // ... and so may the layout (ui/UiLayout)
 }
@@ -225,6 +226,7 @@ void ThemeReapplyUiColors() {
     if (g_hWnd) {
         ApplyDwm(g_hWnd);
         UpdateMainBackdrop(true);
+        GlassRefresh();
         InvalidateRect(g_hWnd, nullptr, FALSE);
         if (g_urlEdit) InvalidateRect(g_urlEdit, nullptr, TRUE);
     }

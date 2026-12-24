@@ -2,6 +2,7 @@
 #include "browser/StartPage.h"
 #include "browser/Reader.h"
 #include "browser/Wallpaper.h"
+#include "ui/Glass.h"
 #include "browser/Bookmarks.h"
 #include "browser/Downloads.h"
 #include "browser/Favicons.h"
@@ -124,6 +125,7 @@ std::wstring StartPageUrl(bool welcome) {
         url += L"&sugg=" + ToWide(UrlEncode(ToUtf8(EntriesJson(HistoryTopSites(40), false))));
         // The widgets' layout and settings, and the wallpaper pictures (browser/Wallpaper.cpp).
         url += L"&cfg=" + ToWide(UrlEncode(ToUtf8(StartConfigJson()))) + WallpaperParams();
+        url += L"&ins=" + GlassInsets(nullptr);           // (last: RefreshStartPages compares without it)
         WallpaperBingEnsure();
     }
     if (welcome) {
@@ -361,13 +363,17 @@ static void OnBookmarksChanged() {
 }
 static const bool s_hooked = (g_bookmarksChanged = &OnBookmarksChanged, true);
 
+// Where the page lies in the window is told to an open page by a script (ui/Glass): no reason to load it again.
+static std::wstring WithoutInsets(const std::wstring& url) { return url.substr(0, url.rfind(L"&ins=")); }
+
 void RefreshStartPages() {
+    GlassRefresh();
     for (auto& tp : g_tabs) {
         Tab& t = *tp;
         if (t.state != TabState::Live || !t.page || !IsStartPageUrl(t.url)) continue;
         if (t.url.find(L"welcome=1") != std::wstring::npos) continue;   // restyles itself as you choose
         const std::wstring fresh = t.privateTab ? PrivatePageUrl() : StartPageUrl();
-        if (fresh == t.url) continue;
+        if (WithoutInsets(fresh) == WithoutInsets(t.url)) continue;
         LoadInTab(t, fresh);
     }
     RefreshHistoryPages();

@@ -47,6 +47,7 @@
 #include "LyraVersion.h"
 #include "app/Updater.h"
 #include "ui/CommandPalette.h"
+#include "ui/Glass.h"
 #include "ui/Shortcuts.h"
 #include "app/BugReport.h"
 
@@ -380,13 +381,39 @@ void BuildPages() {
                L"Кнопки, цвета, скругления и шрифт. Изменения сохраняются в вашу раскладку."),
             Tr(L"Customize\x2026", L"Настроить\x2026"),
             []() { if (!CustomizeActive()) CustomizeBegin(); if (g_hWnd) SetForegroundWindow(g_hWnd); }));
-        if (MicaSupported())
-            p.rows.push_back(RToggle(Tr(L"Mica", L"Эффект Mica"),
-                Tr(L"The desktop shows through the tab strip and toolbar, softly blurred.",
-                   L"Фон рабочего стола мягко просвечивает сквозь панели вкладок и инструментов."),
-                &g_prefs.mica, theme));
-        else
-            p.rows.push_back(RInfo(Tr(L"Mica", L"Эффект Mica"), Tr(L"Needs Windows 11 22H2", L"Нужна Windows 11 22H2")));
+        {   // What is behind the panels: 0 the theme's colour, 1 Mica (where Windows has it), 2 the wallpaper
+            std::vector<std::wstring> names = { Tr(L"Theme color", L"Цвет темы") };
+            std::vector<int> ids = { 0 };
+            if (MicaSupported()) { names.push_back(Tr(L"Desktop (Mica)", L"Рабочий стол (Mica)")); ids.push_back(1); }
+            names.push_back(Tr(L"Start page wallpaper", L"Обои стартовой страницы"));
+            ids.push_back(2);
+            p.rows.push_back(RChoice(Tr(L"Panel background", L"Фон панелей"),
+                Tr(L"What shows softly through the tabs, toolbar and sidebar. Mica needs Windows 11 22H2, the wallpaper works on any Windows.",
+                   L"Что мягко просвечивает сквозь вкладки, панель инструментов и боковую панель. Для Mica нужна Windows 11 22H2, обои работают на любой Windows."),
+                names,
+                [ids]() {
+                    const int now = g_prefs.panelWallpaper ? 2 : g_prefs.mica ? 1 : 0;
+                    for (size_t i = 0; i < ids.size(); ++i) if (ids[i] == now) return (int)i;
+                    return 0;
+                },
+                [ids, theme](int i) {
+                    if (i < 0 || i >= (int)ids.size()) return;
+                    g_prefs.panelWallpaper = ids[i] == 2;
+                    if (ids[i] != 2) g_prefs.mica = ids[i] == 1;
+                    theme();
+                    SettingsRefresh();
+                }));
+            if (g_prefs.panelWallpaper) {
+                p.rows.push_back(RSlider(Tr(L"Panel transparency", L"Прозрачность панелей"),
+                    Tr(L"Text stays readable: spots of the wallpaper that are too bright or too dark for it are softened.",
+                       L"Текст остаётся читаемым: слишком светлые или тёмные для него места обоев смягчаются."), 10, 90, 5,
+                    []() { return g_prefs.panelClear; }, [](int v) { g_prefs.panelClear = v; SaveSettings(); GlassRefresh(); },
+                    [](int v) { return std::to_wstring(v) + L"%"; }));
+                p.rows.push_back(RSlider(Tr(L"Wallpaper blur", L"Размытие обоев"), L"", 0, 40, 4,
+                    []() { return g_prefs.panelBlur; }, [](int v) { g_prefs.panelBlur = v; SaveSettings(); GlassRefresh(); },
+                    [](int v) { return v == 0 ? std::wstring(Tr(L"Off", L"Выкл.")) : std::to_wstring(v) + L" px"; }));
+            }
+        }
         p.rows.push_back(RToggleGear(Tr(L"Animations", L"Анимации"),
             Tr(L"Tabs glide, highlights fade.",
                L"Вкладки плавно двигаются, подсветка плавно гаснет."),

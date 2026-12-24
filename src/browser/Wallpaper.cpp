@@ -9,6 +9,7 @@
 #include <map>
 #include "core/Settings.h"
 #include "core/StringUtils.h"
+#include "ui/Glass.h"
 #include "ui/MainWindow.h"
 #include <shobjidl.h>
 #include <atomic>
@@ -103,6 +104,7 @@ std::wstring StartConfigJson() { return ToWide(ReadAll(ConfigPath())); }
 void StartConfigSave(const std::string& utf8Json) {
     if (utf8Json.size() > (4 << 20)) return;               // a page gone wrong; keep the last good one
     if (!WriteAll(ConfigPath(), utf8Json)) Log("start page: cannot write %ls", ConfigPath().c_str());
+    GlassRefresh();                                       // (the panels may show the wallpaper too)
 }
 
 std::wstring WallpaperParams() {
@@ -175,6 +177,28 @@ std::string StartWallpaperId() {
     const std::string cfg = ReadAll(ConfigPath());
     const size_t w = cfg.find("\"wallpaper\":{");
     return w == std::string::npos ? std::string() : JsonField(cfg.substr(w, cfg.find('}', w) - w), "id");
+}
+
+int StartWallpaperDim() {
+    const std::string cfg = ReadAll(ConfigPath());
+    const size_t w = cfg.find("\"wallpaper\":{");
+    if (w == std::string::npos) return 0;
+    const size_t d = cfg.find("\"dim\":", w);
+    return d != std::string::npos && d < cfg.find('}', w) ? std::max(0, std::min(100, atoi(cfg.c_str() + d + 6))) : 0;
+}
+
+std::wstring StartWallpaperFile() {
+    const std::string kind = StartWallpaperKind();
+    std::wstring file;
+    if (kind == "bing") file = Dir() + L"\\bing.jpg";
+    else if (kind == "file") {
+        if (const std::wstring name = CustomName(); !name.empty()) file = Dir() + L"\\" + name;
+    } else if (kind == "theme") {
+        const std::wstring id = ToWide(StartWallpaperId());
+        for (const CustomTheme& t : CustomThemes())
+            if (t.id == id && !t.picture.empty()) file = t.dir + L"\\" + t.picture;
+    }
+    return !file.empty() && GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES ? file : std::wstring();
 }
 
 void StartWallpaperSet(const std::string& kind, const std::string& id) {

@@ -16,4 +16,6 @@ bool WallpaperPickFile();                             // false: cancelled
 // The wallpaper chosen in start.json ("builtin", "bing", "file", "theme"), and changing it.
 std::string StartWallpaperKind();
 std::string StartWallpaperId();                       // the theme's id with kind "theme"
+int StartWallpaperDim();                             // how much it is darkened, %
+std::wstring StartWallpaperFile();                   // its picture; "" for a built-in one (or one not there yet)
 void StartWallpaperSet(const std::string& kind, const std::string& id = "");

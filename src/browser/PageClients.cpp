@@ -37,6 +37,7 @@
 #include "ui/TabTransition.h"
 #include "ui/Chrome.h"
 #include "ui/Dialogs.h"
+#include "ui/Glass.h"
 #include "ui/MainWindow.h"
 #include "ui/LinkPreview.h"
 #include "browser/PageCleanup.h"
@@ -168,6 +169,7 @@ static void OnDidFinish(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     TransitionLoaded(t->id);             // a new tab with a Lyra page: its cover can go
     ReaderPageLoaded(*t);                // an article? (the book in the address field)
     TranslatePageLoaded(*t);             // another language? (or keep translating)
+    GlassInsetsSync(t);                  // a start page: where it lies in the window (ui/Glass)
     DevProbePageLoaded(*t);              // LYRA_PROBE measurements (developer)
     InvalidateChrome();
 }

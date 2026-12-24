@@ -8,6 +8,7 @@
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
+#include "ui/Glass.h"
 #include "ui/Chrome.h"
 
 #include <fstream>
@@ -86,11 +87,12 @@ void ApplyToSite(const std::wstring& site, bool privateTabs) {
     for (Tab* t : FloatingTabs())
         if (t->page && t->privateTab == privateTabs && SiteOf(*t) == site) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
     InvalidateChrome();
+    GlassInsetsSync();
 }
 
 void Set(Tab& t, double z) {
     const std::wstring site = SiteOf(t);
-    if (site.empty()) { WKPageSetPageZoomFactor(t.page, z); InvalidateChrome(); return; }
+    if (site.empty()) { WKPageSetPageZoomFactor(t.page, z); InvalidateChrome(); GlassInsetsSync(); return; }
     auto& map = t.privateTab ? s_private : s_zoom;
     if (std::fabs(z - g_zoom) < 0.005) map.erase(site);      // the default again: not its own any more
     else map[site] = z;
@@ -149,4 +151,5 @@ void SiteZoomDefaultChanged() {
     for (auto& t : g_tabs) if (t->page) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
     for (Tab* t : FloatingTabs()) if (t->page) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
     InvalidateChrome();
+    GlassInsetsSync();
 }

@@ -7,6 +7,7 @@
     favs    the bookmarks in Favorites; top: the most visited sites; icons: cached site icons
     wpdir   the folder with the wallpaper pictures: custom=<file> (the user's), bing=1 (picture
             of the day) with bingInfo / bingLink; picked=1 right after a picture was chosen
+    ins     where the page lies in the window (ui/Glass.h; later lyraInsets())
   Other lyra:// links: bookmarks-add/remove (Favorites), favicons, go?q= (search),
   start-wallpaper-file (file dialog).
 -->
@@ -69,7 +70,12 @@
   #wall, #stars { position: absolute; left: 0; top: 0; width: 100%; min-height: 100%; height: var(--page-h, 100%); }
   /* The dim is painted into the wallpaper itself: a separate translucent overlay layer shows thin
      light lines where its tiles meet. */
-  #wall { z-index: 0; --dim: 0;
+  /* The picture is laid out over the whole browser window, of which the page is a part: with the
+     wallpaper behind Lyra's panels too (ui/Glass) both are one picture. #wall cuts out the page's
+     part; --in-* is what the window has beside it (0 without that look). */
+  #wall { z-index: 0; --dim: 0; overflow: hidden; }
+  #wall::before { content: ""; position: absolute; left: calc(-1 * var(--in-l, 0px)); top: calc(-1 * var(--in-t, 0px));
+          right: calc(-1 * var(--in-r, 0px)); bottom: calc(-1 * var(--in-b, 0px));
           background-image: linear-gradient(rgba(0,0,0,var(--dim)), rgba(0,0,0,var(--dim))), var(--wp, none);
           background-size: cover; background-position: center top; background-repeat: no-repeat; }
   #stars { z-index: 0; pointer-events: none; overflow: hidden; }
@@ -607,6 +613,8 @@ function glassValues() {
     $(id).value = g[key]; $(id + "Value").textContent = g[key] + unit;
   }
 }
+// Lyra tells what the browser window has beside the page: left, top, right, bottom, in px.
+window.lyraInsets = (...a) => ["l", "t", "r", "b"].forEach((side, i) => $("wall").style.setProperty("--in-" + side, (a[i] || 0) + "px"));
 function applyWallpaper() {
   const wp = cfg.wallpaper, wall = $("wall");
   wall.className = "";
@@ -1503,6 +1511,7 @@ if (q.get("private") === "1") {
   for (const id of ["wall", "board", "customize"]) $(id).classList.remove("hidden");
   const picked = q.get("picked") === "1";
   if (picked) { cfg.wallpaper = { kind: "file", dim: cfg.wallpaper.dim || 0 }; save(true); }
+  lyraInsets(...(q.get("ins") || "").split(",").map(Number));
   applyWallpaper();
   if (picked) { panelTab = "walls"; editing = true; document.body.classList.add("editing"); renderPanel(); }
   else if (q.get("edit") === "1") { prepEditing(true); setTimeout(() => setEditing(true), 350); }   // Settings > Start Page > Widgets

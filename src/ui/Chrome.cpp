@@ -40,6 +40,7 @@
 #include "ui/DownloadsPopup.h"
 #include "ui/Animation.h"
 #include "ui/AutoHide.h"
+#include "ui/Glass.h"
 #include "ui/LayoutMorph.h"
 #include "ui/Draw.h"
 #include "ui/MainWindow.h"
@@ -1621,11 +1622,11 @@ static void DrawChrome(Graphics& g, int w, int h) {
 
     // Backgrounds: chrome, page area (visible only before the first page paints), hairlines
     {
-        SolidBrush frame(T.frame), page(T.page);
+        SolidBrush page(T.page);
         if (!s_paintTransparent) {                       // with Mica the backdrop is the frame
-            g.FillRectangle(&frame, 0.f, 0.f, fw, L.chromeH);
-            if (L.footH > 0) g.FillRectangle(&frame, 0.f, L.footY, fw, L.footH);
-            if (L.sideW > 0) g.FillRectangle(&frame, L.sideX, L.chromeH, L.sideW, fh - L.chromeH);
+            GlassFill(g, RectF(0.f, 0.f, fw, L.chromeH), T.frame);
+            if (L.footH > 0) GlassFill(g, RectF(0.f, L.footY, fw, L.footH), T.frame);
+            if (L.sideW > 0) GlassFill(g, RectF(L.sideX, L.chromeH, L.sideW, fh - L.chromeH), T.frame);
         }
         if (s_contentsHidden) {                          // (ui/LayoutMorph shows the parts on their way)
             g.FillRectangle(&page, L.pageL, L.pageT, L.pageR - L.pageL, L.pageB - L.pageT);
