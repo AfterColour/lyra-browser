@@ -175,6 +175,8 @@ void LoadSettings() {
     g_prefs.printScale = std::min(200, std::max(25, geti(L"PrintScale", 100)));
     g_prefs.printHeaders = geti(L"PrintHeaders", 0) != 0;
     g_prefs.sleepTabs = geti(L"SleepTabs", 1) != 0;
+    g_prefs.syncBookmarks = geti(L"SyncBookmarks", 1) != 0;
+    g_prefs.syncTabs = geti(L"SyncTabs", 1) != 0;
     g_prefs.spellCheck = geti(L"SpellCheck", 1) != 0;
     g_prefs.autoUpdate = geti(L"AutoUpdate", 1) != 0;
     g_prefs.sleepAfter = std::min(4, std::max(0, geti(L"SleepTabsAfter", 2)));
@@ -322,6 +324,8 @@ void SaveSettings() {
     puti(L"DefaultFont", g_prefs.defaultFont); puti(L"MinFont", g_prefs.minFont);
     puti(L"PrintMargins", g_prefs.printMargins); puti(L"PrintScale", g_prefs.printScale);
     puti(L"SleepTabs", g_prefs.sleepTabs); puti(L"SleepTabsAfter", g_prefs.sleepAfter);
+    puti(L"SyncBookmarks", g_prefs.syncBookmarks);
+    puti(L"SyncTabs", g_prefs.syncTabs);
     puti(L"SpellCheck", g_prefs.spellCheck);
     puti(L"AutoUpdate", g_prefs.autoUpdate);
     puti(L"PrintHeaders", g_prefs.printHeaders); puti(L"PrintBackground", g_prefs.printBackground);

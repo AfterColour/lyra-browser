@@ -56,6 +56,7 @@ constexpr UINT WM_APP_WALLPAPER    = WM_APP + 18;  // the picture of the day arr
 constexpr UINT WM_APP_UPDATE       = WM_APP + 17;  // the update state changed (app/Updater.cpp)
 constexpr UINT WM_APP_WEBAUTHN     = WM_APP + 26;  // a passkey request finished; lParam see browser/WebAuthn.cpp
 constexpr UINT WM_APP_GLASS        = WM_APP + 32;  // the wallpaper for the panels was read (ui/Glass.cpp)
+constexpr UINT WM_APP_SYNC         = WM_APP + 33;  // a step of the synchronization is done (sync/Sync.cpp)
 constexpr UINT WM_APP_WEBAPP       = WM_APP + 31;  // a site told its name and icon; lParam see browser/WebApps.cpp
 constexpr UINT WM_APP_REVOCATION    = WM_APP + 29;  // certificates were looked up; lParam see browser/Revocation.cpp
 constexpr UINT WM_APP_SANDBOX       = WM_APP + 30;  // an engine process runs without the sandbox (app/SandboxCheck.cpp)

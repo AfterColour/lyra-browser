@@ -131,6 +131,7 @@
     <div class="editor"><textarea id="ntext" spellcheck="true"></textarea></div>
   </div>
 </section>
+<section id="devices"><div class="list" id="vl" style="padding-top:8px"></div></section>
 <script>
 "use strict";
 const q = new URLSearchParams(location.search);
@@ -165,7 +166,7 @@ const S_ru = {
   allRead: "Всё прочитано", markRead: "Отметить прочитанной", markUnread: "Отметить непрочитанной",
   folder: "Открыть папку", clear: "Очистить", noD: "Загрузок пока нет", open: "Открыть", show: "Показать в папке", cancel: "Отменить", retry: "Повторить",
   newNote: "+ Новая заметка", noN: "Заметок пока нет", noNsub: "Записывайте мысли, ссылки и идеи — они сохраняются на этом компьютере.",
-  back: "← Назад", del: "Удалить", link: "Вставить ссылку", empty: "Пустая заметка", edited: "Изменено ", confirmDel: "Точно удалить?",
+  back: "← Назад", del: "Удалить", link: "Вставить ссылку", empty: "Пустая заметка", edited: "Изменено ", confirmDel: "Точно удалить?", noV: "Других устройств пока нет", noVsub: "Подключите телефон или второй компьютер в настройках, раздел «Синхронизация».", noTabs: "Нет открытых вкладок",
 }, S_en = {
   searchB: "Search bookmarks", searchH: "Search history", noB: "No bookmarks yet", noBsub: "Add pages with the star in the address field.",
   nothing: "Nothing found", noH: "No history yet", today: "Today", yesterday: "Yesterday", remove: "Remove",
@@ -173,7 +174,7 @@ const S_ru = {
   allRead: "All caught up", markRead: "Mark as read", markUnread: "Mark as unread",
   folder: "Open folder", clear: "Clear", noD: "No downloads yet", open: "Open", show: "Show in folder", cancel: "Cancel", retry: "Retry",
   newNote: "+ New note", noN: "No notes yet", noNsub: "Jot down thoughts, links and ideas — they stay on this computer.",
-  back: "← Back", del: "Delete", link: "Insert link", empty: "Empty note", edited: "Edited ", confirmDel: "Really delete?",
+  back: "← Back", del: "Delete", link: "Insert link", empty: "Empty note", edited: "Edited ", confirmDel: "Really delete?", noV: "No other devices yet", noVsub: "Connect a phone or a second computer in Settings > Sync.", noTabs: "No open tabs",
 };
 const S = ru ? S_ru : UI === "en" ? S_en : l10n(S_en, S_ru);
 const $ = (id) => document.getElementById(id);
@@ -415,8 +416,30 @@ $("nlink").addEventListener("click", () => lyra({ op: "note-page" }).then((p) =>
 }));
 function loadNotes() { return lyra({ op: "data", section: "notes" }).then((d) => { NOTES = d || []; if (!editing) renderNotes(); }); }
 
+// --- tabs on the other devices ---------------------------------------------------------------------------
+const closedDevices = new Set();
+function loadDevices() {
+  return lyra({ op: "data", section: "devices" }).then((list) => {
+    const box = $("vl"), top = box.scrollTop; box.textContent = "";
+    if (!list || !list.length) { box.appendChild(emptyBox(S.noV, S.noVsub)); return; }
+    for (const d of list) {
+      const wrap = el("div", closedDevices.has(d.n) ? "" : "open"), r = el("div", "row"), m = el("div", "main"), tabs = el("div", "children");
+      r.appendChild(el("span", "chev", "▶"));
+      m.appendChild(el("div", "title", d.n)); if (d.s) m.appendChild(el("div", "sub", d.s));
+      r.appendChild(m);
+      for (const t of d.tabs) tabs.appendChild(linkRow(t.u, t.t, hostOf(t.u), (h) => lyra({ op: "open", url: t.u, how: h === "tab" ? "new" : h })));
+      if (!d.tabs.length) tabs.appendChild(el("div", "sub group", S.noTabs));
+      const show = () => { const open = !closedDevices.has(d.n); wrap.classList.toggle("open", open); tabs.classList.toggle("hidden", !open); };
+      r.addEventListener("click", () => { if (!closedDevices.delete(d.n)) closedDevices.add(d.n); show(); });
+      show();
+      wrap.append(r, tabs); box.appendChild(wrap);
+    }
+    box.scrollTop = top;
+  });
+}
+
 // --- switching -----------------------------------------------------------------------------------------
-const LOADERS = { bookmarks: loadBookmarks, history: loadHistory, reading: loadReading, downloads: loadDownloads, notes: loadNotes };
+const LOADERS = { bookmarks: loadBookmarks, history: loadHistory, reading: loadReading, downloads: loadDownloads, notes: loadNotes, devices: loadDevices };
 let current = "";
 window.lyraShow = function (name) {
   if (!LOADERS[name]) name = "bookmarks";

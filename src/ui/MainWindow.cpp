@@ -73,6 +73,7 @@
 #include "browser/Touchpad.h"
 #include "ui/SwipeNav.h"
 #include "browser/WebAuthn.h"
+#include "sync/Sync.h"
 #include "ui/Sidebar.h"
 #include "ui/Customize.h"
 #include "ui/AutoHide.h"
@@ -482,7 +483,7 @@ static void PagesSeeMinimized(bool minimized) {
 // A tab's context menu; `pt`: on the screen.
 void TabContextMenu(HWND hWnd, int at, POINT pt) {
     const unsigned long long id = g_tabs[at]->id;
-    enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kMuteTab, kMuteSite, kVolume, kMakeApp, kDetach, kWorkspaces = 900, kGroups = 1000 };
+    enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kMuteTab, kMuteSite, kVolume, kMakeApp, kDetach, kSend = 800, kWorkspaces = 900, kGroups = 1000 };
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING, kReload, at == g_active ? Keyed("reload", Tr(L"Reload\tCtrl+R", L"Обновить\tCtrl+R")).c_str() : Tr(L"Reload", L"Обновить"));
     AppendMenuW(m, MF_STRING, kDuplicate, Tr(L"Duplicate", L"Дублировать"));
@@ -491,6 +492,7 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
         AppendMenuW(m, MF_STRING, kMakeApp, Tr(L"Make it an app\x2026", L"Сделать приложением\x2026"));
         MenuSetIcon(m, kMakeApp, L"\uE7C4");
     }
+    if (!g_tabs[at]->privateTab) SyncAppendSendMenu(m, kSend, g_tabs[at]->lazyPending ? g_tabs[at]->lazyUrl : g_tabs[at]->pageUrl);
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     MenuSetIcon(m, kReload, L"\uE72C");
     MenuSetIcon(m, kDuplicate, L"\uE8C8");
@@ -569,6 +571,7 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
         else if (t->page) WKPageReload(t->page);
     }
     else if (cmd == kDuplicate) DuplicateTab(index);
+    else if (SyncSendMenuChosen((UINT)cmd, kSend, t->lazyPending ? t->lazyUrl : t->pageUrl, t->title)) {}
     else if (cmd == kDetach) MiniWindowDetachTab(id, nullptr);
     else if (cmd == kMakeApp) AppDialogShow(id);
     else if (cmd == kMuteTab) MediaToggleMute(index);
@@ -1217,6 +1220,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         PermissionPromptUpdate();                // so does the permission bubble
         MediaControlsTick();                     // Windows' media flyout follows the playing tab
         TranslateTick();                         // text that appeared on translated pages
+        SyncTick();                              // the other devices' bookmarks and tabs
         SessionTick();                           // saves the open tabs when they changed
         bool dirty = false;
         ++g_tick;
@@ -1268,7 +1272,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     }
     case WM_ACTIVATE:
         if (LOWORD(wParam) == WA_INACTIVE) { SuggestHide(); TabHoverCardHide(); }
-        else if (!IsEditing()) { if (!OverviewRefocus()) FocusWebView(); }
+        else { SyncWindowActivated(); if (!IsEditing() && !OverviewRefocus()) FocusWebView(); }
         break;
 
     case WM_APP_LINK_PREVIEW: {          // Alt+click on a link
@@ -1390,6 +1394,9 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         }
         return TRUE;
     }
+    case WM_APP_SYNC:
+        SyncStepDone(lParam);
+        return 0;
     case WM_APP_UPDATE:
         UpdaterChanged();
         return 0;

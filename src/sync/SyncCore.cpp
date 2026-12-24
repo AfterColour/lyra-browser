@@ -1,0 +1,496 @@
+// Lyra - synchronization: the devices and their files on the drive (see SyncCore.h).
+#include "sync/SyncCore.h"
+#include "core/Json.h"
+#include "sync/SyncCrypto.h"
+
+#include <algorithm>
+#include <cstring>
+
+static const long long kDay = 24LL * 3600 * 1000;
+
+static bool Starts(const std::string& s, const char* with) { return s.compare(0, strlen(with), with) == 0; }
+static std::string Pair(const char* key, const std::string& v) { return "\"" + std::string(key) + "\":" + JsonQuote(v); }
+static long long Num(const JsonValue& v, const char* key) { const JsonValue* n = v.get(key); return n ? (long long)n->n : 0; }
+static bool Fine(SyncResult r) { return r == SyncResult::Ok; }
+
+// ---- the drive -------------------------------------------------------------
+// The same name can be there twice (a write whose answer was lost, repeated): the later one counts.
+static const SyncFile* Newest(const std::vector<SyncFile>& files, const std::string& name) {
+    const SyncFile* best = nullptr;
+    for (auto& f : files) if (f.name == name && (!best || std::tie(f.modified, f.id) > std::tie(best->modified, best->id))) best = &f;
+    return best;
+}
+const SyncFile* SyncCore::Find(const std::string& name) const { return Newest(m_files, name); }
+
+SyncResult SyncCore::Put(SyncDrive& drive, const std::string& name, const std::string& sealed) {
+    const SyncFile* old = Find(name);
+    SyncFile written;
+    const SyncResult r = drive.Write(old ? old->id : std::string(), name, sealed, written);
+    if (!Fine(r)) return r;
+    if (old) *const_cast<SyncFile*>(old) = written;
+    else m_files.push_back(written);
+    return r;
+}
+
+// ---- this device -----------------------------------------------------------
+std::string SyncCore::Code() const { return On() ? SyncCodeOf(secret) : std::string(); }
+
+void SyncCore::NewIdentity() {
+    id = SyncHex(SyncRandom(8));
+    SyncNewKeyPair(priv, pub);
+    clock.device = id.substr(0, 8);
+    state = SyncState();
+    peers.clear();
+    received.clear();
+    before.clear();
+    m_pushed.clear();
+    m_pushedTabs.clear();
+    m_pushedAt = 0;
+}
+
+void SyncCore::Forget() {
+    const std::string n = name, k = kind;
+    *this = SyncCore();
+    name = n;
+    kind = k;
+}
+
+SyncResult SyncCore::Create(SyncDrive& drive) {
+    std::vector<SyncFile> files;
+    if (const SyncResult r = drive.List(files); !Fine(r)) return r;
+    for (auto& f : files) if (Starts(f.name, "dev-")) return SyncResult::AlreadyThere;
+    NewIdentity();
+    m_files = files;
+    secret = SyncRandom(kSyncSecretBytes);
+    return SyncResult::Ok;
+}
+
+SyncResult SyncCore::Join(SyncDrive& drive, const std::string& newSecret) {
+    if (newSecret.size() != kSyncSecretBytes) return SyncResult::WrongCode;
+    std::vector<SyncFile> files;
+    if (const SyncResult r = drive.List(files); !Fine(r)) return r;
+    const std::string keyId = SyncKeyId(newSecret);
+    bool any = false, match = false;
+    for (auto& f : files) {
+        if (Starts(f.name, ("key-" + SyncHex(keyId) + "-").c_str())) return SyncResult::OldCode;
+        if (!Starts(f.name, "dev-")) continue;
+        any = true;
+        std::string data, plain;
+        if (match) continue;
+        if (const SyncResult r = drive.Read(f, data); !Fine(r)) return r;
+        match = SyncOpen(newSecret, f.name, data, plain);
+    }
+    if (!match) return any ? SyncResult::WrongCode : SyncResult::NothingThere;
+    NewIdentity();
+    m_files = files;
+    secret = newSecret;
+    return SyncResult::Ok;
+}
+
+SyncResult SyncCore::Leave(SyncDrive& drive, bool everything) {
+    std::vector<SyncFile> files;
+    if (const SyncResult r = drive.List(files); !Fine(r)) return r;
+    const std::string own = "dev-" + id;
+    // The last device leaves its file, or what is to be kept would be gone.
+    const bool others = std::any_of(files.begin(), files.end(), [&](auto& f) { return Starts(f.name, "dev-") && f.name != own; });
+    for (auto& f : files)
+        if (everything || (others && (f.name == own || f.name == "tabs-" + id)) || Starts(f.name, ("send-" + id + "-").c_str()))
+            if (const SyncResult r = drive.Delete(f.id); !Fine(r)) return r;
+    Forget();
+    return SyncResult::Ok;
+}
+
+// ---- the key ---------------------------------------------------------------
+static std::string WrapKey(const std::string& priv, const std::string& pub, const std::string& old) {
+    const std::string z = SyncShared(priv, pub);
+    return z.empty() ? std::string() : SyncDerive(z + old, "lyra sync wrap", kSyncSecretBytes);
+}
+
+// Another device was removed: on to the new key. Were two removed at the same time by two devices,
+// everybody takes the smaller key, also those who already followed the other one.
+SyncResult SyncCore::FollowKeys(SyncDrive& drive) {
+    for (int turn = 0; turn < 100; ++turn) {
+        bool moved = false;
+        for (const std::string& from : { before, secret }) {
+            if (from.empty()) continue;
+            const std::string start = "key-" + SyncHex(SyncKeyId(from)) + "-", now = start + SyncHex(SyncKeyId(secret));
+            std::vector<const SyncFile*> found;
+            for (auto& f : m_files) if (Starts(f.name, start.c_str()) && (from == secret || f.name < now)) found.push_back(&f);
+            std::sort(found.begin(), found.end(), [](auto* a, auto* b) { return a->name < b->name; });
+            for (const SyncFile* f : found) {
+                std::string data, plain;
+                if (const SyncResult r = drive.Read(*f, data); !Fine(r)) return r;
+                JsonValue v;
+                if (!SyncOpen(from, f->name, data, plain) || !JsonParse(plain, v)) continue;
+                const std::string by = v.str("by"), theirPub = SyncUnbase64(v.str("pub"));
+                auto known = peers.find(by);
+                if (by == id || (known != peers.end() && !known->second.pub.empty() && known->second.pub != theirPub)) continue;
+                const JsonValue* wraps = v.get("for");
+                const std::string mine = wraps ? wraps->str(id) : std::string();
+                if (mine.empty()) return SyncResult::Removed;
+                std::string fresh;
+                if (!SyncOpen(WrapKey(priv, theirPub, from), f->name + "/" + id, SyncUnbase64(mine), fresh) || fresh.size() != kSyncSecretBytes ||
+                    f->name != start + SyncHex(SyncKeyId(fresh))) continue;
+                before = from;
+                secret = fresh;
+                // Those who are not among the receivers are the removed ones.
+                for (auto it = peers.begin(); it != peers.end();) it = it->first != by && !wraps->get(it->first) ? peers.erase(it) : std::next(it);
+                for (auto& [other, p] : peers) { p.version.clear(); p.tabsVersion.clear(); }
+                m_pushed.clear();
+                m_pushedTabs.clear();
+                moved = true;
+                break;
+            }
+            if (moved) break;
+        }
+        if (!moved) return SyncResult::Ok;
+    }
+    return SyncResult::Failed;
+}
+
+SyncResult SyncCore::RemoveDevice(SyncDrive& drive, const std::string& device, long long nowMs) {
+    if (const SyncResult r = Fetch(drive, nowMs); !Fine(r)) return r;           // with the latest of the others
+    const std::string fresh = SyncRandom(kSyncSecretBytes), name = "key-" + SyncHex(SyncKeyId(secret)) + "-" + SyncHex(SyncKeyId(fresh));
+    std::string json = "{\"v\":1," + Pair("by", id) + "," + Pair("pub", SyncBase64(pub)) + ",\"for\":{";
+    bool first = true;
+    std::vector<std::pair<std::string, std::string>> files;                     // the others' files under the new key
+    for (auto& [other, p] : peers) {
+        if (other == device) continue;
+        const std::string wrap = WrapKey(priv, p.pub, secret);
+        if (wrap.empty()) continue;
+        if (!first) json += ",";
+        first = false;
+        json += Pair(other.c_str(), SyncBase64(SyncSeal(wrap, name + "/" + other, fresh)));
+        for (const char* part : { "dev-", "tabs-" }) {
+            const SyncFile* f = Find(part + other);
+            std::string data, plain;
+            if (!f) continue;
+            if (const SyncResult r = drive.Read(*f, data); !Fine(r)) return r;
+            if (SyncOpen(secret, f->name, data, plain)) files.push_back({ f->name, SyncSeal(fresh, f->name, plain) });
+        }
+    }
+    json += "}}";
+    // From here on the others follow; what fails later is made good by the devices themselves.
+    if (const SyncResult r = Put(drive, name, SyncSeal(secret, name, json)); !Fine(r)) return r;
+    before = secret;
+    secret = fresh;
+    peers.erase(device);
+    m_pushed.clear();
+    m_pushedTabs.clear();
+    SyncResult result = SyncResult::Ok;
+    for (auto& [file, sealed] : files) if (const SyncResult r = Put(drive, file, sealed); !Fine(r)) result = r;
+    for (auto& f : std::vector<SyncFile>(m_files))
+        if (f.name == "dev-" + device || f.name == "tabs-" + device || Starts(f.name, ("send-" + device + "-").c_str())) drive.Delete(f.id);
+    return result;
+}
+
+// ---- a round ---------------------------------------------------------------
+SyncResult SyncCore::ReadDevice(SyncDrive& drive, const SyncFile& file, SyncPeer& peer) {
+    std::string data, plain;
+    if (const SyncResult r = drive.Read(file, data); !Fine(r)) return r;
+    JsonValue v;
+    peer.version = file.version;                       // not readable: not again until it changes
+    if (!SyncOpen(secret, file.name, data, plain) || !JsonParse(plain, v) || v.str("id") != peer.id) return SyncResult::Ok;
+    peer.name = v.str("name");
+    peer.kind = v.str("kind");
+    if (peer.pub.empty()) peer.pub = SyncUnbase64(v.str("pub"));
+    peer.bookmarks.clear();
+    if (const JsonValue* b = v.get("bookmarks")) SyncRecordsFromJson(b->raw, peer.bookmarks);
+    return SyncResult::Ok;
+}
+
+SyncResult SyncCore::ReadTabs(SyncDrive& drive, const SyncFile& file, SyncPeer& peer) {
+    std::string data, plain;
+    if (const SyncResult r = drive.Read(file, data); !Fine(r)) return r;
+    JsonValue v;
+    peer.tabsVersion = file.version;
+    if (!SyncOpen(secret, file.name, data, plain) || !JsonParse(plain, v)) return SyncResult::Ok;
+    peer.seen = Num(v, "seen");
+    peer.tabs.clear();
+    if (const JsonValue* tabs = v.get("tabs"))
+        for (auto& t : tabs->items) peer.tabs.push_back({ t.str("t"), t.str("u") });
+    return SyncResult::Ok;
+}
+
+SyncResult SyncCore::Fetch(SyncDrive& drive, long long nowMs) {
+    std::vector<SyncFile> files;
+    if (const SyncResult r = drive.List(files); !Fine(r)) return r;
+    m_files.swap(files);
+    if (const SyncResult r = FollowKeys(drive); !Fine(r)) return r;
+    std::map<std::string, SyncPeer> now;
+    for (auto& f : m_files) {
+        if (!Starts(f.name, "dev-") || f.name == "dev-" + id || &f != Find(f.name)) continue;
+        const std::string other = f.name.substr(4);
+        SyncPeer p;
+        if (auto known = peers.find(other); known != peers.end()) p = known->second;
+        p.id = other;
+        if (p.version != f.version) if (const SyncResult r = ReadDevice(drive, f, p); !Fine(r)) return r;
+        if (const SyncFile* t = Find("tabs-" + other); t && p.tabsVersion != t->version) if (const SyncResult r = ReadTabs(drive, *t, p); !Fine(r)) return r;
+        now[other] = std::move(p);
+    }
+    // One whose file cannot be read (it does not have the new key yet) is known by its name from before, or not shown.
+    for (auto it = now.begin(); it != now.end();) it = it->second.pub.empty() ? now.erase(it) : std::next(it);
+    peers.swap(now);
+    const std::string mail = "send-" + id + "-";
+    for (auto& f : std::vector<SyncFile>(m_files)) {
+        if (Starts(f.name, "pair-") && f.modified && f.modified + kDay < nowMs) drive.Delete(f.id);
+        if (!Starts(f.name, mail.c_str())) continue;
+        std::string data, plain;
+        if (const SyncResult r = drive.Read(f, data); !Fine(r)) return r;
+        JsonValue v;
+        const bool open = SyncOpen(secret, f.name, data, plain) || (!before.empty() && SyncOpen(before, f.name, data, plain));
+        if (!open && f.modified + 30 * kDay > nowMs) continue;                  // under a key still to come
+        if (const SyncResult r = drive.Delete(f.id); !Fine(r)) return r;        // first, or it would come twice
+        if (open && JsonParse(plain, v)) received.push_back({ v.str("u"), v.str("t"), v.str("from") });
+    }
+    return SyncResult::Ok;
+}
+
+bool SyncCore::Merge(std::vector<SyncItem>& items, long long& nextId, long long nowMs) {
+    std::vector<SyncRecords> others;
+    for (auto& [other, p] : peers) others.push_back(p.bookmarks);
+    return SyncMergeStep(state, items, others, clock, nowMs, nextId, [] { return SyncHex(SyncRandom(8)); });
+}
+
+SyncResult SyncCore::Push(SyncDrive& drive, const std::vector<SyncedTab>& tabs, long long nowMs) {
+    const std::string about = "dev-" + id, open = "tabs-" + id;
+    const std::string json = "{\"v\":1," + Pair("id", id) + "," + Pair("name", name) + "," + Pair("kind", kind) + "," + Pair("pub", SyncBase64(pub)) +
+        ",\"bookmarks\":" + SyncRecordsToJson(state.records) + "}";
+    if (const std::string hash = SyncSha256(secret + json); hash != m_pushed || !Find(about)) {
+        if (const SyncResult r = Put(drive, about, SyncSeal(secret, about, json)); !Fine(r)) return r;
+        m_pushed = hash;
+    }
+    std::string list = "[";
+    for (auto& t : tabs) list += (list.size() > 1 ? ",{" : "{") + Pair("t", t.title) + "," + Pair("u", t.url) + "}";
+    list += "]";
+    // Also when nothing changed, once an hour: the others show when this device was last here.
+    if (const std::string hash = SyncSha256(secret + list); hash != m_pushedTabs || !Find(open) || nowMs - m_pushedAt > kDay / 24) {
+        if (const SyncResult r = Put(drive, open, SyncSeal(secret, open, "{\"v\":1,\"seen\":" + std::to_string(nowMs) + ",\"tabs\":" + list + "}")); !Fine(r)) return r;
+        m_pushedTabs = hash;
+        m_pushedAt = nowMs;
+    }
+    return SyncResult::Ok;
+}
+
+SyncResult SyncCore::Send(SyncDrive& drive, const std::string& device, const SyncedTab& page) {
+    const std::string file = "send-" + device + "-" + SyncHex(SyncRandom(6));
+    SyncFile written;
+    return drive.Write(std::string(), file, SyncSeal(secret, file, "{" + Pair("u", page.url) + "," + Pair("t", page.title) + "," + Pair("from", name) + "}"), written);
+}
+
+// ---- kept on this device ---------------------------------------------------
+std::string SyncCore::Save() const {
+    std::string s = "{\"v\":1," + Pair("secret", SyncBase64(secret)) + "," + Pair("before", SyncBase64(before)) + "," + Pair("id", id) + "," +
+        Pair("priv", SyncBase64(priv)) + "," + Pair("name", name) + "," + Pair("kind", kind) + "," + Pair("clock", clock.last) +
+        ",\"joined\":" + (state.joined ? "true" : "false") + ",\"links\":[";
+    bool first = true;
+    for (auto& [local, link] : state.links) {
+        s += (first ? "[" : ",[") + std::to_string(local) + "," + JsonQuote(link.id) + "," + JsonQuote(link.parent) + "]";
+        first = false;
+    }
+    s += "],\"peers\":[";
+    first = true;
+    for (auto& [other, p] : peers) {
+        s += (first ? "{" : ",{") + Pair("id", other) + "," + Pair("name", p.name) + "," + Pair("kind", p.kind) + "," + Pair("pub", SyncBase64(p.pub)) +
+            ",\"seen\":" + std::to_string(p.seen) + "}";
+        first = false;
+    }
+    return s + "],\"records\":" + SyncRecordsToJson(state.records) + "}";
+}
+
+bool SyncCore::Load(const std::string& json) {
+    JsonValue v;
+    if (!JsonParse(json, v)) return false;
+    SyncCore c;
+    c.secret = SyncUnbase64(v.str("secret"));
+    c.before = SyncUnbase64(v.str("before"));
+    c.id = v.str("id");
+    c.priv = SyncUnbase64(v.str("priv"));
+    c.pub = c.priv.substr(0, 65);
+    c.name = v.str("name");
+    c.kind = v.str("kind");
+    c.clock.last = v.str("clock");
+    c.clock.device = c.id.substr(0, 8);
+    c.state.joined = v.flag("joined");
+    if (c.secret.size() != kSyncSecretBytes || c.priv.size() != 97 || c.id.empty()) return false;
+    if (const JsonValue* links = v.get("links"))
+        for (auto& l : links->items) if (l.items.size() == 3) c.state.links[(long long)l.items[0].n] = { l.items[1].s, l.items[2].s };
+    if (const JsonValue* list = v.get("peers"))
+        for (auto& p : list->items) {
+            SyncPeer& peer = c.peers[p.str("id")];
+            peer.id = p.str("id"); peer.name = p.str("name"); peer.kind = p.str("kind"); peer.pub = SyncUnbase64(p.str("pub")); peer.seen = Num(p, "seen");
+        }
+    SyncRecords records;
+    const JsonValue* r = v.get("records");
+    if (!r || !SyncRecordsFromJson(r->raw, records)) return false;
+    for (auto& one : records) c.state.records[one.id] = one;
+    *this = std::move(c);
+    return true;
+}
+
+// ---- connecting a device ---------------------------------------------------
+static const char k32[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+static std::string To32(const std::string& data) {
+    std::string out;
+    unsigned v = 0;
+    int bits = 0;
+    for (unsigned char c : data) for (v = v << 8 | c, bits += 8; bits >= 5; bits -= 5) out += k32[v >> (bits - 5) & 31];
+    if (bits) out += k32[v << (5 - bits) & 31];
+    return out;
+}
+
+static std::string From32(const std::string& text) {
+    std::string out;
+    unsigned v = 0;
+    int bits = 0;
+    for (char c : text) {
+        const char* p = c ? strchr(k32, c) : nullptr;
+        if (!p) return std::string();
+        v = v << 5 | (unsigned)(p - k32);
+        if ((bits += 5) >= 8) { bits -= 8; out += (char)(v >> bits & 255); }
+    }
+    return out;
+}
+
+static const char kQrStart[] = "LYRA:";
+
+std::string SyncPairing::Between() const { return WrapKey(m_priv, m_otherPub, m_password); }
+
+std::string SyncPairing::Hello() const {
+    return "{\"v\":1," + Pair("pub", SyncBase64(m_pub)) + "," + Pair("name", m_name) + "," + Pair("kind", m_kind) + "," +
+        Pair("key", m_secret.empty() ? std::string() : SyncHex(SyncKeyId(m_secret))) + "}";
+}
+
+SyncResult SyncPairing::Put(SyncDrive& drive, const char* part, const std::string& key, const std::string& json) {
+    SyncFile written;
+    const SyncResult r = drive.Write(std::string(), File(part), SyncSeal(key, File(part), json), written);
+    if (Fine(r)) m_mine.push_back(written.id);
+    return r;
+}
+
+SyncResult SyncPairing::Get(SyncDrive& drive, const std::vector<SyncFile>& files, const char* part, const std::string& key, std::string& json, bool& there) {
+    there = false;
+    const SyncFile* f = Newest(files, File(part));
+    if (!f) return SyncResult::Ok;
+    std::string data;
+    if (const SyncResult r = drive.Read(*f, data); !Fine(r)) return r;
+    there = SyncOpen(key, f->name, data, json);
+    return SyncResult::Ok;
+}
+
+SyncResult SyncPairing::Show(SyncDrive& drive, const SyncCore& me, long long nowMs) {
+    *this = SyncPairing();
+    m_shows = true;
+    m_secret = me.secret;
+    m_name = me.name;
+    m_kind = me.kind;
+    m_password = SyncRandom(16);
+    m_nonce = SyncRandom(16);
+    m_id = SyncHex(SyncSha256("lyra pair" + m_password).substr(0, 8));
+    m_until = nowMs + kSyncPairingMs;
+    SyncNewKeyPair(m_priv, m_pub);
+    if (const SyncResult r = Put(drive, "a", m_password, Hello()); !Fine(r)) { Fail(Trouble::Drive); return r; }
+    m_qr = kQrStart + To32('\1' + m_password + SyncSha256(m_pub).substr(0, 16));
+    return SyncResult::Ok;
+}
+
+bool SyncPairing::Meet(const std::string& json) {
+    JsonValue v;
+    if (!JsonParse(json, v)) return false;
+    m_otherPub = SyncUnbase64(v.str("pub"));
+    otherName = v.str("name");
+    otherKind = v.str("kind");
+    m_otherKey = v.str("key");
+    if (Between().empty()) return false;
+    if (m_secret.empty() && m_otherKey.empty()) Fail(Trouble::NobodyHasKey);
+    else if (!m_secret.empty() && !m_otherKey.empty()) Fail(Trouble::TwoKeys);
+    return true;
+}
+
+void SyncPairing::Digits() {
+    const std::string& a = m_shows ? m_pub : m_otherPub, & b = m_shows ? m_otherPub : m_pub;
+    const std::string h = SyncSha256("lyra digits" + a + b + m_nonce);
+    number = (((unsigned char)h[0] << 16) | ((unsigned char)h[1] << 8) | (unsigned char)h[2]) % 100;
+    step = m_secret.empty() ? Step::Approve : Step::Confirm;
+}
+
+SyncResult SyncPairing::Scan(SyncDrive& drive, const SyncCore& me, const std::string& text, long long nowMs) {
+    *this = SyncPairing();
+    m_secret = me.secret;
+    m_name = me.name;
+    m_kind = me.kind;
+    m_until = nowMs + kSyncPairingMs;
+    SyncNewKeyPair(m_priv, m_pub);
+    const std::string code = Starts(text, kQrStart) ? From32(text.substr(sizeof kQrStart - 1)) : std::string();
+    if (code.size() != 33 || code[0] != 1) { Fail(Trouble::BadCode); return SyncResult::Ok; }
+    m_password = code.substr(1, 16);
+    m_id = SyncHex(SyncSha256("lyra pair" + m_password).substr(0, 8));
+    std::vector<SyncFile> files;
+    std::string json;
+    bool there = false;
+    SyncResult r = drive.List(files);
+    if (Fine(r)) r = Get(drive, files, "a", m_password, json, there);
+    if (!Fine(r)) { Fail(Trouble::Drive); return r; }
+    if (!there) { Fail(Trouble::OtherAccount); return r; }
+    if (Newest(files, File("b"))) { Fail(Trouble::Expired); return r; }          // the code was used already
+    if (!Meet(json) || SyncSha256(m_otherPub).substr(0, 16) != code.substr(17)) { Fail(Trouble::BadCode); return r; }
+    if (step == Step::Failed) return r;
+    if (r = Put(drive, "b", m_password, Hello()); !Fine(r)) Fail(Trouble::Drive);
+    return r;
+}
+
+SyncResult SyncPairing::Poll(SyncDrive& drive, long long nowMs) {
+    if (step == Step::Done || step == Step::Failed) return SyncResult::Ok;
+    if (nowMs > m_until) { Fail(Trouble::Expired); return SyncResult::Ok; }
+    if (step == Step::Confirm) return SyncResult::Ok;
+    std::vector<SyncFile> files;
+    std::string json;
+    bool there = false;
+    if (const SyncResult r = drive.List(files); !Fine(r)) return r;               // tried again
+    if (step == Step::Waiting && m_shows) {
+        if (const SyncResult r = Get(drive, files, "b", m_password, json, there); !Fine(r) || !there) return r;
+        if (!Meet(json)) { Fail(Trouble::BadCode); return SyncResult::Ok; }
+        if (step == Step::Failed) return SyncResult::Ok;
+        if (const SyncResult r = Put(drive, "n", Between(), "{" + Pair("n", SyncBase64(m_nonce)) + "}"); !Fine(r)) { m_otherPub.clear(); return r; }
+        Digits();
+        return SyncResult::Ok;
+    }
+    if (step == Step::Waiting) {
+        if (!Newest(files, File("a"))) { Fail(Trouble::Expired); return SyncResult::Ok; }     // the other side gave up
+        if (const SyncResult r = Get(drive, files, "n", Between(), json, there); !Fine(r) || !there) return r;
+        JsonValue v;
+        if (JsonParse(json, v)) m_nonce = SyncUnbase64(v.str("n"));
+        if (m_nonce.size() != 16) { Fail(Trouble::BadCode); return SyncResult::Ok; }
+        Digits();
+        return SyncResult::Ok;
+    }
+    // Approve: the other one's user has to say yes.
+    if (const SyncResult r = Get(drive, files, "c", Between(), json, there); !Fine(r)) return r;
+    if (!there) {
+        if (!Newest(files, File(m_shows ? "b" : "a"))) Fail(Trouble::Expired);
+        return SyncResult::Ok;
+    }
+    JsonValue v;
+    if (JsonParse(json, v)) newSecret = SyncUnbase64(v.str("s"));
+    if (newSecret.size() != kSyncSecretBytes || SyncHex(SyncKeyId(newSecret)) != m_otherKey) { newSecret.clear(); Fail(Trouble::BadCode); return SyncResult::Ok; }
+    step = Step::Done;
+    return SyncResult::Ok;
+}
+
+SyncResult SyncPairing::Allow(SyncDrive& drive) {
+    if (step != Step::Confirm) return SyncResult::Failed;
+    const SyncResult r = Put(drive, "c", Between(), "{" + Pair("s", SyncBase64(m_secret)) + "}");
+    // Its own file stays until the other device has the key: then that one clears up.
+    if (Fine(r)) { step = Step::Done; m_mine.clear(); }
+    return r;
+}
+
+void SyncPairing::End(SyncDrive& drive) {
+    if (step == Step::Done && !newSecret.empty()) {
+        std::vector<SyncFile> files;
+        if (Fine(drive.List(files))) for (auto& f : files) if (Starts(f.name, ("pair-" + m_id + "-").c_str())) drive.Delete(f.id);
+    }
+    for (auto& f : m_mine) drive.Delete(f);
+    m_mine.clear();
+}

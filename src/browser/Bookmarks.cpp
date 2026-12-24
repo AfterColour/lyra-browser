@@ -16,7 +16,7 @@ long long g_bookmarksVersion = 0;
 
 static std::vector<Bookmark> s_items;         // tree order does not matter; order inside a folder does
 static long long s_nextId = 3;
-static bool s_loaded = false;
+static bool s_loaded = false, s_missing = false;
 
 static std::wstring BookmarksPath() { return g_settingsDir + L"\\bookmarks.tsv"; }
 
@@ -123,7 +123,8 @@ static void EnsureRoots() {
     }
 }
 
-static void AddDefaults() {
+static std::vector<Bookmark> Defaults() {
+    std::vector<Bookmark> out;
     struct Site { const wchar_t* title; const wchar_t* url; };
     static const Site en[] = {
         { L"YouTube", L"https://www.youtube.com/" }, { L"Wikipedia", L"https://en.wikipedia.org/" },
@@ -143,20 +144,40 @@ static void AddDefaults() {
     const Site* list = UiRussian() ? ru : UiLanguage() == 0 ? en : other;
     for (int i = 0; i < 6; ++i) {
         Bookmark b;
-        b.id = s_nextId++;
         b.parent = kFavoritesFolder;
         b.title = list[i].title;
         b.url = list[i].url;
         b.added = NowUnixMs();
-        s_items.push_back(b);
+        out.push_back(b);
     }
+    return out;
 }
+
+static void AddDefaults() {
+    for (Bookmark& b : Defaults()) { b.id = s_nextId++; s_items.push_back(b); }
+}
+
+bool BookmarksUntouched() {
+    BookmarksLoad();
+    const std::vector<Bookmark> fresh = Defaults();
+    size_t n = 0;
+    for (const Bookmark& b : s_items) {
+        if (b.id == kFavoritesFolder || b.id == kBookmarksFolder) continue;
+        if (n == fresh.size() || b.folder || b.parent != kFavoritesFolder || b.url != fresh[n].url || b.title != fresh[n].title) return false;
+        ++n;
+    }
+    return n == fresh.size();
+}
+
+bool BookmarksWereMissing() { BookmarksLoad(); return s_missing; }
+long long BookmarksNextId() { BookmarksLoad(); return s_nextId; }
 
 void BookmarksLoad() {
     if (s_loaded) return;
     s_loaded = true;
     HANDLE f = CreateFileW(BookmarksPath().c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) {
+        s_missing = true;
         EnsureRoots();
         AddDefaults();                   // first run: the same sites the start page showed before
         Save();
@@ -168,6 +189,7 @@ void BookmarksLoad() {
     DWORD read = 0;
     if (!data.empty()) ReadFile(f, &data[0], (DWORD)data.size(), &read, nullptr);
     CloseHandle(f);
+    s_missing = !read;
     data.resize(read);
     size_t pos = 0;
     while (pos < data.size()) {
@@ -250,6 +272,18 @@ std::wstring BookmarkFolderName(long long id) {
     if (id == kBookmarksFolder) return Tr(L"Bookmarks", L"Закладки");
     const Bookmark* b = BookmarkGet(id);
     return b ? b->title : std::wstring();
+}
+
+void BookmarksReplace(const std::vector<Bookmark>& items) {
+    BookmarksLoad();
+    s_items.erase(std::remove_if(s_items.begin(), s_items.end(), [](const Bookmark& b) { return b.id != kFavoritesFolder && b.id != kBookmarksFolder; }), s_items.end());
+    for (const Bookmark& b : items) {
+        s_items.push_back(b);
+        s_nextId = std::max(s_nextId, b.id + 1);
+    }
+    s_missing = false;
+    Changed();
+    BookmarksFlush();
 }
 
 // Position in s_items for "before the `index`-th child of `folder`" (-1 = after the last).

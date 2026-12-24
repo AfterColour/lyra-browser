@@ -103,6 +103,7 @@ struct Prefs {
     // Sleeping tabs (browser/TabSleep.cpp): on/off, after 0 5 / 1 15 / 2 30 / 3 60 / 4 120 minutes
     bool sleepTabs = true;
     bool autoUpdate = true;         // look for updates once a day and install them on restart
+    bool syncBookmarks = true, syncTabs = true;   // what the synchronization takes along (sync/Sync)
     bool spellCheck = true;         // underline misspelled words in text fields (Windows dictionaries)
     int  sleepAfter = 2;
     bool printHeaders = false, printBackground = false;

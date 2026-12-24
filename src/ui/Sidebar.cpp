@@ -40,6 +40,7 @@
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
+#include "sync/Sync.h"
 #include "ui/Chrome.h"
 #include "ui/Dialogs.h"
 #include "ui/Draw.h"
@@ -60,10 +61,11 @@
 namespace {
 
 constexpr float kStripW = 44, kItem = 36, kHeaderH = 40, kDefaultW = 340, kMinW = 260, kMaxW = 760;
-constexpr int kBuiltins = 5;                     // bookmarks, history, reading list, downloads, notes
+constexpr int kBuiltins = 6;                     // bookmarks, history, reading list, downloads, notes, other devices
+constexpr int kDevicesItem = 5;                  // there while the synchronization is on
 constexpr int kAddItem = 999, kWebBase = 100;
-const char* const kSections[kBuiltins] = { "bookmarks", "history", "reading", "downloads", "notes" };
-const wchar_t* const kGlyphs[kBuiltins] = { L"", L"", L"", L"", L"" };
+const char* const kSections[kBuiltins] = { "bookmarks", "history", "reading", "downloads", "notes", "devices" };
+const wchar_t* const kGlyphs[kBuiltins] = { L"", L"", L"", L"", L"", L"\uE8EA" };
 const wchar_t* const kMobileUA =
     L"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
 
@@ -218,12 +220,12 @@ WebPanel* WebAt(int item) {
     return i >= 0 && i < (int)s_web.size() ? s_web[i].get() : nullptr;
 }
 
-bool ValidItem(int item) { return (item >= 0 && item < kBuiltins) || WebAt(item); }
+bool ValidItem(int item) { return (item >= 0 && item < kBuiltins && (item != kDevicesItem || SyncOn())) || WebAt(item); }
 
 std::wstring ItemTitle(int item) {
     static const wchar_t* names[kBuiltins][2] = {
         { L"Bookmarks", L"Закладки" }, { L"History", L"История" }, { L"Reading list", L"Список для чтения" },
-        { L"Downloads", L"Загрузки" }, { L"Notes", L"Заметки" },
+        { L"Downloads", L"Загрузки" }, { L"Notes", L"Заметки" }, { L"Tabs on other devices", L"Вкладки с других устройств" },
     };
     if (item >= 0 && item < kBuiltins) return Tr(names[item][0], names[item][1]);
     if (WebPanel* w = WebAt(item)) return w->title.empty() ? HostOf(w->url) : w->title;
@@ -307,6 +309,17 @@ void OnBookmarksChanged() {
     Changed("bookmarks");
 }
 
+void OnSyncChanged() {
+    static bool shown = false;
+    if (shown != SyncOn()) {                               // its icon comes and goes with it
+        shown = SyncOn();
+        if (!shown && s_open == kDevicesItem) SidebarItemClick(kDevicesItem);
+        RefreshLayout();
+        SidebarInvalidate();
+    }
+    Changed("devices");
+}
+
 void OnDownloadsChanged(bool listChanged) {
     if (s_prevDownloadsChanged) s_prevDownloadsChanged(listChanged);
     Changed("downloads");
@@ -329,6 +342,7 @@ std::string HandleMessage(const JsonValue& m) {
         if (s == "reading") return ReadingData();
         if (s == "downloads") return DownloadsData();
         if (s == "notes") return NotesData();
+        if (s == "devices") return SyncDevicesJson();
         return "null";
     }
     if (op == "open") { OpenLink(ToWide(m.str("url")), m.str("how")); return "true"; }
@@ -1128,6 +1142,7 @@ void SidebarInit() {
     s_width = std::max(kMinW, std::min(kMaxW, s_width));
     if (!ValidItem(s_open)) s_open = -1;
     if (!ValidItem(s_last)) s_last = 0;
+    g_syncChanged = OnSyncChanged;
     s_prevBookmarksChanged = g_bookmarksChanged;
     g_bookmarksChanged = &OnBookmarksChanged;
     s_prevDownloadsChanged = g_downloadsChanged;
@@ -1265,7 +1280,7 @@ float SidebarComputeLayout(Layout&, float left0, float top, float w, float h) {
     const float item = std::floor(S(kItem)), gap = std::floor(S(4));
     const float x = std::floor(s_strip.X + (strip - item) / 2);
     float y = top + std::floor(S(8));
-    for (int i = 0; i < kBuiltins; ++i) { s_items.push_back({ i, RectF(x, y, item, item) }); y += item + gap; }
+    for (int i = 0; i < kBuiltins; ++i) { if (!ValidItem(i)) continue; s_items.push_back({ i, RectF(x, y, item, item) }); y += item + gap; }
     s_sepY = y + std::floor(S(3));
     y += std::floor(S(10));
     for (int i = 0; i < (int)s_web.size() && y + item < top + hh; ++i) { s_items.push_back({ kWebBase + i, RectF(x, y, item, item) }); y += item + gap; }

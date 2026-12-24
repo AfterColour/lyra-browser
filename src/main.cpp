@@ -29,6 +29,7 @@
 #include "browser/SiteLook.h"
 #include "browser/WebAuthn.h"
 #include "browser/WebApps.h"
+#include "sync/Sync.h"
 #include "ui/Sidebar.h"
 #include "browser/PictureInPicture.h"
 #include "browser/Reader.h"
@@ -168,8 +169,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     // the Lyra window used last, whichever profile it is.
     // LYRA_SEPARATE_INSTANCE=1 (tests): own window class, so a test copy neither hands its URL to
     // the user's Lyra nor receives links meant for it.
-    const wchar_t* CLASS_NAME = GetEnvironmentVariableW(L"LYRA_SEPARATE_INSTANCE", nullptr, 0)
-        ? L"LyraWindowClassSeparate" : L"LyraWindowClass";
+    // (Another value than 1 makes another class: two test copies beside each other.)
+    static wchar_t testClass[40] = L"LyraWindowClassSeparate";
+    wchar_t separate[8] = {};
+    const bool isTest = GetEnvironmentVariableW(L"LYRA_SEPARATE_INSTANCE", nullptr, 0) != 0;
+    if (isTest && GetEnvironmentVariableW(L"LYRA_SEPARATE_INSTANCE", separate, 8) < 8 && wcscmp(separate, L"1") != 0) wcscat_s(testClass, separate);
+    const wchar_t* CLASS_NAME = isTest ? testClass : L"LyraWindowClass";
     g_lyraWindowClass = CLASS_NAME;
     if (HWND running = profileAsked ? ProfileFindWindow(g_profileId) : ProfileFindTopWindow()) {
         std::wstring arg;                              // one input per line (MainWindow's WM_COPYDATA)
@@ -315,6 +320,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
         for (size_t i = 1; i < startInputs.size(); ++i) CreateTab(startInputs[i]);
     }
     if (!appOnly) ScheduleSpareTab(3000);              // the next new tab, once the first page is up
+    SyncInit();                          // bookmarks and tabs of the user's other devices (sync/Sync.cpp)
     UpdaterInit();                       // installed copies look for updates (app/Updater.cpp)
     LaunchWatchStart();                  // no page process after 20 s: say what Windows blocks (app/LaunchCheck.cpp)
     UpdaterRelaunchProfiles();           // after an update: the other profiles that were open

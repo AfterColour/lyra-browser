@@ -2,7 +2,7 @@
 
 Lyra has no accounts, no telemetry and no ads. The project runs no servers of its own and
 collects nothing about you. Your history, bookmarks, passwords, settings and site data stay on
-your computer, in `%LOCALAPPDATA%\Lyra`.
+your computer, in `%LOCALAPPDATA%\Lyra`, unless you turn on sync (see the table).
 
 Sites you open see what any browser sends them. Apart from that, Lyra itself contacts these
 services:
@@ -16,6 +16,7 @@ services:
 | Weather on the start page, when the widget is on | Open-Meteo (`open-meteo.com`) | the coordinates of the city you chose, or the name you type when searching for a city |
 | Picture of the day on the start page, when you choose it | Microsoft Bing (`bing.com`) | a request for the day's picture in your language |
 | Page translation, only when you ask for it | Google Translate, or DeepL with your own API key | the text of the page being translated |
+| Sync of bookmarks and open tabs, only when you turn it on | your own Google Drive (`googleapis.com`), in a hidden folder that belongs to Lyra | encrypted files; the key stays on your devices, so Google sees their sizes and times but not what is in them |
 | Installing or updating an extension | Chrome Web Store (`google.com`), Firefox Add-ons (`mozilla.org`) | a request for that extension |
 | Installing a theme from the Vivaldi theme gallery | `themes.vivaldi.net` | a request for that theme |
 
@@ -35,7 +36,7 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser/issues).
 
 В Lyra нет аккаунтов, телеметрии и рекламы. У проекта нет своих серверов, и он ничего о вас не
 собирает. История, закладки, пароли, настройки и данные сайтов хранятся на вашем компьютере,
-в `%LOCALAPPDATA%\Lyra`.
+в `%LOCALAPPDATA%\Lyra`, если вы не включили синхронизацию (она описана в таблице).
 
 Открытые сайты видят то же, что им передаёт любой браузер. Кроме этого, Lyra сама обращается
 к таким сервисам:
@@ -49,6 +50,7 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser/issues).
 | Погода на стартовой странице, когда виджет включён | Open-Meteo (`open-meteo.com`) | координаты выбранного города или название, которое вы вводите при поиске города |
 | Картинка дня на стартовой странице, если вы её выбрали | Microsoft Bing (`bing.com`) | запрос картинки дня на вашем языке |
 | Перевод страницы, только по вашей команде | Google Переводчик или DeepL с вашим ключом API | текст переводимой страницы |
+| Синхронизация закладок и открытых вкладок, только если вы её включили | ваш собственный Google Диск (`googleapis.com`), скрытая папка Lyra | зашифрованные файлы; ключ остаётся на ваших устройствах, поэтому Google видит их размер и время, но не содержимое |
 | Установка или обновление расширения | Chrome Web Store (`google.com`), Firefox Add-ons (`mozilla.org`) | запрос этого расширения |
 | Установка темы из галереи тем Vivaldi | `themes.vivaldi.net` | запрос этой темы |
 

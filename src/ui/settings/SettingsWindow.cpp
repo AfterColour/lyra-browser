@@ -14,10 +14,12 @@
 //                    settings-start?cfg=        the start page's layout/wallpaper changed
 //                    settings-start-file        choose a picture for the start page
 //                    settings-theme?id=         turn a theme on ("" = Lyra's own look)
+//                    settings-sync?a=           copy or save the recovery code, yes / no to a device
 //                    settings-close             Esc with nothing left to close
 // After every change the whole model is sent again: one setting can change what others show.
 #include "ui/settings/SettingsWindow.h"
 #include "ui/settings/SettingsPages.h"
+#include "ui/settings/SyncPage.h"
 #include "app/Log.h"
 #include "browser/StartPage.h"
 #include "browser/TabManager.h"
@@ -175,6 +177,7 @@ static std::wstring ModelJson() {
              L",\"pic\":" + JsString(pic) + L",\"page\":" + std::to_wstring(SettingsThemePage(k)) + L"}";
     }
     j += L"]";
+    j += L",\"sync\":" + SyncPageJson();
     j += L",\"pages\":[";
     for (size_t i = 0; i < g_pages.size(); ++i) {
         const SPage& p = g_pages[i];
@@ -308,6 +311,9 @@ static void OnCommand(const std::wstring& url) {
             Push();
             s_picked = false;
         }
+    } else if (command == L"lyra://settings-sync") {
+        SyncPageCommand(Param(query, L"a"));
+        Push();
     } else if (command == L"lyra://settings-close") {
         DestroyWindow(g_setHwnd);
     } else {

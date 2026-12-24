@@ -39,6 +39,13 @@ void BookmarkMove(long long id, long long folder, int index);
 // Replaces the Favorites folder with these (the start page used to keep its own list).
 void BookmarkReplaceFavorites(const std::vector<std::pair<std::wstring, std::wstring>>& titleUrl);
 
+// Synchronization (src/sync): the whole tree but the two folders that always exist, the items of a
+// folder in their order. BookmarksReplace writes the file before it returns.
+void BookmarksReplace(const std::vector<Bookmark>& items);
+long long BookmarksNextId();
+bool BookmarksUntouched();          // still what the first start put there
+bool BookmarksWereMissing();        // there was no file at the start: they are new, or were lost
+
 // Address bar suggestions: bookmarks whose title or address contain all words of `text`.
 std::vector<Bookmark> BookmarksMatch(const std::wstring& text, size_t max);
 

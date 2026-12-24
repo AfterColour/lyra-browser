@@ -28,6 +28,7 @@
 #include "ui/Overview.h"
 #include "ui/Shortcuts.h"
 #include "ui/AutoHide.h"
+#include "sync/Sync.h"
 #include "ui/Sidebar.h"
 #include "ui/Draw.h"
 #include "ui/MainWindow.h"
@@ -70,6 +71,7 @@ const std::vector<CommandDef>& Commands() {
     { L"Previous workspace", L"Предыдущее пространство", L"workspace space switch рабочее пространство переключить", "previous-workspace", [] { WorkspaceSwitchRelative(-1); }, L"\uE8A9", [] { return g_workspaces.size() > 1; } },
     { L"Customize toolbar", L"Настроить интерфейс", L"customize toolbar layout buttons interface настроить интерфейс раскладка кнопки панель", "customize", [] { RunCommand(CMD_CUSTOMIZE); }, L"\uE771" },
     { L"Notes", L"Заметки", L"notes заметки", "notes", [] { SidebarOpen(4); }, L"\uE70B" },
+    { L"Tabs on other devices", L"Вкладки с других устройств", L"sync phone synced tabs синхронизация телефон вкладки", "device-tabs", [] { SidebarOpen(5); }, L"\uE8EA", [] { return SyncOn(); } },
         { L"Downloads", L"Загрузки", L"files файлы", "downloads", [] { RunCommand(CMD_DOWNLOADS); }, L"\uE896" },
         { L"Settings", L"Настройки", L"preferences options параметры", "settings", [] { RunCommand(CMD_SETTINGS); }, L"\uE713" },
         { L"Saved passwords", L"Сохранённые пароли", L"logins пароли логины", "passwords", [] { RunCommand(CMD_PASSWORDS); }, L"\uE8D7" },

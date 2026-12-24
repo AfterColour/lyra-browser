@@ -1,0 +1,140 @@
+// Lyra - synchronization: the devices, their files on the drive, and how a device joins or leaves.
+//
+// Nothing of Windows in here but the encryption; the drive is behind an interface, so that
+// tests/sync tries whole sets of devices in memory. Lyra for Android has the same in SyncCore.kt.
+//
+// Files on the drive (all sealed, see SyncCrypto.h; names say nothing about the contents):
+//   dev-<device>             what this device knows: its name and all bookmarks. Only it writes the file
+//                            (and the device that changes the key, once, for the others).
+//   tabs-<device>            its open tabs: a small file, they change all the time
+//   key-<old key>-<new key>  a device was removed: the new key, wrapped for each of the others
+//   send-<device>-<random>   a page sent to that device, which removes the file
+//   pair-<id>-a, b, n, c     a device is being connected (see SyncPairing); gone after that
+#pragma once
+
+#include "sync/SyncMerge.h"
+
+#include <atomic>
+#include <map>
+#include <string>
+#include <vector>
+
+enum class SyncResult {
+    Ok,
+    Offline,          // no connection
+    SignedOut,        // the drive wants the user to sign in again
+    Full,             // no space on the drive
+    Failed,           // the drive answered something else
+    Removed,          // this device was disconnected by another
+    AlreadyThere,     // creating: there is a synchronization on this drive
+    NothingThere,     // joining: there is none
+    WrongCode,        // not a recovery code, or not the one of this drive
+    OldCode,          // it was the code until a device was removed
+};
+
+struct SyncFile { std::string id, name, version; long long modified = 0; };      // Unix ms
+
+class SyncDrive {
+public:
+    virtual ~SyncDrive() = default;
+    virtual SyncResult List(std::vector<SyncFile>& files) = 0;
+    virtual SyncResult Read(const SyncFile& file, std::string& data) = 0;
+    // Replaces the file `id`, or makes a new one when it is empty. `written`: as List tells it from now on.
+    virtual SyncResult Write(const std::string& id, const std::string& name, const std::string& data, SyncFile& written) = 0;
+    virtual SyncResult Delete(const std::string& id) = 0;         // Ok when it is gone already
+};
+
+struct SyncedTab { std::string title, url; };
+struct SyncPeer {
+    std::string id, name, kind, pub;          // kind: "pc" or "phone"
+    long long seen = 0;                       // Unix ms
+    std::vector<SyncedTab> tabs;
+    SyncRecords bookmarks;
+    std::string version, tabsVersion;         // of the files this was read from
+};
+struct SyncSent { std::string url, title, from; };
+
+class SyncCore {
+public:
+    std::string secret, before;               // the key, and the one before it
+    std::string id, priv, pub, name, kind;    // this device
+    SyncState state;
+    SyncClock clock;
+    std::map<std::string, SyncPeer> peers;
+    std::vector<SyncSent> received;           // pages sent to this device: the caller takes them out
+
+    bool On() const { return !secret.empty(); }
+    std::string Code() const;
+
+    // `name` and `kind` are set before. A new device identity each time.
+    SyncResult Create(SyncDrive& drive);
+    SyncResult Join(SyncDrive& drive, const std::string& newSecret);
+
+    // One round: Fetch, then Merge where the bookmarks are, then Push.
+    SyncResult Fetch(SyncDrive& drive, long long nowMs);
+    bool Merge(std::vector<SyncItem>& items, long long& nextId, long long nowMs);         // true: `items` changed
+    SyncResult Push(SyncDrive& drive, const std::vector<SyncedTab>& tabs, long long nowMs);
+
+    SyncResult Send(SyncDrive& drive, const std::string& device, const SyncedTab& page);
+    SyncResult RemoveDevice(SyncDrive& drive, const std::string& device, long long nowMs);       // makes a new key
+    SyncResult Leave(SyncDrive& drive, bool everything);          // off again; `everything`: nothing stays on the drive
+    void Forget();                                                // this device has no part in it any more
+
+    // To be kept, encrypted, on this device. The tabs and bookmarks of the others are read again.
+    std::string Save() const;
+    bool Load(const std::string& json);
+
+private:
+    std::vector<SyncFile> m_files;            // the last list
+    std::string m_pushed, m_pushedTabs;       // hashes of the contents of our files
+    long long m_pushedAt = 0;                 // the tabs
+    const SyncFile* Find(const std::string& name) const;
+    SyncResult Put(SyncDrive& drive, const std::string& name, const std::string& sealed);
+    SyncResult FollowKeys(SyncDrive& drive);
+    SyncResult ReadDevice(SyncDrive& drive, const SyncFile& file, SyncPeer& peer);
+    SyncResult ReadTabs(SyncDrive& drive, const SyncFile& file, SyncPeer& peer);
+    void NewIdentity();
+};
+
+// Connecting a device. One shows a QR code, the other scans it; either of them may be the one that
+// has the key. Both then show the same two digits, and the one with the key asks its user.
+//   The code holds a random password (it opens the files of this pairing) and the hash of the
+// public key of the one that shows it, so the scanning side knows whom it talks to. The other way
+// round the two digits tell: they come from both public keys and a number that the showing side
+// gives away only after it has seen the other's key, so nobody can try keys until the digits match.
+class SyncPairing {
+public:
+    enum class Step { Waiting, Confirm, Approve, Done, Failed };
+    enum class Trouble { None, Drive, BadCode, OtherAccount, NobodyHasKey, TwoKeys, Expired };
+
+    // Shows a code. `me.secret` empty: this device wants to join.
+    SyncResult Show(SyncDrive& drive, const SyncCore& me, long long nowMs);
+    std::string Qr() const { return m_qr; }
+    // Scans one.
+    SyncResult Scan(SyncDrive& drive, const SyncCore& me, const std::string& text, long long nowMs);
+    // Every two seconds until Done or Failed. In Confirm this device asks "is it <Number()> there?"
+    // and calls Allow; in Approve it shows the number and the other asks.
+    SyncResult Poll(SyncDrive& drive, long long nowMs);
+    SyncResult Allow(SyncDrive& drive);
+    void End(SyncDrive& drive);               // removes the files of this pairing
+
+    Step step = Step::Waiting;
+    Trouble trouble = Trouble::None;
+    std::string otherName, otherKind, newSecret;      // newSecret: Done, and this device was to join
+    int number = -1;
+private:
+    bool m_shows = false;
+    std::string m_password, m_id, m_priv, m_pub, m_otherPub, m_nonce, m_secret, m_qr, m_name, m_kind;
+    std::string m_otherKey;                   // the id of the key the other has
+    long long m_until = 0;
+    std::vector<std::string> m_mine;
+    std::string File(const char* part) const { return "pair-" + m_id + "-" + part; }
+    std::string Between() const;              // the key only these two can work out
+    std::string Hello() const;
+    bool Meet(const std::string& json);
+    void Digits();
+    SyncResult Put(SyncDrive& drive, const char* part, const std::string& key, const std::string& json);
+    SyncResult Get(SyncDrive& drive, const std::vector<SyncFile>& files, const char* part, const std::string& key, std::string& json, bool& there);
+    void Fail(Trouble t) { step = Step::Failed; trouble = t; }
+};
+constexpr long long kSyncPairingMs = 5 * 60 * 1000;

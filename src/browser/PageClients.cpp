@@ -1,6 +1,7 @@
 // Lyra — колбэки WebKit для страницы: навигация, сбои, alert/confirm/prompt, выбор файла.
 #include "browser/ContextMenu.h"
 #include "browser/PageClients.h"
+#include "sync/Sync.h"
 #include "ui/LinkStatus.h"
 #include "browser/SiteLook.h"
 #include "browser/SiteZoom.h"
@@ -251,6 +252,11 @@ static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action
         }
         if (WKStringRef m = WKURLRequestCopyHTTPMethod(req)) { method = WKStr(m); WKRelease(m); }
         WKRelease(req);
+    }
+    // The end of the sign-in for the synchronization: the code is for Lyra, no page opens.
+    if (_wcsnicmp(url.c_str(), L"http://127.0.0.1:", 17) == 0 && SyncTakesNavigation(url)) {
+        WKFramePolicyListenerIgnore(listener);
+        return;
     }
     // The buttons of Lyra's warning pages (browser/SiteWarnings.cpp): they carry their own token.
     if (_wcsnicmp(url.c_str(), L"lyra://warning-", 15) == 0) {

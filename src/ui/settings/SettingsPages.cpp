@@ -2,6 +2,8 @@
 #include "app/Profiles.h"
 #include "ui/ProfilesUi.h"
 #include "ui/settings/SettingsPages.h"
+#include "ui/settings/SyncPage.h"
+#include "sync/Sync.h"
 #include <WebKit/WKTextChecker.h>
 #include "browser/Translate.h"
 #include "browser/AdBlock.h"
@@ -77,7 +79,7 @@ static void ResetAllSettings() {
 }
 
 static int s_passwordsPageIndex = -1;
-static int s_clearDataPageIndex = -1;
+static int s_clearDataPageIndex = -1, s_syncPageIndex = -1;
 
 // Clear browsing data: the choice stays for the session; the row under the button says how it went.
 static ClearDataChoice s_clearChoice;
@@ -112,6 +114,11 @@ void OpenClearDataSettings() {
     ShowSettingsWindow();
     if (s_clearDataPageIndex < 0) return;
     SettingsOpenPage(s_clearDataPageIndex);
+}
+
+void OpenSyncSettings() {
+    ShowSettingsWindow();
+    SettingsOpenPage(s_syncPageIndex);
 }
 
 static void CopyText(const std::wstring& s) {
@@ -334,6 +341,13 @@ void BuildPages() {
         g_pages.push_back(std::move(p));
     }
     const int appearancePage = (int)g_pages.size();
+    s_syncPageIndex = -1;
+    if (SyncAvailable()) {
+        SPage p; p.name = Tr(L"Sync", L"Синхронизация"); p.icon = L"\uE895"; p.group = 0;
+        SyncPageRows(p);
+        s_syncPageIndex = (int)g_pages.size();
+        g_pages.push_back(std::move(p));
+    }
     {   // Appearance
         SPage p; p.name = Tr(L"Appearance", L"Внешний вид"); p.icon = L"\uE790"; p.group = 1;
         p.rows.push_back(RHeader(Tr(L"Theme", L"Тема")));

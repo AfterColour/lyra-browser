@@ -120,6 +120,18 @@
   .row.wide .head .sel { margin-left: auto; color: var(--text2); font-size: 12.5px; }
   mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 
+  /* sync */
+  .row.sync { align-items: center; padding: 20px 16px; gap: 14px; text-align: center; }
+  .row.sync.trouble { flex-direction: row; justify-content: flex-start; padding: 13px 16px; gap: 12px; text-align: left; }
+  .sync .ic { font: 17px "Segoe Fluent Icons", "Segoe MDL2 Assets"; color: var(--accent); }
+  .sync .code { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; font: 600 19px/1.4 Consolas, monospace; letter-spacing: .08em;
+                -webkit-user-select: text; user-select: text; }
+  .sync canvas { width: 230px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line2); image-rendering: pixelated; }
+  .sync .how { max-width: 440px; color: var(--text2); }
+  .sync .num { font: 600 54px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: .06em; }
+  .sync .acts { display: flex; gap: 8px; }
+  .btn.primary { background: var(--accent); color: var(--accent-text); }
+
   /* toggle */
   .tog { position: relative; width: 40px; height: 24px; flex: none; border-radius: 12px; background: var(--field2);
          transition: background .28s var(--ease); }
@@ -710,7 +722,41 @@ function customRow(r) {
   if (r.k === "themes") return themesRow(r);
   if (r.k.startsWith("theme-card:")) return themeCardRow(r.k.slice(11));
   if (r.k === "keywords") return keywordsRow(r);
+  if (r.k.startsWith("sync-")) return syncRow(r.k.slice(5));
   return { el: el("div"), update() {} };
+}
+// Settings > Sync: the recovery code, the QR code for another device, the number both devices show.
+function syncRow(kind) {
+  const row = el("div", "row wide sync"), last = {};
+  const button = (text, act, main) => { const b = el("button", "btn" + (main ? " primary" : ""), esc(text)); b.addEventListener("click", () => send("sync", "a=" + act)); return b; };
+  const update = () => {
+    const d = model.sync || {}, sig = JSON.stringify(d);
+    if (last.sig === sig) return;
+    last.sig = sig;
+    row.textContent = "";
+    const s = d.str || {};
+    row.classList.toggle("trouble", kind === "trouble");
+    if (kind === "trouble") {
+      row.append(el("span", "ic", "&#xE783;"), el("div", "", esc(d.trouble || "")));
+    } else if (kind === "code") {
+      const code = el("div", "code"), acts = el("div", "acts");
+      (d.code || "").split("-").forEach((g) => code.appendChild(el("span", "", esc(g))));
+      acts.append(button(s.copy, "copy"), button(s.save, "save"));
+      row.append(code, acts);
+    } else if (kind === "qr") {
+      const c = document.createElement("canvas"), n = d.qrSize || 0, k = 6;
+      c.width = c.height = (n + 8) * k;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#000";
+      for (let i = 0; i < n * n; i++) if (d.qr[i] === "1") g.fillRect((i % n + 4) * k, (Math.floor(i / n) + 4) * k, k, k);
+      row.append(c, el("div", "how", esc(s.scan)));
+    } else {
+      row.append(el("div", "how", esc(d.confirm ? s.isIt : s.sameThere)), el("div", "num", String(d.number).padStart(2, "0")));
+      if (d.confirm) { const acts = el("div", "acts"); acts.append(button(s.yes, "yes", true), button(s.no, "no")); row.appendChild(acts); }
+    }
+  };
+  update();
+  return { el: row, update };
 }
 // Settings > Search > Keywords: key, site, search address per line; every change sends the list.
 function keywordsRow(r) {

@@ -1,0 +1,607 @@
+// Lyra - synchronization of bookmarks and open tabs (see Sync.h).
+#include "sync/Sync.h"
+#include "app/Log.h"
+#include "browser/Bookmarks.h"
+#include "browser/History.h"
+#include "browser/Tab.h"
+#include "browser/TabManager.h"
+#include "core/Constants.h"
+#include "core/Json.h"
+#include "core/Localization.h"
+#include "core/Settings.h"
+#include "core/StringUtils.h"
+#include "core/Url.h"
+#include "sync/GoogleDrive.h"
+#include "sync/SyncCrypto.h"
+#include "ui/Chrome.h"
+#include "ui/MainWindow.h"
+#include "ui/Menu.h"
+#include "ui/Screenshot.h"
+#include "ui/settings/SettingsWindow.h"
+#include "ui/settings/SettingsPages.h"
+
+#include <wincrypt.h>
+#include <deque>
+#include <thread>
+#pragma comment(lib, "crypt32.lib")
+
+void (*g_syncChanged)() = nullptr;
+
+namespace {
+
+// While a step runs on the other thread these three belong to it: the main thread takes what it
+// shows from s_now and the copies below, which Show() makes between two steps.
+SyncCore s_core;
+GoogleDrive s_drive;
+SyncPairing s_pairing;
+
+struct Step {
+    std::function<SyncResult()> work;          // on the other thread
+    std::function<void(SyncResult)> then;      // on the main thread
+};
+std::deque<std::unique_ptr<Step>> s_steps;
+bool s_asked = false;                          // the user pressed Refresh: say it when there is no connection
+bool s_running = false, s_held = false;       // held: the main thread is not done with the last step yet
+bool s_on = false;                             // s_core.On(), for the main thread at any time
+
+SyncStatus s_now;
+std::vector<SyncPeer> s_peers;                 // names and tabs, no bookmarks
+GoogleDrive::SignIn s_signIn;
+unsigned long long s_signInTab = 0;
+bool s_join = false, s_again = false;          // the sign-in is for joining / for a synchronization that is on
+bool s_fresh = false;                          // the code of a new synchronization was not written down yet
+bool s_pairs = false;                          // a code is shown
+ULONGLONG s_nextRound = 0, s_lastRound = 0, s_nextPoll = 0, s_nextLook = 0;
+long long s_okAt = 0;                          // Unix ms of the last round that went well
+long long s_bookmarks = 0;                     // the version the last round had
+std::string s_tabs;                            // the list the last round had
+int s_failed = 0;                              // rounds in a row
+
+const char kEntropy[] = "Lyra synchronization";
+std::wstring File() { return g_settingsDir + L"\\sync.dat"; }
+
+std::string Protect(const std::string& in, bool encrypt) {
+    DATA_BLOB data = { (DWORD)in.size(), (BYTE*)in.data() }, more = { sizeof kEntropy, (BYTE*)kEntropy }, out = {};
+    if (!(encrypt ? CryptProtectData(&data, L"Lyra", &more, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)
+                  : CryptUnprotectData(&data, nullptr, &more, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out))) return std::string();
+    std::string s((char*)out.pbData, out.cbData);
+    SecureZeroMemory(out.pbData, out.cbData);
+    LocalFree(out.pbData);
+    return s;
+}
+
+void Save() {
+    if (!s_core.On()) { DeleteFileW(File().c_str()); return; }
+    const std::string sealed = Protect("{\"v\":1,\"google\":" + JsonQuote(s_drive.refreshToken) + ",\"account\":" + JsonQuote(s_drive.account) +
+        ",\"fresh\":" + (s_fresh ? "true" : "false") + ",\"core\":" + s_core.Save() + "}", true);
+    const std::wstring path = File(), tmp = path + L".tmp";
+    HANDLE f = sealed.empty() ? INVALID_HANDLE_VALUE : CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) { Log("sync: cannot save"); return; }
+    DWORD n = 0;
+    const BOOL ok = WriteFile(f, sealed.data(), (DWORD)sealed.size(), &n, nullptr) && FlushFileBuffers(f);
+    CloseHandle(f);
+    if (!ok || !MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) { DeleteFileW(tmp.c_str()); Log("sync: cannot save"); }
+}
+
+bool Load() {
+    HANDLE f = CreateFileW(File().c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER size = {};
+    GetFileSizeEx(f, &size);
+    std::string data((size_t)std::min<long long>(size.QuadPart, 64LL << 20), '\0');
+    DWORD n = 0;
+    ReadFile(f, data.data(), (DWORD)data.size(), &n, nullptr);
+    CloseHandle(f);
+    data.resize(n);
+    JsonValue v;
+    const std::string plain = Protect(data, false);
+    const JsonValue* core = JsonParse(plain, v) ? v.get("core") : nullptr;
+    if (!core || !s_core.Load(core->raw)) { Log("sync: the saved state cannot be read"); return false; }
+    s_drive.refreshToken = v.str("google");
+    s_drive.account = v.str("account");
+    s_fresh = v.flag("fresh");
+    return true;
+}
+
+// ---- the other thread --------------------------------------------------------------------------
+void Next() {
+    if (s_running || s_held || s_steps.empty() || g_closing) return;
+    s_running = true;
+    std::thread([step = s_steps.front().get()] {
+        const SyncResult r = step->work();
+        PostMessageW(g_hWnd, WM_APP_SYNC, 0, (LPARAM)r);
+    }).detach();
+}
+
+void Do(std::function<SyncResult()> work, std::function<void(SyncResult)> then, bool first = false) {
+    auto step = std::make_unique<Step>(Step{ std::move(work), std::move(then) });
+    if (first && !s_steps.empty()) s_steps.insert(s_steps.begin() + (s_running ? 1 : 0), std::move(step));
+    else s_steps.push_back(std::move(step));
+    Next();
+}
+
+// ---- what is shown -----------------------------------------------------------------------------
+std::wstring Ago(long long ms) {
+    const long long min = (NowUnixMs() - ms) / 60000;
+    if (min < 1) return Tr(L"just now", L"только что");
+    if (min < 60) return Fill(Tr(L"{n} min ago", L"{n} мин назад"), L"{n}", std::to_wstring(min));
+    if (min < 48 * 60) return Fill(Tr(L"{n} h ago", L"{n} ч назад"), L"{n}", std::to_wstring(min / 60));
+    return Fill(Tr(L"{n} days ago", L"{n} дн. назад"), L"{n}", std::to_wstring(min / 1440));
+}
+
+std::wstring TroubleOf(SyncResult r) {
+    switch (r) {
+    case SyncResult::Ok: return std::wstring();
+    case SyncResult::Offline: return Tr(L"Google Drive cannot be reached. Lyra will try again.", L"Не удаётся связаться с Google Диском. Lyra попробует ещё раз.");
+    case SyncResult::SignedOut: return Tr(L"Google asks you to sign in again.", L"Google просит войти снова.");
+    case SyncResult::Full: return Tr(L"Google Drive is full: free some space on it.", L"Google Диск заполнен: освободите на нём место.");
+    case SyncResult::Removed: return Tr(L"This device was disconnected from another one. Its bookmarks stay here.", L"Это устройство отключили с другого. Закладки остались здесь.");
+    case SyncResult::NothingThere: return Tr(L"There is no Lyra sync on this Google Drive yet. Turn it on, or sign in with another account.",
+                                             L"На этом Google Диске ещё нет синхронизации Lyra. Включите её или войдите в другой аккаунт.");
+    case SyncResult::WrongCode: return Tr(L"This code does not fit. Check the letters and digits.", L"Код не подходит. Проверьте буквы и цифры.");
+    case SyncResult::OldCode: return Tr(L"This code is no longer valid: it changed when a device was disconnected. Take the new one from a connected device.",
+                                        L"Этот код уже не действует: он сменился, когда отключили одно из устройств. Возьмите новый на подключённом устройстве.");
+    default: return Tr(L"Google Drive answered with an error. Lyra will try again.", L"Google Диск ответил ошибкой. Lyra попробует ещё раз.");
+    }
+}
+
+std::wstring TroubleOf(SyncPairing::Trouble t) {
+    using T = SyncPairing::Trouble;
+    switch (t) {
+    case T::Expired: return Tr(L"The code is no longer valid. Show a new one.", L"Код больше не действует. Покажите новый.");
+    case T::NobodyHasKey: return Tr(L"Sync is not on on either device. Turn it on on one of them first.", L"Синхронизация не включена ни на одном из устройств. Сначала включите её на одном.");
+    case T::TwoKeys: return Tr(L"Sync is already on on both devices. To join them, turn it off on one.", L"Синхронизация уже включена на обоих устройствах. Чтобы объединить их, выключите её на одном.");
+    default: return Tr(L"The device could not be connected. Try again.", L"Не удалось подключить устройство. Попробуйте ещё раз.");
+    }
+}
+
+std::wstring ComputerName() {
+    wchar_t name[64] = {};
+    DWORD n = 64;
+    GetComputerNameExW(ComputerNameDnsHostname, name, &n);
+    return *name ? name : Tr(L"Computer", L"Компьютер");
+}
+
+void Tell() {
+    SettingsRefresh();
+    if (g_syncChanged) g_syncChanged();
+}
+
+// The copies for the settings page and the sidebar.
+void Show() {
+    if (s_running) { Tell(); return; }
+    s_now.account = ToWide(s_drive.account);
+    s_now.deviceName = ToWide(s_core.name);
+    s_now.code = ToWide(s_core.Code());
+    s_peers.clear();
+    s_now.devices.clear();
+    for (auto& [id, p] : s_core.peers) {
+        SyncPeer copy;
+        copy.id = p.id; copy.name = p.name; copy.kind = p.kind; copy.seen = p.seen; copy.tabs = p.tabs;
+        s_peers.push_back(copy);
+        s_now.devices.push_back({ p.id, ToWide(p.name), p.seen ? Fill(Tr(L"Seen {when}", L"В сети: {when}"), L"{when}", Ago(p.seen)) : std::wstring(), p.kind == "phone" });
+    }
+    if (s_pairs) {
+        using P = SyncPairing::Step;
+        s_now.qr = s_pairing.Qr();
+        s_now.otherName = ToWide(s_pairing.otherName);
+        s_now.number = s_pairing.number;
+        s_now.phase = s_pairing.step == P::Confirm ? SyncStatus::Confirm : s_pairing.step == P::Approve ? SyncStatus::Approve : SyncStatus::ShowQr;
+    }
+    Tell();
+}
+
+void Phase(SyncStatus::Phase p) { s_now.phase = p; s_now.busy = false; Show(); }
+void Busy() { s_now.busy = true; s_now.trouble.clear(); Tell(); }
+
+// ---- a round -----------------------------------------------------------------------------------
+bool Web(const std::wstring& url) { return url.compare(0, 7, L"http://") == 0 || url.compare(0, 8, L"https://") == 0; }
+
+std::vector<SyncedTab> OpenTabs() {
+    std::vector<SyncedTab> out;
+    if (!g_prefs.syncTabs) return out;
+    for (auto& t : g_tabs) {
+        if (t->state != TabState::Live || t->privateTab || out.size() >= 500) continue;
+        const std::wstring& url = t->lazyPending ? t->lazyUrl : t->pageUrl;
+        if (Web(url) && url.size() < 4000) out.push_back({ ToUtf8(t->title.substr(0, 300)), ToUtf8(url) });
+    }
+    return out;
+}
+
+std::string TabsMark() {
+    std::string s;
+    for (auto& t : OpenTabs()) s += t.url + "\n" + t.title + "\n";
+    return s;
+}
+
+void MergeBookmarks() {
+    std::vector<SyncItem> items;
+    std::map<long long, const Bookmark*> old;
+    const std::vector<Bookmark> all = BookmarksAll();
+    bool others = false;
+    for (const auto& [id, p] : s_core.peers) others = others || !p.bookmarks.empty();
+    if (!s_core.state.joined && others && BookmarksUntouched()) {
+        // The sites every new Lyra begins with are not something to bring along.
+    } else {
+        for (const Bookmark& b : all) {
+            if (b.id == kFavoritesFolder || b.id == kBookmarksFolder) continue;
+            items.push_back({ b.id, b.parent, b.folder, ToUtf8(b.title), ToUtf8(b.url), b.added });
+            old[b.id] = &b;
+        }
+    }
+    // The file with the bookmarks was lost: that is not the same as removing them all.
+    if (s_core.state.joined && BookmarksWereMissing()) { Log("sync: the bookmarks are taken from the drive"); s_core.state.joined = false; }
+    long long next = BookmarksNextId();
+    const bool changed = s_core.Merge(items, next, NowUnixMs()) || items.size() + 2 != all.size();
+    if (changed) {
+        std::vector<Bookmark> now;
+        for (const SyncItem& i : items) {
+            Bookmark b;
+            b.id = i.id; b.parent = i.parent; b.folder = i.folder; b.title = ToWide(i.name); b.url = ToWide(i.url);
+            b.added = i.added ? i.added : NowUnixMs();
+            now.push_back(b);
+        }
+        BookmarksReplace(now);
+        Log("sync: %zu bookmarks after the merge", now.size());
+    }
+    // First the bookmarks, then what is known of them: the other way round, a Lyra ended in
+    // between would take bookmarks that are not in its file yet for removed ones.
+    BookmarksFlush();
+    s_bookmarks = g_bookmarksVersion;
+}
+
+void GiveUp(bool first = false) {               // not part of it any more
+    Do([] { s_core.Forget(); s_drive.SignOut(); return SyncResult::Ok; }, [](SyncResult) {
+        s_on = s_fresh = false;
+        s_okAt = 0;
+        s_lastRound = 0;
+        Save();
+        Phase(SyncStatus::Off);
+    }, first);
+}
+
+void Ended(SyncResult r) {
+    s_now.busy = false;
+    s_lastRound = GetTickCount64();
+    if (r == SyncResult::Removed) {
+        Log("sync: removed by another device");
+        s_now.trouble = TroubleOf(r);
+        GiveUp(true);
+        ShowToast(TroubleOf(r));
+        return;
+    }
+    s_failed = r == SyncResult::Ok ? 0 : s_failed + 1;
+    s_now.needsSignIn = r == SyncResult::SignedOut;
+    s_now.trouble = r == SyncResult::Offline && s_failed < 3 && !s_asked ? std::wstring() : TroubleOf(r);     // one lost packet is no news
+    s_asked = false;
+    if (r == SyncResult::Ok) s_okAt = NowUnixMs();
+    else Log("sync: the round failed (%d)", (int)r);
+    s_nextRound = s_lastRound + (r == SyncResult::Ok ? 5 * 60000ULL : std::min(30000ULL << std::min(s_failed, 6), 30 * 60000ULL));
+    Save();
+    Show();
+}
+
+void Round() {
+    if (!s_on || s_now.needsSignIn) return;
+    s_nextRound = ~0ULL;                        // none until this one has ended
+    Do([] { return s_core.Fetch(s_drive, NowUnixMs()); }, [](SyncResult r) {
+        for (const SyncSent& page : std::exchange(s_core.received, {})) {
+            const std::wstring url = ToWide(page.url);
+            if (!Web(url)) continue;            // another device, but still: web pages only
+            OpenInNewTab(url, true, false);
+            ShowToast(Fill(Fill(Tr(L"From {device}: {page}", L"С устройства «{device}»: {page}"), L"{device}", ToWide(page.from)), L"{page}", ToWide(page.title.empty() ? page.url : page.title)));
+        }
+        if (r != SyncResult::Ok) { Ended(r); return; }
+        if (g_prefs.syncBookmarks) { MergeBookmarks(); Save(); }
+        s_tabs = TabsMark();
+        Do([tabs = OpenTabs()] { return s_core.Push(s_drive, tabs, NowUnixMs()); }, Ended, true);
+    });
+}
+
+void Started() {                                // it is on now
+    s_on = true;
+    s_now.needsSignIn = false;
+    s_now.trouble.clear();
+    s_failed = 0;
+    Save();
+    Phase(s_fresh ? SyncStatus::NewCode : SyncStatus::On);
+    Round();
+}
+
+// ---- turning on --------------------------------------------------------------------------------
+void Create() {
+    Do([] { return s_core.Create(s_drive); }, [](SyncResult r) {
+        if (r == SyncResult::Ok) { s_fresh = true; Started(); return; }
+        if (r != SyncResult::AlreadyThere) s_now.trouble = TroubleOf(r);
+        Phase(r == SyncResult::AlreadyThere ? SyncStatus::Choose : SyncStatus::Off);
+    });
+}
+
+void Join(const std::string& secret) {
+    Do([secret] { return s_core.Join(s_drive, secret); }, [](SyncResult r) {
+        if (r == SyncResult::Ok) { s_fresh = false; Started(); return; }
+        s_now.trouble = TroubleOf(r);
+        Phase(SyncStatus::Choose);
+    });
+}
+
+// Signed in: is there something on the drive?
+void Look() {
+    Do([] {
+        std::vector<SyncFile> files;
+        const SyncResult r = s_drive.List(files);
+        if (r != SyncResult::Ok) return r;
+        return std::any_of(files.begin(), files.end(), [](auto& f) { return f.name.compare(0, 4, "dev-") == 0; }) ? SyncResult::AlreadyThere : SyncResult::NothingThere;
+    }, [](SyncResult r) {
+        if (r == SyncResult::NothingThere && !s_join) { Create(); return; }
+        if (r != SyncResult::AlreadyThere) s_now.trouble = TroubleOf(r);
+        Phase(r == SyncResult::AlreadyThere ? SyncStatus::Choose : SyncStatus::Off);
+    });
+}
+
+void OpenSignIn() {
+    s_signIn = GoogleDrive::BeginSignIn();
+    if (Tab* t = OpenInNewTab(ToWide(s_signIn.url), false, false)) s_signInTab = t->id;
+    if (g_hWnd) SetForegroundWindow(g_hWnd);
+}
+
+void EndPairing() {
+    if (!s_pairs) return;
+    s_pairs = false;
+    Do([] { s_pairing.End(s_drive); s_pairing = SyncPairing(); return SyncResult::Ok; }, [](SyncResult) { Show(); });
+}
+
+void PairingMoved(SyncResult) {
+    if (!s_pairs) return;
+    using P = SyncPairing::Step;
+    if (s_pairing.step == P::Failed) {
+        s_now.trouble = TroubleOf(s_pairing.trouble);
+        s_now.phase = s_core.On() ? SyncStatus::On : SyncStatus::Choose;
+        EndPairing();
+    } else if (s_pairing.step == P::Done) {
+        const std::string secret = s_pairing.newSecret;
+        s_now.phase = s_core.On() ? SyncStatus::On : SyncStatus::Choose;
+        if (!secret.empty()) { s_now.busy = true; Join(secret); }
+        else {
+            ShowToast(Fill(Tr(L"{device} is connected", L"Устройство «{device}» подключено"), L"{device}", ToWide(s_pairing.otherName)));
+            s_nextRound = GetTickCount64() + 8000;            // it has put its file there by then
+        }
+        EndPairing();
+    } else {
+        s_nextPoll = GetTickCount64() + 2000;
+    }
+    Show();
+}
+
+} // namespace
+
+// ---- public ------------------------------------------------------------------------------------
+bool SyncAvailable() { return GoogleDrive::Available(); }
+bool SyncOn() { return s_on; }
+
+const SyncStatus& SyncNow() {
+    if (!s_running) s_now.text = s_okAt ? Fill(Tr(L"Updated {when}", L"Обновлено {when}"), L"{when}", Ago(s_okAt)) : std::wstring();
+    return s_now;
+}
+
+void SyncInit() {
+    if (!SyncAvailable()) return;
+    const bool on = Load();
+    if (s_core.name.empty()) s_core.name = ToUtf8(ComputerName());
+    s_core.kind = "pc";
+    if (!on) return;
+    s_on = true;
+    Log("sync: on, %zu other devices", s_core.peers.size());
+    s_nextRound = GetTickCount64() + 4000;             // the pages of the start come first
+    Phase(s_fresh ? SyncStatus::NewCode : SyncStatus::On);
+}
+
+void SyncStepDone(LPARAM lp) {
+    if (s_steps.empty()) return;
+    std::unique_ptr<Step> step = std::move(s_steps.front());
+    s_steps.pop_front();
+    s_running = false;
+    if (g_closing) return;
+    s_held = true;                      // what it starts begins after it, not in the middle
+    if (s_on && (SyncResult)lp == SyncResult::SignedOut) s_now.needsSignIn = true;     // whatever it was that found out
+    step->then((SyncResult)lp);
+    s_held = false;
+    Next();
+}
+
+void SyncTick() {
+    if (!SyncAvailable()) return;
+    const ULONGLONG now = GetTickCount64();
+    if (s_pairs && now >= s_nextPoll) {
+        s_nextPoll = ~0ULL;
+        Do([] { return s_pairing.Poll(s_drive, NowUnixMs()); }, PairingMoved);
+    }
+    if (!s_on || now < s_nextLook || s_nextRound == ~0ULL) return;
+    s_nextLook = now + 2000;
+    // A changed bookmark goes out a moment later, the tabs not more often than once a minute.
+    if (g_prefs.syncBookmarks && s_bookmarks != g_bookmarksVersion && s_lastRound) { s_bookmarks = g_bookmarksVersion; s_nextRound = std::min(s_nextRound, now + 4000); }
+    if (s_lastRound && now - s_lastRound > 60000 && s_nextRound > now + 4000) {
+        std::string tabs = TabsMark();
+        if (tabs != s_tabs) { s_tabs.swap(tabs); s_nextRound = now + 4000; }
+    }
+    if (now >= s_nextRound) Round();
+}
+
+void SyncWindowActivated() {
+    const ULONGLONG now = GetTickCount64();
+    if (s_nextRound != ~0ULL && s_lastRound && now - s_lastRound > 60000 && s_nextRound > now) s_nextRound = now;
+}
+
+bool SyncTakesNavigation(const std::wstring& url) {
+    if (s_signIn.redirect.empty() || !GoogleDrive::IsAnswer(s_signIn, ToUtf8(url))) return false;
+    const GoogleDrive::SignIn sign = std::exchange(s_signIn, {});
+    const std::string answer = ToUtf8(url);
+    PostMessageW(g_hWnd, WM_APP_CLOSE_TAB, (WPARAM)std::exchange(s_signInTab, 0), 0);
+    Busy();
+    Do([sign, answer] { return s_drive.FinishSignIn(sign, answer); }, [before = s_now.account](SyncResult r) {
+        OpenSyncSettings();
+        if (s_again) {
+            s_again = false;
+            s_now.needsSignIn = r != SyncResult::Ok;
+            if (r != SyncResult::Ok) s_now.trouble = TroubleOf(r);
+            else if (!before.empty() && ToWide(s_drive.account) != before) {
+                // The files are on the other drive; a new set here would look like everything is gone.
+                s_now.trouble = Fill(Tr(L"This is another Google account. Sign in as {account}.", L"Это другой аккаунт Google. Войдите как {account}."), L"{account}", before);
+                s_now.needsSignIn = true;
+                s_drive.account = ToUtf8(before);
+            } else Save();
+            Phase(SyncStatus::On);
+            Round();
+        } else if (r == SyncResult::Ok) {
+            Look();
+        } else {
+            s_now.trouble = r == SyncResult::SignedOut ? Tr(L"Lyra was not allowed to keep its files on the drive.", L"Lyra не получила разрешения хранить свои файлы на Диске.") : TroubleOf(r);
+            Phase(SyncStatus::Off);
+        }
+    });
+    return true;
+}
+
+void SyncTurnOn(bool join) {
+    s_join = join;
+    s_again = false;
+    s_now.trouble.clear();
+    Phase(SyncStatus::SigningIn);
+    OpenSignIn();
+}
+
+void SyncSignInAgain() { s_again = true; OpenSignIn(); }
+
+void SyncCancel() {
+    s_signIn = {};
+    s_now.trouble.clear();
+    EndPairing();
+    if (s_on) { Phase(SyncStatus::On); return; }
+    // From the QR code back to the ways to connect, from those out of the account.
+    if (s_now.phase == SyncStatus::ShowQr || s_now.phase == SyncStatus::Confirm || s_now.phase == SyncStatus::Approve) { Phase(SyncStatus::Choose); return; }
+    s_now.busy = false;
+    s_now.phase = SyncStatus::Off;
+    Do([] { s_drive.SignOut(); return SyncResult::Ok; }, [](SyncResult) { Show(); });
+    Tell();
+}
+
+void SyncStartAnew() {
+    Busy();
+    Do([] { return s_core.Leave(s_drive, true); }, [](SyncResult r) {
+        if (r == SyncResult::Ok) { Create(); return; }
+        s_now.trouble = TroubleOf(r);
+        Phase(SyncStatus::Choose);
+    });
+}
+
+void SyncJoinByCode(const std::wstring& code) {
+    std::string secret;
+    if (!SyncSecretOf(ToUtf8(code), secret)) { s_now.trouble = TroubleOf(SyncResult::WrongCode); Tell(); return; }
+    Busy();
+    Join(secret);
+}
+
+void SyncShowQr() {
+    Busy();
+    Do([] { return s_pairing.Show(s_drive, s_core, NowUnixMs()); }, [](SyncResult r) {
+        s_now.busy = false;
+        s_pairs = r == SyncResult::Ok;
+        s_nextPoll = GetTickCount64() + 2000;
+        if (!s_pairs) s_now.trouble = TroubleOf(r);
+        Show();
+    });
+}
+
+void SyncAnswer(bool yes) {
+    if (!yes) { SyncCancel(); return; }
+    Busy();
+    Do([] { return s_pairing.Allow(s_drive); }, [](SyncResult r) {
+        s_now.busy = false;
+        if (r != SyncResult::Ok) s_now.trouble = TroubleOf(r);
+        PairingMoved(r);
+    });
+}
+
+void SyncCodeSaved() {
+    s_fresh = false;
+    Do([] { return SyncResult::Ok; }, [](SyncResult) { Save(); Phase(SyncStatus::On); });
+}
+
+void SyncRefresh() { Busy(); s_asked = true; s_now.needsSignIn = false; if (s_nextRound != ~0ULL) Round(); }
+
+void SyncRename(const std::wstring& name) {
+    const std::string n = SyncClean(ToUtf8(name.substr(0, 40)));
+    if (n.empty()) { Tell(); return; }
+    Do([n] { s_core.name = n; return SyncResult::Ok; }, [](SyncResult) { Show(); if (s_on) { Save(); if (s_nextRound != ~0ULL) Round(); } });
+}
+
+void SyncRemoveDevice(const std::string& id) {
+    Busy();
+    Do([id] { return s_core.RemoveDevice(s_drive, id, NowUnixMs()); }, [id](SyncResult r) {
+        s_now.busy = false;
+        Save();                                        // the new key, whatever else happened
+        if (s_core.peers.count(id)) { s_now.trouble = TroubleOf(r); Show(); return; }
+        s_fresh = true;                                // there is a new code to write down
+        Save();
+        Phase(SyncStatus::NewCode);
+        Round();
+    });
+}
+
+void SyncTurnOff(bool everything) {
+    EndPairing();
+    Busy();
+    Do([everything] { return s_core.Leave(s_drive, everything); }, [everything](SyncResult r) {
+        // Without a connection it can still be turned off here; what is on the drive stays then.
+        if (r != SyncResult::Ok && everything) { s_now.trouble = TroubleOf(r); Phase(SyncStatus::On); return; }
+        GiveUp(true);
+    });
+}
+
+void SyncSwitched() { if (s_nextRound != ~0ULL && SyncOn()) s_nextRound = GetTickCount64() + 1500; }
+
+// ---- pages for another device ------------------------------------------------------------------
+void SyncSend(const std::string& device, const std::wstring& url, const std::wstring& title) {
+    std::wstring name;
+    for (auto& d : s_now.devices) if (d.id == device) name = d.name;
+    if (name.empty() || !Web(url)) return;
+    Do([device, page = SyncedTab{ ToUtf8(title), ToUtf8(url) }] { return s_core.Send(s_drive, device, page); }, [name](SyncResult r) {
+        ShowToast(r == SyncResult::Ok ? Fill(Tr(L"Sent to {device}", L"Отправлено на устройство «{device}»"), L"{device}", name) : TroubleOf(r));
+    });
+}
+
+bool SyncAppendSendMenu(HMENU menu, UINT base, const std::wstring& url) {
+    if (!SyncOn() || s_now.devices.empty() || !Web(url)) return false;
+    HMENU sub = CreatePopupMenu();
+    for (UINT i = 0; i < s_now.devices.size() && i < kSyncMenuMax; ++i) {
+        std::wstring name = s_now.devices[i].name;
+        for (size_t p = 0; (p = name.find(L'&', p)) != std::wstring::npos; p += 2) name.insert(p, 1, L'&');
+        AppendMenuW(sub, MF_STRING, base + i, name.c_str());
+        MenuSetIcon(sub, base + i, s_now.devices[i].phone ? L"\uE8EA" : L"\uE7F4");
+    }
+    AppendMenuW(menu, MF_POPUP, (UINT_PTR)sub, Tr(L"Send to Device", L"Отправить на устройство"));
+    MENUITEMINFOW mi = { sizeof(mi) };
+    mi.fMask = MIIM_DATA;
+    mi.dwItemData = (ULONG_PTR)L"\uE724";
+    SetMenuItemInfoW(menu, GetMenuItemCount(menu) - 1, TRUE, &mi);
+    return true;
+}
+
+bool SyncSendMenuChosen(UINT id, UINT base, const std::wstring& url, const std::wstring& title) {
+    if (id < base || id >= base + kSyncMenuMax) return false;
+    if (id - base < s_now.devices.size()) SyncSend(s_now.devices[id - base].id, url, title);
+    return true;
+}
+
+std::string SyncDevicesJson() {
+    std::string j = "[";
+    for (auto& p : s_peers) {
+        j += (j.size() > 1 ? ",{\"n\":" : "{\"n\":") + JsonQuote(p.name) + ",\"k\":" + JsonQuote(p.kind) + ",\"s\":" + JsonQuote(ToUtf8(p.seen ? Ago(p.seen) : L"")) + ",\"tabs\":[";
+        for (size_t i = 0; i < p.tabs.size(); ++i) {
+            if (!Web(ToWide(p.tabs[i].url))) continue;
+            j += (j.back() == '[' ? "{\"t\":" : ",{\"t\":") + JsonQuote(p.tabs[i].title) + ",\"u\":" + JsonQuote(p.tabs[i].url) + "}";
+        }
+        j += "]}";
+    }
+    return j + "]";
+}

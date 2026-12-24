@@ -33,6 +33,7 @@
 #include "browser/Bookmarks.h"
 #include "app/Log.h"
 #include "ui/BookmarksBar.h"
+#include "sync/Sync.h"
 #include "ui/Sidebar.h"
 #include "browser/SplitView.h"
 #include "ui/MainWindow.h"
@@ -237,6 +238,8 @@ void ShowMoreMenu() {
     }
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, CMD_COPYURL,   Tr(L"Copy Address", L"Копировать адрес"));
+    constexpr UINT kSendBase = 6500;            // "Send to Device" (sync/Sync)
+    if (const Tab* t = ActiveTab(); t && !t->privateTab) SyncAppendSendMenu(m, kSendBase, t->pageUrl);
     AppendMenuW(m, MF_STRING, CMD_SETHOME,   Tr(L"Set Current Page as Home Page", L"Сделать эту страницу домашней"));
     AppendMenuW(m, MF_STRING | (LookPanelAvailable() ? 0 : MF_GRAYED), CMD_SITELOOK, Keyed("site-look", Tr(L"Look of This Site\x2026", L"Вид сайта\x2026")).c_str());
     AppendMenuW(m, MF_STRING | (QrPopupCanShow() ? 0 : MF_GRAYED), CMD_QRCODE, Tr(L"QR Code for This Page", L"QR-код страницы"));
@@ -292,6 +295,7 @@ void ShowMoreMenu() {
     if (cmd >= (int)kClosedBase && cmd < (int)kClosedBase + closedShown)
         ReopenClosedTab((int)g_closedTabs.size() - 1 - (cmd - (int)kClosedBase));
     else if (ProfilesMenuCommand(cmd, kProfilesBase)) {}
+    else if (const Tab* t = ActiveTab(); t && SyncSendMenuChosen((UINT)cmd, kSendBase, t->pageUrl, t->title)) {}
     else if (cmd) RunCommand(cmd);
 }
 
