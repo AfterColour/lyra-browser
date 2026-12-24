@@ -41,6 +41,8 @@ the Chrome Web Store and Firefox Add-ons, and updates itself in the background.
   processes of their own
 
 **Everyday tools**
+- Sync of bookmarks and open tabs with your other computers and [Lyra for Android](https://github.com/AfterColour/lyra-browser-android),
+  encrypted, through your own Google Drive, WebDAV server or cloud folder
 - Extensions from the Chrome Web Store and Firefox Add-ons ("Add to Lyra" on their pages)
 - Command palette (Ctrl+K), search keywords, a calculator in the address bar
 - Reader view that can read the page aloud, page translation, PDFs in the tab, picture in picture,
