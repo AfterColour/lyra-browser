@@ -162,6 +162,10 @@ static void Cases() {
     }
 }
 
+// Of all that the random devices ended with. The tests of Lyra for Android print the same number.
+static unsigned long long s_digest = 0xcbf29ce484222325ULL;
+static void Digest(const std::string& s) { for (unsigned char c : s) s_digest = (s_digest ^ c) * 0x100000001b3ULL; }
+
 static void Random(int seed) {
     s_random.seed(seed);
     std::vector<Device> d;
@@ -195,12 +199,20 @@ static void Random(int seed) {
         for (auto& i : x.items) CHECK(ids.insert(i.id).second, "seed %d: an id twice", seed);
     }
     for (auto& n : all) if (!removed.count(n)) CHECK(d[0].Named(n), "seed %d: %s is lost", seed, n.c_str());
+    for (auto& x : d) {
+        Digest(x.Tree());
+        for (auto& [id, r] : x.state.records) {
+            for (const std::string& t : { r.id, r.name, r.url, r.parent, r.pos, r.text, r.place, r.gone }) Digest(t + "|");
+            Digest(std::to_string(r.added) + "\n");
+        }
+    }
 }
 
 int main() {
     Keys();
     Cases();
     for (int seed = 1; seed <= 600 && s_failed < 5; ++seed) Random(seed);
+    printf("digest %016llx\n", s_digest);
     printf(s_failed ? "%d checks failed\n" : "all checks passed\n", s_failed);
     return s_failed != 0;
 }
