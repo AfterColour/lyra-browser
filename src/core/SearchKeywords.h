@@ -11,6 +11,7 @@ struct SearchKeyword { std::wstring key, name, url; };
 
 const std::vector<SearchKeyword>& SearchKeywords();
 void SearchKeywordsSet(const std::vector<SearchKeyword>& list);   // saves
+std::vector<SearchKeyword> SearchKeywordsUsual();               // the built-in list
 void SearchKeywordsReset();                                         // back to the built-in list
 // "yt cats" -> the YouTube keyword and "cats"; nullptr when the text does not start with a
 // keyword and a space, or nothing follows it.

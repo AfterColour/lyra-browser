@@ -959,6 +959,14 @@ void AdBlockSetAllowedOn(const std::wstring& url, bool blocking) {
     ApplyUserScripts();
 }
 
+const std::set<std::wstring>& AdBlockAllowedSites() { return s_allowed; }
+void AdBlockSetAllowedSites(const std::set<std::wstring>& sites) {
+    if (sites == s_allowed) return;
+    s_allowed = sites;
+    SaveAllowed();
+    ApplyUserScripts();
+}
+
 std::wstring AdBlockStatusText() {
     if (!g_prefs.adBlock) return Tr(L"Off", L"Выключено");
     ULONGLONG newest = ~0ULL;

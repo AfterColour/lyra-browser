@@ -1,4 +1,4 @@
-// Lyra - synchronization of bookmarks and open tabs (see Sync.h).
+// Lyra - synchronization of bookmarks, open tabs, history and settings (see Sync.h).
 #include "sync/Sync.h"
 #include "app/Log.h"
 #include "browser/Bookmarks.h"
@@ -13,6 +13,7 @@
 #include "core/Url.h"
 #include "sync/FolderDrive.h"
 #include "sync/GoogleDrive.h"
+#include "sync/SyncChoices.h"
 #include "sync/SyncCrypto.h"
 #include "sync/WebDav.h"
 #include "ui/Chrome.h"
@@ -70,6 +71,8 @@ size_t s_awaitMore = 0;                        // than this many devices
 long long s_okAt = 0;                          // Unix ms of the last round that went well
 long long s_bookmarks = 0;                     // the version the last round had
 std::string s_tabs;                            // the list the last round had
+unsigned s_history = ~0u, s_removals = 0;      // the history the last round had
+SyncValues s_choices;                          // the settings the last round had
 int s_failed = 0;                              // rounds in a row
 
 const char kEntropy[] = "Lyra synchronization";
@@ -298,11 +301,37 @@ void MergeBookmarks() {
     s_bookmarks = g_bookmarksVersion;
 }
 
+// Not while this computer is to keep none of it.
+bool SharesHistory() { return g_prefs.syncHistory && g_prefs.recordHistory && !g_prefs.clearExitHistory; }
+
+void MergeHistory() {
+    HistoryTrackRemovals(SharesHistory());
+    s_removals = HistoryRemovals();
+    if (!SharesHistory() || (s_history == HistoryVersion() && !s_core.HistoryWaits())) return;
+    SyncHistory h = HistoryForSync();
+    if (s_core.MergeHistory(h, NowUnixMs())) {
+        HistoryFromSync(h);
+        Log("sync: %zu pages in the history after the merge", h.pages.size());
+    }
+    // First the history, then which files of the others it has: as with the bookmarks.
+    HistorySave();
+    s_history = s_core.PlanHistory(h, NowUnixMs()) ? HistoryVersion() : ~0u;
+}
+
+void MergeSettings() {
+    if (!g_prefs.syncSettings) return;
+    const SyncValues set = s_core.MergeSettings(SyncChoicesNow(), SyncChoicesUsual(), NowUnixMs());
+    if (!set.empty()) SyncChoicesApply(set);
+    s_choices = SyncChoicesNow();
+    SyncSettingsSet(s_core.settings, s_choices);
+}
+
 bool s_last = false;                            // it was the only device (the thread of the drive)
 
 void GiveUp(bool first = false) {               // not part of it any more
     Do([] { s_core.Forget(); LeavePlace(std::exchange(s_last, false)); return SyncResult::Ok; }, [](SyncResult) {
         s_on = s_fresh = false;
+        HistoryTrackRemovals(false);
         s_okAt = 0;
         s_lastRound = 0;
         Save();
@@ -311,6 +340,8 @@ void GiveUp(bool first = false) {               // not part of it any more
 }
 
 void Ended(SyncResult r) {
+    if (const long long base = std::exchange(s_core.historyBase, 0)) HistorySetPublished(base);
+    if (r != SyncResult::Ok) s_history = ~0u;
     s_now.busy = false;
     s_lastRound = GetTickCount64();
     if (r == SyncResult::Removed) {
@@ -336,7 +367,11 @@ void Ended(SyncResult r) {
 void Round() {
     if (!s_on || s_now.needsSignIn) return;
     s_nextRound = ~0ULL;                        // none until this one has ended
-    Do([] { return s_core.Fetch(Drive(), NowUnixMs()); }, [](SyncResult r) {
+    Do([history = SharesHistory(), settings = g_prefs.syncSettings] {
+        s_core.shareHistory = history;
+        s_core.shareSettings = settings;
+        return s_core.Fetch(Drive(), NowUnixMs());
+    }, [](SyncResult r) {
         for (const SyncSent& page : std::exchange(s_core.received, {})) {
             const std::wstring url = ToWide(page.url);
             if (!Web(url)) continue;            // another device, but still: web pages only
@@ -344,7 +379,10 @@ void Round() {
             ShowToast(Fill(Fill(Tr(L"From {device}: {page}", L"С устройства «{device}»: {page}"), L"{device}", ToWide(page.from)), L"{page}", ToWide(page.title.empty() ? page.url : page.title)));
         }
         if (r != SyncResult::Ok) { Ended(r); return; }
-        if (g_prefs.syncBookmarks) { MergeBookmarks(); Save(); }
+        if (g_prefs.syncBookmarks) MergeBookmarks();
+        MergeHistory();
+        MergeSettings();
+        Save();
         s_tabs = TabsMark();
         Do([tabs = OpenTabs()] { return s_core.Push(Drive(), tabs, NowUnixMs()); }, Ended, true);
     });
@@ -352,6 +390,8 @@ void Round() {
 
 void Started() {                                // it is on now
     s_on = true;
+    HistoryTrackRemovals(false);                // what was removed before does not concern the others
+    s_history = ~0u;
     s_now.needsSignIn = false;
     s_now.trouble.clear();
     s_failed = 0;
@@ -444,6 +484,7 @@ void SyncInit() {
     s_core.kind = "pc";
     if (!on) return;
     s_on = true;
+    HistoryTrackRemovals(SharesHistory());
     Log("sync: on, %zu other devices", s_core.peers.size());
     s_nextRound = GetTickCount64() + 4000;             // the pages of the start come first
     Phase(s_fresh ? SyncStatus::NewCode : SyncStatus::On);
@@ -472,6 +513,9 @@ void SyncTick() {
     s_nextLook = now + 2000;
     // A changed bookmark goes out a moment later, the tabs not more often than once a minute.
     if (g_prefs.syncBookmarks && s_bookmarks != g_bookmarksVersion && s_lastRound) { s_bookmarks = g_bookmarksVersion; s_nextRound = std::min(s_nextRound, now + 4000); }
+    if (s_lastRound && SharesHistory() && s_removals != HistoryRemovals()) { s_removals = HistoryRemovals(); s_nextRound = std::min(s_nextRound, now + 4000); }
+    if (s_lastRound && g_prefs.syncSettings && s_nextRound > now + 4000 && now - s_lastRound > 5000)
+        if (SyncValues choices = SyncChoicesNow(); choices != s_choices) { s_choices.swap(choices); s_nextRound = now + 4000; }
     if (s_lastRound && now - s_lastRound > 60000 && s_nextRound > now + 4000) {
         std::string tabs = TabsMark();
         if (tabs != s_tabs) { s_tabs.swap(tabs); s_nextRound = now + 4000; }
@@ -652,7 +696,11 @@ void SyncTurnOff(bool everything) {
     });
 }
 
-void SyncSwitched() { if (s_nextRound != ~0ULL && SyncOn()) s_nextRound = GetTickCount64() + 1500; }
+void SyncSwitched() {
+    if (SyncOn()) HistoryTrackRemovals(SharesHistory());
+    s_history = ~0u;
+    if (s_nextRound != ~0ULL && SyncOn()) s_nextRound = GetTickCount64() + 1500;
+}
 
 // ---- pages for another device ------------------------------------------------------------------
 void SyncSend(const std::string& device, const std::wstring& url, const std::wstring& title) {

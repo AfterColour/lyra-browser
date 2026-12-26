@@ -4,14 +4,17 @@
 // tests/sync tries whole sets of devices in memory. Lyra for Android has the same in SyncCore.kt.
 //
 // Files on the drive (all sealed, see SyncCrypto.h; names say nothing about the contents):
-//   dev-<device>             what this device knows: its name and all bookmarks. Only it writes the file
+//   dev-<device>             what this device knows: its name, all bookmarks and settings. Only it writes the file
 //                            (and the device that changes the key, once, for the others).
 //   tabs-<device>            its open tabs: a small file, they change all the time
+//   hist-<device>            the pages it has visited; written anew now and then
+//   hnew-<device>            those since then, and the pages removed from the history
 //   key-<old key>-<new key>  a device was removed: the new key, wrapped for each of the others
 //   send-<device>-<random>   a page sent to that device, which removes the file
 //   pair-<id>-a, b, n, c     a device is being connected (see SyncPairing); gone after that
 #pragma once
 
+#include "sync/SyncHistory.h"
 #include "sync/SyncMerge.h"
 
 #include <atomic>
@@ -54,6 +57,12 @@ struct SyncPeer {
     std::vector<SyncedTab> tabs;
     SyncRecords bookmarks;
     std::string version, tabsVersion;         // of the files this was read from
+    std::map<std::string, SyncChoice> settings;
+    // The history: hist- and hnew-. Taken over by MergeHistory, which then notes the versions.
+    std::string historyVersion[2], historyNext[2];
+    std::vector<std::pair<std::string, SyncVisit>> visits;
+    std::map<std::string, long long> gone;
+    bool HistoryWaits() const { return historyVersion[0] != historyNext[0] || historyVersion[1] != historyNext[1]; }
 };
 struct SyncSent { std::string url, title, from; };
 
@@ -62,6 +71,8 @@ public:
     std::string secret, before;               // the key, and the one before it
     std::string id, priv, pub, name, kind;    // this device
     SyncState state;
+    SyncSettings settings;
+    bool shareHistory = false, shareSettings = false;       // the user's choice, set before each round
     SyncClock clock;
     std::map<std::string, SyncPeer> peers;
     std::vector<SyncSent> received;           // pages sent to this device: the caller takes them out
@@ -76,6 +87,12 @@ public:
     // One round: Fetch, then Merge where the bookmarks are, then Push.
     SyncResult Fetch(SyncDrive& drive, long long nowMs);
     bool Merge(std::vector<SyncItem>& items, long long& nextId, long long nowMs);         // true: `items` changed
+    // Between Fetch and Push, when they are shared. The first returns what to set; then SyncSettingsSet.
+    SyncValues MergeSettings(const SyncValues& now, const SyncValues& usual, long long nowMs);
+    bool HistoryWaits() const;                                    // there is something for MergeHistory, whatever happened here
+    bool MergeHistory(SyncHistory& h, long long nowMs);           // true: `h` changed
+    bool PlanHistory(const SyncHistory& h, long long nowMs);      // what Push has to write; false: later, it was just written
+    long long historyBase = 0;                                    // after Push: the new `base`, if not 0
     SyncResult Push(SyncDrive& drive, const std::vector<SyncedTab>& tabs, long long nowMs);
 
     SyncResult Send(SyncDrive& drive, const std::string& device, const SyncedTab& page);
@@ -92,10 +109,16 @@ private:
     std::vector<SyncFile> m_files;            // the last list
     std::string m_pushed, m_pushedTabs;       // hashes of the contents of our files
     long long m_pushedAt = 0;                 // the tabs
+    std::string m_historyKey, m_historyPeers; // the key our files are under; the devices at the last merge
+    std::string m_planAll, m_planNew, m_pushedNew, m_goneSent, m_goneNow;
+    long long m_planAt = 0, m_historyAt = 0;
+    std::string HistoryPeers() const;
     const SyncFile* Find(const std::string& name) const;
     SyncResult Put(SyncDrive& drive, const std::string& name, const std::string& sealed);
     SyncResult FollowKeys(SyncDrive& drive);
     SyncResult ReadDevice(SyncDrive& drive, const SyncFile& file, SyncPeer& peer);
+    SyncResult ReadHistory(SyncDrive& drive, const SyncFile& file, int part, SyncPeer& peer);
+    SyncResult PushHistory(SyncDrive& drive, long long nowMs);
     SyncResult ReadTabs(SyncDrive& drive, const SyncFile& file, SyncPeer& peer);
     void NewIdentity();
 };

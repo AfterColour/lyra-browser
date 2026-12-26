@@ -1,4 +1,4 @@
-// Lyra - synchronization of bookmarks and open tabs between the user's devices.
+// Lyra - synchronization of bookmarks, open tabs, history and settings between the user's devices.
 //
 // Everything lies, encrypted, in a place of the user's own; there is no server of Lyra's. The parts:
 // SyncMerge (many devices, one set of bookmarks), SyncCrypto, SyncCore (the files, the devices,

@@ -48,7 +48,7 @@ void SyncPageRows(SPage& p) {
     switch (now.phase) {
     case SyncStatus::Off:
         p.rows.push_back(RButton(Tr(L"Turn on sync", L"Включить синхронизацию"),
-            Tr(L"Your bookmarks and open tabs on every device with Lyra.", L"Ваши закладки и открытые вкладки на всех устройствах с Lyra."),
+            Tr(L"Your bookmarks, tabs, history and settings on every device with Lyra.", L"Ваши закладки, вкладки, история и настройки на всех устройствах с Lyra."),
             Tr(L"Turn on", L"Включить"), [] { SyncTurnOn(false); }));
         p.rows.push_back(RButton(Tr(L"Connect this computer", L"Подключить этот компьютер"),
             Tr(L"Sync is already on on another device.", L"Синхронизация уже включена на другом устройстве."),
@@ -144,6 +144,14 @@ void SyncPageRows(SPage& p) {
         p.rows.push_back(RToggle(Tr(L"Bookmarks", L"Закладки"), L"", &g_prefs.syncBookmarks, changed));
         p.rows.push_back(RToggle(Tr(L"Open tabs", L"Открытые вкладки"),
             Tr(L"The other devices show them in a list. Private tabs are never sent.", L"Другие устройства показывают их списком. Приватные вкладки не отправляются никогда."), &g_prefs.syncTabs, changed));
+        if (g_prefs.recordHistory && !g_prefs.clearExitHistory)
+            p.rows.push_back(RToggle(Tr(L"History", L"История"),
+                Tr(L"Pages visited on one device are found on the others. What you delete from the history is deleted on all of them.",
+                   L"Страницы, открытые на одном устройстве, найдутся и на других. Удалённое из истории удалится на всех."), &g_prefs.syncHistory, changed));
+        else p.rows.push_back(RInfo(Tr(L"History", L"История"), Tr(L"Not synced: this computer keeps no history", L"Не синхронизируется: этот компьютер не хранит историю")));
+        p.rows.push_back(RToggle(Tr(L"Settings", L"Настройки"),
+            Tr(L"Search engine and keywords, protection, the language of translations, sites where ads are allowed. The look stays as it is on each device.",
+               L"Поисковая система и ключи поиска, защита, язык перевода, сайты, где разрешена реклама. Внешний вид у каждого устройства свой."), &g_prefs.syncSettings, changed));
         p.rows.push_back(RHeader(Tr(L"Devices", L"Устройства")));
         p.rows.push_back(RText(Tr(L"This computer", L"Этот компьютер"), Tr(L"The name the other devices show.", L"Имя, которое видят другие устройства."),
             [] { return SyncNow().deviceName; }, [](const std::wstring& s) { SyncRename(s); }));

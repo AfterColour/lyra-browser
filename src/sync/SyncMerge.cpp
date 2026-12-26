@@ -360,3 +360,51 @@ bool SyncRecordsFromJson(const std::string& json, SyncRecords& out) {
     }
     return true;
 }
+
+// ---- settings --------------------------------------------------------------
+static std::string ValueOf(const SyncValues& v, const std::string& key) { auto it = v.find(key); return it == v.end() ? std::string() : it->second; }
+
+SyncValues SyncMergeSettings(SyncSettings& s, const SyncValues& now, const SyncValues& usual,
+                             const std::vector<std::map<std::string, SyncChoice>>& others, SyncClock& clock, long long nowMs) {
+    std::map<std::string, SyncChoice> theirs;
+    for (auto& list : others)
+        for (auto& [key, c] : list) {
+            clock.Seen(c.when);
+            SyncChoice& best = theirs[key];
+            if (std::tie(c.when, c.value) > std::tie(best.when, best.value)) best = c;
+        }
+    std::set<std::string> keys;
+    for (const SyncValues* list : { &now, &usual, (const SyncValues*)&s.here }) for (auto& [key, value] : *list) keys.insert(key);
+    for (const std::string& key : keys) {
+        const std::string value = ValueOf(now, key);
+        if (s.here.count(key) || (s.looked && key.find(':') != std::string::npos)) {
+            if (value != ValueOf(s.here, key)) s.choices[key] = { value, clock.Tick(nowMs) };
+        } else if (!s.choices.count(key) && !theirs.count(key) && value != ValueOf(usual, key)) {
+            s.choices[key] = { value, clock.Tick(nowMs) };
+        }
+    }
+    SyncValues set;
+    for (auto& [key, c] : theirs) {
+        SyncChoice& mine = s.choices[key];
+        if (std::tie(c.when, c.value) > std::tie(mine.when, mine.value)) mine = c;
+    }
+    for (auto& [key, c] : s.choices) if (c.value != ValueOf(now, key)) set[key] = c.value;
+    return set;
+}
+
+void SyncSettingsSet(SyncSettings& s, const SyncValues& now) { s.here = now; s.looked = true; }
+
+std::string SyncChoicesToJson(const std::map<std::string, SyncChoice>& choices) {
+    std::string out = "{";
+    for (auto& [key, c] : choices) out += (out.size() > 1 ? ",\n" : "") + JsonQuote(key) + ":[" + JsonQuote(c.value) + "," + JsonQuote(c.when) + "]";
+    return out + "}";
+}
+
+bool SyncChoicesFromJson(const std::string& json, std::map<std::string, SyncChoice>& out) {
+    JsonValue v;
+    if (!JsonParse(json, v) || !v.isObject()) return false;
+    for (auto& [key, c] : v.members)
+        if (!key.empty() && key.size() <= 300 && c.items.size() == 2 && c.items[0].s.size() <= 4000 && !c.items[1].s.empty() && StampOk(c.items[1].s))
+            out[key] = { c.items[0].s, c.items[1].s };
+    return true;
+}

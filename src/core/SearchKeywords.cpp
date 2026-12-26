@@ -82,6 +82,8 @@ void SearchKeywordsSet(const std::vector<SearchKeyword>& list) {
     Save();
 }
 
+std::vector<SearchKeyword> SearchKeywordsUsual() { return Defaults(); }
+
 void SearchKeywordsReset() {
     s_loaded = true;
     s_list = Defaults();

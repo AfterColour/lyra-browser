@@ -9,6 +9,7 @@ struct HistoryEntry {
     std::wstring url, title;
     long long lastVisit = 0;    // Unix time, milliseconds
     int visits = 0;
+    std::string from;           // the device of the last visit, when the synchronization brought it (sync/SyncHistory.h)
 };
 
 void HistoryLoad();
@@ -28,6 +29,15 @@ void HistoryRemove(const std::wstring& url);
 // Removes visits newer than `sinceMs` (Unix ms); 0 clears everything.
 void HistoryClearSince(long long sinceMs);
 long long NowUnixMs();
+
+// For the synchronization. While removals are tracked, each leaves a mark for the other devices; off forgets them.
+struct SyncHistory;
+void HistoryTrackRemovals(bool on);
+unsigned HistoryVersion();                  // changes with the history
+unsigned HistoryRemovals();                 // changes when the user removes something, while tracked
+SyncHistory HistoryForSync();
+void HistoryFromSync(const SyncHistory& h);
+void HistorySetPublished(long long base);
 
 // Newest first.
 std::vector<HistoryEntry> HistoryNewest(size_t max);

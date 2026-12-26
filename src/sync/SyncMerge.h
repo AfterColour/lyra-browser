@@ -62,4 +62,21 @@ std::string SyncBetween(const std::string& a, const std::string& b);
 
 std::string SyncRecordsToJson(const std::map<std::string, SyncRecord>& records);
 bool SyncRecordsFromJson(const std::string& json, SyncRecords& out);
+// The choices in the settings that are the same on all devices, as text. A key with a colon ("ads:example.com")
+// is there only while the user has chosen something for it; "" stands for none.
+struct SyncChoice { std::string value, when; };      // when: a stamp of SyncClock
+struct SyncSettings {
+    std::map<std::string, SyncChoice> choices;       // also those this Lyra does not know: another one may
+    std::map<std::string, std::string> here;         // what this device had when it was looked at last
+    bool looked = false;
+};
+using SyncValues = std::map<std::string, std::string>;
+// Takes in what the user changed here since the last call and what the other devices know. `usual`: as in a new
+// Lyra, nothing to tell the others of. Returns what has to be set here; SyncSettingsSet then takes what is there.
+SyncValues SyncMergeSettings(SyncSettings& s, const SyncValues& now, const SyncValues& usual,
+                             const std::vector<std::map<std::string, SyncChoice>>& others, SyncClock& clock, long long nowMs);
+void SyncSettingsSet(SyncSettings& s, const SyncValues& now);
+std::string SyncChoicesToJson(const std::map<std::string, SyncChoice>& choices);
+bool SyncChoicesFromJson(const std::string& json, std::map<std::string, SyncChoice>& out);
+
 std::string SyncClean(const std::string& text);      // one line, without blanks at the ends

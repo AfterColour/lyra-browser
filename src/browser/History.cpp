@@ -4,6 +4,7 @@
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
+#include "sync/SyncHistory.h"
 
 #include <chrono>
 #include <future>
@@ -11,6 +12,10 @@
 
 static std::unordered_map<std::wstring, HistoryEntry> s_entries;
 static unsigned s_removals = 0;              // counts removals and imports (HistoryTopSites)
+static std::map<std::string, long long> s_gone;      // see SyncHistory
+static long long s_base = 0;
+static bool s_tracks = false, s_anew = false;      // s_anew: what is being published lacks a change
+static unsigned s_version = 0, s_told = 0;
 static bool s_loaded = false, s_dirty = false;
 static int  s_saveCountdown = 0;
 constexpr size_t kMaxEntries = 10000;
@@ -96,6 +101,13 @@ void HistoryLoad() {
         e.visits = atoi(line.substr(a + 1, b - a - 1).c_str());
         e.url = ToWide(line.substr(b + 1, c - b - 1));
         e.title = ToWide(line.substr(c + 1));
+        // "5:0a1b..." when the last visit was on another device. The marks of the synchronization have no visits.
+        if (const size_t colon = line.find(':', a); colon < b) e.from = line.substr(colon + 1, b - colon - 1);
+        if (!e.visits) {
+            const std::string key = ToUtf8(e.url);
+            if (key == "base") s_base = e.lastVisit; else if (!key.empty()) s_gone[key] = e.lastVisit;
+            continue;
+        }
         if (PlaceholderTitle(e.title)) e.title.clear();
         if (!e.url.empty() && e.visits > 0) s_entries[e.url] = std::move(e);
     }
@@ -111,8 +123,10 @@ static std::string SaveText() {
     for (auto& [url, e] : s_entries) {
         std::wstring title = e.title;
         for (auto& ch : title) if (ch == L'\t' || ch == L'\r' || ch == L'\n') ch = L' ';
-        out += std::to_string(e.lastVisit) + "\t" + std::to_string(e.visits) + "\t" + ToUtf8(url) + "\t" + ToUtf8(title) + "\n";
+        out += std::to_string(e.lastVisit) + "\t" + std::to_string(e.visits) + (e.from.empty() ? "" : ":" + e.from) + "\t" + ToUtf8(url) + "\t" + ToUtf8(title) + "\n";
     }
+    if (s_base) out += std::to_string(s_base) + "\t0\tbase\t\n";
+    for (auto& [key, until] : s_gone) out += std::to_string(until) + "\t0\t" + key + "\t\n";
     return out;
 }
 
@@ -156,6 +170,8 @@ void HistoryVisit(const std::wstring& url, const std::wstring& title) {
     if (e.url.empty()) e.url = url;
     e.visits += 1;
     e.lastVisit = NowUnixMs();
+    e.from.clear();
+    ++s_version;
     if (!title.empty()) e.title = title;
     s_dirty = true;
     if (s_entries.size() > kMaxEntries + 500) Prune();
@@ -172,10 +188,13 @@ int HistoryAddImported(const std::vector<HistoryEntry>& list) {
         if (e.url.empty()) { e.url = in.url; ++added; }
         // Importing twice adds nothing: the larger count and the later visit win.
         e.visits = std::max(e.visits, std::max(1, in.visits));
-        e.lastVisit = std::max(e.lastVisit, in.lastVisit);
+        if (in.lastVisit > e.lastVisit) { e.lastVisit = in.lastVisit; e.from.clear(); }
         if (e.title.empty() && !PlaceholderTitle(in.title)) e.title = in.title;
     }
     Prune();
+    s_base = 0;
+    s_anew = true;
+    ++s_version;
     s_dirty = true;
     HistorySave();
     return added;
@@ -186,25 +205,80 @@ void HistorySetTitle(const std::wstring& url, const std::wstring& title) {
     auto it = s_entries.find(url);
     if (it == s_entries.end() || it->second.title == title) return;
     it->second.title = title;
+    ++s_version;
     s_dirty = true;
+}
+
+// A mark for the other devices. A page of this one is among what it has published: that goes anew.
+static void Gone(const std::string& key, const HistoryEntry& e) {
+    long long& until = s_gone[key];
+    until = std::max({ until, NowUnixMs(), e.lastVisit });
+    if (e.from.empty()) { s_base = 0; s_anew = true; }
+    ++s_told;
 }
 
 void HistoryRemove(const std::wstring& url) {
     HistoryLoad();
     ++s_removals;
-    if (s_entries.erase(url)) s_dirty = true;
+    auto it = s_entries.find(url);
+    if (it == s_entries.end()) return;
+    if (s_tracks) Gone(SyncGoneKey(ToUtf8(url)), it->second);
+    s_entries.erase(it);
+    ++s_version;
+    s_dirty = true;
 }
 
 void HistoryClearSince(long long sinceMs) {
     HistoryLoad();
     ++s_removals;
+    ++s_version;
+    if (s_tracks) Gone("r" + std::to_string(sinceMs), {});       // also for what only the others have
     for (auto it = s_entries.begin(); it != s_entries.end();) {
+        if (it->second.lastVisit >= sinceMs && s_tracks) Gone("r" + std::to_string(sinceMs), it->second);
         if (it->second.lastVisit >= sinceMs) it = s_entries.erase(it);
         else ++it;
     }
     s_dirty = true;
     HistorySave();
 }
+
+void HistoryTrackRemovals(bool on) {
+    HistoryLoad();
+    s_tracks = on;
+    if (on || (s_gone.empty() && !s_base)) return;
+    s_gone.clear();
+    s_base = 0;
+    s_dirty = true;
+}
+unsigned HistoryVersion() { return s_version; }
+unsigned HistoryRemovals() { return s_told; }
+
+SyncHistory HistoryForSync() {
+    HistoryLoad();
+    SyncHistory h;
+    for (auto& [url, e] : s_entries) h.pages[ToUtf8(url)] = { ToUtf8(e.title), e.lastVisit, e.visits, e.from };
+    h.gone = s_gone;
+    h.base = s_base;
+    s_anew = false;
+    return h;
+}
+
+void HistoryFromSync(const SyncHistory& h) {
+    s_entries.clear();
+    for (auto& [url, v] : h.pages) {
+        HistoryEntry e;
+        e.url = ToWide(url); e.title = ToWide(v.title); e.lastVisit = v.last; e.visits = v.visits; e.from = v.from;
+        s_entries[e.url] = std::move(e);
+    }
+    s_gone = h.gone;
+    s_base = h.base;
+    ++s_version;
+    ++s_removals;
+    Prune();
+    s_dirty = true;
+}
+
+void HistorySetPublished(long long base) { if (!s_anew) { s_base = base; s_dirty = true; } }
 
 std::vector<HistoryEntry> HistoryNewest(size_t max) {
     HistoryLoad();

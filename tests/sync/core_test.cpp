@@ -49,6 +49,35 @@ struct Device {
     Device(const char* name, const char* kind) { core.name = name; core.kind = kind; }
     void Add(const std::string& name) { items.push_back({ nextId++, 2, false, name, "https://" + name + "/", 5 }); }
     bool Has(const std::string& name) { for (auto& i : items) if (i.name == name) return true; return false; }
+    SyncHistory h;
+    bool restarts = true;
+    SyncValues values, usual = { { "ads", "1" }, { "search", "duck" } };
+    void Visit(const std::string& name, long long at = 0) {
+        SyncVisit& v = h.pages["https://" + name + "/"];
+        v.last = at ? at : (s_now += 1000); v.visits++; v.title = "T " + name; v.from.clear();
+    }
+    bool Been(const std::string& name) { return h.pages.count("https://" + name + "/") != 0; }
+    void Remove(const std::string& name) { s_now += 1000; SyncHistoryRemove(h, { { SyncGoneKey("https://" + name + "/"), s_now } }, s_now); }
+    void Clear(long long since) { s_now += 1000; SyncHistoryRemove(h, { { "r" + std::to_string(since), s_now } }, s_now); }
+    std::string Pages() { std::string t; for (auto& [url, v] : h.pages) t += url + " " + v.title + " " + std::to_string(v.last) + "\n"; return t; }
+    // As Sync.cpp does it; `ms` later.
+    SyncResult Full(SyncDrive& d, long long ms = 6 * 60000) {
+        s_now += ms;
+        core.shareHistory = core.shareSettings = true;
+        if (values.empty()) values = usual;
+        SyncResult r = core.Fetch(d, s_now);
+        if (r != SyncResult::Ok) return r;
+        core.Merge(items, nextId, s_now);
+        for (auto& [key, value] : core.MergeSettings(values, usual, s_now)) { if (value.empty()) values.erase(key); else values[key] = value; }
+        SyncSettingsSet(core.settings, values);
+        core.MergeHistory(h, s_now);
+        core.PlanHistory(h, s_now);
+        const std::string saved = core.Save();
+        r = core.Push(d, tabs, s_now);
+        if (core.historyBase) h.base = core.historyBase;
+        if (r == SyncResult::Ok && restarts && s_random() % 3 == 0) CHECK(core.Load(core.Save()));      // as if Lyra was started anew
+        return r;
+    }
     SyncResult Round(SyncDrive& d) {
         s_now += 1000;
         SyncResult r = core.Fetch(d, s_now);
@@ -173,6 +202,91 @@ static void Unreliable(int seed) {
     CHECK(added == (int)d[0].items.size());
 }
 
+static void Histories() {
+    Memory m;
+    Device pc("PC", "pc"), phone("Phone", "phone"), third("Third", "pc");
+    pc.Visit("a"); pc.Visit("b"); phone.Visit("b"); phone.Visit("c"); phone.Visit("old", s_now - 200LL * 24 * 3600 * 1000);
+    OK(pc.core.Create(m)); OK(pc.Full(m)); OK(phone.core.Join(m, pc.core.secret)); OK(phone.Full(m)); OK(pc.Full(m));
+    CHECK(pc.Been("c") && phone.Been("a") && !pc.Been("old") && pc.h.pages["https://b/"].last == phone.h.pages["https://b/"].last);
+    CHECK(m.Count("hist-") == 2 && m.Count("hnew-") == 2);
+    for (auto& [id, f] : m.files) CHECK(f.second.find("https") == std::string::npos);
+    pc.restarts = phone.restarts = false;
+    for (int i = 0; i < 2; ++i) { OK(pc.Full(m)); OK(phone.Full(m)); }
+    m.writes = 0; OK(pc.Full(m)); OK(phone.Full(m)); CHECK(m.writes == 0);
+    pc.restarts = phone.restarts = true;
+    // a visit goes out in the small file only
+    auto whole = [&] { std::string s; for (auto& [id, f] : m.files) if (f.first.name == "hist-" + pc.core.id) s = f.first.version; return s; };
+    const std::string before = whole();
+    s_now += 20 * 60000; pc.Visit("d"); OK(pc.Full(m)); OK(phone.Full(m)); CHECK(phone.Been("d") && phone.h.pages["https://d/"].title == "T d" && whole() == before);
+    // removed on the phone: gone everywhere, and out of the files of the PC
+    phone.Remove("d"); phone.Remove("a"); OK(phone.Full(m, 1000)); CHECK(!phone.Been("a"));
+    OK(pc.Full(m, 1000)); CHECK(!pc.Been("a") && !pc.Been("d") && pc.Been("c") && whole() != before);
+    OK(phone.Full(m)); OK(third.core.Join(m, pc.core.secret)); OK(third.Full(m));
+    CHECK(!third.Been("a") && !third.Been("d") && third.Been("b") && third.Been("c") && !phone.Been("a"));
+    // visited again it is back
+    pc.Visit("a"); OK(pc.Full(m)); OK(phone.Full(m)); CHECK(phone.Been("a"));
+    // the last hour is removed, what is older stays
+    s_now += 3 * 3600000; const long long since = s_now; pc.Visit("x"); phone.Visit("y"); OK(phone.Full(m)); OK(pc.Full(m)); CHECK(pc.Been("y"));
+    pc.Clear(since); OK(pc.Full(m)); OK(phone.Full(m)); CHECK(!phone.Been("x") && !phone.Been("y") && phone.Been("a") && phone.Been("c"));
+    // many visits: all of them are written anew
+    const std::string then = whole(); for (int i = 0; i < 400; ++i) pc.Visit("many" + std::to_string(i)); OK(pc.Full(m)); CHECK(whole() != then); OK(phone.Full(m)); CHECK(phone.Been("many399"));
+    // the phone is disconnected: what it had visited stays with the others, a new device gets it, under the new key
+    OK(pc.core.RemoveDevice(m, phone.core.id, s_now)); OK(pc.Full(m)); OK(third.Full(m)); OK(pc.Full(m)); CHECK(m.Count("hist-") == 2 && m.Count("hnew-") == 2);
+    Device next("Next", "phone"); next.Visit("n"); OK(next.core.Join(m, pc.core.secret)); OK(next.Full(m)); CHECK(next.Been("c") && next.Been("many7"));
+    OK(third.Full(m)); CHECK(third.Been("n"));
+    // turned off on one: its files go, what the others have stays
+    third.core.shareHistory = false; OK(third.core.Fetch(m, s_now)); OK(third.core.Push(m, {}, s_now)); CHECK(m.Count("hist-") == 2 && m.Count("hnew-") == 2 && next.Been("c"));
+    // a small change in a thousand pages is a small file
+    size_t small = 0; for (auto& [id, f] : m.files) if (f.first.name == "hnew-" + next.core.id) small = f.second.size(); CHECK(small && small < 2000);
+}
+
+static void Choices() {
+    Memory m;
+    Device pc("PC", "pc"), phone("Phone", "phone");
+    pc.values = pc.usual; phone.values = phone.usual;
+    pc.values["search"] = "kagi"; pc.values["ads:shop.example"] = "0"; phone.values["ads:news.example"] = "0"; phone.values["ads"] = "0";
+    OK(pc.core.Create(m)); OK(pc.Full(m)); OK(phone.core.Join(m, pc.core.secret)); OK(phone.Full(m)); OK(pc.Full(m));
+    for (auto* d : { &pc, &phone }) CHECK(d->values["search"] == "kagi" && d->values["ads"] == "0" && d->values.count("ads:shop.example") && d->values.count("ads:news.example"));
+    phone.values.erase("ads:shop.example"); pc.values["search"] = "duck"; phone.values["ads:new.example"] = "0";
+    for (int i = 0; i < 2; ++i) { OK(phone.Full(m)); OK(pc.Full(m)); }
+    for (auto* d : { &pc, &phone }) CHECK(d->values["search"] == "duck" && !d->values.count("ads:shop.example") && d->values.count("ads:new.example"));
+    // both change the same: the later one holds
+    phone.values["search"] = "bing"; OK(phone.Full(m)); pc.values["search"] = "brave"; OK(pc.Full(m)); OK(phone.Full(m)); CHECK(phone.values["search"] == "brave" && pc.values["search"] == "brave");
+    // a new device takes what is there, whatever it has itself
+    Device third("Third", "pc"); third.values = third.usual; third.values["search"] = "own"; OK(third.core.Join(m, pc.core.secret)); OK(third.Full(m)); CHECK(third.values["search"] == "brave");
+    // a choice this one does not know is kept for the others
+    SyncSettings s; SyncClock c{ "x" }; auto set = SyncMergeSettings(s, { { "a", "1" } }, { { "a", "1" } }, { { { "later", { "5", "1766000000000-0000-y" } } } }, c, s_now);
+    CHECK(set.size() == 1 && set["later"] == "5"); SyncSettingsSet(s, { { "a", "1" } });
+    SyncMergeSettings(s, { { "a", "1" } }, { { "a", "1" } }, {}, c, s_now); CHECK(s.choices["later"].value == "5" && s.choices.size() == 1);
+    std::map<std::string, SyncChoice> back; CHECK(SyncChoicesFromJson(SyncChoicesToJson(phone.core.settings.choices), back) && back.size() == phone.core.settings.choices.size() && back["search"].value == "brave");
+}
+
+// Three devices, a failing drive, visits and removals: in the end all have the same.
+static void Wild(int seed) {
+    s_random.seed(seed);
+    Memory m;
+    Device d[3] = { { "A", "pc" }, { "B", "phone" }, { "C", "pc" } };
+    OK(d[0].core.Create(m)); OK(d[0].Full(m)); OK(d[1].core.Join(m, d[0].core.secret)); OK(d[2].core.Join(m, d[0].core.secret));
+    m.failing = seed % 2 ? 8 : 0;
+    std::map<std::string, bool> there;
+    for (int i = 0; i < 80; ++i) {
+        Device& x = d[s_random() % 3];
+        const std::string page = "p" + std::to_string(s_random() % 12);
+        switch (s_random() % 5) {
+        case 0: case 1: x.Visit(page); there[page] = true; break;
+        case 2: if (x.Been(page)) { x.Remove(page); there[page] = false; } break;
+        case 3: if (s_random() % 6 == 0) { x.Clear(0); there.clear(); } break;
+        default: x.values["ads:" + page] = "0"; }
+        x.Full(m, s_random() % 400000);
+    }
+    m.failing = 0;
+    for (auto& x : d) x.restarts = false;
+    for (int i = 0; i < 3; ++i) for (auto& x : d) OK(x.Full(m));
+    for (auto& x : d) { CHECK(x.Pages() == d[0].Pages() && x.values == d[0].values); for (auto& [page, on] : there) CHECK(x.Been(page) == on); }
+    auto state = [&] { std::string t; for (auto& [id, f] : m.files) if (f.first.name.compare(0, 4, "tabs") != 0) t += f.first.version + " "; return t; };      // the tabs are told once an hour
+    const std::string rest = state(); for (auto& x : d) OK(x.Full(m)); CHECK(state() == rest);
+}
+
 static void Places() {
     CHECK(SyncIsFileName("dev-0a1b") && SyncIsFileName("pair-0a-n"));
     CHECK(!SyncIsFileName("notes.txt") && !SyncIsFileName("dev-0a (1)") && !SyncIsFileName("dev-0a.tmp") && !SyncIsFileName(""));
@@ -197,6 +311,9 @@ int main() {
     Places();
     for (int i = 0; i < 5; ++i) Story();
     Pairings();
+    Histories();
+    Choices();
+    for (int seed = 1; seed <= 200 && s_failed < 9; ++seed) Wild(seed);
     for (int seed = 1; seed <= 60 && s_failed < 9; ++seed) Unreliable(seed);
     printf(s_failed ? "%d checks failed\n" : "all checks passed\n", s_failed);
     return s_failed != 0;

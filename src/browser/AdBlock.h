@@ -1,6 +1,9 @@
 // Lyra — блокировка рекламы и трекеров: списки EasyList, перевод в правила WebKit (Content Blockers).
 #pragma once
 
+#include <set>
+#include <string>
+
 #include "common/Platform.h"
 
 struct Tab;
@@ -34,6 +37,8 @@ void AdBlockListsReady(LPARAM);              // WM_APP_ADBLOCK (main thread)
 // Sites where nothing is blocked (by host, subdomains included).
 bool AdBlockAllowedOn(const std::wstring& url);   // true = blocking on for this page
 void AdBlockSetAllowedOn(const std::wstring& url, bool blocking);
+const std::set<std::wstring>& AdBlockAllowedSites();
+void AdBlockSetAllowedSites(const std::set<std::wstring>& sites);
 // The page (or a frame of it) had requests stopped by rule lists: counted for the tab and, unless it
 // is private, in the total of this profile. Only the filter lists count, not the extensions' rules.
 void AdBlockCountBlocked(Tab& t, WKArrayRef lists, WKArrayRef notes);

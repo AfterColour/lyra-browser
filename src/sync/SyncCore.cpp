@@ -11,6 +11,7 @@ static const long long kDay = 24LL * 3600 * 1000;
 static bool Starts(const std::string& s, const char* with) { return s.compare(0, strlen(with), with) == 0; }
 static std::string Pair(const char* key, const std::string& v) { return "\"" + std::string(key) + "\":" + JsonQuote(v); }
 static long long Num(const JsonValue& v, const char* key) { const JsonValue* n = v.get(key); return n ? (long long)n->n : 0; }
+static const char* const kHistory[] = { "hist-", "hnew-" };
 static bool Fine(SyncResult r) { return r == SyncResult::Ok; }
 
 // ---- the drive -------------------------------------------------------------
@@ -22,7 +23,7 @@ static const SyncFile* Newest(const std::vector<SyncFile>& files, const std::str
 }
 bool SyncIsFileName(const std::string& name) {
     bool known = false;
-    for (const char* start : { "dev-", "tabs-", "key-", "send-", "pair-" }) known = known || Starts(name, start);
+    for (const char* start : { "dev-", "tabs-", "hist-", "hnew-", "key-", "send-", "pair-" }) known = known || Starts(name, start);
     return known && std::all_of(name.begin(), name.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
 }
 const SyncFile* SyncCore::Find(const std::string& name) const { return Newest(m_files, name); }
@@ -51,6 +52,9 @@ void SyncCore::NewIdentity() {
     m_pushed.clear();
     m_pushedTabs.clear();
     m_pushedAt = 0;
+    settings = SyncSettings();
+    m_historyKey.clear(); m_historyPeers.clear(); m_planAll.clear(); m_planNew.clear(); m_pushedNew.clear(); m_goneSent.clear();
+    historyBase = m_planAt = m_historyAt = 0;
 }
 
 void SyncCore::Forget() {
@@ -99,7 +103,7 @@ SyncResult SyncCore::Leave(SyncDrive& drive, bool everything, bool* last) {
     // The last device leaves its file, or what is to be kept would be gone.
     const bool others = std::any_of(files.begin(), files.end(), [&](auto& f) { return Starts(f.name, "dev-") && f.name != own; });
     for (auto& f : files)
-        if (everything || (others && (f.name == own || f.name == "tabs-" + id)) || Starts(f.name, ("send-" + id + "-").c_str()))
+        if (everything || (others && (f.name == own || f.name == "tabs-" + id || f.name == "hist-" + id || f.name == "hnew-" + id)) || Starts(f.name, ("send-" + id + "-").c_str()))
             if (const SyncResult r = drive.Delete(f.id); !Fine(r)) return r;
     if (last) *last = !others;
     Forget();
@@ -141,7 +145,7 @@ SyncResult SyncCore::FollowKeys(SyncDrive& drive) {
                 secret = fresh;
                 // Those who are not among the receivers are the removed ones.
                 for (auto it = peers.begin(); it != peers.end();) it = it->first != by && !wraps->get(it->first) ? peers.erase(it) : std::next(it);
-                for (auto& [other, p] : peers) { p.version.clear(); p.tabsVersion.clear(); }
+                for (auto& [other, p] : peers) { p.version.clear(); p.tabsVersion.clear(); for (int i : { 0, 1 }) p.historyVersion[i] = p.historyNext[i] = ""; }
                 m_pushed.clear();
                 m_pushedTabs.clear();
                 moved = true;
@@ -167,7 +171,7 @@ SyncResult SyncCore::RemoveDevice(SyncDrive& drive, const std::string& device, l
         if (!first) json += ",";
         first = false;
         json += Pair(other.c_str(), SyncBase64(SyncSeal(wrap, name + "/" + other, fresh)));
-        for (const char* part : { "dev-", "tabs-" }) {
+        for (const char* part : { "dev-", "tabs-", "hist-", "hnew-" }) {
             const SyncFile* f = Find(part + other);
             std::string data, plain;
             if (!f) continue;
@@ -186,7 +190,7 @@ SyncResult SyncCore::RemoveDevice(SyncDrive& drive, const std::string& device, l
     SyncResult result = SyncResult::Ok;
     for (auto& [file, sealed] : files) if (const SyncResult r = Put(drive, file, sealed); !Fine(r)) result = r;
     for (auto& f : std::vector<SyncFile>(m_files))
-        if (f.name == "dev-" + device || f.name == "tabs-" + device || Starts(f.name, ("send-" + device + "-").c_str())) drive.Delete(f.id);
+        if (f.name == "dev-" + device || f.name == "tabs-" + device || f.name == "hist-" + device || f.name == "hnew-" + device || Starts(f.name, ("send-" + device + "-").c_str())) drive.Delete(f.id);
     return result;
 }
 
@@ -202,6 +206,8 @@ SyncResult SyncCore::ReadDevice(SyncDrive& drive, const SyncFile& file, SyncPeer
     if (peer.pub.empty()) peer.pub = SyncUnbase64(v.str("pub"));
     peer.bookmarks.clear();
     if (const JsonValue* b = v.get("bookmarks")) SyncRecordsFromJson(b->raw, peer.bookmarks);
+    peer.settings.clear();
+    if (const JsonValue* s = v.get("settings")) SyncChoicesFromJson(s->raw, peer.settings);
     return SyncResult::Ok;
 }
 
@@ -215,6 +221,17 @@ SyncResult SyncCore::ReadTabs(SyncDrive& drive, const SyncFile& file, SyncPeer& 
     peer.tabs.clear();
     if (const JsonValue* tabs = v.get("tabs"))
         for (auto& t : tabs->items) peer.tabs.push_back({ t.str("t"), t.str("u") });
+    return SyncResult::Ok;
+}
+
+SyncResult SyncCore::ReadHistory(SyncDrive& drive, const SyncFile& file, int part, SyncPeer& peer) {
+    std::string data, plain;
+    if (const SyncResult r = drive.Read(file, data); !Fine(r)) return r;
+    JsonValue v;
+    peer.historyNext[part] = file.version;
+    if (!SyncOpen(secret, file.name, data, plain) || !JsonParse(plain, v)) return SyncResult::Ok;
+    if (const JsonValue* list = v.get("visits")) for (auto& one : SyncVisitsFromJson(*list, peer.id)) peer.visits.push_back(std::move(one));
+    if (const JsonValue* gone = v.get("gone")) for (auto& [key, until] : SyncGoneFromJson(*gone)) peer.gone[key] = std::max(peer.gone[key], until);
     return SyncResult::Ok;
 }
 
@@ -232,6 +249,9 @@ SyncResult SyncCore::Fetch(SyncDrive& drive, long long nowMs) {
         p.id = other;
         if (p.version != f.version) if (const SyncResult r = ReadDevice(drive, f, p); !Fine(r)) return r;
         if (const SyncFile* t = Find("tabs-" + other); t && p.tabsVersion != t->version) if (const SyncResult r = ReadTabs(drive, *t, p); !Fine(r)) return r;
+        for (int part : { 0, 1 })
+            if (const SyncFile* h = shareHistory ? Find(kHistory[part] + other) : nullptr; h && p.historyNext[part] != h->version)
+                if (const SyncResult r = ReadHistory(drive, *h, part, p); !Fine(r)) return r;
         now[other] = std::move(p);
     }
     // One whose file cannot be read (it does not have the new key yet) is known by its name from before, or not shown.
@@ -240,6 +260,9 @@ SyncResult SyncCore::Fetch(SyncDrive& drive, long long nowMs) {
     const std::string mail = "send-" + id + "-";
     for (auto& f : std::vector<SyncFile>(m_files)) {
         if (Starts(f.name, "pair-") && f.modified && f.modified + kDay < nowMs) drive.Delete(f.id);
+        // Of a device that was disconnected by a Lyra that did not know of these files.
+        for (const char* part : kHistory)
+            if (Starts(f.name, part) && f.modified && f.modified + kDay < nowMs && f.name.substr(5) != id && !Find("dev-" + f.name.substr(5))) drive.Delete(f.id);
         if (!Starts(f.name, mail.c_str())) continue;
         std::string data, plain;
         if (const SyncResult r = drive.Read(f, data); !Fine(r)) return r;
@@ -258,10 +281,100 @@ bool SyncCore::Merge(std::vector<SyncItem>& items, long long& nextId, long long 
     return SyncMergeStep(state, items, others, clock, nowMs, nextId, [] { return SyncHex(SyncRandom(8)); });
 }
 
+SyncValues SyncCore::MergeSettings(const SyncValues& now, const SyncValues& usual, long long nowMs) {
+    std::vector<std::map<std::string, SyncChoice>> others;
+    for (auto& [other, p] : peers) others.push_back(p.settings);
+    return SyncMergeSettings(settings, now, usual, others, clock, nowMs);
+}
+
+// ---- the history -----------------------------------------------------------
+std::string SyncCore::HistoryPeers() const {
+    std::string s;
+    for (auto& [other, p] : peers) s += other + " ";
+    return s;
+}
+
+bool SyncCore::HistoryWaits() const {
+    if (!shareHistory) return false;
+    if (m_historyPeers != HistoryPeers() || m_historyKey != SyncHex(SyncKeyId(secret))) return true;
+    for (auto& [other, p] : peers) if (p.HistoryWaits()) return true;
+    return !Find("hist-" + id) || !Find("hnew-" + id);
+}
+
+bool SyncCore::MergeHistory(SyncHistory& h, long long nowMs) {
+    bool changed = false;
+    for (auto& [other, p] : peers) changed = SyncHistoryRemove(h, p.gone, nowMs) || changed;
+    std::set<std::string> devices;
+    bool first = true;                                 // one device is enough to go on with the pages of one that left
+    for (auto& [other, p] : peers) {
+        devices.insert(other);
+        first = first && id < other;
+        for (auto& [url, visit] : p.visits) changed = SyncHistoryAdd(h, url, visit, nowMs) || changed;
+        p.visits = {};
+        p.gone.clear();
+        for (int i : { 0, 1 }) p.historyVersion[i] = p.historyNext[i];
+    }
+    if (first) changed = SyncHistoryAdopt(h, devices) || changed;
+    m_historyPeers = HistoryPeers();
+    return changed;
+}
+
+bool SyncCore::PlanHistory(const SyncHistory& h, long long nowMs) {
+    m_planAll.clear();
+    m_planNew.clear();
+    const std::string gone = SyncGoneToJson(h.gone);
+    size_t count = 0;
+    // The title of a page comes a little after the visit: the last minutes before `base` are told again.
+    std::string latest = h.base ? SyncVisitsToJson(h, h.base - 10 * 60000, &count) : "[]";
+    const bool all = !h.base || count > 300 || m_historyKey != SyncHex(SyncKeyId(secret)) || !Find("hist-" + id);
+    if (!all && Find("hnew-" + id) && gone == m_goneSent && nowMs - m_historyAt < 5 * 60000) return false;
+    if (all) {
+        m_planAll = "{\"v\":1,\"visits\":" + SyncVisitsToJson(h, 0) + "}";
+        m_planAt = nowMs;
+        latest = "[]";
+    }
+    m_planNew = "{\"v\":1,\"gone\":" + gone + ",\"visits\":" + latest + "}";
+    m_goneNow = gone;
+    return true;
+}
+
+SyncResult SyncCore::PushHistory(SyncDrive& drive, long long nowMs) {
+    const std::string all = "hist-" + id, latest = "hnew-" + id;
+    if (!shareHistory) {
+        for (auto& name : { all, latest })
+            for (auto& f : std::vector<SyncFile>(m_files)) {
+                if (f.name != name) continue;
+                if (const SyncResult r = drive.Delete(f.id); !Fine(r)) return r;
+                m_files.erase(std::remove_if(m_files.begin(), m_files.end(), [&](auto& g) { return g.id == f.id; }), m_files.end());
+            }
+        // Turned on again it reads everything anew.
+        for (auto& [other, p] : peers) { p.visits = {}; p.gone.clear(); for (int i : { 0, 1 }) p.historyVersion[i] = p.historyNext[i] = ""; }
+        m_historyKey.clear();
+        return SyncResult::Ok;
+    }
+    if (!m_planAll.empty()) {
+        if (const SyncResult r = Put(drive, all, SyncSeal(secret, all, m_planAll)); !Fine(r)) return r;
+        historyBase = m_planAt;
+        m_historyKey = SyncHex(SyncKeyId(secret));
+        m_planAll = {};
+    }
+    if (m_planNew.empty()) return SyncResult::Ok;
+    if (const std::string hash = SyncSha256(secret + m_planNew); hash != m_pushedNew || !Find(latest)) {
+        if (const SyncResult r = Put(drive, latest, SyncSeal(secret, latest, m_planNew)); !Fine(r)) return r;
+        m_pushedNew = hash;
+        m_historyAt = nowMs;
+    }
+    m_goneSent = m_goneNow;
+    m_planNew = {};
+    return SyncResult::Ok;
+}
+
 SyncResult SyncCore::Push(SyncDrive& drive, const std::vector<SyncedTab>& tabs, long long nowMs) {
+    historyBase = 0;
     const std::string about = "dev-" + id, open = "tabs-" + id;
     const std::string json = "{\"v\":1," + Pair("id", id) + "," + Pair("name", name) + "," + Pair("kind", kind) + "," + Pair("pub", SyncBase64(pub)) +
-        ",\"bookmarks\":" + SyncRecordsToJson(state.records) + "}";
+        ",\"bookmarks\":" + SyncRecordsToJson(state.records) +
+        (shareSettings ? ",\"settings\":" + SyncChoicesToJson(settings.choices) : std::string()) + "}";
     if (const std::string hash = SyncSha256(secret + json); hash != m_pushed || !Find(about)) {
         if (const SyncResult r = Put(drive, about, SyncSeal(secret, about, json)); !Fine(r)) return r;
         m_pushed = hash;
@@ -275,7 +388,7 @@ SyncResult SyncCore::Push(SyncDrive& drive, const std::vector<SyncedTab>& tabs, 
         m_pushedTabs = hash;
         m_pushedAt = nowMs;
     }
-    return SyncResult::Ok;
+    return PushHistory(drive, nowMs);
 }
 
 SyncResult SyncCore::Send(SyncDrive& drive, const std::string& device, const SyncedTab& page) {
@@ -298,10 +411,12 @@ std::string SyncCore::Save() const {
     first = true;
     for (auto& [other, p] : peers) {
         s += (first ? "{" : ",{") + Pair("id", other) + "," + Pair("name", p.name) + "," + Pair("kind", p.kind) + "," + Pair("pub", SyncBase64(p.pub)) +
-            ",\"seen\":" + std::to_string(p.seen) + "}";
+            ",\"seen\":" + std::to_string(p.seen) + "," + Pair("h", p.historyVersion[0]) + "," + Pair("hn", p.historyVersion[1]) + "}";
         first = false;
     }
-    return s + "],\"records\":" + SyncRecordsToJson(state.records) + "}";
+    s += "]," + Pair("historyKey", m_historyKey) + "," + Pair("historyPeers", m_historyPeers) + ",\"looked\":" + (settings.looked ? "true" : "false") + ",\"here\":{";
+    for (auto& [key, value] : settings.here) s += (s.back() == '{' ? "" : ",") + JsonQuote(key) + ":" + JsonQuote(value);
+    return s + "},\"choices\":" + SyncChoicesToJson(settings.choices) + ",\"records\":" + SyncRecordsToJson(state.records) + "}";
 }
 
 bool SyncCore::Load(const std::string& json) {
@@ -325,11 +440,20 @@ bool SyncCore::Load(const std::string& json) {
         for (auto& p : list->items) {
             SyncPeer& peer = c.peers[p.str("id")];
             peer.id = p.str("id"); peer.name = p.str("name"); peer.kind = p.str("kind"); peer.pub = SyncUnbase64(p.str("pub")); peer.seen = Num(p, "seen");
+            peer.historyVersion[0] = peer.historyNext[0] = p.str("h");
+            peer.historyVersion[1] = peer.historyNext[1] = p.str("hn");
         }
+    c.m_historyKey = v.str("historyKey");
+    c.m_historyPeers = v.str("historyPeers");
+    c.settings.looked = v.flag("looked");
+    if (const JsonValue* here = v.get("here")) for (auto& [key, value] : here->members) c.settings.here[key] = value.s;
+    if (const JsonValue* list = v.get("choices")) SyncChoicesFromJson(list->raw, c.settings.choices);
     SyncRecords records;
     const JsonValue* r = v.get("records");
     if (!r || !SyncRecordsFromJson(r->raw, records)) return false;
     for (auto& one : records) c.state.records[one.id] = one;
+    c.shareHistory = shareHistory;
+    c.shareSettings = shareSettings;
     *this = std::move(c);
     return true;
 }
