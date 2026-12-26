@@ -85,6 +85,23 @@ std::unique_ptr<Font> MakeIconFont(float px) {
     return std::make_unique<Font>(family, px, FontStyleRegular, UnitPixel);
 }
 
+std::wstring FitSite(Graphics& g, const std::wstring& site, const Font* f, float width) {
+    StringFormat sf(StringFormat::GenericTypographic());
+    sf.SetFormatFlags(sf.GetFormatFlags() | StringFormatFlagsNoWrap);
+    auto fits = [&](const std::wstring& s) {
+        RectF m;
+        g.MeasureString(s.c_str(), -1, f, RectF(0, 0, 100000, 1000), &sf, &m);
+        return m.Width <= width;
+    };
+    if (fits(site)) return site;
+    size_t lo = 1, hi = site.size();                   // the fewest letters to leave out
+    while (lo < hi) {
+        const size_t mid = (lo + hi) / 2;
+        if (fits(L"\x2026" + site.substr(mid))) hi = mid; else lo = mid + 1;
+    }
+    return L"\x2026" + site.substr(lo);
+}
+
 // The buffer the pieces are drawn in, kept between paints (main thread only): making a bitmap and
 // a DC for each piece of an animation frame was about a third of its time. Pieces bigger than
 // kKeepPx get a buffer of their own.

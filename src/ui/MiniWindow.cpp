@@ -195,7 +195,7 @@ void Paint(Mini& m, HDC hdc) {
         if (shownW < titleW && !showSite && shownW > 12 * k) g.DrawString(title.c_str(), -1, m.fTitle.get(), RectF(left, 0, shownW, (float)hh), &sf, &text);
         else if (titleW > 12 * k) g.DrawString(title.c_str(), -1, m.fTitle.get(), RectF(left, 0, titleW, (float)hh), &sf, &text);
         if (showSite && siteW > 0)
-            g.DrawString(site.c_str(), -1, m.fSite.get(), RectF(left + (titleW > 12 * k ? titleW + 10 * k : 0), 0, siteW, (float)hh), &sf, &text2);
+            g.DrawString((m.url.compare(0, 4, L"http") == 0 ? FitSite(g, site, m.fSite.get(), siteW) : site).c_str(), -1, m.fSite.get(), RectF(left + (titleW > 12 * k ? titleW + 10 * k : 0), 0, siteW, (float)hh), &sf, &text2);
 
         for (int i = kBack; i <= kCloseBtn; ++i) {
             const RectF b = ButtonRect(m, i);

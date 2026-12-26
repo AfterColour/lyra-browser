@@ -18,6 +18,10 @@ std::wstring FaviconKey(const std::wstring& pageUrl);
 std::string FaviconDownload(const std::wstring& url, size_t limit);
 bool FaviconLooksLikeImage(const std::string& bytes);
 
+// Deletes the saved icons of all sites but those of `pages`: they say where the user has been. Open
+// tabs keep theirs in memory.
+void FaviconsKeepOnly(const std::vector<std::wstring>& pages);
+
 // Main window: a download finished (lParam from WM_APP_FAVICON).
 void FaviconArrived(LPARAM lParam);
 void FaviconsShutdown();

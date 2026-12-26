@@ -5,8 +5,11 @@
 
 #include <algorithm>
 #include <cstring>
+#include <memory>
+#include <set>
 
 static const long long kDay = 24LL * 3600 * 1000;
+static const long long kTogether = 3600 * 1000;         // two devices removed "at the same time"
 
 static bool Starts(const std::string& s, const char* with) { return s.compare(0, strlen(with), with) == 0; }
 static std::string Pair(const char* key, const std::string& v) { return "\"" + std::string(key) + "\":" + JsonQuote(v); }
@@ -51,7 +54,7 @@ void SyncCore::NewIdentity() {
     before.clear();
     m_pushed.clear();
     m_pushedTabs.clear();
-    m_pushedAt = 0;
+    m_pushedAt = m_followedAt = 0;
     settings = SyncSettings();
     m_historyKey.clear(); m_historyPeers.clear(); m_planAll.clear(); m_planNew.clear(); m_pushedNew.clear(); m_goneSent.clear();
     historyBase = m_planAt = m_historyAt = 0;
@@ -118,40 +121,58 @@ static std::string WrapKey(const std::string& priv, const std::string& pub, cons
 
 // Another device was removed: on to the new key. Were two removed at the same time by two devices,
 // everybody takes the smaller key, also those who already followed the other one.
-SyncResult SyncCore::FollowKeys(SyncDrive& drive) {
+//
+// The removed one still has the old key and may put files under it there, with any date. So a file counts by
+// what it proves: 0, a device this one knows made it (only that one can wrap a key for this device);
+// 1, this device is not among the receivers; 2, a device this one does not know yet made it. The last two
+// prove nothing: only without one of the first, and once a key was followed, 1 only when it came together
+// with that and 2 never.
+SyncResult SyncCore::FollowKeys(SyncDrive& drive, long long nowMs) {
     for (int turn = 0; turn < 100; ++turn) {
         bool moved = false;
         for (const std::string& from : { before, secret }) {
             if (from.empty()) continue;
+            const bool again = from != secret;                     // instead of the key followed before
             const std::string start = "key-" + SyncHex(SyncKeyId(from)) + "-", now = start + SyncHex(SyncKeyId(secret));
-            std::vector<const SyncFile*> found;
-            for (auto& f : m_files) if (Starts(f.name, start.c_str()) && (from == secret || f.name < now)) found.push_back(&f);
-            std::sort(found.begin(), found.end(), [](auto* a, auto* b) { return a->name < b->name; });
-            for (const SyncFile* f : found) {
+            struct Way { std::string name, by, fresh; std::set<std::string> receivers; };
+            std::unique_ptr<Way> best[3];
+            const SyncFile* followed = again ? Find(now) : nullptr;
+            for (auto& f : m_files) {
+                if (!Starts(f.name, start.c_str()) || (again && f.name >= now)) continue;
                 std::string data, plain;
-                if (const SyncResult r = drive.Read(*f, data); !Fine(r)) return r;
+                if (const SyncResult r = drive.Read(f, data); !Fine(r)) return r;
                 JsonValue v;
-                if (!SyncOpen(from, f->name, data, plain) || !JsonParse(plain, v)) continue;
-                const std::string by = v.str("by"), theirPub = SyncUnbase64(v.str("pub"));
-                auto known = peers.find(by);
-                if (by == id || (known != peers.end() && !known->second.pub.empty() && known->second.pub != theirPub)) continue;
-                const JsonValue* wraps = v.get("for");
-                const std::string mine = wraps ? wraps->str(id) : std::string();
-                if (mine.empty()) return SyncResult::Removed;
-                std::string fresh;
-                if (!SyncOpen(WrapKey(priv, theirPub, from), f->name + "/" + id, SyncUnbase64(mine), fresh) || fresh.size() != kSyncSecretBytes ||
-                    f->name != start + SyncHex(SyncKeyId(fresh))) continue;
-                before = from;
-                secret = fresh;
-                // Those who are not among the receivers are the removed ones.
-                for (auto it = peers.begin(); it != peers.end();) it = it->first != by && !wraps->get(it->first) ? peers.erase(it) : std::next(it);
-                for (auto& [other, p] : peers) { p.version.clear(); p.tabsVersion.clear(); for (int i : { 0, 1 }) p.historyVersion[i] = p.historyNext[i] = ""; }
-                m_pushed.clear();
-                m_pushedTabs.clear();
-                moved = true;
-                break;
+                if (!SyncOpen(from, f.name, data, plain) || !JsonParse(plain, v)) continue;
+                Way way { f.name, v.str("by") };
+                const std::string theirPub = SyncUnbase64(v.str("pub"));
+                auto peer = peers.find(way.by);
+                const bool known = peer != peers.end() && !peer->second.pub.empty();
+                if (way.by == id || (known && peer->second.pub != theirPub)) continue;
+                std::string mine;
+                if (const JsonValue* wraps = v.get("for")) {
+                    mine = wraps->str(id);
+                    for (auto& [other, p] : peers) if (wraps->get(other)) way.receivers.insert(other);
+                }
+                int kind = known ? 0 : 2;
+                if (mine.empty()) kind = 1;
+                else if (!SyncOpen(WrapKey(priv, theirPub, from), f.name + "/" + id, SyncUnbase64(mine), way.fresh) || way.fresh.size() != kSyncSecretBytes ||
+                    f.name != start + SyncHex(SyncKeyId(way.fresh))) continue;
+                if (again && (kind == 2 || (kind == 1 && (!followed || f.modified > followed->modified + kTogether)))) continue;
+                if (!best[kind] || way.name < best[kind]->name) best[kind] = std::make_unique<Way>(std::move(way));
             }
-            if (moved) break;
+            const Way* way = best[0] ? best[0].get() : best[1] ? best[1].get() : best[2].get();
+            if (!way) continue;
+            if (way == best[1].get()) return SyncResult::Removed;
+            before = from;
+            secret = way->fresh;
+            m_followedAt = nowMs;
+            // Those who are not among the receivers are the removed ones.
+            for (auto it = peers.begin(); it != peers.end();) it = it->first != way->by && !way->receivers.count(it->first) ? peers.erase(it) : std::next(it);
+            for (auto& [other, p] : peers) { p.version.clear(); p.tabsVersion.clear(); for (int i : { 0, 1 }) p.historyVersion[i] = p.historyNext[i] = ""; }
+            m_pushed.clear();
+            m_pushedTabs.clear();
+            moved = true;
+            break;
         }
         if (!moved) return SyncResult::Ok;
     }
@@ -184,6 +205,7 @@ SyncResult SyncCore::RemoveDevice(SyncDrive& drive, const std::string& device, l
     if (const SyncResult r = Put(drive, name, SyncSeal(secret, name, json)); !Fine(r)) return r;
     before = secret;
     secret = fresh;
+    m_followedAt = nowMs;
     peers.erase(device);
     m_pushed.clear();
     m_pushedTabs.clear();
@@ -239,7 +261,7 @@ SyncResult SyncCore::Fetch(SyncDrive& drive, long long nowMs) {
     std::vector<SyncFile> files;
     if (const SyncResult r = drive.List(files); !Fine(r)) return r;
     m_files.swap(files);
-    if (const SyncResult r = FollowKeys(drive); !Fine(r)) return r;
+    if (const SyncResult r = FollowKeys(drive, nowMs); !Fine(r)) return r;
     std::map<std::string, SyncPeer> now;
     for (auto& f : m_files) {
         if (!Starts(f.name, "dev-") || f.name == "dev-" + id || &f != Find(f.name)) continue;
@@ -267,7 +289,9 @@ SyncResult SyncCore::Fetch(SyncDrive& drive, long long nowMs) {
         std::string data, plain;
         if (const SyncResult r = drive.Read(f, data); !Fine(r)) return r;
         JsonValue v;
-        const bool open = SyncOpen(secret, f.name, data, plain) || (!before.empty() && SyncOpen(before, f.name, data, plain));
+        // Under the key before this one only shortly after the change: the removed device still has it.
+        const bool open = SyncOpen(secret, f.name, data, plain) ||
+            (!before.empty() && nowMs <= m_followedAt + kTogether && SyncOpen(before, f.name, data, plain));
         if (!open && f.modified + 30 * kDay > nowMs) continue;                  // under a key still to come
         if (const SyncResult r = drive.Delete(f.id); !Fine(r)) return r;        // first, or it would come twice
         if (open && JsonParse(plain, v)) received.push_back({ v.str("u"), v.str("t"), v.str("from") });
@@ -399,7 +423,7 @@ SyncResult SyncCore::Send(SyncDrive& drive, const std::string& device, const Syn
 
 // ---- kept on this device ---------------------------------------------------
 std::string SyncCore::Save() const {
-    std::string s = "{\"v\":1," + Pair("secret", SyncBase64(secret)) + "," + Pair("before", SyncBase64(before)) + "," + Pair("id", id) + "," +
+    std::string s = "{\"v\":1," + Pair("secret", SyncBase64(secret)) + "," + Pair("before", SyncBase64(before)) + ",\"followed\":" + std::to_string(m_followedAt) + "," + Pair("id", id) + "," +
         Pair("priv", SyncBase64(priv)) + "," + Pair("name", name) + "," + Pair("kind", kind) + "," + Pair("clock", clock.last) +
         ",\"joined\":" + (state.joined ? "true" : "false") + ",\"links\":[";
     bool first = true;
@@ -425,6 +449,7 @@ bool SyncCore::Load(const std::string& json) {
     SyncCore c;
     c.secret = SyncUnbase64(v.str("secret"));
     c.before = SyncUnbase64(v.str("before"));
+    c.m_followedAt = Num(v, "followed");
     c.id = v.str("id");
     c.priv = SyncUnbase64(v.str("priv"));
     c.pub = c.priv.substr(0, 65);

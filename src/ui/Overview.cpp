@@ -203,7 +203,7 @@ std::wstring TitleOf(const Tab& t) {
 }
 
 std::wstring Marks(const Tab& t) {
-    return std::wstring(t.sleeping ? L"s" : L"") + (t.pinned ? L"p" : L"") + (t.muted ? L"m" : t.audible ? L"a" : L"") + (FaviconFor(t.url) ? L"i" : L"");
+    return std::wstring(t.sleeping ? L"s" : L"") + (t.pinned ? L"p" : L"") + (t.muted ? L"m" : t.audible ? L"a" : L"") + (!t.privateTab && FaviconFor(t.url) ? L"i" : L"");
 }
 
 void DrawCard(Card& c, const Tab& t) {

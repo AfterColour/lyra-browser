@@ -396,10 +396,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     // Everything is saved. End here instead of running the C++ static destructors: WebKit's
     // own threads can still be finishing, and a crash in the destructors at exit (one was seen
     // in a dump) would only lose the user a "Lyra stopped working" box.
-    // WebKit's helper processes (network, web, GPU) shut down by themselves once the context is
-    // gone; the network process still writes cookies, site storage and the cache. Wait for them
-    // (a few seconds at most) so ending Lyra here never cuts that short.
-    WaitForChildProcesses(4000);
+    // WebKit's helper processes (network, web, GPU) end when their connection to this one closes; the
+    // network process then writes the cookies and the site storage first (NetworkProcess::didClose).
+    // So there is no use in waiting for them, only for the last messages to leave.
+    WaitForChildProcesses(300);
     UpdaterOnExit();                     // a downloaded update installs now, quietly
     Log("exit");
     TerminateProcess(GetCurrentProcess(), (UINT)msg.wParam);

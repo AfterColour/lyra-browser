@@ -109,13 +109,14 @@ private:
     std::vector<SyncFile> m_files;            // the last list
     std::string m_pushed, m_pushedTabs;       // hashes of the contents of our files
     long long m_pushedAt = 0;                 // the tabs
+    long long m_followedAt = 0;              // when the key was changed last
     std::string m_historyKey, m_historyPeers; // the key our files are under; the devices at the last merge
     std::string m_planAll, m_planNew, m_pushedNew, m_goneSent, m_goneNow;
     long long m_planAt = 0, m_historyAt = 0;
     std::string HistoryPeers() const;
     const SyncFile* Find(const std::string& name) const;
     SyncResult Put(SyncDrive& drive, const std::string& name, const std::string& sealed);
-    SyncResult FollowKeys(SyncDrive& drive);
+    SyncResult FollowKeys(SyncDrive& drive, long long nowMs);
     SyncResult ReadDevice(SyncDrive& drive, const SyncFile& file, SyncPeer& peer);
     SyncResult ReadHistory(SyncDrive& drive, const SyncFile& file, int part, SyncPeer& peer);
     SyncResult PushHistory(SyncDrive& drive, long long nowMs);

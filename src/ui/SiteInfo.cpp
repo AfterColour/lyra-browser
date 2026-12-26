@@ -323,7 +323,7 @@ void Paint(HDC hdc) {
         };
 
         // The site's name
-        g.DrawString(s_host.c_str(), -1, s_fTitle.get(), RectF(S(kPad + 2), S(12), W - S(kPad * 2 + 30), S(26)), &sf, &text);
+        g.DrawString(FitSite(g, s_host, s_fTitle.get(), W - S(kPad * 2 + 30)).c_str(), -1, s_fTitle.get(), RectF(S(kPad + 2), S(12), W - S(kPad * 2 + 30), S(26)), &sf, &text);
         if (t && t->privateTab)
             DrawGlyph(g, L"\uED1A", RectF(W - S(kPad + 22), S(12), S(22), S(26)), T.text2, s_fGlyph.get());
 

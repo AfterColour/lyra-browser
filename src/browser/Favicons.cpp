@@ -73,6 +73,8 @@ static std::string Get(const std::wstring& url, size_t limit) {
         const DWORD flags = uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0;
         if (HINTERNET req = WinHttpOpenRequest(conn, L"GET", object.empty() ? L"/" : object.c_str(), nullptr, WINHTTP_NO_REFERER,
                                                WINHTTP_DEFAULT_ACCEPT_TYPES, flags)) {
+            DWORD never = WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH;      // no Windows sign-in for a site's icon
+            WinHttpSetOption(req, WINHTTP_OPTION_AUTOLOGON_POLICY, &never, sizeof(never));
             if (WinHttpSendRequest(req, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
                 WinHttpReceiveResponse(req, nullptr)) {
                 DWORD status = 0, size = sizeof(status);
@@ -187,7 +189,8 @@ static bool PngEncoder(CLSID* clsid) {
 
 // Decoded image -> 32x32 premultiplied copy (crisp when drawn at 14-18 px)
 static std::unique_ptr<Bitmap> Normalize(Bitmap& src) {
-    if (src.GetLastStatus() != Ok || src.GetWidth() == 0 || src.GetHeight() == 0) return nullptr;
+    // A few KB can unpack to gigabytes: nothing larger than an icon is drawn.
+    if (src.GetLastStatus() != Ok || src.GetWidth() == 0 || src.GetHeight() == 0 || src.GetWidth() > 2048 || src.GetHeight() > 2048) return nullptr;
     auto out = std::make_unique<Bitmap>(32, 32, PixelFormat32bppPARGB);
     Graphics g(out.get());
     g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
@@ -281,6 +284,19 @@ void FaviconArrived(LPARAM lParam) {
     CLSID png;
     if (PngEncoder(&png)) icon->Save((FolderPath() + L"\\" + r->key + L".png").c_str(), &png, nullptr);
     s_icons[r->key] = std::move(icon);
+}
+
+void FaviconsKeepOnly(const std::vector<std::wstring>& pages) {
+    std::set<std::wstring> keep;
+    for (const std::wstring& url : pages) keep.insert(FaviconKey(url));
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((FolderPath() + L"\\*.png").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        const std::wstring file = fd.cFileName;
+        if (!keep.count(file.substr(0, file.size() - 4))) DeleteFileW((FolderPath() + L"\\" + file).c_str());
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
 }
 
 void FaviconsShutdown() {

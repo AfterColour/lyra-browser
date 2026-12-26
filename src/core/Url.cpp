@@ -154,6 +154,9 @@ std::wstring DisplayUrl(const std::wstring& url) {
     std::wstring s = url;
     if (s.compare(0, 8, L"https://") == 0) s = s.substr(8);
     else if (s.compare(0, 7, L"http://") == 0) s = s.substr(7);
+    // A name and password before the site ("https://bank.example@evil.example/") only mislead.
+    if (s.size() < url.size())
+        if (const size_t at = s.rfind(L'@', std::min(s.find_first_of(L"/?#"), s.size())); at != std::wstring::npos) s.erase(0, at + 1);
     if (!s.empty() && s.back() == L'/' && s.find(L'/') == s.size() - 1) s.pop_back();
     return s;
 }

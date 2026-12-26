@@ -159,6 +159,45 @@ static void Story() {
     OK(fresh.core.Leave(m, true)); CHECK(m.files.empty());
 }
 
+// A removed device still has the old key and the drive.
+static void Revenge() {
+    for (int way = 0; way < 6; ++way) {
+        Memory m;
+        Device pc("PC", "pc"), phone("Phone", "phone"), away("Away", "pc"), bad("Bad", "pc");
+        OK(pc.core.Create(m)); OK(pc.Round(m));
+        for (auto* d : { &phone, &away, &bad }) OK(d->core.Join(m, pc.core.secret));
+        for (int i = 0; i < 2; ++i) for (auto* d : { &pc, &phone, &away, &bad }) OK(d->Round(m));
+        const std::string old = pc.core.secret;
+        OK(pc.core.RemoveDevice(m, bad.core.id, s_now)); OK(pc.Round(m)); OK(phone.Round(m));
+        const std::string good = pc.core.secret;
+        // The smallest key there is, as nobody known, as one of the others without a word for them, or as itself.
+        std::string fresh, name;
+        do { fresh = SyncRandom(16); name = "key-" + SyncHex(SyncKeyId(old)) + "-" + SyncHex(SyncKeyId(fresh)); } while (SyncHex(SyncKeyId(fresh)) >= SyncHex(SyncKeyId(good)));
+        std::string priv, pub; SyncNewKeyPair(priv, pub);
+        std::string wraps;
+        for (auto* d : { &pc, &phone, &away }) {
+            const std::string wrap = SyncDerive(SyncShared(priv, d->core.pub) + old, "lyra sync wrap", 16);
+            wraps += (wraps.empty() ? "\"" : ",\"") + d->core.id + "\":\"" + SyncBase64(SyncSeal(wrap, name + "/" + d->core.id, fresh)) + "\"";
+        }
+        const bool stranger = way % 2 == 0;
+        const std::string by = stranger ? "0123456789abcdef" : phone.core.id, thePub = stranger ? pub : phone.core.pub;
+        s_now += way / 2 == 0 ? 0 : way / 2 == 1 ? 2 * 3600 * 1000 : 0;
+        SyncFile w; m.Write("", name, SyncSeal(old, name, "{\"v\":1,\"by\":\"" + by + "\",\"pub\":\"" + SyncBase64(thePub) + "\",\"for\":{" + (stranger ? wraps : "") + "}}"), w);
+        if (way / 2 == 2) m.files[w.id].first.modified = 0;                       // any date it likes
+        for (int i = 0; i < 2; ++i) for (auto* d : { &pc, &away }) {
+            const SyncResult r = d->Round(m);
+            CHECK(d->core.secret != fresh);
+            if (stranger || way == 3) CHECK(r == SyncResult::Ok && d->core.secret == good);
+        }
+        // Mail under the old key: only just after the change.
+        s_now += 2 * 3600 * 1000;
+        const std::string mail = "send-" + away.core.id + "-00";
+        m.Write("", mail, SyncSeal(old, mail, "{\"u\":\"https://bad/\",\"t\":\"\",\"from\":\"PC\"}"), w);
+        m.files[w.id].first.modified = s_now - 2 * 3600 * 1000;
+        if (stranger) { OK(away.Round(m)); CHECK(away.core.received.empty()); CHECK(away.core.Load(away.core.Save())); OK(away.Round(m)); CHECK(away.core.received.empty()); }
+    }
+}
+
 static void Pairings() {
     using P = SyncPairing;
     Memory m, other;
@@ -310,6 +349,7 @@ static void Places() {
 int main() {
     Places();
     for (int i = 0; i < 5; ++i) Story();
+    for (int i = 0; i < 20; ++i) Revenge();
     Pairings();
     Histories();
     Choices();

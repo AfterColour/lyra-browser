@@ -123,6 +123,7 @@ struct Row {
     enum Kind { TabRow, Command, BookmarkRow, HistoryRow, Search, Go, ClosedRow } kind = Command;
     std::wstring title, detail, url;
     unsigned long long tabId = 0;
+    bool privateTab = false;                             // its icon would be kept on the disk
     int closedIndex = -1;                                // ClosedRow: the index in g_closedTabs
     std::function<void()> run;
 };
@@ -195,6 +196,7 @@ void RebuildTabs(const std::vector<std::wstring>& words) {
         r.title = title;
         r.url = url;
         r.tabId = t.id;
+        r.privateTab = t.privateTab;
         std::wstring detail = IsInternalPageUrl(url) ? std::wstring(L"Lyra") : HostOf(url);
         if (t.workspace != g_workspace)
             if (const Workspace* w = FindWorkspace(t.workspace)) detail = w->name + L" · " + detail;
@@ -262,6 +264,7 @@ void Rebuild() {
         r.title = title;
         r.url = t.url;
         r.tabId = t.id;
+        r.privateTab = t.privateTab;
         r.detail = Tr(L"Switch to tab", L"Перейти на вкладку");
         if (t.workspace != g_workspace)
             if (const Workspace* w = FindWorkspace(t.workspace)) r.detail += L" · " + w->name;
@@ -440,7 +443,7 @@ void Paint(HDC hdc) {
             else if (i == s_hover) FillRound(g, T.hover, row, S(6));
             const float is = S(16);
             RectF icon(row.X + S(12), row.Y + (row.Height - is) / 2, is, is);
-            Bitmap* fav = (r.kind == Row::TabRow || r.kind == Row::BookmarkRow || r.kind == Row::HistoryRow || r.kind == Row::ClosedRow) ? FaviconFor(r.url) : nullptr;
+            Bitmap* fav = !r.privateTab && (r.kind == Row::TabRow || r.kind == Row::BookmarkRow || r.kind == Row::HistoryRow || r.kind == Row::ClosedRow) ? FaviconFor(r.url) : nullptr;
             if (fav) {
                 g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
                 g.DrawImage(fav, icon);

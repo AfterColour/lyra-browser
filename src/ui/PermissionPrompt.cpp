@@ -19,7 +19,7 @@ static unsigned long long s_seq = 0;          // the question shown
 static HWND s_host = nullptr;                // the window it belongs to: the main one, or a page's own
 static unsigned long long s_tabId = 0;        // whose question
 static int s_source = 0;                      // 0 a site permission, 1 a password
-static std::wstring s_title, s_what, s_no, s_yes;
+static std::wstring s_title, s_site, s_what, s_no, s_yes;      // s_site: its name inside s_title
 static const wchar_t* s_icon = L"";
 // Camera / microphone asks: a device field per kind under the question (a menu when there are several).
 struct DeviceRow {
@@ -91,8 +91,18 @@ static void Paint(HDC hdc) {
         sf.SetLineAlignment(StringAlignmentCenter);
         SolidBrush text(T.text), text2(T.text2);
 
-        const float x = S(kPad);
-        g.DrawString(s_title.c_str(), -1, s_fTitle.get(), RectF(x, S(kTitleY), S(kW - kPad - 44), S(22)), &sf, &text);
+        const float x = S(kPad), titleW = S(kW - kPad - 44);
+        std::wstring title = s_title;
+        if (const size_t at = s_site.empty() ? std::wstring::npos : title.find(s_site); at != std::wstring::npos) {
+            auto width = [&](const std::wstring& s) {
+                RectF m;
+                g.MeasureString(s.c_str(), -1, s_fTitle.get(), RectF(0, 0, 100000, 1000), &sf, &m);
+                return m.Width;
+            };
+            if (const float all = width(title); all > titleW)       // the words around it stay as they are
+                title.replace(at, s_site.size(), FitSite(g, s_site, s_fTitle.get(), std::max(titleW - (all - width(s_site)) - S(2), titleW / 2)));
+        }
+        g.DrawString(title.c_str(), -1, s_fTitle.get(), RectF(x, S(kTitleY), titleW, S(22)), &sf, &text);
 
         DrawGlyph(g, s_icon, RectF(x, S(kRowY), S(20), S(24)), T.text2, s_fIcon.get());
         g.DrawString(s_what.c_str(), -1, s_fText.get(), RectF(x + S(30), S(kRowY), S(kW - kPad * 2 - 30), S(24)), &sf, &text);
@@ -262,7 +272,7 @@ void PermissionPromptClose() {
 struct PromptView {
     unsigned long long seq = 0;
     int source = 0;
-    std::wstring title, what, no, yes;
+    std::wstring title, site, what, no, yes;
     const wchar_t* icon = L"";
     std::vector<DeviceRow> rows;
 };
@@ -285,6 +295,7 @@ static void Open(const PromptView& v) {
     s_seq = v.seq;
     s_source = v.source;
     s_title = v.title;
+    s_site = v.site;
     s_what = v.what;
     s_no = v.no;
     s_yes = v.yes;
@@ -322,6 +333,7 @@ void PermissionPromptUpdate() {
         if (const PermissionAsk* ask = PermissionsPendingForTab(t->id)) {
             v.seq = ask->seq;
             v.source = 0;
+            v.site = ask->site;
             v.title = ask->site + Tr(L" wants to", L" запрашивает");
             if (ask->kind == "geolocation") {
                 v.icon = L"\uE81D";
@@ -353,6 +365,7 @@ void PermissionPromptUpdate() {
         } else if (const PasswordAsk* pw = PasswordsPendingForTab(t->id)) {
             v.seq = pw->seq;
             v.source = 1;
+            v.site = pw->site;
             v.title = (pw->update ? Tr(L"Update password for ", L"Обновить пароль для ")
                                   : Tr(L"Save password for ", L"Сохранить пароль для ")) + pw->site + L"?";
             v.icon = L"\uE8D7";

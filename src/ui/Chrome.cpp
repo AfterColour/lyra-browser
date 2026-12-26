@@ -2268,6 +2268,11 @@ static void DrawChrome(Graphics& g, int w, int h) {
             fmt.SetTrimming(StringTrimmingEllipsisCharacter);
             fmt.SetLineAlignment(StringAlignmentCenter);
 
+            // Too long: the end of the site's name stays, or a deceptive one could show only its beginning.
+            if (!placeholder && shownUrl.compare(0, 4, L"http") == 0) {
+                const std::wstring site = label.substr(0, label.find_first_of(L"/?#"));
+                if (std::wstring fit = FitSite(g, site, g_fText.get(), maxText - lockW - lockGap); fit != site) label = std::move(fit);
+            }
             RectF m;
             g.MeasureString(label.c_str(), -1, g_fText.get(), RectF(0, 0, 10000, 1000), &fmt, &m);
             const float tw = std::max(0.f, std::min(m.Width, maxText - lockW - lockGap));

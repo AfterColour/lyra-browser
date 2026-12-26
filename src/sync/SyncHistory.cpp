@@ -21,8 +21,8 @@ static bool KeyOk(const std::string& k) {
 static bool Covers(const std::map<std::string, long long>& gone, const std::string& url, long long last) {
     bool pages = false;
     for (auto& [key, until] : gone) {
-        if (key[0] == 'u') pages = true;
-        else if (last <= until && last >= strtoll(key.c_str() + 1, nullptr, 10)) return true;
+        if (key[0] == 'u') { pages = true; break; }        // (they are the last ones)
+        if (last <= until && last >= strtoll(key.c_str() + 1, nullptr, 10)) return true;
     }
     if (!pages) return false;
     auto it = gone.find(SyncGoneKey(url));

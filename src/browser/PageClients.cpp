@@ -457,6 +457,7 @@ static void OnPageClose(WKPageRef, const void* ci) {   // window.close()
 static std::wstring OriginTitle(WKSecurityOriginRef origin) {
     std::wstring s;
     if (origin) if (WKStringRef o = WKSecurityOriginCopyToString(origin)) { s = WKStr(o); WKRelease(o); }
+    if (s.size() > 70) s = L"\x2026" + s.substr(s.size() - 69);      // the end says whose site it is
     return s.empty() || s == L"null" ? std::wstring(kAppName) : s + L" says";
 }
 

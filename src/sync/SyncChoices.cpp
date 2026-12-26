@@ -19,7 +19,11 @@ const Switch kSwitches[] = {
     { "dangerous", &Prefs::dangerousSites, [] { DangerousSitesSetEnabled(g_prefs.dangerousSites); } },
 };
 
-bool IsWeb(const std::string& url) { return url.compare(0, 7, "http://") == 0 || url.compare(0, 8, "https://") == 0; }
+// (and one line: it goes into the settings file)
+bool IsWeb(const std::string& url) {
+    return (url.compare(0, 7, "http://") == 0 || url.compare(0, 8, "https://") == 0) &&
+        std::none_of(url.begin(), url.end(), [](unsigned char c) { return c < 32; });
+}
 
 void AddWords(SyncValues& to, const std::vector<SearchKeyword>& words) {
     for (const SearchKeyword& k : words) {

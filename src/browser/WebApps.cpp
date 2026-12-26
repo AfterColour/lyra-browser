@@ -333,6 +333,7 @@ std::wstring WebAppCreate(const std::wstring& name, const std::wstring& url, Bit
     a.name = Clean(name, 60);
     a.url = Clean(url, 2000);
     if (!WebAppPossible(a.url)) return {};
+    a.name.erase(0, a.name.find_first_not_of(L"@ "));        // "@file,-1": Windows would take the name out of that file
     if (a.name.empty()) a.name = HostOf(a.url);
     GUID guid = {};
     if (FAILED(CoCreateGuid(&guid))) return {};

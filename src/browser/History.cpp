@@ -1,6 +1,8 @@
 // Lyra — история посещений: запись, поиск, часто посещаемые сайты, сохранение на диск.
 #include "browser/History.h"
 #include "app/Log.h"
+#include "browser/Bookmarks.h"
+#include "browser/Favicons.h"
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
@@ -17,6 +19,7 @@ static long long s_base = 0;
 static bool s_tracks = false, s_anew = false;      // s_anew: what is being published lacks a change
 static unsigned s_version = 0, s_told = 0;
 static bool s_loaded = false, s_dirty = false;
+static bool s_iconsOld = false;                    // pages were removed: the saved icons of their sites go too
 static int  s_saveCountdown = 0;
 constexpr size_t kMaxEntries = 10000;
 constexpr long long kDayMs = 24LL * 60 * 60 * 1000;
@@ -145,7 +148,16 @@ static bool WriteHistory(const std::string& out) {
     return true;
 }
 
+static void SweepIcons() {
+    s_iconsOld = false;
+    std::vector<std::wstring> pages;
+    for (auto& [url, e] : s_entries) pages.push_back(url);
+    for (const Bookmark& b : BookmarksAll()) if (!b.folder) pages.push_back(b.url);
+    FaviconsKeepOnly(pages);
+}
+
 void HistorySave() {
+    if (s_loaded && (s_iconsOld || !g_prefs.recordHistory)) SweepIcons();
     if (s_saving.valid() && !s_saving.get()) s_dirty = true;
     if (!s_dirty) return;
     s_dirty = !WriteHistory(SaveText());
@@ -224,6 +236,7 @@ void HistoryRemove(const std::wstring& url) {
     if (it == s_entries.end()) return;
     if (s_tracks) Gone(SyncGoneKey(ToUtf8(url)), it->second);
     s_entries.erase(it);
+    s_iconsOld = true;
     ++s_version;
     s_dirty = true;
 }
@@ -238,7 +251,7 @@ void HistoryClearSince(long long sinceMs) {
         if (it->second.lastVisit >= sinceMs) it = s_entries.erase(it);
         else ++it;
     }
-    s_dirty = true;
+    s_dirty = s_iconsOld = true;
     HistorySave();
 }
 
@@ -264,6 +277,7 @@ SyncHistory HistoryForSync() {
 }
 
 void HistoryFromSync(const SyncHistory& h) {
+    for (auto& [url, e] : s_entries) if (!h.pages.count(ToUtf8(url))) { s_iconsOld = true; break; }
     s_entries.clear();
     for (auto& [url, v] : h.pages) {
         HistoryEntry e;
