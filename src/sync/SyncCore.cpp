@@ -262,6 +262,28 @@ SyncResult SyncCore::ReadHistory(SyncDrive& drive, const SyncFile& file, int par
     return SyncResult::Ok;
 }
 
+// The files that a round here would read, with their versions.
+std::vector<std::string> SyncCore::Marks(const std::vector<SyncFile>& files) const {
+    std::vector<std::string> marks;
+    for (auto& f : files) {
+        if (Starts(f.name, "pair-") || (Starts(f.name, "send-") && !Starts(f.name, ("send-" + id + "-").c_str()))) continue;
+        if ((!sharePasswords && Starts(f.name, "pass-")) || (!shareHistory && (Starts(f.name, kHistory[0]) || Starts(f.name, kHistory[1])))) continue;
+        if (!IsPartOf(f.name, id)) marks.push_back(f.name + " " + f.version);
+        else if (f.name == "dev-" + id) marks.push_back(f.name);              // gone: this device was removed
+    }
+    std::sort(marks.begin(), marks.end());
+    return marks;
+}
+
+SyncResult SyncCore::Look(SyncDrive& drive, bool& news) const {
+    news = false;
+    if (!On()) return SyncResult::Ok;
+    std::vector<SyncFile> files;
+    const SyncResult r = drive.List(files);
+    if (Fine(r)) news = Marks(files) != Marks(m_files);
+    return r;
+}
+
 SyncResult SyncCore::Fetch(SyncDrive& drive, long long nowMs) {
     std::vector<SyncFile> files;
     if (const SyncResult r = drive.List(files); !Fine(r)) return r;

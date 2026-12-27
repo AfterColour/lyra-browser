@@ -89,6 +89,9 @@ public:
     SyncResult Create(SyncDrive& drive);
     SyncResult Join(SyncDrive& drive, const std::string& newSecret);
 
+    // Between two rounds: whether another device has written something since the last one. One request, nothing is read.
+    SyncResult Look(SyncDrive& drive, bool& news) const;
+
     // One round: Fetch, then Merge where the bookmarks are, then Push.
     SyncResult Fetch(SyncDrive& drive, long long nowMs);
     bool Merge(std::vector<SyncItem>& items, long long& nextId, long long nowMs);         // true: `items` changed
@@ -124,6 +127,7 @@ private:
     std::string m_planPasswords, m_pushedPasswords;
     std::string HistoryPeers() const;
     const SyncFile* Find(const std::string& name) const;
+    std::vector<std::string> Marks(const std::vector<SyncFile>& files) const;
     SyncResult Put(SyncDrive& drive, const std::string& name, const std::string& sealed);
     SyncResult FollowKeys(SyncDrive& drive, long long nowMs);
     SyncResult ReadDevice(SyncDrive& drive, const SyncFile& file, SyncPeer& peer);

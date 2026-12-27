@@ -26,6 +26,7 @@
 
 #include <wincrypt.h>
 #include <deque>
+#include <memory>
 #include <thread>
 #pragma comment(lib, "crypt32.lib")
 
@@ -67,6 +68,7 @@ bool s_join = false, s_again = false;          // the sign-in is for joining / f
 bool s_fresh = false;                          // the code of a new synchronization was not written down yet
 bool s_pairs = false;                          // a code is shown
 ULONGLONG s_nextRound = 0, s_lastRound = 0, s_nextPoll = 0, s_nextLook = 0;
+ULONGLONG s_nextQuick = 0;                     // when to see whether there is something new
 ULONGLONG s_awaitUntil = 0;                    // a device was just connected and has not put its file there yet
 size_t s_awaitMore = 0;                        // than this many devices
 long long s_okAt = 0;                          // Unix ms of the last round that went well
@@ -526,6 +528,31 @@ void SyncStepDone(LPARAM lp) {
     Next();
 }
 
+// Nobody tells Lyra when another device writes something. While the user is at Lyra it looks often, so that a bookmark
+// or a password made on the phone is there soon; a look is one small request, and a round follows only if there is news.
+static const ULONGLONG kQuickMs = 20000;
+
+static bool UserIsHere() {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    LASTINPUTINFO input = { sizeof input };
+    return pid == GetCurrentProcessId() && GetLastInputInfo(&input) && GetTickCount() - input.dwTime < 10 * 60000;
+}
+
+static void QuickLook() {
+    s_nextQuick = ~0ULL;
+    auto news = std::make_shared<bool>(false);
+    Do([news] { return s_core.Look(Drive(), *news); }, [news](SyncResult r) {
+        const ULONGLONG now = GetTickCount64();
+        s_nextQuick = now + (r == SyncResult::Ok && !s_now.devices.empty() ? kQuickMs : 3 * kQuickMs);
+        if (!s_on) return;
+        if (r == SyncResult::SignedOut) { Ended(r); return; }       // no use to try again: the user hears of it
+        if (r != SyncResult::Ok) return;                             // the next round tells, if it lasts
+        if (!*news) s_okAt = NowUnixMs();
+        else if (s_nextRound != ~0ULL) s_nextRound = now;
+    });
+}
+
 void SyncTick() {
     const ULONGLONG now = GetTickCount64();
     if (s_pairs && now >= s_nextPoll) {
@@ -545,6 +572,8 @@ void SyncTick() {
         if (tabs != s_tabs) { s_tabs.swap(tabs); s_nextRound = now + 4000; }
     }
     if (now >= s_nextRound) Round();
+    else if (s_lastRound && !s_failed && !s_now.needsSignIn && s_nextRound > now + 4000 &&
+        now >= s_nextQuick && now - s_lastRound >= kQuickMs && UserIsHere()) QuickLook();
 }
 
 void SyncWindowActivated() {

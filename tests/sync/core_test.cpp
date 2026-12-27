@@ -133,10 +133,21 @@ static void Story() {
     CHECK(phone.core.peers[pc.core.id].tabs.size() == 1 && phone.core.peers[pc.core.id].tabs[0].url == "https://one/");
     // at rest nothing is written or read
     m.writes = m.reads = 0; OK(pc.core.Fetch(m, s_now)); OK(pc.core.Push(m, pc.tabs, s_now)); CHECK(m.writes == 0);
+    // between the rounds: only what another device wrote is news, and only if this one would read it
+    auto news = [&](Device& d) { bool n = false; OK(d.core.Look(m, n)); return n; };
+    for (auto* d : { &pc, &phone, &old }) OK(d->Round(m));
+    OK(pc.core.Fetch(m, s_now)); m.reads = 0; CHECK(!news(pc) && m.reads == 0);
+    pc.Add("n"); OK(pc.Round(m)); CHECK(!news(pc) && news(phone)); OK(phone.Round(m)); CHECK(!news(phone));
+    std::erase_if(pc.items, [](auto& i) { return i.name == "n"; }); for (int i = 0; i < 3; ++i) for (auto* d : { &pc, &phone, &old }) OK(d->Round(m));
+    for (auto* d : { &pc, &phone, &old }) OK(d->core.Fetch(m, s_now));          // one that was started anew has written its files again
+    CHECK(!news(pc) && !news(phone) && !news(old));
+    { SyncFile w; OK(m.Write("", "pass-" + old.core.id, "x", w)); CHECK(!news(pc)); pc.core.sharePasswords = true; CHECK(news(pc)); pc.core.sharePasswords = false; OK(m.Delete(w.id)); }
+    { Memory gone = m; for (auto& [id, f] : m.files) if (f.first.name == "dev-" + pc.core.id) gone.files.erase(id); bool n = false; OK(pc.core.Look(gone, n)); CHECK(n); }
     // what is on the drive says nothing
     for (auto& [id, f] : m.files) CHECK(f.second.find("one") == std::string::npos && f.second.find("Phone") == std::string::npos && f.first.name.find("Phone") == std::string::npos);
     // a page for the phone
     OK(pc.core.Send(m, phone.core.id, { "T", "https://sent/" }));
+    CHECK(news(phone) && !news(old));
     OK(old.Round(m)); CHECK(old.core.received.empty());
     OK(phone.Round(m)); CHECK(phone.core.received.size() == 1 && phone.core.received[0].from == "PC" && phone.core.received[0].url == "https://sent/");
     phone.core.received.clear(); OK(phone.Round(m)); CHECK(phone.core.received.empty() && m.Count("send-") == 0);
