@@ -90,6 +90,10 @@ target_compile_options(Lyra PRIVATE
     /W3
     /guard:cf   # Control Flow Guard: indirect calls may only go to real function starts
 )
+option(LYRA_TEST_USERCHECK "For tests only: LYRA_USERCHECK=yes or no answers instead of Windows Hello" OFF)
+if (LYRA_TEST_USERCHECK)
+    set_property(SOURCE src/app/UserCheck.cpp APPEND PROPERTY COMPILE_DEFINITIONS LYRA_TEST_USERCHECK)
+endif ()
 # CFG, and CET shadow stacks: a return may only go back to where the call came from.
 target_link_options(Lyra PRIVATE /guard:cf /CETCOMPAT)
 

@@ -9,6 +9,7 @@
 //   tabs-<device>            its open tabs: a small file, they change all the time
 //   hist-<device>            the pages it has visited; written anew now and then
 //   hnew-<device>            those since then, and the pages removed from the history
+//   pass-<device>            the passwords, only when the user shares them; its size tells little of how many
 //   key-<old key>-<new key>  a device was removed: the new key, wrapped for each of the others
 //   send-<device>-<random>   a page sent to that device, which removes the file
 //   pair-<id>-a, b, n, c     a device is being connected (see SyncPairing); gone after that
@@ -16,6 +17,7 @@
 
 #include "sync/SyncHistory.h"
 #include "sync/SyncMerge.h"
+#include "sync/SyncPasswords.h"
 
 #include <atomic>
 #include <map>
@@ -62,6 +64,9 @@ struct SyncPeer {
     std::string historyVersion[2], historyNext[2];
     std::vector<std::pair<std::string, SyncVisit>> visits;
     std::map<std::string, long long> gone;
+    // The passwords, taken over by MergePasswords and not kept here after that.
+    std::string passwordsVersion;
+    SyncLogins logins;
     bool HistoryWaits() const { return historyVersion[0] != historyNext[0] || historyVersion[1] != historyNext[1]; }
 };
 struct SyncSent { std::string url, title, from; };
@@ -72,7 +77,7 @@ public:
     std::string id, priv, pub, name, kind;    // this device
     SyncState state;
     SyncSettings settings;
-    bool shareHistory = false, shareSettings = false;       // the user's choice, set before each round
+    bool shareHistory = false, shareSettings = false, sharePasswords = false;       // the user's choice, set before each round
     SyncClock clock;
     std::map<std::string, SyncPeer> peers;
     std::vector<SyncSent> received;           // pages sent to this device: the caller takes them out
@@ -92,6 +97,9 @@ public:
     bool HistoryWaits() const;                                    // there is something for MergeHistory, whatever happened here
     bool MergeHistory(SyncHistory& h, long long nowMs);           // true: `h` changed
     bool PlanHistory(const SyncHistory& h, long long nowMs);      // what Push has to write; false: later, it was just written
+    // Between Fetch and Push, when they are shared and could be read here; without it Push leaves them as they are.
+    bool MergePasswords(SyncLogins& l, long long nowMs);          // true: `l` changed. It has to be kept, or:
+    void KeepPasswords() { m_planPasswords.clear(); }             // nothing is told to the others this time
     long long historyBase = 0;                                    // after Push: the new `base`, if not 0
     SyncResult Push(SyncDrive& drive, const std::vector<SyncedTab>& tabs, long long nowMs);
 
@@ -113,12 +121,15 @@ private:
     std::string m_historyKey, m_historyPeers; // the key our files are under; the devices at the last merge
     std::string m_planAll, m_planNew, m_pushedNew, m_goneSent, m_goneNow;
     long long m_planAt = 0, m_historyAt = 0;
+    std::string m_planPasswords, m_pushedPasswords;
     std::string HistoryPeers() const;
     const SyncFile* Find(const std::string& name) const;
     SyncResult Put(SyncDrive& drive, const std::string& name, const std::string& sealed);
     SyncResult FollowKeys(SyncDrive& drive, long long nowMs);
     SyncResult ReadDevice(SyncDrive& drive, const SyncFile& file, SyncPeer& peer);
     SyncResult ReadHistory(SyncDrive& drive, const SyncFile& file, int part, SyncPeer& peer);
+    SyncResult DropOwn(SyncDrive& drive, const std::string& name);
+    SyncResult PushPasswords(SyncDrive& drive);
     SyncResult PushHistory(SyncDrive& drive, long long nowMs);
     SyncResult ReadTabs(SyncDrive& drive, const SyncFile& file, SyncPeer& peer);
     void NewIdentity();

@@ -15,6 +15,10 @@ static bool Starts(const std::string& s, const char* with) { return s.compare(0,
 static std::string Pair(const char* key, const std::string& v) { return "\"" + std::string(key) + "\":" + JsonQuote(v); }
 static long long Num(const JsonValue& v, const char* key) { const JsonValue* n = v.get(key); return n ? (long long)n->n : 0; }
 static const char* const kHistory[] = { "hist-", "hnew-" };
+static const char* const kParts[] = { "dev-", "tabs-", "hist-", "hnew-", "pass-" };      // the files of a device
+static bool IsPartOf(const std::string& name, const std::string& device) {
+    return std::any_of(std::begin(kParts), std::end(kParts), [&](const char* part) { return name == part + device; });
+}
 static bool Fine(SyncResult r) { return r == SyncResult::Ok; }
 
 // ---- the drive -------------------------------------------------------------
@@ -26,7 +30,7 @@ static const SyncFile* Newest(const std::vector<SyncFile>& files, const std::str
 }
 bool SyncIsFileName(const std::string& name) {
     bool known = false;
-    for (const char* start : { "dev-", "tabs-", "hist-", "hnew-", "key-", "send-", "pair-" }) known = known || Starts(name, start);
+    for (const char* start : { "dev-", "tabs-", "hist-", "hnew-", "pass-", "key-", "send-", "pair-" }) known = known || Starts(name, start);
     return known && std::all_of(name.begin(), name.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
 }
 const SyncFile* SyncCore::Find(const std::string& name) const { return Newest(m_files, name); }
@@ -57,6 +61,7 @@ void SyncCore::NewIdentity() {
     m_pushedAt = m_followedAt = 0;
     settings = SyncSettings();
     m_historyKey.clear(); m_historyPeers.clear(); m_planAll.clear(); m_planNew.clear(); m_pushedNew.clear(); m_goneSent.clear();
+    m_planPasswords.clear(); m_pushedPasswords.clear();
     historyBase = m_planAt = m_historyAt = 0;
 }
 
@@ -106,7 +111,7 @@ SyncResult SyncCore::Leave(SyncDrive& drive, bool everything, bool* last) {
     // The last device leaves its file, or what is to be kept would be gone.
     const bool others = std::any_of(files.begin(), files.end(), [&](auto& f) { return Starts(f.name, "dev-") && f.name != own; });
     for (auto& f : files)
-        if (everything || (others && (f.name == own || f.name == "tabs-" + id || f.name == "hist-" + id || f.name == "hnew-" + id)) || Starts(f.name, ("send-" + id + "-").c_str()))
+        if (everything || (others && IsPartOf(f.name, id)) || Starts(f.name, ("send-" + id + "-").c_str()))
             if (const SyncResult r = drive.Delete(f.id); !Fine(r)) return r;
     if (last) *last = !others;
     Forget();
@@ -168,7 +173,7 @@ SyncResult SyncCore::FollowKeys(SyncDrive& drive, long long nowMs) {
             m_followedAt = nowMs;
             // Those who are not among the receivers are the removed ones.
             for (auto it = peers.begin(); it != peers.end();) it = it->first != way->by && !way->receivers.count(it->first) ? peers.erase(it) : std::next(it);
-            for (auto& [other, p] : peers) { p.version.clear(); p.tabsVersion.clear(); for (int i : { 0, 1 }) p.historyVersion[i] = p.historyNext[i] = ""; }
+            for (auto& [other, p] : peers) { p.version.clear(); p.tabsVersion.clear(); p.passwordsVersion.clear(); for (int i : { 0, 1 }) p.historyVersion[i] = p.historyNext[i] = ""; }
             m_pushed.clear();
             m_pushedTabs.clear();
             moved = true;
@@ -192,7 +197,7 @@ SyncResult SyncCore::RemoveDevice(SyncDrive& drive, const std::string& device, l
         if (!first) json += ",";
         first = false;
         json += Pair(other.c_str(), SyncBase64(SyncSeal(wrap, name + "/" + other, fresh)));
-        for (const char* part : { "dev-", "tabs-", "hist-", "hnew-" }) {
+        for (const char* part : kParts) {
             const SyncFile* f = Find(part + other);
             std::string data, plain;
             if (!f) continue;
@@ -212,7 +217,7 @@ SyncResult SyncCore::RemoveDevice(SyncDrive& drive, const std::string& device, l
     SyncResult result = SyncResult::Ok;
     for (auto& [file, sealed] : files) if (const SyncResult r = Put(drive, file, sealed); !Fine(r)) result = r;
     for (auto& f : std::vector<SyncFile>(m_files))
-        if (f.name == "dev-" + device || f.name == "tabs-" + device || f.name == "hist-" + device || f.name == "hnew-" + device || Starts(f.name, ("send-" + device + "-").c_str())) drive.Delete(f.id);
+        if (IsPartOf(f.name, device) || Starts(f.name, ("send-" + device + "-").c_str())) drive.Delete(f.id);
     return result;
 }
 
@@ -274,6 +279,13 @@ SyncResult SyncCore::Fetch(SyncDrive& drive, long long nowMs) {
         for (int part : { 0, 1 })
             if (const SyncFile* h = shareHistory ? Find(kHistory[part] + other) : nullptr; h && p.historyNext[part] != h->version)
                 if (const SyncResult r = ReadHistory(drive, *h, part, p); !Fine(r)) return r;
+        if (const SyncFile* f2 = sharePasswords ? Find("pass-" + other) : nullptr; f2 && p.passwordsVersion != f2->version) {
+            std::string data, plain;
+            if (const SyncResult r = drive.Read(*f2, data); !Fine(r)) return r;
+            p.passwordsVersion = f2->version;
+            p.logins = {};
+            if (SyncOpen(secret, f2->name, data, plain)) SyncLoginsFromJson(plain, p.logins);
+        }
         now[other] = std::move(p);
     }
     // One whose file cannot be read (it does not have the new key yet) is known by its name from before, or not shown.
@@ -283,7 +295,7 @@ SyncResult SyncCore::Fetch(SyncDrive& drive, long long nowMs) {
     for (auto& f : std::vector<SyncFile>(m_files)) {
         if (Starts(f.name, "pair-") && f.modified && f.modified + kDay < nowMs) drive.Delete(f.id);
         // Of a device that was disconnected by a Lyra that did not know of these files.
-        for (const char* part : kHistory)
+        for (const char* part : { "hist-", "hnew-", "pass-" })
             if (Starts(f.name, part) && f.modified && f.modified + kDay < nowMs && f.name.substr(5) != id && !Find("dev-" + f.name.substr(5))) drive.Delete(f.id);
         if (!Starts(f.name, mail.c_str())) continue;
         std::string data, plain;
@@ -309,6 +321,42 @@ SyncValues SyncCore::MergeSettings(const SyncValues& now, const SyncValues& usua
     std::vector<std::map<std::string, SyncChoice>> others;
     for (auto& [other, p] : peers) others.push_back(p.settings);
     return SyncMergeSettings(settings, now, usual, others, clock, nowMs);
+}
+
+// ---- the passwords ---------------------------------------------------------
+bool SyncCore::MergePasswords(SyncLogins& l, long long nowMs) {
+    std::vector<SyncLogins> others;
+    for (auto& [other, p] : peers) others.push_back(std::exchange(p.logins, {}));
+    const bool changed = SyncLoginsMerge(l, others, clock, nowMs);
+    m_planPasswords = SyncLoginsToJson(l);
+    // Blanks up to the next 4 KB: the drive cannot tell from the size that a password was added.
+    m_planPasswords.resize((m_planPasswords.size() / 4096 + 1) * 4096, ' ');
+    return changed;
+}
+
+SyncResult SyncCore::DropOwn(SyncDrive& drive, const std::string& name) {
+    for (auto& f : std::vector<SyncFile>(m_files)) {
+        if (f.name != name) continue;
+        if (const SyncResult r = drive.Delete(f.id); !Fine(r)) return r;
+        m_files.erase(std::remove_if(m_files.begin(), m_files.end(), [&](auto& g) { return g.id == f.id; }), m_files.end());
+    }
+    return SyncResult::Ok;
+}
+
+SyncResult SyncCore::PushPasswords(SyncDrive& drive) {
+    const std::string file = "pass-" + id;
+    if (!sharePasswords) {
+        for (auto& [other, p] : peers) { p.logins = {}; p.passwordsVersion.clear(); }
+        m_planPasswords.clear();
+        return DropOwn(drive, file);
+    }
+    if (m_planPasswords.empty()) return SyncResult::Ok;
+    if (const std::string hash = SyncSha256(secret + m_planPasswords); hash != m_pushedPasswords || !Find(file)) {
+        if (const SyncResult r = Put(drive, file, SyncSeal(secret, file, m_planPasswords)); !Fine(r)) return r;
+        m_pushedPasswords = hash;
+    }
+    m_planPasswords.clear();
+    return SyncResult::Ok;
 }
 
 // ---- the history -----------------------------------------------------------
@@ -365,12 +413,7 @@ bool SyncCore::PlanHistory(const SyncHistory& h, long long nowMs) {
 SyncResult SyncCore::PushHistory(SyncDrive& drive, long long nowMs) {
     const std::string all = "hist-" + id, latest = "hnew-" + id;
     if (!shareHistory) {
-        for (auto& name : { all, latest })
-            for (auto& f : std::vector<SyncFile>(m_files)) {
-                if (f.name != name) continue;
-                if (const SyncResult r = drive.Delete(f.id); !Fine(r)) return r;
-                m_files.erase(std::remove_if(m_files.begin(), m_files.end(), [&](auto& g) { return g.id == f.id; }), m_files.end());
-            }
+        for (auto& name : { all, latest }) if (const SyncResult r = DropOwn(drive, name); !Fine(r)) return r;
         // Turned on again it reads everything anew.
         for (auto& [other, p] : peers) { p.visits = {}; p.gone.clear(); for (int i : { 0, 1 }) p.historyVersion[i] = p.historyNext[i] = ""; }
         m_historyKey.clear();
@@ -412,6 +455,7 @@ SyncResult SyncCore::Push(SyncDrive& drive, const std::vector<SyncedTab>& tabs, 
         m_pushedTabs = hash;
         m_pushedAt = nowMs;
     }
+    if (const SyncResult r = PushPasswords(drive); !Fine(r)) return r;
     return PushHistory(drive, nowMs);
 }
 
@@ -479,6 +523,7 @@ bool SyncCore::Load(const std::string& json) {
     for (auto& one : records) c.state.records[one.id] = one;
     c.shareHistory = shareHistory;
     c.shareSettings = shareSettings;
+    c.sharePasswords = sharePasswords;
     *this = std::move(c);
     return true;
 }

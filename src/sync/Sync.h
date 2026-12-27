@@ -1,4 +1,4 @@
-// Lyra - synchronization of bookmarks, open tabs, history and settings between the user's devices.
+// Lyra - synchronization of bookmarks, open tabs, history, settings and passwords between the user's devices.
 //
 // Everything lies, encrypted, in a place of the user's own; there is no server of Lyra's. The parts:
 // SyncMerge (many devices, one set of bookmarks), SyncCrypto, SyncCore (the files, the devices,
@@ -52,6 +52,7 @@ void SyncRefresh();
 void SyncRename(const std::wstring& name);
 void SyncRemoveDevice(const std::string& id);
 void SyncTurnOff(bool everything);
+std::wstring SyncDeviceName(const std::string& start);      // of another device, by the start of its id; or empty
 void SyncSwitched();                         // what to synchronize was changed
 
 void SyncSend(const std::string& device, const std::wstring& url, const std::wstring& title);

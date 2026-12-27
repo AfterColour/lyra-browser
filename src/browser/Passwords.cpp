@@ -1,13 +1,16 @@
 // Lyra — менеджер паролей: предложение сохранить вход, автозаполнение, хранение (шифрование Windows).
 #include "browser/Passwords.h"
 #include "app/Log.h"
+#include "app/UserCheck.h"
 #include "browser/AdBlock.h"
+#include "browser/History.h"      // NowUnixMs
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "core/Localization.h"
 #include "ui/MainWindow.h"
+#include "ui/Dialogs.h"
 #include "ui/Menu.h"
 #include "ui/PermissionPrompt.h"
 #include "ui/settings/SettingsPages.h"
@@ -98,7 +101,10 @@ const char kScript[] = R"JS((function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();)JS";
 
-std::vector<SavedPassword> s_saved;
+SyncLogins s_store;                    // the sign-ins, with what the synchronization has to know of each
+unsigned s_version = 0;                // the user changed something
+bool s_unreadable = false;             // the file is there, but Windows does not decrypt it
+bool s_blocked = false;                // the file is there and cannot be opened: it is left alone
 std::vector<std::string> s_never;
 
 struct Pending { PasswordAsk ask; std::wstring password; };
@@ -151,14 +157,19 @@ std::vector<std::string> SplitTabs(const std::string& line) {
 }
 
 void Load() {
-    s_saved.clear();
+    s_store = {};
     s_never.clear();
+    s_unreadable = s_blocked = false;
     std::ifstream f(File(), std::ios::binary);
-    if (!f) return;
+    if (!f) {
+        s_blocked = GetFileAttributesW(File().c_str()) != INVALID_FILE_ATTRIBUTES;
+        if (s_blocked) Log("passwords: passwords.dat cannot be opened");
+        return;
+    }
     std::string blob((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     f.close();
     std::string text = Protect(blob, false);
-    if (text.empty()) { if (!blob.empty()) Log("passwords: passwords.dat cannot be decrypted"); return; }
+    if (text.empty()) { s_unreadable = !blob.empty(); if (s_unreadable) Log("passwords: passwords.dat cannot be decrypted"); return; }
     size_t pos = 0;
     while (pos < text.size()) {
         size_t end = text.find('\n', pos);
@@ -166,47 +177,77 @@ void Load() {
         const auto fl = SplitTabs(text.substr(pos, end - pos));
         pos = end + 1;
         if (fl[0] == "L" && fl.size() >= 5) {
-            SavedPassword p;
+            SyncLogin p;
             p.origin = Unescape(fl[1]);
-            p.username = ToWide(Unescape(fl[2]));
-            p.password = ToWide(Unescape(fl[3]));
-            p.lastUsed = atoll(fl[4].c_str());
-            s_saved.push_back(std::move(p));
+            p.name = Unescape(fl[2]);
+            p.password = Unescape(fl[3]);
+            p.used = atoll(fl[4].c_str()) * 1000;
+            if (fl.size() >= 9) {
+                p.when = fl[5];
+                p.changed = atoll(fl[6].c_str());
+                p.old = Unescape(fl[7]);
+                p.oldWhen = fl[8];
+            }
+            s_store.list.push_back(std::move(p));
+        } else if (fl[0] == "G" && fl.size() >= 5) {
+            s_store.gone[fl[1]] = { fl[2], fl[3], atoll(fl[4].c_str()) };
+        } else if (fl[0] == "J") {
+            s_store.joined = true;
         } else if (fl[0] == "N" && fl.size() >= 2) {
             s_never.push_back(Unescape(fl[1]));
         }
     }
     SecureZeroMemory(&text[0], text.size());
-    Log("passwords: %zu saved, %zu never", s_saved.size(), s_never.size());
+    SyncLoginsPrune(s_store, NowUnixMs());
+    Log("passwords: %zu saved, %zu never", s_store.list.size(), s_never.size());
 }
 
-void Save() {
+// Not over a file that this Windows account cannot decrypt now: it goes aside, and whoever restores
+// the account's keys has the passwords again.
+bool SetAside() {
+    const std::wstring path = File();
+    for (int i = 1; i < 100; ++i) {
+        const std::wstring aside = g_settingsDir + L"\\passwords-unreadable" + (i > 1 ? std::to_wstring(i) : std::wstring()) + L".dat";
+        if (MoveFileExW(path.c_str(), aside.c_str(), MOVEFILE_WRITE_THROUGH)) { Log("passwords: the unreadable file was set aside"); return true; }
+        if (GetLastError() != ERROR_ALREADY_EXISTS && GetLastError() != ERROR_FILE_EXISTS) break;
+    }
+    return false;
+}
+
+bool Save() {
+    if (s_blocked) return false;
     std::string text = "LyraPasswords 1\n";
-    for (auto& p : s_saved)
-        text += "L\t" + Escape(p.origin) + "\t" + Escape(ToUtf8(p.username)) + "\t" + Escape(ToUtf8(p.password)) +
-                "\t" + std::to_string(p.lastUsed) + "\n";
+    if (s_store.joined) text += "J\n";
+    for (auto& p : s_store.list)
+        text += "L\t" + Escape(p.origin) + "\t" + Escape(p.name) + "\t" + Escape(p.password) + "\t" + std::to_string(p.used / 1000) +
+                "\t" + p.when + "\t" + std::to_string(p.changed) + "\t" + Escape(p.old) + "\t" + p.oldWhen + "\n";
+    for (auto& [key, g] : s_store.gone) text += "G\t" + key + "\t" + g.when + "\t" + g.before + "\t" + std::to_string(g.changed) + "\n";
     for (auto& o : s_never) text += "N\t" + Escape(o) + "\n";
     const std::string blob = Protect(text, true);
     SecureZeroMemory(&text[0], text.size());
-    if (blob.empty()) { Log("passwords: encryption failed, not saved"); return; }
+    if (blob.empty()) { Log("passwords: encryption failed, not saved"); return false; }
+    if (s_unreadable && !SetAside()) return false;
+    s_unreadable = false;
     const std::wstring path = File(), tmp = path + L".tmp";
     {
         std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        if (!f) return;
+        if (!f) return false;
         f.write(blob.data(), (std::streamsize)blob.size());
-        if (!f) return;
+        f.flush();
+        if (!f) return false;
     }
-    MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    return MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 }
 
-long long Now() { return (long long)time(nullptr); }
+void Changed() { ++s_version; Save(); }           // by the user: the other devices are told
 
 bool IsNever(const std::string& origin) {
     return std::find(s_never.begin(), s_never.end(), origin) != s_never.end();
 }
 
-SavedPassword* Find(const std::string& origin, const std::wstring& username) {
-    for (auto& p : s_saved) if (p.origin == origin && p.username == username) return &p;
+SyncLogin* Find(const std::string& origin, const std::wstring& username) {
+    const std::string name = ToUtf8(username);
+    for (auto& p : s_store.list) if (p.origin == origin && p.name == name) return &p;
     return nullptr;
 }
 
@@ -230,12 +271,12 @@ void OfferSave(WKPageRef page, const std::string& origin, std::wstring user, con
     // A step with only the password (the name was on the previous page): the site's only sign-in.
     if (user.empty()) {
         int n = 0;
-        for (auto& p : s_saved) if (p.origin == origin) { ++n; user = p.username; }
+        for (auto& p : s_store.list) if (p.origin == origin) { ++n; user = ToWide(p.name); }
         if (n != 1) user.clear();
     }
-    SavedPassword* existing = Find(origin, user);
-    if (existing && existing->password == password) {
-        existing->lastUsed = Now();
+    SyncLogin* existing = Find(origin, user);
+    if (existing && existing->password == ToUtf8(password)) {
+        existing->used = NowUnixMs();
         Save();
         return;
     }
@@ -264,14 +305,15 @@ void OfferSave(WKPageRef page, const std::string& origin, std::wstring user, con
 
 std::wstring FillAnswer(const std::string& origin, const std::wstring& typedUser) {
     if (!g_prefs.savePasswords) return std::wstring();
-    SavedPassword* best = nullptr;
-    for (auto& p : s_saved) {
+    const std::string typed = ToUtf8(typedUser);
+    const SyncLogin* best = nullptr;
+    for (auto& p : s_store.list) {
         if (p.origin != origin) continue;
-        if (!typedUser.empty()) { if (p.username == typedUser) { best = &p; break; } continue; }
-        if (!best || p.lastUsed > best->lastUsed) best = &p;
+        if (!typed.empty()) { if (p.name == typed) { best = &p; break; } continue; }
+        if (!best || p.used > best->used) best = &p;
     }
     if (!best) return std::wstring();
-    return best->username + L'\x01' + best->password;
+    return ToWide(best->name) + L'\x01' + ToWide(best->password);
 }
 
 void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const void*) {
@@ -340,18 +382,8 @@ void PasswordsAnswer(unsigned long long seq, int answer) {
     const Pending p = *it;
     s_pending.erase(it);
     if (answer == 1) {
-        if (SavedPassword* e = Find(p.ask.origin, p.ask.username)) {
-            e->password = p.password;
-            e->lastUsed = Now();
-        } else {
-            SavedPassword n;
-            n.origin = p.ask.origin;
-            n.username = p.ask.username;
-            n.password = p.password;
-            n.lastUsed = Now();
-            s_saved.push_back(std::move(n));
-        }
-        Save();
+        SyncLoginSet(s_store, p.ask.origin, ToUtf8(p.ask.username), ToUtf8(p.password), NowUnixMs(), NowUnixMs());
+        Changed();
         Log("passwords: %s for %s", p.ask.update ? "updated" : "saved", p.ask.origin.c_str());
     } else if (answer == 0 && !p.ask.update) {
         if (!IsNever(p.ask.origin)) s_never.push_back(p.ask.origin);
@@ -361,7 +393,9 @@ void PasswordsAnswer(unsigned long long seq, int answer) {
 }
 
 std::vector<SavedPassword> PasswordsList() {
-    std::vector<SavedPassword> v = s_saved;
+    std::vector<SavedPassword> v;
+    for (auto& p : s_store.list) v.push_back({ p.origin, ToWide(p.name), ToWide(p.password), p.used / 1000, ToWide(p.old), p.changed ? p.changed : SyncStampMs(p.when),
+                                               p.changed || p.when.size() < 19 ? std::string() : p.when.substr(19) });
     std::sort(v.begin(), v.end(), [](const SavedPassword& a, const SavedPassword& b) {
         const std::wstring sa = PasswordsSiteName(a.origin), sb = PasswordsSiteName(b.origin);
         return sa != sb ? sa < sb : a.username < b.username;
@@ -372,10 +406,8 @@ std::vector<SavedPassword> PasswordsList() {
 std::vector<std::string> PasswordsNeverList() { return s_never; }
 
 void PasswordsDelete(const std::string& origin, const std::wstring& username) {
-    s_saved.erase(std::remove_if(s_saved.begin(), s_saved.end(), [&](const SavedPassword& p) {
-        return p.origin == origin && p.username == username;
-    }), s_saved.end());
-    Save();
+    SyncLoginRemove(s_store, origin, ToUtf8(username), NowUnixMs());
+    Changed();
 }
 
 void PasswordsRemoveNever(const std::string& origin) {
@@ -400,10 +432,10 @@ static std::string OriginOfUrl(const std::wstring& url) {
 }
 
 size_t PasswordsCountForUrl(const std::wstring& url) {
-    if (s_saved.empty()) return 0;
+    if (s_store.list.empty()) return 0;
     const std::string origin = OriginOfUrl(url);
     size_t n = 0;
-    for (auto& p : s_saved) if (p.origin == origin) ++n;
+    for (auto& p : s_store.list) if (p.origin == origin) ++n;
     return n;
 }
 
@@ -419,12 +451,23 @@ static void CopyText(const std::wstring& s) {
     CloseClipboard();
 }
 
+void PasswordsCopy(HWND owner, const std::string& origin, const std::wstring& username, bool old) {
+    ConfirmUser(owner, Fill(Tr(L"To copy the password for {site}.", L"Чтобы скопировать пароль для {site}."), L"{site}", PasswordsSiteName(origin)), [=] {
+        const SyncLogin* p = Find(origin, username);
+        if (!p) return;
+        std::wstring text = ToWide(old ? p->old : p->password);
+        if (text.empty()) return;
+        CopySecret(owner, text);
+        SecureZeroMemory(text.data(), text.size() * sizeof(wchar_t));
+    });
+}
+
 void PasswordsSiteMenu() {
     Tab* t = ActiveTab();
     if (!t) return;
     const std::string origin = OriginOfUrl(t->pageUrl);
     std::vector<SavedPassword> here;
-    for (auto& p : s_saved) if (p.origin == origin) here.push_back(p);
+    for (auto& p : PasswordsList()) if (p.origin == origin) here.push_back(p);
     HMENU m = CreatePopupMenu();
     std::wstring head = Tr(L"Saved for ", L"Сохранено для ") + PasswordsSiteName(origin);
     AppendMenuW(m, MF_STRING | MF_GRAYED, 0, head.c_str());
@@ -445,7 +488,8 @@ void PasswordsSiteMenu() {
     if (cmd == 1) OpenPasswordsSettings();
     else if (cmd >= 1000 && (size_t)(cmd - 1000) / 2 < here.size()) {
         const SavedPassword& p = here[(cmd - 1000) / 2];
-        CopyText((cmd - 1000) % 2 ? p.password : p.username);
+        if ((cmd - 1000) % 2) PasswordsCopy(g_hWnd, p.origin, p.username, false);
+        else CopyText(p.username);
     }
     for (auto& p : here) SecureZeroMemory(&p.password[0], p.password.size() * sizeof(wchar_t));
 }
@@ -462,8 +506,22 @@ void PasswordsInit() {
 
 void PasswordsShutdown() {
     s_pending.clear();
-    for (auto& p : s_saved) SecureZeroMemory(&p.password[0], p.password.size() * sizeof(wchar_t));
-    s_saved.clear();
+    for (auto& p : s_store.list) { SecureZeroMemory(p.password.data(), p.password.size()); SecureZeroMemory(p.old.data(), p.old.size()); }
+    s_store = {};
+}
+
+// ---- for the synchronization ---------------------------------------------------
+unsigned PasswordsVersion() { return s_version; }
+
+SyncLogins* PasswordsForSync() { return s_blocked ? nullptr : &s_store; }
+
+bool PasswordsKeep() { return Save(); }
+
+void PasswordsForgetSync() {
+    const bool any = s_store.joined || !s_store.gone.empty() || std::any_of(s_store.list.begin(), s_store.list.end(), [](auto& p) { return !p.when.empty(); });
+    if (!any) return;
+    SyncLoginsForget(s_store);
+    Save();
 }
 
 // ----------------------------------------------------------------------------
@@ -546,21 +604,16 @@ PasswordsImportResult PasswordsImportCsv(const std::wstring& path) {
             ++r.skipped;
             continue;
         }
-        if (SavedPassword* have = Find(origin, user)) {
-            if (have->password == pass) ++r.same; else ++r.kept;
+        if (const SyncLogin* have = Find(origin, user)) {
+            if (have->password == ToUtf8(pass)) ++r.same; else ++r.kept;
             continue;
         }
-        SavedPassword p;
-        p.origin = origin;
-        p.username = user;
-        p.password = pass;
-        p.lastUsed = 0;
-        s_saved.push_back(std::move(p));
+        SyncLoginSet(s_store, origin, ToUtf8(user), ToUtf8(pass), 0, NowUnixMs());
         ++r.added;
         changed = true;
     }
     for (auto& row : rows) for (auto& f : row) SecureZeroMemory(f.data(), f.size());
-    if (changed) Save();
+    if (changed) Changed();
     Log("passwords: imported %d from a CSV (%d already saved, %d kept, %d skipped)", r.added, r.same, r.kept, r.skipped);
     return r;
 }

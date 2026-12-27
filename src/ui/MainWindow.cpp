@@ -73,6 +73,7 @@
 #include "browser/Touchpad.h"
 #include "ui/SwipeNav.h"
 #include "browser/WebAuthn.h"
+#include "app/UserCheck.h"
 #include "sync/Sync.h"
 #include "ui/Sidebar.h"
 #include "ui/Customize.h"
@@ -1394,6 +1395,9 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         }
         return TRUE;
     }
+    case WM_APP_USER_CHECK:
+        UserCheckDone(lParam);
+        return 0;
     case WM_APP_SYNC:
         SyncStepDone(lParam);
         return 0;

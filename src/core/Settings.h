@@ -104,7 +104,7 @@ struct Prefs {
     bool sleepTabs = true;
     bool autoUpdate = true;         // look for updates once a day and install them on restart
     bool syncBookmarks = true, syncTabs = true;   // what the synchronization takes along (sync/Sync)
-    bool syncHistory = false, syncSettings = false;
+    bool syncHistory = false, syncSettings = false, syncPasswords = false;
     bool spellCheck = true;         // underline misspelled words in text fields (Windows dictionaries)
     int  sleepAfter = 2;
     bool printHeaders = false, printBackground = false;

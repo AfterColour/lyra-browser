@@ -16,12 +16,12 @@ const char* const kSyncBookmarks = "bookmarks";
 static const long long kKeepRemovedMs = 2LL * 365 * 24 * 3600 * 1000;
 
 // ---- time ------------------------------------------------------------------
-static long long MsOf(const std::string& stamp) { return stamp.size() < 13 ? 0 : strtoll(stamp.substr(0, 13).c_str(), nullptr, 10); }
+long long SyncStampMs(const std::string& stamp) { return stamp.size() < 13 ? 0 : strtoll(stamp.substr(0, 13).c_str(), nullptr, 10); }
 
 std::string SyncClock::Tick(long long nowMs) {
-    long long ms = std::max(nowMs, MsOf(last));
+    long long ms = std::max(nowMs, SyncStampMs(last));
     unsigned n = 0;
-    if (last.size() >= 18 && ms == MsOf(last)) n = (unsigned)strtoul(last.substr(14, 4).c_str(), nullptr, 16) + 1;
+    if (last.size() >= 18 && ms == SyncStampMs(last)) n = (unsigned)strtoul(last.substr(14, 4).c_str(), nullptr, 16) + 1;
     if (n > 0xFFFF) { ++ms; n = 0; }
     char head[32];
     snprintf(head, sizeof head, "%013lld-%04x-", ms, n);
@@ -281,7 +281,7 @@ bool SyncMergeStep(SyncState& state, std::vector<SyncItem>& items, const std::ve
     // 3. Together with the others, and back to this device.
     for (auto& [id, r] : theirs) MergeInto(mine, r);
     for (auto it = mine.begin(); it != mine.end();)
-        it = it->second.Removed() && MsOf(it->second.gone) + kKeepRemovedMs < nowMs ? mine.erase(it) : std::next(it);
+        it = it->second.Removed() && SyncStampMs(it->second.gone) + kKeepRemovedMs < nowMs ? mine.erase(it) : std::next(it);
     const auto seen = Visible(mine);
     std::map<std::string, long long> here;
     for (auto& [id, link] : state.links) here[link.id] = id;
@@ -333,7 +333,7 @@ std::string SyncRecordsToJson(const std::map<std::string, SyncRecord>& records) 
     return out + "]";
 }
 
-static bool StampOk(const std::string& s) {
+bool SyncStampOk(const std::string& s) {
     if (s.empty()) return true;
     if (s.size() < 19 || s.size() > 64 || s[13] != '-' || s[18] != '-') return false;
     return std::all_of(s.begin(), s.begin() + 13, [](char c) { return c >= '0' && c <= '9'; });
@@ -355,7 +355,7 @@ bool SyncRecordsFromJson(const std::string& json, SyncRecords& out) {
         r.place = e.str("p");
         r.gone = e.str("g");
         if (const JsonValue* a = e.get("a")) r.added = (long long)a->n;
-        if (r.id.empty() || r.id.size() > 64 || !StampOk(r.text) || !StampOk(r.place) || !StampOk(r.gone)) continue;
+        if (r.id.empty() || r.id.size() > 64 || !SyncStampOk(r.text) || !SyncStampOk(r.place) || !SyncStampOk(r.gone)) continue;
         out.push_back(std::move(r));
     }
     return true;
@@ -404,7 +404,7 @@ bool SyncChoicesFromJson(const std::string& json, std::map<std::string, SyncChoi
     JsonValue v;
     if (!JsonParse(json, v) || !v.isObject()) return false;
     for (auto& [key, c] : v.members)
-        if (!key.empty() && key.size() <= 300 && c.items.size() == 2 && c.items[0].s.size() <= 4000 && !c.items[1].s.empty() && StampOk(c.items[1].s))
+        if (!key.empty() && key.size() <= 300 && c.items.size() == 2 && c.items[0].s.size() <= 4000 && !c.items[1].s.empty() && SyncStampOk(c.items[1].s))
             out[key] = { c.items[0].s, c.items[1].s };
     return true;
 }

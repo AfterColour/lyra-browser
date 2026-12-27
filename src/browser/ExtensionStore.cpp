@@ -8,6 +8,7 @@
 #include "core/Localization.h"
 #include "core/Settings.h"
 #include "core/StringUtils.h"
+#include "sync/Sync.h"
 #include "ui/Dialogs.h"
 #include "ui/MainWindow.h"
 #include "ui/settings/SettingsWindow.h"
@@ -312,6 +313,7 @@ void ActivatePasswordManager(int which) {
     }
     g_prefs.savePasswords = which == 0;
     SaveSettings();
+    SyncSwitched();
     SettingsRefresh();
 }
 

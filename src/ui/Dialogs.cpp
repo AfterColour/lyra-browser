@@ -149,3 +149,21 @@ std::wstring PickSaveFile(HWND owner, const wchar_t* title, const std::wstring& 
     if (SUCCEEDED(co)) CoUninitialize();
     return result;
 }
+
+// On the clipboard, but not for the clipboard history (Win+V) or other devices.
+void CopySecret(HWND owner, const std::wstring& s) {
+    if (!OpenClipboard(owner)) return;
+    EmptyClipboard();
+    auto put = [](UINT format, const void* data, size_t bytes) {
+        HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, bytes);
+        if (!h) return;
+        memcpy(GlobalLock(h), data, bytes);
+        GlobalUnlock(h);
+        if (!SetClipboardData(format, h)) GlobalFree(h);
+    };
+    put(CF_UNICODETEXT, s.c_str(), (s.size() + 1) * sizeof(wchar_t));
+    const DWORD no = 0;
+    for (const wchar_t* f : { L"ExcludeClipboardContentFromMonitorProcessing", L"CanIncludeInClipboardHistory", L"CanUploadToCloudClipboard" })
+        put(RegisterClipboardFormatW(f), &no, sizeof no);
+    CloseClipboard();
+}

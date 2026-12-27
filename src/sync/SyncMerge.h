@@ -22,6 +22,9 @@ struct SyncClock {
     void Seen(const std::string& stamp);
 };
 
+long long SyncStampMs(const std::string& stamp);      // 0 when there is none
+bool SyncStampOk(const std::string& stamp);           // one, or empty
+
 struct SyncRecord {
     std::string id, parent;              // the two folders that always exist: kSyncFavorites, kSyncBookmarks
     bool folder = false;

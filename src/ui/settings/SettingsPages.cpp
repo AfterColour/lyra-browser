@@ -86,6 +86,9 @@ static ClearDataChoice s_clearChoice;
 static std::wstring s_clearStatus;
 static bool s_clearing = false;
 
+// Whether what is deleted here goes on the other devices too.
+static bool PasswordsEverywhere() { return SyncOn() && g_prefs.syncPasswords && g_prefs.savePasswords; }
+
 static void ClearChosenData() {
     const ClearDataChoice& c = s_clearChoice;
     if (s_clearing) return;
@@ -98,6 +101,7 @@ static void ClearChosenData() {
     std::wstring q = Tr(L"Clear the chosen data (", L"Удалить выбранные данные (") + range + L")?";
     if (c.cookies) q += Tr(L"\n\nYou will be signed out of most sites.", L"\n\nВы выйдете из большинства сайтов.");
     if (c.passwords) q += Tr(L"\n\nSaved passwords cannot be restored.", L"\n\nСохранённые пароли не вернуть.");
+    if (c.passwords && PasswordsEverywhere()) q += Tr(L"\n\nThey will disappear on all your devices.", L"\n\nОни исчезнут на всех ваших устройствах.");
     if (MessageBoxW(g_setHwnd, q.c_str(), Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONQUESTION) != IDYES)
         return;
     s_clearing = true;
@@ -133,13 +137,33 @@ static void CopyText(const std::wstring& s) {
     CloseClipboard();
 }
 
-// Saved passwords page: copy the name or the password, or delete the sign-in.
+// Saved passwords page: copy the name or the password, also the one before it, or delete the sign-in.
 static void PasswordActions(const std::string& origin, const std::wstring& username) {
+    SavedPassword saved;
+    for (SavedPassword& e : PasswordsList()) if (e.origin == origin && e.username == username) saved = e;
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING, 1, Tr(L"Copy username", L"Копировать имя пользователя"));
     AppendMenuW(m, MF_STRING, 2, Tr(L"Copy password", L"Копировать пароль"));
+    if (!saved.old.empty()) {
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        ULARGE_INTEGER t;
+        t.QuadPart = (ULONGLONG)(saved.when + 11644473600000LL) * 10000;
+        const FILETIME utc = { t.LowPart, t.HighPart };
+        SYSTEMTIME st = {}, local = {};
+        FileTimeToSystemTime(&utc, &st);
+        SystemTimeToTzSpecificLocalTime(nullptr, &st, &local);
+        wchar_t date[80] = {};
+        GetDateFormatEx(UiLocaleName(), DATE_SHORTDATE, &local, nullptr, date, 80, nullptr);
+        const std::wstring by = SyncDeviceName(saved.by);
+        std::wstring about = Fill(by.empty() ? Tr(L"Replaced on {date}", L"Заменён {date}") : Tr(L"Replaced on {date} by \x201C{device}\x201D", L"Заменён {date} с устройства «{device}»"), L"{date}", date);
+        about = Fill(about, L"{device}", by);
+        for (size_t at = 0; (at = about.find(L'&', at)) != std::wstring::npos; at += 2) about.insert(at, 1, L'&');
+        AppendMenuW(m, MF_STRING | MF_GRAYED, 0, about.c_str());
+        AppendMenuW(m, MF_STRING, 4, Tr(L"Copy the previous password", L"Копировать прежний пароль"));
+        MenuSetIcon(m, 4, L"\uE81C");
+    }
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, 3, Tr(L"Delete", L"Удалить"));
+    AppendMenuW(m, MF_STRING, 3, PasswordsEverywhere() ? Tr(L"Delete on all devices", L"Удалить на всех устройствах") : Tr(L"Delete", L"Удалить"));
     POINT pt;
     GetCursorPos(&pt);
     MenuSetIcon(m, 1, L"\uE8C8");
@@ -148,11 +172,10 @@ static void PasswordActions(const std::string& origin, const std::wstring& usern
     const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, g_setHwnd);
     DestroyMenu(m);
     if (cmd == 1) CopyText(username);
-    else if (cmd == 2) {
-        for (const SavedPassword& e : PasswordsList())
-            if (e.origin == origin && e.username == username) { CopyText(e.password); break; }
-    } else if (cmd == 3) {
+    else if (cmd == 2 || cmd == 4) PasswordsCopy(g_setHwnd, origin, username, cmd == 4);
+    else if (cmd == 3) {
         std::wstring q = Tr(L"Delete the saved password for ", L"Удалить сохранённый пароль для ") + PasswordsSiteName(origin) + L"?";
+        if (PasswordsEverywhere()) q += Tr(L"\n\nIt will disappear on all your devices.", L"\n\nОн исчезнет на всех ваших устройствах.");
         if (MessageBoxW(g_setHwnd, q.c_str(), Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONQUESTION) == IDYES) {
             PasswordsDelete(origin, username);
             SettingsLanguageChanged();                   // rebuilds the list
@@ -933,8 +956,8 @@ void BuildPages() {
         SPage p; p.name = Tr(L"Passwords", L"Пароли"); p.icon = L"\uE8D7"; p.group = 5;
         p.rows.push_back(RHeader(L""));
         p.rows.push_back(RChoice(Tr(L"Password manager", L"Менеджер паролей"),
-            Tr(L"Lyra keeps passwords on this computer, encrypted. Bitwarden and Proton Pass sync them between devices.",
-               L"Lyra хранит пароли на этом компьютере в зашифрованном виде. Bitwarden и Proton Pass синхронизируют их между устройствами."),
+            Tr(L"Lyra keeps passwords on this computer, encrypted. To have them on your other devices, turn them on under Sync.",
+               L"Lyra хранит пароли на этом компьютере в зашифрованном виде. Перенести их на другие устройства можно в разделе «Синхронизация»."),
             { Tr(L"Lyra", L"Lyra"), L"Bitwarden", L"Proton Pass", Tr(L"Don't save passwords", L"Не сохранять пароли") },
             []() { return ExtensionPasswordManagerChoice(); },
             [](int i) { ExtensionSetPasswordManager(i); }));

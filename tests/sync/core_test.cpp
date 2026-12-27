@@ -50,6 +50,14 @@ struct Device {
     void Add(const std::string& name) { items.push_back({ nextId++, 2, false, name, "https://" + name + "/", 5 }); }
     bool Has(const std::string& name) { for (auto& i : items) if (i.name == name) return true; return false; }
     SyncHistory h;
+    SyncLogins l;
+    bool keepsPasswords = false, locked = false;             // locked: the file cannot be read just now
+    void Login(const std::string& site, const std::string& password, const std::string& name = "anna") { s_now += 1000; SyncLoginSet(l, "https://" + site, name, password, s_now, s_now); }
+    void Logout(const std::string& site, const std::string& name = "anna") { s_now += 1000; SyncLoginRemove(l, "https://" + site, name, s_now); }
+    const SyncLogin* At(const std::string& site, const std::string& name = "anna") { for (auto& e : l.list) if (e.origin == "https://" + site && e.name == name) return &e; return nullptr; }
+    std::string Word(const std::string& site) { auto* e = At(site); return e ? e->password : ""; }
+    std::string Before(const std::string& site) { auto* e = At(site); return e ? e->old : ""; }
+    std::string Words() { return SyncLoginsToJson(l); }
     bool restarts = true;
     SyncValues values, usual = { { "ads", "1" }, { "search", "duck" } };
     void Visit(const std::string& name, long long at = 0) {
@@ -64,6 +72,7 @@ struct Device {
     SyncResult Full(SyncDrive& d, long long ms = 6 * 60000) {
         s_now += ms;
         core.shareHistory = core.shareSettings = true;
+        core.sharePasswords = keepsPasswords;
         if (values.empty()) values = usual;
         SyncResult r = core.Fetch(d, s_now);
         if (r != SyncResult::Ok) return r;
@@ -72,6 +81,7 @@ struct Device {
         SyncSettingsSet(core.settings, values);
         core.MergeHistory(h, s_now);
         core.PlanHistory(h, s_now);
+        if (keepsPasswords && !locked) core.MergePasswords(l, s_now);
         const std::string saved = core.Save();
         r = core.Push(d, tabs, s_now);
         if (core.historyBase) h.base = core.historyBase;
@@ -326,6 +336,114 @@ static void Wild(int seed) {
     const std::string rest = state(); for (auto& x : d) OK(x.Full(m)); CHECK(state() == rest);
 }
 
+static void Passwords() {
+    Memory m;
+    Device pc("PC", "pc"), phone("Phone", "phone"), third("Third", "pc");
+    // before sync: the same site with two passwords, the one of the PC was used later
+    phone.Login("shop", "phone-old"); pc.Login("shop", "pc-new"); pc.Login("mail", "m1"); phone.Login("bank", "b1");
+    SyncLoginSet(pc.l, "https://imported", "anna", "from-csv", 0, s_now); pc.At("imported");
+    OK(pc.core.Create(m));
+    // off by default: nothing on the drive
+    OK(pc.Full(m)); OK(phone.core.Join(m, pc.core.secret)); OK(phone.Full(m)); CHECK(m.Count("pass-") == 0 && !phone.At("mail"));
+    pc.keepsPasswords = true; OK(pc.Full(m)); CHECK(m.Count("pass-") == 1); OK(phone.Full(m)); CHECK(!phone.At("mail"));
+    s_now += 100LL * 24 * 3600 * 1000;                                 // long after: the lost one is still kept from now on
+    phone.keepsPasswords = true; OK(phone.Full(m)); OK(pc.Full(m));
+    for (auto* d : { &pc, &phone }) CHECK(d->Word("shop") == "pc-new" && d->Before("shop") == "phone-old" && d->Word("mail") == "m1" && d->Word("bank") == "b1" && d->Word("imported") == "from-csv");
+    for (auto& [id, f] : m.files) CHECK(f.second.find("pc-new") == std::string::npos && f.second.find("shop") == std::string::npos);
+    for (auto& [id, f] : m.files) if (f.first.name.rfind("pass-", 0) == 0) CHECK(f.second.size() % 4096 == 4 + 1 + 8 + 12 + 16);
+    for (auto& [id, p] : pc.core.peers) CHECK(p.logins.list.empty());
+    CHECK(pc.core.Save().find("pc-new") == std::string::npos);
+    // nothing to do: nothing is written
+    pc.restarts = phone.restarts = false; for (int i = 0; i < 2; ++i) { OK(pc.Full(m)); OK(phone.Full(m)); }
+    m.writes = 0; OK(pc.Full(m)); OK(phone.Full(m)); CHECK(m.writes == 0); pc.restarts = phone.restarts = true;
+    // another password, a removal, and back again
+    phone.Login("mail", "m2"); OK(phone.Full(m)); OK(pc.Full(m)); CHECK(pc.Word("mail") == "m2" && pc.Before("mail") == "m1");
+    pc.Logout("bank"); OK(pc.Full(m)); OK(phone.Full(m)); CHECK(!phone.At("bank") && !pc.At("bank"));
+    phone.Login("bank", "b2"); OK(phone.Full(m)); OK(pc.Full(m)); CHECK(pc.Word("bank") == "b2" && pc.Before("bank").empty());
+    // removed here, changed there later: the change holds; and the other way round
+    pc.Logout("mail"); phone.Login("mail", "m3"); OK(phone.Full(m)); OK(pc.Full(m)); OK(phone.Full(m)); CHECK(pc.Word("mail") == "m3" && phone.Word("mail") == "m3");
+    phone.Login("mail", "m4"); pc.Logout("mail"); OK(pc.Full(m)); OK(phone.Full(m)); OK(pc.Full(m)); CHECK(!pc.At("mail") && !phone.At("mail"));
+    // the time of the act counts, not of the round
+    pc.Login("shop", "s-early"); phone.Login("shop", "s-late"); OK(phone.Full(m)); OK(pc.Full(m)); OK(phone.Full(m));
+    CHECK(pc.Word("shop") == "s-late" && phone.Word("shop") == "s-late" && phone.Before("shop") == "s-early");
+    // the file is lost, or cannot be read: nobody loses anything
+    const SyncLogins older = pc.l; pc.Login("new", "n1"); OK(pc.Full(m)); OK(phone.Full(m));
+    pc.locked = true; pc.l = {}; OK(pc.Full(m)); OK(phone.Full(m)); CHECK(phone.Word("shop") == "s-late" && phone.Word("new") == "n1" && m.Count("pass-") == 2);
+    pc.locked = false; OK(pc.Full(m)); OK(phone.Full(m)); CHECK(pc.Word("shop") == "s-late" && pc.Word("new") == "n1" && phone.Word("new") == "n1");
+    pc.l = older; pc.core.peers.clear(); OK(pc.Full(m)); OK(phone.Full(m)); CHECK(pc.Word("new") == "n1" && phone.Word("new") == "n1");
+    // a new device brings a sign-in along that was removed here once: it stays
+    s_now += 1000; SyncLoginSet(third.l, "https://mail", "anna", "third", 1000, s_now); third.At("mail"); third.l.list[0].changed = 0;
+    third.keepsPasswords = true; OK(third.core.Join(m, pc.core.secret)); OK(third.Full(m)); OK(pc.Full(m)); CHECK(third.Word("mail") == "third" && pc.Word("mail") == "third" && third.Word("shop") == "s-late");
+    // turned off: the file goes, the passwords stay on all; on again later it brings everything together
+    third.keepsPasswords = false; OK(third.Full(m)); SyncLoginsForget(third.l); CHECK(m.Count("pass-") == 2 && third.Word("shop") == "s-late");
+    pc.Logout("new"); OK(pc.Full(m)); third.keepsPasswords = true; OK(third.Full(m)); OK(pc.Full(m)); CHECK(pc.Word("new") == "n1" && third.Word("new") == "n1");
+    // a device is disconnected: the others go on under the new key, its file is gone
+    OK(pc.core.RemoveDevice(m, phone.core.id, s_now)); CHECK(m.Count("pass-") == 2); OK(pc.Full(m)); OK(third.Full(m)); pc.Login("after", "a1"); OK(pc.Full(m)); OK(third.Full(m));
+    CHECK(third.Word("after") == "a1" && phone.Full(m) == SyncResult::Removed && !phone.At("after") && phone.Word("shop") == "s-late");
+    // the old password goes after 30 days
+    CHECK(!pc.Before("shop").empty()); s_now += 31LL * 24 * 3600 * 1000; OK(pc.Full(m)); OK(third.Full(m)); CHECK(pc.Before("shop").empty() && third.Before("shop").empty() && pc.Word("shop") == "s-late");
+    // what makes no sense is left out
+    SyncLogins got; CHECK(SyncLoginsFromJson("{\"logins\":[[\"javascript:x\",\"a\",\"p\",\"1766000000000-0000-y\"],[\"https://a/b\",\"a\",\"p\",\"1766000000000-0000-y\"],[\"https://ok\",\"\",\"p\",\"1766000000000-0000-y\"],"
+        "[\"https://no\",\"\",\"p\",\"soon\"],[1]],\"gone\":{\"x\":\"1766000000000-0000-y\"}}   ", got));
+    CHECK(got.list.size() == 1 && got.list[0].origin == "https://ok" && got.gone.empty());
+    CHECK(SyncLoginKey("https://example.com", "anna") == "f4108d4783c59d8f7d7ff7fd0bdc02a8");
+    // names and passwords with everything in them
+    pc.Login("odd", "tab\t \"q\" \\ \xD0\xBF\xD0\xB0\xD1\x80\n\x01", "\xD0\x90 \"b\""); OK(pc.Full(m)); OK(third.Full(m)); CHECK(third.At("odd", "\xD0\x90 \"b\"") && third.At("odd", "\xD0\x90 \"b\"")->password == pc.l.list.back().password);
+}
+
+static uint64_t s_loginDigest = 0xcbf29ce484222325ULL;
+
+// Three devices with clocks that differ, a failing drive: in the end all have the same, and what was done last holds.
+static void WildPasswords(int seed) {
+    s_random.seed(seed);
+    Memory m;
+    Device d[3] = { { "A", "pc" }, { "B", "phone" }, { "C", "pc" } };
+    for (auto& x : d) { x.keepsPasswords = true; for (int i = 0; i < 3; ++i) x.Login("s" + std::to_string(s_random() % 6), "first" + std::to_string(s_random() % 9)); }
+    OK(d[0].core.Create(m)); OK(d[0].Full(m)); OK(d[1].core.Join(m, d[0].core.secret)); OK(d[2].core.Join(m, d[0].core.secret));
+    for (int i = 0; i < 2; ++i) for (auto& x : d) OK(x.Full(m));
+    m.failing = seed % 2 ? 8 : 0;
+    std::map<std::string, std::string> last;                 // by site, "" = removed
+    for (int i = 0; i < 80; ++i) {
+        Device& x = d[s_random() % 3];
+        const std::string site = "s" + std::to_string(s_random() % 6);
+        const unsigned what = s_random() % 6;
+        if (what < 2) { const std::string p = "p" + std::to_string(i); x.Login(site, p); last[site] = p; }
+        else if (what == 2 && x.At(site)) { x.Logout(site); last[site] = ""; }
+        x.locked = s_random() % 9 == 0;
+        x.Full(m, s_random() % 400000);
+    }
+    m.failing = 0;
+    for (auto& x : d) x.restarts = x.locked = false;
+    for (int i = 0; i < 3; ++i) for (auto& x : d) OK(x.Full(m));
+    for (auto& x : d) { CHECK(x.Words() == d[0].Words()); for (auto& [site, p] : last) CHECK(x.Word(site) == p); }
+    const int writes = m.writes; auto state = [&] { std::string t; for (auto& [id, f] : m.files) if (f.first.name.compare(0, 5, "pass-") == 0) t += f.first.version + " "; return t; };
+    const std::string rest = state(); for (auto& x : d) OK(x.Full(m)); CHECK(state() == rest); (void)writes;
+}
+
+// The merge alone, with fixed devices and times: Lyra for Android has to come to the same digest.
+static void PasswordsAlike() {
+    unsigned long long x = 88172645463325252ULL;
+    auto rnd = [&](unsigned n) { x ^= x << 13; x ^= x >> 7; x ^= x << 17; return (unsigned)(x % n); };
+    SyncLogins l[3]; SyncClock c[3] = { { "dev0" }, { "dev1" }, { "dev2" } };
+    long long now = 1766000000000LL;
+    for (int i = 0; i < 3000; ++i) {
+        const int at = (int)rnd(3); const std::string site = "https://s" + std::to_string(rnd(7)), name = rnd(3) ? "anna" : "";
+        now += rnd(100) ? rnd(100000) : 40LL * 24 * 3600 * 1000;
+        const long long here = now + at * 5000 - 5000;
+        switch (rnd(5)) {
+        case 0: case 1: { const long long used = rnd(4) ? here : 0; SyncLoginSet(l[at], site, name, "p" + std::to_string(rnd(12)), used, here); break; }
+        case 2: SyncLoginRemove(l[at], site, name, here); break;
+        case 3: if (!rnd(12)) SyncLoginsForget(l[at]); break;
+        default: {
+            std::vector<SyncLogins> others;
+            for (int k = 0; k < 3; ++k) if (k != at) { SyncLogins o; SyncLoginsFromJson(SyncLoginsToJson(l[k]), o); others.push_back(o); }
+            SyncLoginsMerge(l[at], others, c[at], here);
+            for (unsigned char ch : SyncLoginsToJson(l[at])) s_loginDigest = (s_loginDigest ^ ch) * 0x100000001b3ULL;
+        } }
+    }
+    printf("passwords %016llx\n", (unsigned long long)s_loginDigest);
+}
+
 static void Places() {
     CHECK(SyncIsFileName("dev-0a1b") && SyncIsFileName("pair-0a-n"));
     CHECK(!SyncIsFileName("notes.txt") && !SyncIsFileName("dev-0a (1)") && !SyncIsFileName("dev-0a.tmp") && !SyncIsFileName(""));
@@ -353,6 +471,9 @@ int main() {
     Pairings();
     Histories();
     Choices();
+    Passwords();
+    PasswordsAlike();
+    for (int seed = 1; seed <= 200 && s_failed < 9; ++seed) WildPasswords(seed);
     for (int seed = 1; seed <= 200 && s_failed < 9; ++seed) Wild(seed);
     for (int seed = 1; seed <= 60 && s_failed < 9; ++seed) Unreliable(seed);
     printf(s_failed ? "%d checks failed\n" : "all checks passed\n", s_failed);

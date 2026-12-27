@@ -5,6 +5,7 @@
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "sync/Sync.h"
+#include "app/UserCheck.h"
 #include "ui/Dialogs.h"
 #include "ui/Screenshot.h"
 #include "ui/settings/SettingsWindow.h"
@@ -16,6 +17,28 @@ static void Wipe(std::wstring& s) { if (!s.empty()) SecureZeroMemory(s.data(), s
 
 static bool Ask(const wchar_t* text, UINT icon = MB_ICONQUESTION) {
     return MessageBoxW(g_setHwnd, text, Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_DEFBUTTON2 | icon) == IDYES;
+}
+
+// With passwords in it, whoever gets the key gets them: the code, a new device and the switch ask for the user first.
+static bool WithPasswords() { return SyncOn() && g_prefs.syncPasswords && g_prefs.savePasswords; }
+static void Checked(std::function<void()> then) {
+    if (!WithPasswords()) { then(); return; }
+    ConfirmUser(g_setHwnd, Tr(L"This gives access to your saved passwords.", L"Это открывает доступ к сохранённым паролям."), std::move(then));
+}
+
+static void PasswordsSwitched() {
+    if (!g_prefs.syncPasswords) { SaveSettings(); SyncSwitched(); SettingsRefresh(); return; }
+    g_prefs.syncPasswords = false;                      // until the user has agreed
+    SettingsRefresh();
+    if (!Ask(Tr(L"Sync passwords?\n\nThey are encrypted on this computer; neither the storage nor Lyra can read them.\n\nThe recovery code now opens your passwords too. Keep it where nobody else will look.",
+                L"Синхронизировать пароли?\n\nОни шифруются на этом компьютере: ни хранилище, ни Lyra прочитать их не могут.\n\nКод восстановления теперь открывает и пароли. Храните его там, куда никто не заглянет."))) return;
+    ConfirmUser(g_setHwnd, Tr(L"To sync your saved passwords.", L"Чтобы синхронизировать сохранённые пароли."), [] {
+        if (!SyncOn()) return;
+        g_prefs.syncPasswords = true;
+        SaveSettings();
+        SyncSwitched();
+        SettingsRefresh();
+    });
 }
 
 static void TurnOff() {
@@ -48,7 +71,7 @@ void SyncPageRows(SPage& p) {
     switch (now.phase) {
     case SyncStatus::Off:
         p.rows.push_back(RButton(Tr(L"Turn on sync", L"Включить синхронизацию"),
-            Tr(L"Your bookmarks, tabs, history and settings on every device with Lyra.", L"Ваши закладки, вкладки, история и настройки на всех устройствах с Lyra."),
+            Tr(L"Your bookmarks, tabs, history, settings and passwords on every device with Lyra.", L"Ваши закладки, вкладки, история, настройки и пароли на всех устройствах с Lyra."),
             Tr(L"Turn on", L"Включить"), [] { SyncTurnOn(false); }));
         p.rows.push_back(RButton(Tr(L"Connect this computer", L"Подключить этот компьютер"),
             Tr(L"Sync is already on on another device.", L"Синхронизация уже включена на другом устройстве."),
@@ -152,13 +175,20 @@ void SyncPageRows(SPage& p) {
         p.rows.push_back(RToggle(Tr(L"Settings", L"Настройки"),
             Tr(L"Search engine and keywords, protection, the language of translations, sites where ads are allowed. The look stays as it is on each device.",
                L"Поисковая система и ключи поиска, защита, язык перевода, сайты, где разрешена реклама. Внешний вид у каждого устройства свой."), &g_prefs.syncSettings, changed));
+        if (g_prefs.savePasswords)
+            p.rows.push_back(RToggle(Tr(L"Passwords", L"Пароли"),
+                Tr(L"Sign-ins saved in Lyra appear on the devices where this is on too. What you delete here is deleted on all of them.",
+                   L"Сохранённые в Lyra входы появятся на устройствах, где этот пункт тоже включён. Удалённый здесь вход исчезнет и на остальных."), &g_prefs.syncPasswords, [] { PasswordsSwitched(); }));
+        else p.rows.push_back(RInfo(Tr(L"Passwords", L"Пароли"), Tr(L"Not synced: Lyra does not keep your passwords", L"Не синхронизируются: пароли хранит не Lyra")));
         p.rows.push_back(RHeader(Tr(L"Devices", L"Устройства")));
         p.rows.push_back(RText(Tr(L"This computer", L"Этот компьютер"), Tr(L"The name the other devices show.", L"Имя, которое видят другие устройства."),
             [] { return SyncNow().deviceName; }, [](const std::wstring& s) { SyncRename(s); }));
         for (const SyncDevice& d : now.devices)
             p.rows.push_back(RButton(d.name.c_str(), d.about.c_str(), Tr(L"Disconnect", L"Отключить"), [d] {
-                if (Ask(Fill(Tr(L"Disconnect \x201C{device}\x201D?\n\nWhat it already has stays on it, but it gets nothing new. The recovery code changes: you will see the new one.",
-                                L"Отключить «{device}»?\n\nТо, что на нём уже есть, останется, но нового оно не получит. Код восстановления сменится: Lyra покажет новый."), L"{device}", d.name).c_str())) SyncRemoveDevice(d.id);
+                const std::wstring left = !WithPasswords() ? L"" : Tr(L"\n\nPasswords that are already on it stay there. If the device was stolen, change the important ones.",
+                    L"\n\nПароли, которые на нём уже есть, там останутся. Если устройство украли, смените важные.");
+                if (Ask((Fill(Tr(L"Disconnect \x201C{device}\x201D?\n\nWhat it already has stays on it, but it gets nothing new. The recovery code changes: you will see the new one.",
+                                L"Отключить «{device}»?\n\nТо, что на нём уже есть, останется, но нового оно не получит. Код восстановления сменится: Lyra покажет новый."), L"{device}", d.name) + left).c_str())) Checked([d] { SyncRemoveDevice(d.id); });
             }));
         if (now.place == SyncStatus::Folder)
             p.rows.push_back(RInfo(Tr(L"Connect a computer", L"Подключить компьютер"), L""));
@@ -169,10 +199,14 @@ void SyncPageRows(SPage& p) {
         p.rows.push_back(RHeader(Tr(L"Recovery", L"Восстановление")));
         if (s_codeShown) p.rows.push_back(RCustom(L"sync-code", L""));
         p.rows.push_back(RButton(Tr(L"Recovery code", L"Код восстановления"),
-            Tr(L"For another computer, or if all devices are lost.", L"Для другого компьютера или если потеряны все устройства."),
-            s_codeShown ? Tr(L"Hide", L"Скрыть") : Tr(L"Show", L"Показать"), [] { s_codeShown = !s_codeShown; SettingsRefresh(); }));
+            WithPasswords() ? Tr(L"For another computer, or if all devices are lost. It opens your passwords too.", L"Для другого компьютера или если потеряны все устройства. Открывает и ваши пароли.")
+                            : Tr(L"For another computer, or if all devices are lost.", L"Для другого компьютера или если потеряны все устройства."),
+            s_codeShown ? Tr(L"Hide", L"Скрыть") : Tr(L"Show", L"Показать"), [] {
+                if (s_codeShown) { s_codeShown = false; SettingsRefresh(); }
+                else Checked([] { s_codeShown = true; SettingsRefresh(); });
+            }));
         p.rows.push_back(RHeader(L""));
-        p.rows.push_back(RButton(Tr(L"Turn off sync", L"Выключить синхронизацию"), Tr(L"Bookmarks stay on this computer.", L"Закладки на этом компьютере останутся."),
+        p.rows.push_back(RButton(Tr(L"Turn off sync", L"Выключить синхронизацию"), Tr(L"Bookmarks and passwords stay on this computer.", L"Закладки и пароли на этом компьютере останутся."),
             Tr(L"Turn off\x2026", L"Выключить\x2026"), [] { TurnOff(); }));
         break;
     }
@@ -208,29 +242,11 @@ std::wstring SyncPageJson() {
     return j + L"}}";
 }
 
-// The code on the clipboard: not for the clipboard history (Win+V) or other devices.
-static void CopySecret(const std::wstring& s) {
-    if (!OpenClipboard(g_setHwnd)) return;
-    EmptyClipboard();
-    auto put = [](UINT format, const void* data, size_t bytes) {
-        HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, bytes);
-        if (!h) return;
-        memcpy(GlobalLock(h), data, bytes);
-        GlobalUnlock(h);
-        if (!SetClipboardData(format, h)) GlobalFree(h);
-    };
-    put(CF_UNICODETEXT, s.c_str(), (s.size() + 1) * sizeof(wchar_t));
-    const DWORD no = 0;
-    for (const wchar_t* f : { L"ExcludeClipboardContentFromMonitorProcessing", L"CanIncludeInClipboardHistory", L"CanUploadToCloudClipboard" })
-        put(RegisterClipboardFormatW(f), &no, sizeof no);
-    CloseClipboard();
-}
-
 void SyncPageCommand(const std::wstring& what) {
     const std::wstring code = SyncNow().code;
-    if (what == L"yes") SyncAnswer(true);
+    if (what == L"yes") Checked([] { if (SyncNow().phase == SyncStatus::Confirm) SyncAnswer(true); });
     else if (what == L"no") SyncAnswer(false);
-    else if (what == L"copy" && !code.empty()) CopySecret(code);
+    else if (what == L"copy" && !code.empty()) CopySecret(g_setHwnd, code);
     else if (what == L"save" && !code.empty()) {
         const std::wstring path = PickSaveFile(g_setHwnd, Tr(L"Recovery code", L"Код восстановления"), Tr(L"Lyra recovery code.txt", L"Код восстановления Lyra.txt"),
                                                Tr(L"Text", L"Текст"), L"*.txt", L"txt");

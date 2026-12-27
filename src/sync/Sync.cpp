@@ -3,6 +3,7 @@
 #include "app/Log.h"
 #include "browser/Bookmarks.h"
 #include "browser/History.h"
+#include "browser/Passwords.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "core/Constants.h"
@@ -72,6 +73,7 @@ long long s_okAt = 0;                          // Unix ms of the last round that
 long long s_bookmarks = 0;                     // the version the last round had
 std::string s_tabs;                            // the list the last round had
 unsigned s_history = ~0u, s_removals = 0;      // the history the last round had
+unsigned s_passwords = 0;                      // the passwords the last round had
 SyncValues s_choices;                          // the settings the last round had
 int s_failed = 0;                              // rounds in a row
 
@@ -326,12 +328,29 @@ void MergeSettings() {
     SyncSettingsSet(s_core.settings, s_choices);
 }
 
+// Not while another password manager is chosen: Lyra neither saves nor fills in then.
+bool SharesPasswords() { return g_prefs.syncPasswords && g_prefs.savePasswords; }
+
+void MergePasswords() {
+    s_passwords = PasswordsVersion();
+    if (!SharesPasswords()) return;
+    SyncLogins* l = PasswordsForSync();
+    if (!l) { Log("sync: the passwords cannot be read now, they wait"); return; }
+    // First the passwords, then what the others are told: as with the bookmarks.
+    if (!s_core.MergePasswords(*l, NowUnixMs())) return;
+    if (PasswordsKeep()) { Log("sync: %zu passwords after the merge", l->list.size()); SettingsRefresh(); }
+    else { s_core.KeepPasswords(); Log("sync: the passwords cannot be saved"); }
+}
+
 bool s_last = false;                            // it was the only device (the thread of the drive)
 
 void GiveUp(bool first = false) {               // not part of it any more
     Do([] { s_core.Forget(); LeavePlace(std::exchange(s_last, false)); return SyncResult::Ok; }, [](SyncResult) {
         s_on = s_fresh = false;
         HistoryTrackRemovals(false);
+        PasswordsForgetSync();
+        g_prefs.syncPasswords = false;          // the next time it is asked again
+        SaveSettings();
         s_okAt = 0;
         s_lastRound = 0;
         Save();
@@ -367,9 +386,10 @@ void Ended(SyncResult r) {
 void Round() {
     if (!s_on || s_now.needsSignIn) return;
     s_nextRound = ~0ULL;                        // none until this one has ended
-    Do([history = SharesHistory(), settings = g_prefs.syncSettings] {
+    Do([history = SharesHistory(), settings = g_prefs.syncSettings, passwords = SharesPasswords()] {
         s_core.shareHistory = history;
         s_core.shareSettings = settings;
+        s_core.sharePasswords = passwords;
         return s_core.Fetch(Drive(), NowUnixMs());
     }, [](SyncResult r) {
         for (const SyncSent& page : std::exchange(s_core.received, {})) {
@@ -382,6 +402,7 @@ void Round() {
         if (g_prefs.syncBookmarks) MergeBookmarks();
         MergeHistory();
         MergeSettings();
+        MergePasswords();
         Save();
         s_tabs = TabsMark();
         Do([tabs = OpenTabs()] { return s_core.Push(Drive(), tabs, NowUnixMs()); }, Ended, true);
@@ -391,6 +412,7 @@ void Round() {
 void Started() {                                // it is on now
     s_on = true;
     HistoryTrackRemovals(false);                // what was removed before does not concern the others
+    PasswordsForgetSync();
     s_history = ~0u;
     s_now.needsSignIn = false;
     s_now.trouble.clear();
@@ -485,6 +507,7 @@ void SyncInit() {
     if (!on) return;
     s_on = true;
     HistoryTrackRemovals(SharesHistory());
+    if (!SharesPasswords()) PasswordsForgetSync();
     Log("sync: on, %zu other devices", s_core.peers.size());
     s_nextRound = GetTickCount64() + 4000;             // the pages of the start come first
     Phase(s_fresh ? SyncStatus::NewCode : SyncStatus::On);
@@ -514,6 +537,7 @@ void SyncTick() {
     // A changed bookmark goes out a moment later, the tabs not more often than once a minute.
     if (g_prefs.syncBookmarks && s_bookmarks != g_bookmarksVersion && s_lastRound) { s_bookmarks = g_bookmarksVersion; s_nextRound = std::min(s_nextRound, now + 4000); }
     if (s_lastRound && SharesHistory() && s_removals != HistoryRemovals()) { s_removals = HistoryRemovals(); s_nextRound = std::min(s_nextRound, now + 4000); }
+    if (s_lastRound && SharesPasswords() && s_passwords != PasswordsVersion()) { s_passwords = PasswordsVersion(); s_nextRound = std::min(s_nextRound, now + 4000); }
     if (s_lastRound && g_prefs.syncSettings && s_nextRound > now + 4000 && now - s_lastRound > 5000)
         if (SyncValues choices = SyncChoicesNow(); choices != s_choices) { s_choices.swap(choices); s_nextRound = now + 4000; }
     if (s_lastRound && now - s_lastRound > 60000 && s_nextRound > now + 4000) {
@@ -698,6 +722,7 @@ void SyncTurnOff(bool everything) {
 
 void SyncSwitched() {
     if (SyncOn()) HistoryTrackRemovals(SharesHistory());
+    if (!SharesPasswords()) PasswordsForgetSync();
     s_history = ~0u;
     if (s_nextRound != ~0ULL && SyncOn()) s_nextRound = GetTickCount64() + 1500;
 }
@@ -733,6 +758,12 @@ bool SyncSendMenuChosen(UINT id, UINT base, const std::wstring& url, const std::
     if (id < base || id >= base + kSyncMenuMax) return false;
     if (id - base < s_now.devices.size()) SyncSend(s_now.devices[id - base].id, url, title);
     return true;
+}
+
+std::wstring SyncDeviceName(const std::string& start) {
+    if (start.size() < 8) return std::wstring();
+    for (auto& d : s_now.devices) if (d.id.compare(0, start.size(), start) == 0) return d.name;
+    return std::wstring();
 }
 
 std::string SyncDevicesJson() {

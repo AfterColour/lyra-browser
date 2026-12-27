@@ -8,6 +8,7 @@ rem                         (arguments combine: build.bat fresh run)
 rem  Lyra is built against WebKit with the GStreamer media backend (YouTube, MSE):
 rem  WebKitBuild\ReleaseGst, made by C:\WebKit\build-webkit-gst.bat.
 rem  LYRA_WEBKITDIR, LYRA_BUILDDIR, LYRA_RUNDIR: another engine build and folders of its own
+rem  LYRA_CMAKE_ARGS: options for CMake, such as -DLYRA_TEST_USERCHECK=ON
 rem  (tools\update-engine.py builds against the upstream merge into build-next\, run-next\).
 rem ==========================================================================
 setlocal
@@ -98,7 +99,7 @@ if exist "%BUILDDIR%\CMakeCache.txt" findstr /i /c:"WebKit/MyBrowser" "%BUILDDIR
 )
 set "RUNPATH=%~dp0%RUNDIR%"
 set "RUNPATH=%RUNPATH:\=/%"
-cmake %FRESH% -S . -B %BUILDDIR% -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_CXX_COMPILER=%CLANGCL%" "-DWEBKIT_BUILD_DIR=%WEBKITDIR%" "-DLYRA_RUN_DIR=%RUNPATH%"
+cmake %FRESH% -S . -B %BUILDDIR% -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_CXX_COMPILER=%CLANGCL%" "-DWEBKIT_BUILD_DIR=%WEBKITDIR%" "-DLYRA_RUN_DIR=%RUNPATH%" %LYRA_CMAKE_ARGS%
 if errorlevel 1 goto :fail
 cmake --build %BUILDDIR%
 rem (not "if errorlevel 1": a crashed linker exits with -1, which that test lets through)
