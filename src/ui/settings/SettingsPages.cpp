@@ -269,7 +269,7 @@ void BuildPages() {
     const std::function<void()> web     = []() { ApplyWebPrefs(); SaveSettings(); };
     const std::function<void()> theme   = []() { ApplyTheme(ResolveDark()); SaveSettings(); };
     const std::function<void()> layout  = []() { ApplyChromeSettings(); SaveSettings(); };
-    const std::function<void()> repaint = []() { InvalidateChrome(); SaveSettings(); };
+    const std::function<void()> repaint = []() { InvalidateChromeAll(); SaveSettings(); };
     static int s_animationsPage = -1;
     {   // General
         SPage p; p.name = Tr(L"General", L"Основные"); p.icon = L"\uE713"; p.group = 0;
@@ -301,7 +301,7 @@ void BuildPages() {
             [](int i) {
                 g_prefs.language = i;
                 SaveSettings();
-                if (g_hWnd) InvalidateRect(g_hWnd, nullptr, FALSE);
+                EachWindow([] { InvalidateRect(g_hWnd, nullptr, FALSE); });
                 SettingsLanguageChanged();
                 RefreshStartPages();
             }));
@@ -676,7 +676,7 @@ void BuildPages() {
         p.rows.push_back(RHeader(L""));
         p.rows.push_back(RToggle(Tr(L"Show bookmarks bar", L"Показывать панель закладок"),
             KeyedDesc("bookmarks-bar", Tr(L"The Favorites folder under the address field. Ctrl+Shift+B", L"Папка «Избранное» под адресной строкой. Ctrl+Shift+B")).c_str(),
-            &g_prefs.bookmarksBar, []() { SaveSettings(); RefreshLayout(); }));
+            &g_prefs.bookmarksBar, []() { SaveSettings(); RefreshLayoutAll(); }));
         p.rows.push_back(RButton(Tr(L"All bookmarks", L"Все закладки"),
             KeyedDesc("bookmarks", Tr(L"Folders, import and export. Ctrl+Shift+O", L"Папки, импорт и экспорт. Ctrl+Shift+O")).c_str(), Tr(L"Open", L"Открыть"),
             []() { OpenBookmarks(); if (g_hWnd) SetForegroundWindow(g_hWnd); }));

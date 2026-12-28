@@ -1,5 +1,6 @@
 // Lyra — перевод страниц: Google (без ключа) или DeepL (свой ключ API).
 #include "browser/Translate.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
@@ -277,7 +278,7 @@ void Worker(std::vector<Batch> batches, int service, std::string target, std::ws
         const bool ok = service == 1 ? TranslateDeepL(b, target, key, r->texts, r->error)
                                      : TranslateGoogle(b, target, r->texts, r->error);
         if (!ok) r->texts.clear();
-        if (!PostMessageW(g_hWnd, WM_APP_TRANSLATE, 0, (LPARAM)r)) { delete r; return; }
+        if (!PostMessageW(g_appWnd, WM_APP_TRANSLATE, 0, (LPARAM)r)) { delete r; return; }
         if (!ok) return;                                  // the rest would fail the same way
     }
 }
@@ -309,17 +310,14 @@ std::string Primary(const std::string& lang) {
     return dash == std::string::npos ? lang : lang.substr(0, dash);
 }
 
-Tab* TabById(unsigned long long id) {
-    Tab* t = FindTab(id);
-    return t && t->state == TabState::Live ? t : nullptr;
-}
+TabHere TabById(unsigned long long id) { return FindTab(id); }
 
 bool WebPage(const Tab& t) {
     return t.url.compare(0, 7, L"http://") == 0 || t.url.compare(0, 8, L"https://") == 0;
 }
 
 void OnProbe(WKTypeRef result, WKErrorRef, void* ctx) {
-    Tab* t = TabById((unsigned long long)(uintptr_t)ctx);
+    TabHere t = TabById((unsigned long long)(uintptr_t)ctx);
     if (!t || !result || WKGetTypeID(result) != WKStringGetTypeID()) return;
     std::string s = WKStrUtf8((WKStringRef)result);
     std::string f[4];
@@ -358,7 +356,7 @@ void Collect(Tab& t, int maxChars) {
 
 void OnCollected(WKTypeRef result, WKErrorRef, void* ctx) {
     const uintptr_t v = (uintptr_t)ctx;
-    Tab* t = TabById(v >> 16);
+    TabHere t = TabById(v >> 16);
     if (!t) return;
     t->translateCollecting = false;
     if ((t->translateGen & 0xFFFF) != (v & 0xFFFF) || !t->translated) return;
@@ -477,7 +475,7 @@ void TranslateTick() {
     if (now - last < 1500) return;
     last = now;
     std::vector<Tab*> all = FloatingTabs();
-    for (auto& tp : g_tabs) all.push_back(tp.get());
+    for (Tab* t : AllTabs()) all.push_back(t);
     for (Tab* tp : all) {
         Tab& t = *tp;
         if (t.state != TabState::Live || !t.translated || !t.page) continue;
@@ -488,7 +486,7 @@ void TranslateTick() {
 
 void TranslateResult(LPARAM lParam) {
     std::unique_ptr<Result> r((Result*)lParam);
-    Tab* t = TabById(r->tabId);
+    TabHere t = TabById(r->tabId);
     if (!t || r->gen != t->translateGen || !t->translated) return;
     if (t->translatePending > 0) --t->translatePending;
     if (r->texts.empty()) {

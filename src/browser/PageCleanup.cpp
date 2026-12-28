@@ -273,7 +273,7 @@ void UpdatePage(const Tab& t) {
 
 // Open pages of the site (the picking one included) follow at once.
 void UpdateSite(const std::wstring& site) {
-    for (auto& t : g_tabs)
+    for (Tab* t : AllTabs())
         if (t->page && !t->lazyPending && SiteKey(t->url) == site) UpdatePage(*t);
 }
 
@@ -291,7 +291,7 @@ void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const 
     // Only the main frame of the tab Lyra put in picking mode; the site is the tab's, never the page's word.
     WKFrameInfoRef frame = WKScriptMessageGetFrameInfo(message);
     if (!frame || !WKFrameInfoGetIsMainFrame(frame) || args.empty() || !s_pickTab) return;
-    Tab* t = FindTab(s_pickTab);
+    TabHere t = FindTab(s_pickTab);
     if (!t || t->page != WKFrameInfoGetPage(frame)) return;
     const std::wstring site = SiteKey(t->url);
     if (site.empty()) return;

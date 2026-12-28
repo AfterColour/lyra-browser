@@ -12,6 +12,7 @@
 // comes back to the main window (WM_APP_WEBAUTHN). One request at a time, as in other browsers;
 // a page's AbortSignal cancels it (WebAuthNCancelCurrentOperation).
 #include "browser/WebAuthn.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/AdBlock.h"
 #include "browser/Tab.h"
@@ -524,7 +525,7 @@ void Finish(WKCompletionListenerRef reply, const std::string& json) {
 
 void PostResult(WKCompletionListenerRef reply, std::string json) {
     auto* res = new Result{ reply, std::move(json) };
-    if (!g_hWnd || !PostMessageW(g_hWnd, WM_APP_WEBAUTHN, 0, (LPARAM)res)) delete res;   // (closing: dropped)
+    if (!g_appWnd || !PostMessageW(g_appWnd, WM_APP_WEBAUTHN, 0, (LPARAM)res)) delete res;   // (closing: dropped)
 }
 
 struct Request {
@@ -776,9 +777,7 @@ void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const 
             WKRelease(o);
         }
     }
-    Tab* tab = nullptr;
-    for (auto& t : g_tabs) if (page && t->page == page) { tab = t.get(); break; }
-    if (!tab) for (Tab* t : FloatingTabs()) if (page && t->page == page) { tab = t; break; }
+    TabHere tab = FindTabOfPage(page);
     bool secure = false;
     const std::string host = HostOf(origin, secure);
 
@@ -799,7 +798,7 @@ void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const 
     }
     if (op != "create" && op != "get") { Finish(reply, Error("NotSupportedError", "Unknown request.")); return; }
     if (!secure || host.empty()) { Finish(reply, Error("SecurityError", "Passkeys need a secure (https) page.")); return; }
-    if (!tab || (tab->window ? GetForegroundWindow() != tab->window : tab != ActiveTab())) { Finish(reply, Error("NotAllowedError", "The page is not in the active tab.")); return; }
+    if (!tab || (tab->window ? GetForegroundWindow() != tab->window : tab.get() != ActiveTab())) { Finish(reply, Error("NotAllowedError", "The page is not in the active tab.")); return; }
     if (!mainFrame) {
         // A frame may ask only if it has the same origin as the page itself.
         bool topSecure = false;

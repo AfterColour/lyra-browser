@@ -292,15 +292,15 @@ void DarkPagesToggle(Tab& t) {
         ApplyStartScript();
     }
     Log("dark pages: %ls %s%s", site.c_str(), on ? "on" : "off", t.privateTab ? " (private)" : "");
-    for (auto& o : g_tabs)
-        if (o.get() != &t && SiteKey(o->url) == site && o->privateTab == t.privateTab) UpdatePage(*o, false);
+    for (Tab* o : AllTabs())
+        if (o != &t && SiteKey(o->url) == site && o->privateTab == t.privateTab) UpdatePage(*o, false);
     UpdatePage(t, on);
 }
 
 void DarkPagesRefresh() {
     if (!s_ready) return;
     ApplyStartScript();
-    for (auto& t : g_tabs) UpdatePage(*t, false);
+    for (Tab* t : AllTabs()) UpdatePage(*t, false);
 }
 
 void DarkPagesCommitted(Tab& t) {

@@ -1,6 +1,7 @@
 // Lyra — поле ввода адреса.
 #include "ui/Overview.h"
 #include "ui/AddressBar.h"
+#include "ui/Windows.h"
 #include "ui/Suggestions.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
@@ -261,3 +262,6 @@ LRESULT CALLBACK UrlEditProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     }
     return CallWindowProcW(g_oldEditProc, h, msg, w, l);
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(g_urlEdit, g_oldEditProc, g_editFont, g_editTextH);

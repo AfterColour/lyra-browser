@@ -1,5 +1,6 @@
 // Lyra — рабочие пространства: отдельные наборы вкладок (со своими закреплёнными), переключатель.
 #include "browser/Workspaces.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/SplitView.h"
 #include "browser/Tab.h"
@@ -120,7 +121,7 @@ void WorkspacesNormalize() {
     if (std::is_sorted(g_tabs.begin(), g_tabs.end(), less)) return;
     const unsigned long long activeId = ActiveTab() ? ActiveTab()->id : 0;
     std::stable_sort(g_tabs.begin(), g_tabs.end(), less);
-    if (activeId) FindTab(activeId, &g_active);
+    if (activeId) FindTabHere(activeId, &g_active);
     g_hover = Hit();
     g_down = Hit();
 }
@@ -141,7 +142,7 @@ int WorkspaceActivateFor(int tabIndex) {
     Log("workspace %u -> %u (for tab#%llu)", g_workspace, t->workspace, id);
     SetActive(t->workspace);
     int at = tabIndex;
-    FindTab(id, &at);
+    FindTabHere(id, &at);
     return at;
 }
 
@@ -152,7 +153,7 @@ void WorkspaceSwitch(unsigned id) {
     SetActive(id);
     w = FindWorkspace(id);
     int at = -1;
-    if (w->lastTab && FindTab(w->lastTab, &at) && at < WsTabEnd()) {
+    if (w->lastTab && FindTabHere(w->lastTab, &at) && at < WsTabEnd()) {
         SelectTab(at);
     } else if (WsTabEnd() > 0) {
         SelectTab(0);
@@ -220,7 +221,7 @@ void WorkspaceDelete(unsigned id) {
     Log("workspace %u deleted (%zu tab(s))", id, ids.size());
     for (unsigned long long tid : ids) {
         int at = -1;
-        if (FindTab(tid, &at)) CloseTab(at);
+        if (FindTabHere(tid, &at)) CloseTab(at);
     }
     // Tabs it still has (a page kept one open): to the active workspace.
     for (auto& t : g_tabs) if (t->workspace == id) t->workspace = g_workspace;
@@ -241,7 +242,7 @@ void WorkspaceMoveTab(int tabIndex, unsigned id) {
         const int end = WsTabEnd();
         if (end <= 1) RunCommand(CMD_NEWTAB);
         else SelectTab(tabIndex + 1 < end ? tabIndex + 1 : tabIndex - 1);
-        if (!FindTab(tid, &tabIndex)) return;
+        if (!FindTabHere(tid, &tabIndex)) return;
         t = g_tabs[tabIndex].get();
     }
     Log("tab#%llu -> workspace %u", tid, id);
@@ -348,3 +349,6 @@ void WorkspacesRestore(const std::vector<Workspace>& list, unsigned active) {
     g_workspace = FindWorkspace(active) ? active : g_workspaces.front().id;
     WorkspacesNormalize();
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(g_workspace);

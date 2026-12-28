@@ -8,6 +8,7 @@
 // The buttons go where the layout's zones put them; sizes, radii and borders are the layout's.
 // The window has no system title bar (see MainWindow.cpp): empty chrome drags the window.
 #include "ui/Chrome.h"
+#include "ui/Windows.h"
 #include "ui/LookPanel.h"
 #include "ui/SiteInfo.h"
 #include "ui/TabTransition.h"
@@ -89,9 +90,9 @@ ChromeDims CurrentDims() {
 // The sidebar's strip and header only while the pointer is (or just was) on them: chrome
 // animations repaint every frame, and repainting a column of the window each time kept the main
 // thread busy (layout changes and site icons repaint it through SidebarInvalidate).
+static bool s_sideWas = false;
 static void InvalidateSideIfPointed() {
     auto onSide = [](const Hit& h) { return h.kind == Hit::SideItem || h.kind == Hit::SideButton || h.kind == Hit::SideResize; };
-    static bool s_sideWas = false;
     const bool sideNow = onSide(g_hover) || onSide(g_down);
     if (sideNow || s_sideWas) SidebarInvalidate();
     s_sideWas = sideNow;
@@ -902,31 +903,31 @@ void ComputeLayout(int clientW, bool animate) {
 }
 
 // What the "Restart" button does, as a tooltip: its text is short.
+static HWND s_tipFollow = nullptr;
+static std::wstring s_tipText;
 static void UpdateTipFollow() {
-    static HWND tip = nullptr;
-    static std::wstring text;
-    if (!g_hWnd || (!tip && g_L.update.Width <= 0)) return;
+    if (!g_hWnd || (!s_tipFollow && g_L.update.Width <= 0)) return;
     TOOLINFOW ti = { sizeof(ti) };
     ti.hwnd = g_hWnd;
     ti.uId = 1;
-    if (!tip) {
-        tip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+    if (!s_tipFollow) {
+        s_tipFollow = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
                               CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, g_hWnd, nullptr, GetModuleHandleW(nullptr), nullptr);
-        if (!tip) return;
+        if (!s_tipFollow) return;
         ti.uFlags = TTF_SUBCLASS;
         ti.lpszText = (LPWSTR)L"";
-        SendMessageW(tip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
-        SendMessageW(tip, TTM_SETMAXTIPWIDTH, 0, (LPARAM)S(320));
+        SendMessageW(s_tipFollow, TTM_ADDTOOLW, 0, (LPARAM)&ti);
+        SendMessageW(s_tipFollow, TTM_SETMAXTIPWIDTH, 0, (LPARAM)S(320));
     }
     const RectF& r = g_L.update;                         // (empty: never shown)
     ti.rect = { (LONG)r.X, (LONG)r.Y, (LONG)r.GetRight(), (LONG)r.GetBottom() };
-    SendMessageW(tip, TTM_NEWTOOLRECTW, 0, (LPARAM)&ti);
+    SendMessageW(s_tipFollow, TTM_NEWTOOLRECTW, 0, (LPARAM)&ti);
     const std::wstring now = std::wstring(Tr(L"Restart to Update to ", L"Перезапустить и обновить до ")) + UpdaterReadyVersion() +
                              L"\n" + Tr(L"Your tabs will open again.", L"Вкладки откроются снова.");
-    if (now == text) return;
-    text = now;
-    ti.lpszText = text.data();
-    SendMessageW(tip, TTM_UPDATETIPTEXTW, 0, (LPARAM)&ti);
+    if (now == s_tipText) return;
+    s_tipText = now;
+    ti.lpszText = s_tipText.data();
+    SendMessageW(s_tipFollow, TTM_UPDATETIPTEXTW, 0, (LPARAM)&ti);
 }
 
 void FreezeTabWidths() {
@@ -1089,11 +1090,11 @@ static bool SameRect(const RectF& a, const RectF& b) {
     return a.X == b.X && a.Y == b.Y && a.Width == b.Width && a.Height == b.Height;
 }
 
+static std::vector<RectF> s_selfPrev;
 bool ChromeAnimStep(float dt) {
     bool moving = false;
     // Parts that move by themselves are repainted while they move and once more after (the
     // frame that takes the ring / light away).
-    static std::vector<RectF> s_selfPrev;
     std::vector<RectF> self;
     // The active tab's loading line follows its progress and fades out on the frame clock (each
     // refresh of the display; the other tabs' on the 30 ms UI timer).
@@ -2356,6 +2357,9 @@ static void DrawChrome(Graphics& g, int w, int h) {
     if (CustomizeActive()) CustomizePaint(g);
 }
 
+static MARGINS s_had = { -2, -2, -2, -2 };
+static bool s_hadOn = false;
+static int s_native = -1;
 void UpdateMainBackdrop(bool force) {
     if (!g_hWnd) return;
     MARGINS m = { 0, 0, 0, 0 };
@@ -2373,8 +2377,6 @@ void UpdateMainBackdrop(bool force) {
         }
     }
     // Every layout comes through here, and asking DWM costs several ms: only for a change.
-    static MARGINS s_had = { -2, -2, -2, -2 };
-    static bool s_hadOn = false;
     const bool on = MicaActive();
     if (force || on != s_hadOn || memcmp(&m, &s_had, sizeof(m)) != 0) {
         s_had = m;
@@ -2382,7 +2384,6 @@ void UpdateMainBackdrop(bool force) {
         ApplyBackdrop(g_hWnd, 2 /* DWMSBT_MAINWINDOW: Mica */, m);
     }
     // Switching between Lyra's window buttons and the system ones changes the space they take.
-    static int s_native = -1;
     const int native = NativeCaptionButtons() ? 1 : 0;
     if (native != s_native) {
         const bool first = s_native < 0;
@@ -2553,3 +2554,11 @@ bool ChromeMenuPoint(POINT& p) {
     under(g_L.bmBar);
     return true;
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(g_L, g_hover, g_down, g_fText, g_fTab, g_fTabBold, g_fIcon, g_fIconSm, g_fCaption, g_fBadge,
+                  s_paintTransparent, s_target, s_tabCur, s_groupCur, s_tabEndCur, s_haveCur, s_frozen,
+                  s_frozenTabW, s_frozenPillW, s_fades, s_dirtyAll, s_dirty, s_fastRgn, s_insertHint,
+                  s_dlAnimAt, s_siteRect, s_contentsHidden, s_sideWas, s_selfPrev, s_had, s_hadOn,
+                  s_native, s_paintClip,
+                  s_tipFollow, s_tipText);

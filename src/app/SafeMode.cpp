@@ -1,5 +1,6 @@
 // Lyra - safe mode and the guard against crashes at every start (see SafeMode.h).
 #include "app/SafeMode.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "app/Profiles.h"
 #include "core/Constants.h"
@@ -167,5 +168,5 @@ void SafeModeRestart(bool safe) {
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     Log("safe mode: restarting%s", safe ? " in safe mode" : "");
-    if (g_hWnd) PostMessageW(g_hWnd, WM_CLOSE, 0, 0);
+    if (g_appWnd) PostMessageW(g_appWnd, WM_CLOSE, 0, 0);
 }

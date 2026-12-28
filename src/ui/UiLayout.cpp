@@ -1,5 +1,6 @@
 // Lyra — раскладки интерфейса (см. UiLayout.h).
 #include "ui/UiLayout.h"
+#include "ui/Windows.h"
 #include "ui/Crossfade.h"
 #include "ui/LayoutMorph.h"
 #include "app/Log.h"
@@ -371,16 +372,18 @@ static void ApplyAll() {
     LayoutMorphStep("save");
     ThemeReapplyUiColors();
     LayoutMorphStep("colours");
-    RebuildResources();
-    LayoutMorphStep("fonts");
-    RefreshLayout();
-    LayoutMorphStep("layout");
-    if (g_hWnd) InvalidateRect(g_hWnd, nullptr, FALSE);
-    LayoutMorphGo();
+    EachWindow([] {
+        RebuildResources();
+        LayoutMorphStep("fonts");
+        RefreshLayout();
+        LayoutMorphStep("layout");
+        InvalidateRect(g_hWnd, nullptr, FALSE);
+        LayoutMorphGo();
+    });
 }
 
 void UiSelectBuiltin(int mode) {
-    if (!LayoutMorphBegin()) CrossfadeBegin();
+    EachWindow([] { if (!LayoutMorphBegin()) CrossfadeBegin(); });
     g_prefs.tabLayout = std::max(0, std::min(kBuiltinLayouts - 1, mode));
     const bool was = !s_activeId.empty();
     s_activeId.clear();
@@ -392,7 +395,7 @@ void UiSelectBuiltin(int mode) {
 
 void UiSelectCustom(const std::wstring& id) {
     if (!FindCustom(id)) return;
-    if (!LayoutMorphBegin()) CrossfadeBegin();
+    EachWindow([] { if (!LayoutMorphBegin()) CrossfadeBegin(); });
     s_activeId = id;
     SaveSoon();
     ApplyAll();
@@ -425,9 +428,11 @@ UiLayoutDef& UiEdit() {
 void UiChanged(UiChange what) {
     SaveSoon();
     if (what == kUiColors) ThemeReapplyUiColors();
-    if (what == kUiFonts) RebuildResources();
-    RefreshLayout();
-    if (g_hWnd) InvalidateRect(g_hWnd, nullptr, FALSE);
+    EachWindow([what] {
+        if (what == kUiFonts) RebuildResources();
+        RefreshLayout();
+        InvalidateRect(g_hWnd, nullptr, FALSE);
+    });
 }
 
 void UiRename(const std::wstring& name) {

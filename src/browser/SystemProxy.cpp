@@ -8,6 +8,7 @@
 // watched in the registry, so turning the VPN on or off applies without a restart.
 // LYRA_PROXY=<url> | direct overrides it (testing).
 #include "browser/SystemProxy.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/WebContext.h"
 #include "core/Constants.h"
@@ -234,7 +235,7 @@ void Watch() {
         first = false;
         last = now;
         Pick* p = new Pick(ReadPick(true));
-        if (!g_hWnd || g_closing || !PostMessageW(g_hWnd, WM_APP_PROXY, 0, (LPARAM)p)) delete p;
+        if (!g_appWnd || g_closing || !PostMessageW(g_appWnd, WM_APP_PROXY, 0, (LPARAM)p)) delete p;
     }
     CloseHandle(changed);
     if (key) RegCloseKey(key);

@@ -1,6 +1,7 @@
 // Lyra — главное окно: оконная процедура, размещение страниц.
 #include "ui/Overview.h"
 #include "ui/MainWindow.h"
+#include "ui/Windows.h"
 #include "ui/LookPanel.h"
 #include "app/Profiles.h"
 #include "ui/ProfilesUi.h"
@@ -241,7 +242,7 @@ static bool FarFromTabs(int x, int y) {
 static void TabDragMove(int x, int y) {
     if (!s_tabPressId) return;
     int pressed = -1;
-    if (!FindTab(s_tabPressId, &pressed)) { s_tabPressId = 0; return; }
+    if (!FindTabHere(s_tabPressId, &pressed)) { s_tabPressId = 0; return; }
     if (!s_tabDragging) {
         if (std::abs(x - s_tabPressPt.x) < GetSystemMetrics(SM_CXDRAG) &&
             std::abs(y - s_tabPressPt.y) < GetSystemMetrics(SM_CYDRAG)) return;
@@ -287,13 +288,13 @@ static bool TabDragEnd(bool drop) {
     bool moved = false;
     if (drop && !onTarget && insertAt >= 0) {
         int index = -1;
-        if (Tab* t = FindTab(pressedId, &index)) {
+        if (TabHere t = FindTab(pressedId, &index)) {
             int ins = insertAt;
             if (SplitPartnerOf(*t)) {                    // keep the place once the two are ordinary tabs again
                 const unsigned long long before = ins < WsTabEnd() ? g_tabs[ins]->id : 0;
                 SplitDetach(pressedId);
                 int b = -1;
-                ins = before && FindTab(before, &b) ? b : WsTabEnd();
+                ins = before && FindTabHere(before, &b) ? b : WsTabEnd();
             }
             DropTabAt(pressedId, ins);
             moved = true;
@@ -303,7 +304,7 @@ static bool TabDragEnd(bool drop) {
     // pulled out, an ordinary tab again (the copy then flies to its own place in the list).
     if (drop && !onTarget && !moved) {
         int li = -1, ri = -1, pressed = -1;
-        if (SplitStripPair(&li, &ri) && FindTab(pressedId, &pressed) && (pressed == li || pressed == ri)) {
+        if (SplitStripPair(&li, &ri) && FindTabHere(pressedId, &pressed) && (pressed == li || pressed == ri)) {
             const bool compactOpen = g_L.mode == kLayoutCompact && (g_active == li || g_active == ri);
             RectF whole = compactOpen ? g_L.pill : g_L.tabs[li];
             whole.Inflate(S(6), S(6));
@@ -364,7 +365,11 @@ void FocusWebView() {
 }
 
 // Re-reads the toolbar size / tab layout settings: fonts, layout and a full repaint.
+void InvalidateChromeAll() { EachWindow([] { if (g_hWnd) InvalidateChrome(); }); }
+void RefreshLayoutAll(bool animate) { EachWindow([animate] { if (g_hWnd) RefreshLayout(animate); }); }
+
 void ApplyChromeSettings() {
+  EachWindow([] {
     if (!g_hWnd) return;
     OverviewHide();
     if (!LayoutMorphBegin()) CrossfadeBegin();   // the parts travel to their new places, or the old look dissolves over the new one (ui/Crossfade.cpp)
@@ -372,6 +377,7 @@ void ApplyChromeSettings() {
     RefreshLayout();
     InvalidateRect(g_hWnd, nullptr, FALSE);
     LayoutMorphGo();
+  });
 }
 
 // ----------------------------------------------------------------------------
@@ -417,8 +423,8 @@ static void CloseTabWithMouse(HWND hWnd, int index) {
     if (SplitStripPair(&li, &ri) && (index == li || index == ri) && !(g_L.mode == kLayoutCompact && index == g_active)) {
         const unsigned long long other = g_tabs[index == li ? ri : li]->id, self = g_tabs[index]->id;
         int j = -1;
-        if (FindTab(other, &j)) CloseTab(j);
-        if (FindTab(self, &j)) CloseTab(j);
+        if (FindTabHere(other, &j)) CloseTab(j);
+        if (FindTabHere(self, &j)) CloseTab(j);
         RehoverFromCursor(hWnd);
         CheckTabUnfreeze(hWnd);
         return;
@@ -449,8 +455,8 @@ static void RunCaptionButton(HWND hWnd, Hit::Kind k) {
 // (WebKit's FIXME, bug 54104): a minimised page went on animating and painting - a third to half
 // of a core in the page's process and as much in the GPU process for nothing. (A WM_SHOWWINDOW
 // with lParam 0 is what WebKit takes as its window being hidden or shown; nothing is moved.)
+static std::vector<HWND> s_hidden;
 static void PagesSeeMinimized(bool minimized) {
-    static std::vector<HWND> s_hidden;
     if (minimized) {
         if (!s_hidden.empty()) return;
         EnumChildWindows(g_hWnd, [](HWND h, LPARAM) -> BOOL {
@@ -506,7 +512,7 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
             AppendMenuW(m, MF_STRING, kMuteSite, siteMuted ? Tr(L"Unmute site", L"\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0441\u0430\u0439\u0442\u0430") : Tr(L"Mute site", L"\u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0437\u0432\u0443\u043A \u0441\u0430\u0439\u0442\u0430"));
         AppendMenuW(m, MF_STRING, kVolume, Tr(L"Tab volume", L"Громкость вкладки"));
         MenuSetIcon(m, kVolume, L"\uE767");
-        MenuSetSlider(m, kVolume, target.volume, kMaxTabVolume, [id](int v) { if (Tab* tab = FindTab(id)) MediaSetVolume(*tab, v); });
+        MenuSetSlider(m, kVolume, target.volume, kMaxTabVolume, [id](int v) { if (TabHere tab = FindTab(id)) MediaSetVolume(*tab, v); });
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
         MenuSetIcon(m, kMuteTab, target.muted ? L"\uE767" : L"\uE74F");
         MenuSetIcon(m, kMuteSite, siteMuted ? L"\uE767" : L"\uE74F");
@@ -565,7 +571,7 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
     const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, hWnd);
     DestroyMenu(m);
     int index = -1;
-    Tab* t = FindTab(id, &index);
+    TabHere t = FindTab(id, &index);
     if (!t) return;
     if (cmd == kReload) {                            // (a restored or sleeping one loads in place)
         if (t->lazyPending) { SessionLoadLazyTab(*t); InvalidateChrome(); }
@@ -591,6 +597,9 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
 }
 
 static bool s_away = false;
+static bool s_glowing = false;            // the downloads button, as last drawn
+static int s_notches = 0, s_tabNotches = 0;   // the wheel, less than a step so far
+static DWORD s_lastWheel = 0;
 
 void MainWindowStartAway() { s_away = true; }
 bool MainWindowAway() { return s_away; }
@@ -638,7 +647,49 @@ void MainWindowForward() {
     SetForegroundWindow(g_hWnd);
 }
 
+// What comes to the first window for all of Lyra (from another thread, from Windows, its own timers).
+static bool ForWholeApp(UINT msg, WPARAM wParam) {
+    switch (msg) {
+    case WM_APP_FAVICON: case WM_APP_TRANSLATE: case WM_APP_MEDIA: case WM_APP_TRAY: case WM_APP_GEO: case WM_APP_ADBLOCK:
+    case WM_APP_WALLPAPER: case WM_APP_UPDATE: case WM_APP_WEBAUTHN: case WM_APP_GLASS: case WM_APP_USER_CHECK: case WM_APP_SYNC:
+    case WM_APP_WEBAPP: case WM_APP_REVOCATION: case WM_APP_SANDBOX: case WM_APP_PROXY: case WM_APP_PREVIEWS: case WM_APP_DNR:
+    case WM_APP_EXT_INSTALL: case WM_APP_THEME:
+        return true;
+    case WM_TIMER:
+        return wParam == TIMER_UPDATE || wParam == TIMER_UPDATE_PROGRESS || wParam == TIMER_LAUNCH_WATCH || wParam == TIMER_GRAPHICS_WATCH;
+    }
+    return false;
+}
+
+// Lyra's own ticks, once for all windows.
+static void AppTick() {
+    static int tick = 0;
+    ++tick;
+    WindowScope scope(FrontWindow());
+    MediaControlsTick();                     // Windows' media flyout follows the playing tab
+    TranslateTick();                         // text that appeared on translated pages
+    SyncTick();                              // the other devices' bookmarks and tabs
+    SessionTick();                           // saves the open tabs when they changed
+    if (tick % 600 == 1) ThemeScheduleTick();
+    // Title / URL / history changes arrive through the page state client; this slow
+    // poll (~1 s) is only a safety net.
+    HistorySaveSoon();
+    DownloadsTick();
+    if (tick % 32 == 16) TabSleepTick();
+    if (tick % 160 == 80) MemorySaverTick();       // (about every 5 s)
+}
+
+static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
 LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg != WM_CREATE && ForWholeApp(msg, wParam)) {
+        WindowScope scope(FrontWindow());
+        return WindowMessage(hWnd, msg, wParam, lParam);
+    }
+    return WindowMessage(hWnd, msg, wParam, lParam);
+}
+
+static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == ProfileTaskbarCreatedMessage()) { ProfileTaskbarButtonCreated(hWnd); return 0; }   // the profile badge
     if (msg == ProfilesChangedMessage()) { ProfilesChangedHere(); return 0; }   // another window renamed or added one
     if (g_fullScreenMsg && msg == g_fullScreenMsg)
@@ -648,11 +699,12 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     switch (msg) {
     case WM_CREATE: {
         g_hWnd = hWnd;
+        WindowSetHandle(CurrentWindow(), hWnd);
         g_fullScreenMsg = RegisterWindowMessageW(L"WebKitFullScreen");
         g_dpi = GetDpiForWindow(hWnd);
         DragAcceptFiles(hWnd, TRUE);       // files dropped on the window open in Lyra (WM_DROPFILES)
         g_urlEdit = CreateOpaqueEdit(hWnd, ID_URL_EDIT, (HINSTANCE)GetWindowLongPtrW(hWnd, GWLP_HINSTANCE));
-        g_oldEditProc = (WNDPROC)SetWindowLongPtrW(g_urlEdit, GWLP_WNDPROC, (LONG_PTR)UrlEditProc);
+        g_oldEditProc = (WNDPROC)SetWindowLongPtrW(g_urlEdit, GWLP_WNDPROC, (LONG_PTR)InWindow<UrlEditProc>);
         RebuildResources();
         ApplyTheme(ResolveDark());
         SetTimer(hWnd, TIMER_UI, 30, nullptr);
@@ -1077,10 +1129,9 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         // the browser: the page window passes it on to us). High-resolution wheels send smaller
         // steps: they add up to one notch (120) per zoom step.
         if (GET_KEYSTATE_WPARAM(wParam) & MK_CONTROL) {
-            static int notches = 0;
-            notches += GET_WHEEL_DELTA_WPARAM(wParam);
-            while (notches >= WHEEL_DELTA) { notches -= WHEEL_DELTA; SiteZoomStep(1); }
-            while (notches <= -WHEEL_DELTA) { notches += WHEEL_DELTA; SiteZoomStep(-1); }
+            s_notches += GET_WHEEL_DELTA_WPARAM(wParam);
+            while (s_notches >= WHEEL_DELTA) { s_notches -= WHEEL_DELTA; SiteZoomStep(1); }
+            while (s_notches <= -WHEEL_DELTA) { s_notches += WHEEL_DELTA; SiteZoomStep(-1); }
             return 0;
         }
         // The wheel over the tabs switches tabs: down (towards you) to the next one, up to the
@@ -1090,16 +1141,14 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             ScreenToClient(hWnd, &pt);
             const Hit h = HitTest(pt.x, pt.y);
             if (h.kind == Hit::TabBody || h.kind == Hit::TabClose || h.kind == Hit::TabAudio || h.kind == Hit::GroupLabel) {
-                static int tabNotches = 0;
-                static DWORD lastWheel = 0;
                 const DWORD now = GetTickCount();
-                if (now - lastWheel > 400) tabNotches = 0;     // a new gesture starts from zero
-                lastWheel = now;
-                tabNotches += GET_WHEEL_DELTA_WPARAM(wParam);
+                if (now - s_lastWheel > 400) s_tabNotches = 0;     // a new gesture starts from zero
+                s_lastWheel = now;
+                s_tabNotches += GET_WHEEL_DELTA_WPARAM(wParam);
                 const int n = WsTabEnd();
                 int target = g_active;
-                while (tabNotches >= WHEEL_DELTA) { tabNotches -= WHEEL_DELTA; --target; }
-                while (tabNotches <= -WHEEL_DELTA) { tabNotches += WHEEL_DELTA; ++target; }
+                while (s_tabNotches >= WHEEL_DELTA) { s_tabNotches -= WHEEL_DELTA; --target; }
+                while (s_tabNotches <= -WHEEL_DELTA) { s_tabNotches += WHEEL_DELTA; ++target; }
                 target = std::clamp(target, 0, n - 1);
                 if (n > 0 && target != g_active) {
                     TabHoverCardHide();
@@ -1162,7 +1211,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     }
     case WM_APP_ANIM_FRAME:
         AnimOnFrame();
-        RehoverFromCursor(hWnd);
+        EachWindow([] { if (g_hWnd) RehoverFromCursor(g_hWnd); });
         return 0;
 
     case WM_TIMER: {
@@ -1219,14 +1268,10 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         FindBarTabChanged();                     // the find panel follows the active tab
         LinkPreviewTick();                       // a link preview belongs to the tab it was opened over
         PermissionPromptUpdate();                // so does the permission bubble
-        MediaControlsTick();                     // Windows' media flyout follows the playing tab
-        TranslateTick();                         // text that appeared on translated pages
-        SyncTick();                              // the other devices' bookmarks and tabs
-        SessionTick();                           // saves the open tabs when they changed
+        if (hWnd == g_appWnd) AppTick();
         bool dirty = false;
         ++g_tick;
         AutoHideTick();                          // panels that hide until the pointer comes to the edge
-        if (g_tick % 600 == 1) ThemeScheduleTick();
         Tab* act = ActiveTab();
         for (auto& tp : g_tabs) {
             Tab& t = *tp;
@@ -1244,17 +1289,12 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 if (&t == act) dirty = true;
             }
         }
-        // Title / URL / history changes arrive through the page state client; this slow
-        // poll (~1 s) is only a safety net.
-        HistorySaveSoon();
-        DownloadsTick();
         {
             // The downloads button: the finished glow goes off. (Moving parts run on the
             // animation clock, see ChromeAnimStep; without animations they step here.)
-            static bool glowing = false;
             const bool glow = DownloadsJustFinished();
             const bool sliding = DownloadsRunning() > 0 && DownloadsProgress() < 0;
-            if (glow != glowing) { dirty = true; glowing = glow; }
+            if (glow != s_glowing) { dirty = true; s_glowing = glow; }
             if (sliding && g_tick % 3 == 0) {
                 if (!g_prefs.animations) dirty = true;
                 DownloadsPopupRefresh();
@@ -1262,8 +1302,6 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             if (g_prefs.animations && (sliding || (g_prefs.loadIndicator == 0 && act && act->loading))) AnimRequest();
         }
         if (g_tick % 32 == 0) ExpireReadyTabs();
-        if (g_tick % 32 == 16) TabSleepTick();
-        if (g_tick % 160 == 80) MemorySaverTick();       // (about every 5 s)
         if (g_tick % 32 == 0) {
             for (auto& tp : g_tabs)
                 if (SyncTab(*tp)) dirty = true;
@@ -1272,6 +1310,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return 0;
     }
     case WM_ACTIVATE:
+        if (LOWORD(wParam) != WA_INACTIVE) WindowActivated(CurrentWindow());
         if (LOWORD(wParam) == WA_INACTIVE) { SuggestHide(); TabHoverCardHide(); }
         else { SyncWindowActivated(); if (!IsEditing() && !OverviewRefocus()) FocusWebView(); }
         break;
@@ -1283,7 +1322,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     }
     case WM_APP_CLOSE_TAB: {             // window.close(), or an empty popup that became a download
         int index = -1;
-        if (FindTab((unsigned long long)wParam, &index)) CloseTab(index);
+        if (TabHere t = FindTab((unsigned long long)wParam, &index); t && index >= 0) CloseTab(index);
         else MiniWindowCloseTab((unsigned long long)wParam);
         return 0;
     }
@@ -1355,8 +1394,7 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return 0;
     case WM_APP_FAVICON:
         FaviconArrived(lParam);
-        InvalidateChrome();
-        SidebarInvalidate();                             // (web panels' icons on the strip)
+        EachWindow([] { InvalidateChrome(); SidebarInvalidate(); });      // (web panels' icons on the strip)
         return 0;
     case WM_APP_LYRA_URL: {
         std::unique_ptr<std::wstring> url((std::wstring*)lParam);
@@ -1519,3 +1557,10 @@ LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     }
     return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(g_hWnd, g_fullScreenView, g_savedStyle, g_savedPlacement, g_dpi, g_clientW, g_tick,
+                  g_trackingMouse, s_tabPressId, s_tabPressPt, s_tabDragging, s_tabLastPt, s_tabPressRect,
+                  g_trackingNc, s_unfreezeArmed, s_away,
+                  s_hidden,
+                  s_glowing, s_notches, s_tabNotches, s_lastWheel);

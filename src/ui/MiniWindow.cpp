@@ -420,7 +420,7 @@ void AppMenu(Mini& mini) {
     MenuSetIcon(m, kCopy, L"\uE71B");
     MenuSetIcon(m, kSound, L"\uE767");
     MenuSetIcon(m, kRemove, L"\uE74D");
-    MenuSetSlider(m, kSound, mini.tab->volume, kMaxTabVolume, [tabId](int v) { if (Tab* t = FindTab(tabId)) MediaSetVolume(*t, v); });
+    MenuSetSlider(m, kSound, mini.tab->volume, kMaxTabVolume, [tabId](int v) { if (TabHere t = FindTab(tabId)) MediaSetVolume(*t, v); });
     const RectF b = ButtonRect(mini, kMenu);
     POINT pt = { (LONG)b.GetRight(), (LONG)b.GetBottom() + 2 };
     ClientToScreen(h, &pt);
@@ -725,7 +725,7 @@ bool MiniWindowAppsOpen() {
 
 bool MiniWindowDetachTab(unsigned long long tabId, const POINT* at) {
     int index = -1;
-    if (!FindTab(tabId, &index) || !TabCanDetach(index) || s_minis.size() >= 20 || !Register()) { MessageBeep(MB_ICONWARNING); return false; }
+    if (!FindTabHere(tabId, &index) || !TabCanDetach(index) || s_minis.size() >= 20 || !Register()) { MessageBeep(MB_ICONWARNING); return false; }
     // As big as the main window (a good part of the screen when that one fills it).
     const HMONITOR mon = at ? MonitorFromPoint(*at, MONITOR_DEFAULTTONEAREST) : MonitorFromWindow(g_hWnd, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi = { sizeof(mi) };

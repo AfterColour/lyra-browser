@@ -53,8 +53,8 @@ const Gesture* Find(const std::string& stroke) {
 }
 
 Tab* TabOfWindow(HWND hwnd) {
-    for (auto& t : g_tabs)
-        if (t->state == TabState::Live && t->hwnd && (t->hwnd == hwnd || IsChild(t->hwnd, hwnd))) return t.get();
+    for (Tab* t : AllTabs())
+        if (t->state == TabState::Live && t->hwnd && (t->hwnd == hwnd || IsChild(t->hwnd, hwnd))) return t;
     return nullptr;
 }
 

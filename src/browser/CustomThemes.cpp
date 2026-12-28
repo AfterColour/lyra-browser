@@ -1,5 +1,6 @@
 // Lyra — свои темы: цвета панелей, акцент и обои из тем с themes.vivaldi.net.
 #include "browser/CustomThemes.h"
+#include "ui/Windows.h"
 #include "app/Http.h"
 #include "app/Log.h"
 #include "browser/StartPage.h"
@@ -499,7 +500,7 @@ void CustomThemeDownload(const std::wstring& url) {
         const bool ok = HttpFetch(url, nullptr, *path, 0, nullptr, err);
         Log("theme: download %ls %s%ls", url.c_str(), ok ? "done" : "failed: ", ok ? L"" : err.c_str());
         s_busy = false;
-        if (!g_hWnd || !PostMessageW(g_hWnd, WM_APP_THEME, ok ? 1 : 0, (LPARAM)path)) delete path;
+        if (!g_appWnd || !PostMessageW(g_appWnd, WM_APP_THEME, ok ? 1 : 0, (LPARAM)path)) delete path;
     }).detach();
 }
 

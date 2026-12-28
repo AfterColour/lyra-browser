@@ -5,6 +5,7 @@
 // history matches. A keyword ("yt cats") turns the first row into a search on that site, and
 // arithmetic ("15*1.2+7") gets a row with its result (choosing it puts the result in the field).
 #include "ui/Suggestions.h"
+#include "ui/Windows.h"
 #include "browser/Bookmarks.h"
 #include "browser/Favicons.h"
 #include "browser/History.h"
@@ -214,7 +215,7 @@ static void EnsurePopup() {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
         wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = PopupProc;
+        wc.lpfnWndProc = InWindow<PopupProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraSuggestions";
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -401,3 +402,6 @@ void SuggestSelfTest() {
                                L"https://shop.com/p?gclid=1&UTM_Campaign=2&color=red" })
         Log("address test: clean [%s] -> %s", ToUtf8(in).c_str(), ToUtf8(StripTrackingParams(in)).c_str());
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_popup, s_rows, s_sel, s_hover, s_typed, s_completed, s_settingText, s_tracking);

@@ -7,6 +7,7 @@
 #include "core/StringUtils.h"
 #include "core/Url.h"
 #include "ui/Chrome.h"
+#include "ui/MainWindow.h"
 
 #include <WebKit/WKPagePrivate.h>
 
@@ -88,14 +89,14 @@ void SiteMuteToggle(int index) {
     }
     Log("site mute: %ls %s%s", site.c_str(), mute ? "muted" : "unmuted", privateTab ? " (private)" : "");
     // Every tab of the site follows (private tabs follow private changes, and normal ones normal).
-    for (auto& t : g_tabs) {
+    for (Tab* t : AllTabs()) {
         if (t->privateTab != privateTab && !(t->privateTab && !privateTab)) continue;
         if (SiteOf(*t) != site) continue;
         if (Muted(site, t->privateTab) != mute) continue;   // (a private override keeps its own state)
         t->siteMuted = mute;
         SetMuted(*t, mute);
     }
-    InvalidateChrome();
+    InvalidateChromeAll();
 }
 
 void SiteMuteApply(Tab& t) {

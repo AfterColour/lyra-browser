@@ -5,6 +5,7 @@
 // are drawn one at a time with WKPageDrawPageToImageForPrinting at the size they are shown. Any
 // change of printer, paper, orientation, margins, scale or backgrounds lays the page out again.
 // "Print" closes the preview and hands the choices to the print job (ui/Print.cpp).
+#include "ui/Windows.h"
 #include "ui/Print.h"
 #include "app/Log.h"
 #include "browser/Tab.h"
@@ -602,8 +603,7 @@ void DoPrint() {
     if (!dc) { Log("print preview: CreateDC failed for \"%s\"", ToUtf8(pr->name).c_str()); MessageBeep(MB_ICONERROR); return; }
     g_printPrinter = pr->name;
     SaveSettings();
-    Tab* tab = nullptr;
-    for (auto& t : g_tabs) if (t->id == s_tabId && t->state == TabState::Live) tab = t.get();
+    TabHere tab = FindTab(s_tabId);
     Log("print preview: print %d cop%s on \"%s\"", s_copies, s_copies == 1 ? "y" : "ies", ToUtf8(pr->name).c_str());
     Close();
     if (!tab || !StartPrintJob(*tab, dc, settings)) MessageBeep(MB_ICONWARNING);
@@ -718,7 +718,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
         s_edit = CreateOpaqueEdit(h, kEditId, GetModuleHandleW(nullptr));   // no visual style: our colours apply
         SendMessageW(s_edit, WM_SETFONT, (WPARAM)s_editFont, FALSE);
         SendMessageW(s_edit, EM_SETLIMITTEXT, 200, 0);
-        s_oldEdit = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)EditProc);
+        s_oldEdit = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)InWindow<EditProc>);
         HDC dc = GetDC(s_edit);
         HGDIOBJ old = SelectObject(dc, s_editFont);
         TEXTMETRICW tm = {};
@@ -875,7 +875,7 @@ void PrintActivePage() {
     if (!registered) {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = WndProc;
+        wc.lpfnWndProc = InWindow<WndProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraPrintPreview";
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -914,3 +914,11 @@ void PrintActivePage() {
     ApplyDwm(h);
     SetFocus(h);
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_wnd, s_edit, s_oldEdit, s_editFont, s_fieldBrush, s_editH, s_fBody, s_fSmall, s_fTitle,
+                  s_fBold, s_fIcon, s_fCaption, s_tabId, s_page, s_frame, s_texts, s_printers, s_printer,
+                  s_devmode, s_papers, s_paper, s_colorDevice, s_driverCopies, s_landscape, s_color,
+                  s_allPages, s_copies, s_ranges, s_rangesOk, s_geo, s_sheet, s_info, s_gen, s_computing,
+                  s_drawing, s_rects, s_bitmaps, s_bitmapFor, s_scroll, s_hover, s_hoverPart, s_down,
+                  s_tracking);

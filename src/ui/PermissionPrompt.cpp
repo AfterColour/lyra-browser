@@ -1,5 +1,6 @@
 // Lyra — окошко запроса разрешения под адресной строкой («Сайт запрашивает: показывать уведомления»).
 #include "ui/PermissionPrompt.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/Passwords.h"
 #include "browser/Permissions.h"
@@ -151,7 +152,7 @@ static void Paint(HDC hdc) {
 // The menu of a device field: every camera (or microphone) WebKit offers, the chosen one checked.
 static void ChooseDevice(size_t row) {
     if (row >= s_rows.size()) return;
-    const Tab* t = FindTab(s_tabId);
+    TabHere t = FindTab(s_tabId);
     const PermissionAsk* ask = t ? PermissionsPendingForTab(t->id) : nullptr;
     if (!ask || ask->seq != s_seq || s_source != 0) return;
     const bool camera = s_rows[row].camera;
@@ -284,7 +285,7 @@ static void Open(const PromptView& v) {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
         wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = PopupProc;
+        wc.lpfnWndProc = InWindow<PopupProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraPermissionPrompt";
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -319,7 +320,8 @@ void PermissionPromptUpdate() {
     const Tab* t = nullptr;
     HWND host = g_hWnd;
     if (!g_closing) {
-        const std::vector<Tab*> floating = FloatingTabs();
+        // (a page in a mini window: asked for once, by the window used last)
+        const std::vector<Tab*> floating = CurrentWindow() == FrontWindow() ? FloatingTabs() : std::vector<Tab*>();
         auto look = [&](bool front) {
             for (const Tab* f : floating)
                 if (!t && f->window && (!front || GetForegroundWindow() == f->window) && !IsIconic(f->window) && asks(f)) { t = f; host = f->window; }
@@ -397,3 +399,7 @@ void PermissionPromptUpdate() {
         SetWindowPos(s_popup, nullptr, p.x, p.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_popup, s_seq, s_host, s_tabId, s_source, s_title, s_site, s_what, s_no, s_yes, s_rows,
+                  s_hover, s_down, s_tracking, s_pos, s_fTitle, s_fText, s_fBold, s_fGlyph, s_fIcon);

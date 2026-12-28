@@ -16,6 +16,7 @@
 // ============================================================================
 #include <WebKit/WKTextChecker.h>
 #include "common/Platform.h"
+#include "ui/Windows.h"
 #include <tlhelp32.h>
 #include <shlwapi.h>
 #include "browser/AdBlock.h"
@@ -217,7 +218,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
 
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = MainWndProc;
+    wc.lpfnWndProc = InWindow<MainWndProc>;
     wc.hInstance = hInstance;
     wc.lpszClassName = CLASS_NAME;
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -232,6 +233,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     }
 
     UINT sysDpi = GetDpiForSystem();
+    WindowAdd();
     HWND hwnd = CreateWindowExW(
         0, CLASS_NAME, kAppName,
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
@@ -338,6 +340,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     QueryPerformanceFrequency(&qf);
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0)) {
+        WindowsIdle(msg);                                // (the message's window is the current one)
         if (LinkPreviewHandleKey(msg)) continue;
         if (MiniWindowHandleKey(msg)) continue;
         if (ShortcutsCapture(msg)) continue;             // Settings > Keyboard: new keys for a command

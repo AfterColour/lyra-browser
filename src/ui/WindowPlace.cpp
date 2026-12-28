@@ -3,6 +3,7 @@
 // window.txt: "<left> <top> <right> <bottom> <maximised 0|1> <dpi>", screen coordinates of the
 // window when it is not maximised, and the scale of the screen it was on.
 #include "ui/WindowPlace.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "core/Settings.h"
 #include "ui/AutoHide.h"
@@ -138,3 +139,6 @@ void WindowPlaceSizeChanged(WPARAM sizeType) {
     s_max = max;
     WindowPlaceSave();
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_ready, s_max, s_saved, s_hasSaved);

@@ -269,10 +269,7 @@ bool VolumeShown() {
     return s_hover == kMute || s_hover == kVolume || s_down == kVolume || GetTickCount() - s_volumeHoverAt < 450;
 }
 
-Tab* PipTab() {
-    for (auto& t : g_tabs) if (t->id == s_tabId && t->state == TabState::Live) return t.get();
-    return nullptr;
-}
+TabHere PipTab() { return s_tabId ? FindTab(s_tabId) : TabHere(); }      // (with its window)
 
 RECT WindowRc() { RECT rc; GetWindowRect(s_window, &rc); return rc; }
 
@@ -433,7 +430,7 @@ void RunJs(WKPageRef page, const std::string& js) {
 }
 
 void Command(const char* cmd, double arg = 0) {
-    Tab* t = PipTab();
+    TabHere t = PipTab();
     if (!t) return;
     char js[160];
     snprintf(js, sizeof(js), "window.__lyraPip && __lyraPip.cmd('%s', %.3f)", cmd, arg);
@@ -466,7 +463,7 @@ void OnState(WKTypeRef result, WKErrorRef, void*) {
 }
 
 void Poll() {
-    Tab* t = PipTab();
+    TabHere t = PipTab();
     if (!t || s_polling) return;
     s_polling = true;
     s_lastPoll = GetTickCount();
@@ -491,7 +488,7 @@ void ShowOverlay(bool show) {
 // Tells the engine (again) to draw the tab's marked video into the window. Repeated from time to time:
 // the marked video or its player change with the next video. `redraw`: the window was resized.
 void EnsureVideoInWindow(bool redraw) {
-    Tab* t = PipTab();
+    TabHere t = PipTab();
     if (!t || !t->page || !s_window) return;
     s_lastEnsure = GetTickCount();
     WKPageSetVideoPictureInPictureWindow(t->page, (uint64_t)(uintptr_t)s_window, redraw);
@@ -908,8 +905,7 @@ void OnLeaveMeasured(WKTypeRef result, WKErrorRef, void* ctx) {
     const unsigned long long tabId = (unsigned long long)(uintptr_t)ctx;
     std::wstring s;
     if (result && WKGetTypeID(result) == WKStringGetTypeID()) s = WKStr((WKStringRef)result);
-    Tab* t = nullptr;
-    for (auto& tp : g_tabs) if (tp->id == tabId && tp->state == TabState::Live) t = tp.get();
+    TabHere t = FindTab(tabId);
     float v[6] = {};
     RECT to;
     if (s_flyHasTarget && !IsRectEmpty(&s_flyClip)) return;
@@ -937,8 +933,7 @@ void OnEntered(WKTypeRef result, WKErrorRef, void* ctx) {
     const unsigned long long tabId = start->tabId;
     std::wstring size;
     if (result && WKGetTypeID(result) == WKStringGetTypeID()) size = WKStr((WKStringRef)result);
-    Tab* t = nullptr;
-    for (auto& tp : g_tabs) if (tp->id == tabId && tp->state == TabState::Live) t = tp.get();
+    TabHere t = FindTab(tabId);
     if (start->seq != s_startSeq) {
         // Cancelled (exit before the answer) or replaced by a start on another tab. The page marked
         // its video: unmark it, unless that tab is in picture-in-picture now or starts again (its
@@ -972,8 +967,7 @@ void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const 
     }
     WKPageRef page = nullptr;
     if (WKFrameInfoRef frame = WKScriptMessageGetFrameInfo(message)) page = WKFrameInfoGetPage(frame);
-    for (auto& t : g_tabs)
-        if (t->page == page && t->state == TabState::Live) {
+    if (TabHere t = FindTabOfPage(page); t && !t->window) do {
             // A window above all others is the person's wish, not the page's: just after a click
             // or a key press in Lyra.
             LASTINPUTINFO input = { sizeof(input) };
@@ -985,8 +979,7 @@ void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const 
             }
             // Not inside WebKit's callback: windows are created and views moved on the main loop.
             PostMessageW(g_hWnd, WM_APP_PIP, (WPARAM)t->id, what == L"request" ? 1 : 0);
-            break;
-        }
+        } while (false);
     WKStringRef r = WKStringCreateWithUTF8CString("");
     WKCompletionListenerComplete(reply, r);
     WKRelease(r);
@@ -1031,7 +1024,7 @@ void PipToggleActive() {
 }
 
 void PipExit(bool pause, bool showTab) {
-    Tab* t = PipTab();
+    TabHere t = PipTab();
     Log("pip: back%s", pause ? " (paused)" : "");
     // "Back to tab" with the main window on screen: the window's picture flies to the video (the
     // page is asked below where it is, once the tab is shown).
@@ -1044,7 +1037,7 @@ void PipExit(bool pause, bool showTab) {
     DestroyPipWindow();
     if (!t) return;
     int index = -1;
-    for (int i = 0; i < (int)g_tabs.size(); ++i) if (g_tabs[i].get() == t) index = i;
+    for (int i = 0; i < (int)g_tabs.size(); ++i) if (g_tabs[i].get() == t.get()) index = i;
     if (showTab && index >= 0) {
         if (IsIconic(g_hWnd)) ShowWindow(g_hWnd, SW_RESTORE);
         SetForegroundWindow(g_hWnd);
@@ -1074,7 +1067,7 @@ void PipDetach(Tab& t) {
 void PipMessage(WPARAM tabId, LPARAM what) {
     Log("pip: %s for tab#%llu", what == 1 ? "request" : "exit", (unsigned long long)tabId);
     if (what == 1) {
-        for (auto& t : g_tabs) if (t->id == (unsigned long long)tabId && t->state == TabState::Live) { PipStart(*t); return; }
+        if (TabHere t = FindTab((unsigned long long)tabId)) PipStart(*t);
     } else if (s_window && s_tabId == (unsigned long long)tabId) {
         PipExit(false, true);
     } else if (s_startSeq && s_startTab == (unsigned long long)tabId) {

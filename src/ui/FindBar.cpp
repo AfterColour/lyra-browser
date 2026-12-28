@@ -8,6 +8,7 @@
 // Two toggles left of the arrows narrow the search: Aa matches case, ab whole words only
 // (Alt+C / Alt+W while typing); they stay as set for the rest of the session.
 #include "ui/FindBar.h"
+#include "ui/Windows.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "core/Localization.h"
@@ -386,7 +387,7 @@ void FindBarShow() {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
         wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = BarProc;
+        wc.lpfnWndProc = InWindow<BarProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraFindBar";
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -422,7 +423,7 @@ void FindBarShow() {
         SetWindowTheme(s_edit, L"", L"");
         SendMessageW(s_edit, WM_SETFONT, (WPARAM)s_editFont, FALSE);
         SendMessageW(s_edit, EM_SETCUEBANNER, TRUE, (LPARAM)Tr(L"Find on page", L"Найти на странице"));
-        s_oldEditProc = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)EditProc);
+        s_oldEditProc = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)InWindow<EditProc>);
         // The last search comes back, selected, ready to be searched again or typed over.
         if (!s_query.empty()) {
             const std::wstring q = s_query;
@@ -455,3 +456,8 @@ void FindBarShow() {
         SendMessageW(s_edit, EM_SETSEL, 0, -1);
     }
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_bar, s_edit, s_oldEditProc, s_editFont, s_fieldBrush, s_fCount, s_fGlyph, s_fToggle,
+                  s_tracking, s_hover, s_down, s_matchCase, s_wholeWord, s_tip, s_tabId, s_query, s_count,
+                  s_index, s_pendingStep, s_pendingDir);

@@ -58,12 +58,13 @@ UINT ProfilesChangedMessage() {
 void ProfilesChangedHere() {
     const size_t before = s_cached ? s_count : 0;
     CacheProfiles();
-    if (g_hWnd) {
-        if ((before > 1) != (s_count > 1)) RefreshLayout();   // the toolbar's profile button comes or goes
+    const bool other = (before > 1) != (s_count > 1);
+    EachWindow([other] {
+        if (other) RefreshLayout();   // the toolbar's profile button comes or goes
         InvalidateChrome();
         UpdateWindowTitle();
         ProfileTaskbarButtonCreated(g_hWnd);
-    }
+    });
     SettingsRebuild();
 }
 
@@ -71,7 +72,9 @@ void ProfilesTellOthers() {
     const UINT msg = ProfilesChangedMessage();
     EnumWindows([](HWND w, LPARAM l) -> BOOL {
         wchar_t cls[64];
-        if (w != g_hWnd && GetClassNameW(w, cls, 64) && wcscmp(cls, g_lyraWindowClass) == 0)
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (pid != GetCurrentProcessId() && GetClassNameW(w, cls, 64) && wcscmp(cls, g_lyraWindowClass) == 0)
             PostMessageW(w, (UINT)l, 0, 0);
         return TRUE;
     }, (LPARAM)msg);

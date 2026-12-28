@@ -58,7 +58,7 @@ void Set(St st, const std::wstring& version = L"", const std::wstring& error = L
         if (!version.empty()) s_version = version;
         s_error = error;
     }
-    if (g_hWnd) PostMessageW(g_hWnd, WM_APP_UPDATE, 0, 0);
+    if (g_appWnd) PostMessageW(g_appWnd, WM_APP_UPDATE, 0, 0);
 }
 
 long long NowSec() {
@@ -308,11 +308,11 @@ void UpdaterInit() {
         if (TestMode() == L"ready") Set(St::Ready, L"9.9.9");
         return;
     }
-    SetTimer(g_hWnd, TIMER_UPDATE, 20 * 1000, nullptr);     // the first look soon after start
+    SetTimer(g_appWnd, TIMER_UPDATE, 20 * 1000, nullptr);     // the first look soon after start
 }
 
 void UpdaterTimer() {
-    SetTimer(g_hWnd, TIMER_UPDATE, 3600 * 1000, nullptr);   // then every hour, checking once a day
+    SetTimer(g_appWnd, TIMER_UPDATE, 3600 * 1000, nullptr);   // then every hour, checking once a day
     // Another profile may have checked today and downloaded the update: the first look in this
     // process also goes when a download is waiting, so this Lyra knows it is ready too.
     static bool lookedHere = false;
@@ -329,20 +329,20 @@ void UpdaterCheckNow() { Start(true); }
 void UpdaterChanged() {
     SettingsRefresh();
     if (!g_hWnd || g_closing) return;
-    if (UpdaterDownloading()) SetTimer(g_hWnd, TIMER_UPDATE_PROGRESS, 250, nullptr);
+    if (UpdaterDownloading()) SetTimer(g_appWnd, TIMER_UPDATE_PROGRESS, 250, nullptr);
     // The toolbar has a "Restart" button while an update is ready. (While a tab opens or closes
     // the layout is computed again anyway, when it is done.)
     static bool shown = false;
     if (UpdaterReady() != shown) {
         shown = !shown;
-        if (!g_tabOp) RefreshLayout(true);
+        if (!g_tabOp) RefreshLayoutAll(true);
     }
 }
 
 void UpdaterProgressTimer() {
     static int last = -1;
     if (!UpdaterDownloading()) {
-        KillTimer(g_hWnd, TIMER_UPDATE_PROGRESS);
+        KillTimer(g_appWnd, TIMER_UPDATE_PROGRESS);
         last = -1;
         return;
     }
@@ -395,7 +395,7 @@ void UpdaterRestartAndInstall() {
     if (const int running = DownloadsRunning())
         ask = std::wstring(Tr(L"Downloads in progress: ", L"Идут загрузки: ")) + std::to_wstring(running) +
               Tr(L".\n\nClose Lyra and stop them?", L".\n\nЗакрыть Lyra и прервать их?");
-    if (std::any_of(g_tabs.begin(), g_tabs.end(), [](const auto& t) { return t->privateTab; })) {
+    if (const std::vector<Tab*> tabs = AllTabs(); std::any_of(tabs.begin(), tabs.end(), [](const Tab* t) { return t->privateTab; })) {
         if (!ask.empty()) ask += L"\n\n";
         ask += Tr(L"Private tabs will not come back after the restart. Restart anyway?",
                   L"Приватные вкладки после перезапуска не вернутся. Всё равно перезапустить?");
@@ -423,7 +423,7 @@ void UpdaterRestartAndInstall() {
         s_restarting = false;
         return;
     }
-    PostMessageW(g_hWnd, WM_CLOSE, 0, 0);
+    PostMessageW(g_appWnd, WM_CLOSE, 0, 0);
 }
 
 bool UpdaterRestarting() { return s_restarting; }

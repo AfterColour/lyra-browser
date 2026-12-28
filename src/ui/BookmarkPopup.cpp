@@ -3,6 +3,7 @@
 // A small window owned by the main window, under the star. It takes the keyboard focus (the name
 // can be edited at once) and closes when it loses it, keeping the bookmark with the new name.
 #include "ui/BookmarkPopup.h"
+#include "ui/Windows.h"
 #include "browser/Bookmarks.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
@@ -331,7 +332,7 @@ void BookmarkCurrentPage() {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
         wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = PopupProc;
+        wc.lpfnWndProc = InWindow<PopupProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraBookmarkPopup";
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -375,7 +376,7 @@ void BookmarkCurrentPage() {
         SendMessageW(s_edit, WM_SETFONT, (WPARAM)s_editFont, FALSE);
         const Bookmark* b = BookmarkGet(s_id);
         SetWindowTextW(s_edit, b ? b->title.c_str() : L"");
-        s_oldEditProc = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)EditProc);
+        s_oldEditProc = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)InWindow<EditProc>);
     }
     PopupShow(s_popup, true);
     SetForegroundWindow(s_popup);
@@ -385,3 +386,8 @@ void BookmarkCurrentPage() {
     }
     InvalidateChrome();
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_popup, s_edit, s_oldEditProc, s_id, s_justAdded, s_hover, s_down, s_inMenu, s_closing,
+                  s_tracking, s_closedAt, s_editFont, s_fieldBrush, s_fTitle, s_fText, s_fBold, s_fLabel,
+                  s_fGlyph);

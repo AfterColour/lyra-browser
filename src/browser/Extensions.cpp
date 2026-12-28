@@ -1,5 +1,6 @@
 // Lyra — расширения браузера (см. Extensions.h).
 #include "app/SafeMode.h"
+#include "ui/Windows.h"
 #include "browser/Extensions.h"
 #include "ui/Animation.h"
 #include "app/Log.h"
@@ -829,7 +830,7 @@ void Changed() {
     DnrSyncAll();                         // extensions' network rules
     AdBlockRefreshUserScripts();          // pages loaded from now on get the new set
     SettingsRefresh();
-    if (g_hWnd) RefreshLayout();          // the toolbar buttons
+    RefreshLayoutAll();                   // the toolbar buttons
 }
 
 // ---- installing ---------------------------------------------------------------------------------
@@ -960,11 +961,12 @@ void EvalInWorld(WKPageRef page, const std::wstring& world, const std::string& s
 bool Visible(const Tab& t) { return t.state == TabState::Live && !t.privateTab && (!t.window || t.detached); }
 
 std::string TabJson(const Tab& t) {
+    WindowScope scope(t.home);
     int index = -1;
     for (int i = 0; i < (int)g_tabs.size(); ++i) if (g_tabs[i].get() == &t) index = i;
     const bool active = index == g_active;
     const std::wstring url = t.lazyPending ? t.lazyUrl : t.url;
-    return "{\"id\":" + std::to_string(t.id) + ",\"index\":" + std::to_string(index) + ",\"windowId\":1" +
+    return "{\"id\":" + std::to_string(t.id) + ",\"index\":" + std::to_string(index) + ",\"windowId\":" + std::to_string(WindowId(CurrentWindow())) +
            ",\"active\":" + (active ? "true" : "false") + ",\"highlighted\":" + (active ? "true" : "false") +
            ",\"selected\":" + (active ? "true" : "false") + ",\"pinned\":" + (t.pinned ? "true" : "false") +
            ",\"audible\":" + (t.audible ? "true" : "false") + ",\"discarded\":" + ((t.sleeping || t.lazyPending) ? "true" : "false") +
@@ -973,11 +975,15 @@ std::string TabJson(const Tab& t) {
            ",\"status\":\"" + (t.loading ? "loading" : "complete") + "\",\"groupId\":-1}";
 }
 
-Tab* TabById(const JsonValue* v) {
-    if (!v || v->type == JsonValue::Null) { Tab* t = ActiveTab(); return t && Visible(*t) ? t : nullptr; }
-    if (v->type != JsonValue::Number) return nullptr;
-    Tab* t = FindTab((unsigned long long)v->n);
+TabHere TabById(const JsonValue* v) {
+    Tab* t = !v || v->type == JsonValue::Null ? ActiveTab() : v->type == JsonValue::Number ? FindTab((unsigned long long)v->n).get() : nullptr;
     return t && Visible(*t) ? t : nullptr;
+}
+
+// chrome.windows.WINDOW_ID_CURRENT (-2) and none: the window the user is at.
+LyraWindow* WindowByArg(const JsonValue* v) {
+    if (!v || v->type != JsonValue::Number || v->n < 0) return FrontWindow();
+    return WindowById((int)v->n);
 }
 
 // A Chrome match pattern (or "<all_urls>") against a URL.
@@ -1019,9 +1025,12 @@ bool MatchUrl(const std::string& pattern, const std::string& url) {
 
 std::string TabsQuery(const JsonValue& info) {
     std::string out = "[";
-    for (int i = 0; i < (int)g_tabs.size(); ++i) {
+    const JsonValue* wid = info.get("windowId");
+    const bool front = info.flag("currentWindow") || info.flag("lastFocusedWindow");
+    EachWindow([&] { for (int i = 0; i < (int)g_tabs.size(); ++i) {
         const Tab& t = *g_tabs[i];
-        if (!Visible(t)) continue;
+        if (!Visible(t) || MainWindowAway()) continue;
+        if ((front || wid) && CurrentWindow() != (front ? FrontWindow() : WindowByArg(wid))) continue;
         auto wants = [&](const char* key, bool value) { const JsonValue* v = info.get(key); return !v || v->type != JsonValue::Bool || v->b == value; };
         if (!wants("active", i == g_active) || !wants("highlighted", i == g_active) || !wants("pinned", t.pinned) ||
             !wants("audible", t.audible) || !wants("discarded", t.sleeping || t.lazyPending) || !wants("muted", t.muted))
@@ -1038,7 +1047,7 @@ std::string TabsQuery(const JsonValue& info) {
         if (const JsonValue* ti = info.get("title")) if (ti->isString() && !Glob(ti->s, ToUtf8(t.title))) continue;
         if (out.size() > 1) out += ",";
         out += TabJson(t);
-    }
+    } });
     return out + "]";
 }
 
@@ -1059,7 +1068,7 @@ std::string WindowJson() {
     RECT r = {};
     if (g_hWnd) GetWindowRect(g_hWnd, &r);
     const bool max = g_hWnd && IsZoomed(g_hWnd), min = g_hWnd && IsIconic(g_hWnd);
-    return "{\"id\":1,\"focused\":" + std::string(GetForegroundWindow() == g_hWnd ? "true" : "false") +
+    return "{\"id\":" + std::to_string(WindowId(CurrentWindow())) + ",\"focused\":" + std::string(GetForegroundWindow() == g_hWnd ? "true" : "false") +
            ",\"top\":" + std::to_string(r.top) + ",\"left\":" + std::to_string(r.left) + ",\"width\":" + std::to_string(r.right - r.left) +
            ",\"height\":" + std::to_string(r.bottom - r.top) + ",\"incognito\":false,\"type\":\"normal\",\"state\":\"" +
            (min ? "minimized" : max ? "maximized" : "normal") + "\",\"alwaysOnTop\":false}";
@@ -1630,7 +1639,7 @@ void StorageChanged(const Extension& e, const std::string& changes, const std::s
     FramesEvent(e.info.id, script);
     auto w = s_storageWatchers.find(e.info.id);
     if (w == s_storageWatchers.end() || w->second.empty()) return;
-    for (auto& t : g_tabs)
+    for (Tab* t : AllTabs())
         if (Visible(*t) && t->page && w->second.count(t->page)) EvalInWorld(t->page, World(e), script, nullptr, nullptr);
     for (Tab* t : FloatingTabs())
         if (Visible(*t) && t->page && w->second.count(t->page)) EvalInWorld(t->page, World(e), script, nullptr, nullptr);
@@ -1797,17 +1806,16 @@ void OnPortReached(WKTypeRef result, WKErrorRef, void* context) {
         if (it->second.receivers[i].content) { it->second.receivers[i].page = nullptr; DropReceiver(id, i); return; }
 }
 
-Tab* TabOfPage(WKPageRef page) {
-    for (auto& t : g_tabs) if (page && t->page == page) return Visible(*t) ? t.get() : nullptr;
-    for (Tab* t : FloatingTabs()) if (page && t->page == page) return Visible(*t) ? t : nullptr;
-    return nullptr;
+TabHere TabOfPage(WKPageRef page) {
+    Tab* t = FindTabOfPage(page).get();
+    return t && Visible(*t) ? t : nullptr;
 }
 
 // runtime.MessageSender for a message (or a port) from `fromPage`.
 std::string SenderJson(const Extension& e, bool content, WKPageRef fromPage, bool mainFrame) {
     std::string sender = "{\"id\":" + JsonQuote(ToUtf8(e.info.id));
     if (content) {
-        if (Tab* tab = TabOfPage(fromPage))
+        if (TabHere tab = TabOfPage(fromPage))
             sender += ",\"tab\":" + TabJson(*tab) + ",\"url\":" + JsonQuote(ToUtf8(tab->pageUrl)) + ",\"frameId\":" + (mainFrame ? "0" : "1") +
                       ",\"origin\":" + JsonQuote(ToUtf8(tab->pageUrl));
     } else sender += ",\"url\":" + JsonQuote(ToUtf8(ExtBase(e)));
@@ -1991,7 +1999,7 @@ void DnrSync(const Extension& e) {
     const std::wstring id = e.info.id, dir = e.info.dir;
     std::thread([id, dir, src, gen] {
         auto* job = new DnrJob{ id, gen, DnrConvert(src, dir) };
-        if (!g_hWnd || !PostMessageW(g_hWnd, WM_APP_DNR, 0, (LPARAM)job)) delete job;
+        if (!g_appWnd || !PostMessageW(g_appWnd, WM_APP_DNR, 0, (LPARAM)job)) delete job;
     }).detach();
 }
 
@@ -2401,7 +2409,7 @@ void WrLoadEvent(const std::string& event, WKDictionaryRef info, WKResourceLoadD
 void OnDecideResourceLoad(WKPageRef page, WKDictionaryRef info, WKResourceLoadDecisionRef decision, const void*) {
     const std::string event = info ? DictString(info, "event") : std::string();
     if (!event.empty() && event != "request") { WrLoadEvent(event, info, decision); return; }
-    Tab* t = s_wrActive ? TabOfPage(page) : nullptr;
+    TabHere t = s_wrActive ? TabOfPage(page) : TabHere();
     if (!t || !info) { WKResourceLoadDecisionComplete(decision, 0, nullptr, nullptr, nullptr); return; }
     WrRequest r;
     r.decision = decision;
@@ -2455,7 +2463,7 @@ void WrUpdateActive() {
     if (any == s_wrActive) return;
     s_wrActive = any;
     Log("webRequest: %s", any ? "listening (tabs' loads go through extensions)" : "off");
-    for (auto& t : g_tabs) WrSetPage(t->page, any);
+    for (Tab* t : AllTabs()) WrSetPage(t->page, any);
     if (!any)                                           // what still waits goes on
         for (auto& [id, r] : s_wrRequests) r.pending = 0;
     std::vector<int> ids;
@@ -2587,17 +2595,17 @@ void HandleMessage(const HandlerCtx& ctx, WKScriptMessageRef message, WKCompleti
         opener.page = fromPage;
         opener.content = ctx.content;
         if (ctx.content) {
-            if (Tab* t = TabOfPage(fromPage)) opener.tabId = t->id;
+            if (TabHere t = TabOfPage(fromPage)) opener.tabId = t->id;
             if (fromFrame && !mainFrame) { opener.frame = fromFrame; WKRetain(fromFrame); }
         } else if (ctx.tabFrame) {                           // its page inside a tab: answered in that frame
-            if (Tab* t = TabOfPage(fromPage)) opener.tabId = t->id;
+            if (TabHere t = TabOfPage(fromPage)) opener.tabId = t->id;
             if (fromFrame) { opener.frame = fromFrame; WKRetain(fromFrame); }
         }
         const JsonValue* tabId = msg.get("tabId");
         const bool toTab = tabId && tabId->type == JsonValue::Number;
         std::vector<PortEnd> receivers;
         if (toTab) {
-            Tab* t = ctx.content ? nullptr : TabById(tabId);
+            TabHere t = ctx.content ? TabHere() : TabById(tabId);
             if (t && t->page && !e->scripts.empty()) { PortEnd r; r.page = t->page; r.content = true; r.tabId = t->id; receivers.push_back(r); }
         } else {
             if (host) WakeFor(*host, "runtime.onConnect");
@@ -2668,7 +2676,7 @@ void HandleMessage(const HandlerCtx& ctx, WKScriptMessageRef message, WKCompleti
             f.frame = fromFrame;
             WKRetain(fromFrame);
             f.frameId = id;
-            if (Tab* t = TabOfPage(fromPage)) f.tabId = t->id;
+            if (TabHere t = TabOfPage(fromPage)) f.tabId = t->id;
             s_tabFrames.push_back(f);
         }
         answer = "{\"value\":null}";
@@ -2684,21 +2692,33 @@ void HandleMessage(const HandlerCtx& ctx, WKScriptMessageRef message, WKCompleti
     if (op.rfind("notifications.", 0) == 0) { answer = NotificationsOp(*e, msg, op); return; }
     if (op == "tabs.query") { answer = "{\"value\":" + TabsQuery(msg.get("info") ? *msg.get("info") : JsonValue()) + "}"; return; }
     if (op == "tabs.get") {
-        Tab* t = TabById(msg.get("tabId"));
+        TabHere t = TabById(msg.get("tabId"));
         answer = t ? "{\"value\":" + TabJson(*t) + "}" : "{\"error\":\"No tab with this id.\"}";
         return;
     }
-    if (op == "windows.get") { answer = "{\"value\":" + WindowJson() + "}"; return; }
+    if (op == "windows.get") {
+        LyraWindow* w = WindowByArg(msg.get("windowId"));
+        WindowScope scope(w);
+        answer = w ? "{\"value\":" + WindowJson() + "}" : "{\"error\":\"No window with this id.\"}";
+        return;
+    }
+    if (op == "windows.getAll") {
+        std::string all;
+        EachWindow([&all] { if (!MainWindowAway()) all += (all.empty() ? "" : ",") + WindowJson(); });
+        answer = "{\"value\":[" + all + "]}";
+        return;
+    }
     if (op == "tabs.create") {
         const JsonValue* props = msg.get("props");
         const std::wstring url = ResolveExtensionUrl(*e, props ? props->str("url") : "");
         const bool active = !props || props->flag("active", true);
+        WindowScope scope(props ? WindowByArg(props->get("windowId")) : FrontWindow());
         Tab* t = OpenInNewTab(url.empty() ? L"lyra://start" : url, !active, false);
         answer = t ? "{\"value\":" + TabJson(*t) + "}" : "{\"error\":\"the tab could not be opened\"}";
         return;
     }
     if (op == "tabs.update") {
-        Tab* t = TabById(msg.get("tabId"));
+        TabHere t = TabById(msg.get("tabId"));
         if (!t) { answer = "{\"error\":\"No tab with this id.\"}"; return; }
         if (const JsonValue* props = msg.get("props")) {
             const std::string url = props->str("url");
@@ -2711,24 +2731,22 @@ void HandleMessage(const HandlerCtx& ctx, WKScriptMessageRef message, WKCompleti
         return;
     }
     if (op == "tabs.remove") {
-        std::vector<int> close;
+        std::vector<unsigned long long> close;
         if (const JsonValue* ids = msg.get("tabIds"))
             for (auto& v : ids->items) {
-                int index = -1;
-                if (v.type == JsonValue::Number) if (Tab* t = FindTab((unsigned long long)v.n, &index); t && Visible(*t)) close.push_back(index);
+                if (v.type == JsonValue::Number) if (TabHere t = FindTab((unsigned long long)v.n); t && !t->window && Visible(*t)) close.push_back(t->id);
             }
-        std::sort(close.rbegin(), close.rend());
-        for (int i : close) CloseTab(i);
+        for (unsigned long long id : close) { int i = -1; if (TabHere t = FindTab(id, &i)) CloseTab(i); }
         answer = "{\"value\":null}";
         return;
     }
     if (op == "tabs.reload") {
-        if (Tab* t = TabById(msg.get("tabId"))) WKPageReload(t->page);
+        if (TabHere t = TabById(msg.get("tabId"))) WKPageReload(t->page);
         answer = "{\"value\":null}";
         return;
     }
     if (op == "tabs.sendMessage") {
-        Tab* t = TabById(msg.get("tabId"));
+        TabHere t = TabById(msg.get("tabId"));
         if (!t || !t->page || e->scripts.empty()) { answer = kNoReceiver; return; }
         const std::string sender = "{\"id\":" + JsonQuote(ToUtf8(e->info.id)) + ",\"url\":" + JsonQuote(ToUtf8(ExtBase(*e))) + "}";
         const int callId = NewCall(reply, 1);
@@ -2737,7 +2755,7 @@ void HandleMessage(const HandlerCtx& ctx, WKScriptMessageRef message, WKCompleti
         return;
     }
     if (op == "scripting.executeScript" || op == "scripting.insertCSS") {
-        Tab* t = TabById(msg.get("tabId"));
+        TabHere t = TabById(msg.get("tabId"));
         if (!t || !t->page) { answer = "{\"error\":\"No tab with this id.\"}"; return; }
         const bool css = op == "scripting.insertCSS";
         const bool mainWorld = msg.str("world") == "MAIN";
@@ -3624,7 +3642,7 @@ void ExtensionsOnTabUpdated(Tab* t) {
 
 void ExtensionsOnTabActivated(Tab* t) {
     if (!t || !Visible(*t) || s_hosts.empty()) return;
-    Broadcast("tabs.onActivated", "[{\"tabId\":" + std::to_string(t->id) + ",\"windowId\":1}]");
+    Broadcast("tabs.onActivated", "[{\"tabId\":" + std::to_string(t->id) + ",\"windowId\":" + std::to_string(WindowId(CurrentWindow())) + "}]");
 }
 
 void ExtensionsOnTabCommitted(Tab* t) {
@@ -3653,7 +3671,7 @@ void ExtensionsOnTabRemoved(unsigned long long id) {
         }
     if (!s_ports.empty()) DropPorts([id](const PortEnd& end) { return (end.content || end.frame) && end.tabId == id; });
     if (s_hosts.empty()) return;
-    Broadcast("tabs.onRemoved", "[" + std::to_string(id) + ",{\"windowId\":1,\"isWindowClosing\":false}]");
+    Broadcast("tabs.onRemoved", "[" + std::to_string(id) + ",{\"windowId\":" + std::to_string(WindowId(CurrentWindow())) + ",\"isWindowClosing\":false}]");
 }
 
 void ExtensionsListPages(std::vector<std::pair<std::wstring, WKPageRef>>& out) {
@@ -3966,7 +3984,7 @@ void ExtensionSetPinned(const std::wstring& id, bool pinned) {
     e->info.pinned = pinned;
     WritePrivateProfileStringW(L"Lyra", L"Toolbar", pinned ? L"1" : L"0", (e->info.dir + L"\\lyra.ini").c_str());
     SettingsRefresh();
-    if (g_hWnd) RefreshLayout();
+    RefreshLayoutAll();
 }
 
 // ---- context menu items --------------------------------------------------------------------------
@@ -4022,7 +4040,7 @@ void ExtensionMenuClicked(const std::wstring& extId, const std::string& itemId, 
     if (m.type == "checkbox" || m.type == "radio")
         info += std::string(",\"wasChecked\":") + (was ? "true" : "false") + ",\"checked\":" + (m.checked ? "true" : "false");
     info += "}";
-    Tab* t = FindTab(tabId);
+    TabHere t = FindTab(tabId);
     const std::string tab = t ? TabJson(*t) : "null";
     Log("extensions: menu item %s of %ls chosen", itemId.c_str(), extId.c_str());
     auto h = s_hosts.find(extId);
@@ -4031,7 +4049,7 @@ void ExtensionMenuClicked(const std::wstring& extId, const std::string& itemId, 
 }
 
 void ExtensionsFrameSeen(WKPageRef page, WKFrameInfoRef frame) {
-    Tab* t = page && frame ? TabOfPage(page) : nullptr;
+    TabHere t = page && frame ? TabOfPage(page) : TabHere();
     if (!t) return;
     const uint64_t id = FrameIdOf(frame);
     auto& list = s_seenFrames[t->id];

@@ -3,6 +3,7 @@
 // A window owned by the main window, under the downloads button, like the bookmark bubble: it is
 // activated and closes as soon as it loses the focus.
 #include "ui/DownloadsPopup.h"
+#include "ui/Windows.h"
 #include "browser/Downloads.h"
 #include "browser/StartPage.h"
 #include "browser/TabManager.h"
@@ -423,7 +424,7 @@ void DownloadsPopupShow() {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
         wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = PopupProc;
+        wc.lpfnWndProc = InWindow<PopupProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraDownloadsPopup";
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -481,10 +482,10 @@ static void OnDownloadsChanged(bool listChanged) {
     const bool button = !list.empty();
     if (button != hadButton) {
         hadButton = button;
-        RefreshLayout(true);
+        RefreshLayoutAll(true);
     }
-    InvalidateChrome();
-    DownloadsPopupRefresh();
+    InvalidateChromeAll();
+    EachWindow([] { DownloadsPopupRefresh(); });
     PushDownloadsToPages();
     if (!listChanged) return;
     const long long newest = list.empty() ? 0 : list.front().id;
@@ -513,3 +514,7 @@ void DownloadsPopupRefresh() {
     if (wr.bottom - wr.top != PopupH()) { PopupRevealStop(s_popup); PlacePopup(); }
     InvalidateRect(s_popup, nullptr, FALSE);
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_popup, s_closedAt, s_tracking, s_inMenu, s_fTitle, s_fName, s_fSmall, s_fGlyph, s_hover,
+                  s_down);

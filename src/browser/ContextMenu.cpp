@@ -257,7 +257,7 @@ WKArrayRef BuildMenu(WKArrayRef proposed, const Tab& t, Builder& b) {
 }
 
 void OnGetMenu(WKPageRef, WKArrayRef proposed, WKArrayRef* newMenu, WKHitTestResultRef hit, WKTypeRef, const void* clientInfo) {
-    Tab* t = ResolveTab(clientInfo, "contextMenu");
+    TabHere t = ResolveTab(clientInfo, "contextMenu");
     if (!t || !hit) { if (proposed) WKRetain(proposed); *newMenu = proposed; return; }
     s_menu = MenuContext();
     s_menu.tabId = t->id;
@@ -291,7 +291,7 @@ void OnGetMenu(WKPageRef, WKArrayRef proposed, WKArrayRef* newMenu, WKHitTestRes
         VideoSpeedQuery(*t, s_menu.media, [tabId, needSelection](double rate) {
             if (s_menu.tabId != tabId) return;
             s_menu.speed = rate;
-            Tab* tab = FindTab(tabId);
+            TabHere tab = FindTab(tabId);
             if (needSelection && tab) RequestMenuSelection(*tab);
             else PostMessageW(g_hWnd, WM_APP_PAGE_MENU, 0, 0);
         });
@@ -347,7 +347,7 @@ const char kSelectionJs[] =
 
 void OnSelectionForSearch(WKTypeRef result, WKErrorRef, void* ctx) {
     const unsigned long long tabId = (unsigned long long)(uintptr_t)ctx;
-    Tab* t = FindTab(tabId);
+    TabHere t = FindTab(tabId);
     if (!t || !result || WKGetTypeID(result) != WKStringGetTypeID()) return;
     std::wstring text = TrimWs(WKStr((WKStringRef)result));
     for (auto& ch : text) if (ch == L'\n' || ch == L'\r' || ch == L'\t') ch = L' ';
@@ -357,6 +357,7 @@ void OnSelectionForSearch(WKTypeRef result, WKErrorRef, void* ctx) {
 }
 
 void OnSelectionForMenu(WKTypeRef result, WKErrorRef, void* ctx) {
+    TabHere t = FindTab((unsigned long long)(uintptr_t)ctx);       // (its window)
     if ((unsigned long long)(uintptr_t)ctx == s_menu.tabId && result && WKGetTypeID(result) == WKStringGetTypeID())
         s_menu.selectionText = TrimWs(WKStr((WKStringRef)result));
     PostMessageW(g_hWnd, WM_APP_PAGE_MENU, 0, 0);
@@ -395,7 +396,8 @@ void AddExtEntry(HMENU parent, const ExtensionMenuEntry& e) {
 }
 
 void OnItemSelected(WKPageRef, WKContextMenuItemRef item, const void* clientInfo) {
-    if (!ResolveTab(clientInfo, "contextMenuItem")) return;
+    TabHere t = ResolveTab(clientInfo, "contextMenuItem");
+    if (!t) return;
     // Out of WebKit's callback: tabs are created and dialogs shown on the main loop.
     PostMessageW(g_hWnd, WM_APP_CONTEXT_MENU, (WPARAM)WKContextMenuItemGetTag(item), 0);
 }
@@ -440,7 +442,7 @@ void ContextMenuShow() {
     s_pendingItems = nullptr;
     if (!items) return;
     const unsigned long long tabId = s_menu.tabId;
-    Tab* t = FindTab(tabId);
+    TabHere t = FindTab(tabId);
     HWND view = t ? (t->hwnd ? t->hwnd : t->pipHwnd) : nullptr;
     if (!t || !view || !IsWindow(view) || MenuActive()) { WKRelease(items); return; }
     HMENU m = CreatePopupMenu();
@@ -495,7 +497,7 @@ void ContextMenuShow() {
     int pos = -1;
     const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, s_pendingPt.x, s_pendingPt.y, t->window ? t->window : g_hWnd, &chosen, &pos);
     if (cmd >= (int)kSpeedCommand && cmd < (int)kSpeedCommand + kVideoSpeedCount) {
-        if (Tab* st = FindTab(tabId)) VideoSpeedSet(*st, s_menu.media, kVideoSpeeds[cmd - kSpeedCommand]);
+        if (TabHere st = FindTab(tabId)) VideoSpeedSet(*st, s_menu.media, kVideoSpeeds[cmd - kSpeedCommand]);
     } else if (cmd >= (int)kExtCommand && cmd - kExtCommand < s_extCommands.size()) {
         const auto [extId, itemId] = s_extCommands[cmd - kExtCommand];
         ExtensionMenuClicked(extId, itemId, ec, tabId);
@@ -508,7 +510,7 @@ void ContextMenuShow() {
 
 void ContextMenuCommand(WPARAM tag) {
     const MenuContext c = s_menu;
-    Tab* t = FindTab(c.tabId);
+    TabHere t = FindTab(c.tabId);
     if (!t) return;
     Log("context menu: item %u", (unsigned)(tag - kWKContextMenuItemBaseApplicationTag));
     switch ((WKContextMenuItemTag)tag) {

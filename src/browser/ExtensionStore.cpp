@@ -1,5 +1,6 @@
 // Lyra - installing extensions from Chrome Web Store / Firefox Add-ons and from .crx / .xpi.
 #include "browser/ExtensionStore.h"
+#include "ui/Windows.h"
 #include "browser/Extensions.h"
 #include "app/Http.h"
 #include "app/Log.h"
@@ -210,7 +211,7 @@ void Fetch(std::wstring url, std::wstring amoSlug, std::wstring from) {
         }
         Log("extensions: download %ls %s%ls", url.c_str(), f->ok ? "done" : "failed: ", f->ok ? L"" : f->err.c_str());
         s_busy = false;
-        if (!g_hWnd || !PostMessageW(g_hWnd, WM_APP_EXT_INSTALL, 1, (LPARAM)f)) delete f;
+        if (!g_appWnd || !PostMessageW(g_appWnd, WM_APP_EXT_INSTALL, 1, (LPARAM)f)) delete f;
     }).detach();
 }
 

@@ -266,8 +266,8 @@ bool SiteWarningsFailed(Tab& t, const std::wstring& url, const std::wstring& det
 
 void SiteWarningsRevoked(const std::wstring& host) {
     s_revoked.insert(host);
-    for (auto& t : g_tabs)
-        if (t->state == TabState::Live && t->page && t->warnKind == kNone && UrlHost(t->pageUrl) == host)
+    for (Tab* tab : AllTabs())
+        if (TabHere t = tab; t->state == TabState::Live && t->page && t->warnKind == kNone && UrlHost(t->pageUrl) == host)
             ShowWarning(*t, kRevoked, t->pageUrl, t->pageUrl, L"");
 }
 

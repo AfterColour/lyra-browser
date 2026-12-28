@@ -40,8 +40,13 @@ void LoadInstead(Tab& t, const std::wstring& from, const std::wstring& url);
 std::wstring TabAddress(Tab& t);
 void UpdateWindowTitle();              // the active tab's title (and the profile's name) on the window
 void SelectTab(int i);
-Tab* ResolveTab(const void* clientInfo, const char* what);
-Tab* FindTab(unsigned long long id, int* index = nullptr);
+TabHere ResolveTab(const void* clientInfo, const char* what);
+// In any window (the current one first). `index` is its place in the list of ITS window: only valid
+// while the TabHere lives, unless that is the current one anyway.
+TabHere FindTab(unsigned long long id, int* index = nullptr);
+bool FindTabHere(unsigned long long id, int* index);   // only in the current window's list
+std::vector<Tab*> AllTabs();                           // of every window (not the mini windows'), this one's first
+TabHere FindTabOfPage(WKPageRef page);                // the mini windows' too
 void NavigateActive(const std::wstring& input);
 // `select` = false: the tab is added hidden, the active tab stays (session restore).
 Tab* CreateTabWithConfiguration(WKPageConfigurationRef conf, bool openedByPage, bool select = true);

@@ -7,6 +7,7 @@
 // page itself stays where it is underneath; once the sheet is still, the open tab's card shows it
 // live (a DWM thumbnail of the window), the other cards show their last picture.
 #include "ui/Overview.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/Favicons.h"
 #include "browser/Session.h"
@@ -284,7 +285,7 @@ void AskNext() {
     while (!s_asking && s_open && !s_closing && !s_ask.empty()) {
         const unsigned long long id = s_ask.front();
         s_ask.erase(s_ask.begin());
-        Tab* t = FindTab(id);
+        TabHere t = FindTab(id);
         if (!t || !t->page || !t->hwnd || t->state != TabState::Live || t->lazyPending || t->sleeping || t == ActiveTab()) continue;
         if (t->url.empty() || t->url == L"about:blank") continue;
         s_asking = true;
@@ -296,7 +297,7 @@ void AskNext() {
 void OnPicture(const void* pixels, uint32_t w, uint32_t h, uint32_t stride, void* ctx) {
     s_asking = false;
     const unsigned long long id = (unsigned long long)(uintptr_t)ctx;
-    Tab* t = FindTab(id);
+    TabHere t = FindTab(id);
     if (pixels && w && h && t) {
         auto th = std::make_unique<TabThumb>();
         th->w = (int)w; th->h = (int)h;
@@ -423,7 +424,7 @@ void Arrange() {
     for (auto& c : s_cards) {
         c->opTo = 0;
         if (!there.count(c->id)) c->gone = true;
-        else if (Tab* t = FindTab(c->id)) DrawCard(*c, *t);
+        else if (TabHere t = FindTab(c->id)) DrawCard(*c, *t);
     }
     s_plusOn = s_filter.empty() && (int)g_tabs.size() < metrics::kMaxTabs;
     const int loose = (int)tabs[0].size() + (s_plusOn ? 1 : 0);
@@ -746,13 +747,13 @@ void BeginClose(unsigned long long id) {
 
 void OpenCard(unsigned long long id) {
     int i = -1;
-    if (!FindTab(id, &i)) return;
+    if (!FindTabHere(id, &i)) return;
     if (i == g_active) OverviewClose(); else SelectTab(i);  // (SelectTab: OverviewTabSelected)
 }
 
 void CloseCard(unsigned long long id) {
     int i = -1;
-    if (!FindTab(id, &i)) return;
+    if (!FindTabHere(id, &i)) return;
     if (WsTabEnd() <= 1) OverviewHide();                    // the window closes, or a new tab takes its place
     s_busy = true;                                          // another tab may open: the overview stays
     CloseTab(i);
@@ -814,13 +815,13 @@ void Drop() {
     s_drag = 0;
     if (Card* c = Find(id)) { c->cur.X += (float)(s_mouse.x - s_pressAt.x); c->cur.Y += (float)(s_mouse.y - s_pressAt.y); }
     int from = -1, at = -1;
-    Tab* t = FindTab(id, &from);
-    const Tab* n = FindTab(by, &at);
+    TabHere t = FindTab(id, &from);
+    TabHere n = FindTab(by, &at);
     if (t && n) {
         const unsigned group = n->group;
         if (t->pinned != n->pinned) SetTabPinned(from, n->pinned);
-        if (FindTab(id, &from) && t->group != group) { if (group) TabGroupAddTab(group, from); else TabGroupRemoveTab(from); }
-        if (FindTab(id, &from) && FindTab(by, &at)) {
+        if (FindTabHere(id, &from) && t->group != group) { if (group) TabGroupAddTab(group, from); else TabGroupRemoveTab(from); }
+        if (FindTabHere(id, &from) && FindTabHere(by, &at)) {
             int to = at + (s_dropAfter ? 1 : 0);
             if (to > from) --to;
             if (to != from) MoveTab(from, to);
@@ -934,7 +935,7 @@ LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (s_closing) return 0;
         const Card* c = CardAt(x, y);
         int i = -1;
-        if (!c || !FindTab(c->id, &i)) return 0;
+        if (!c || !FindTabHere(c->id, &i)) return 0;
         LiveHide();
         POINT p = { x, y };
         ClientToScreen(h, &p);
@@ -986,7 +987,7 @@ bool Build() {
     HINSTANCE hi = GetModuleHandleW(nullptr);
     if (!registered) {
         WNDCLASSW wc = {};
-        wc.lpfnWndProc = Proc;
+        wc.lpfnWndProc = InWindow<Proc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraOverview";
         registered = RegisterClassW(&wc) != 0;
@@ -1198,3 +1199,13 @@ void OverviewAreaChanged() {
     for (auto& c : s_cards) c->cur = c->to;
     Run();
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_wnd, s_live, s_thumb, s_target, s_root, s_scene, s_rootClip, s_back, s_ring, s_hoverRing,
+                  s_close, s_plus, s_bar, s_note, s_edgePic, s_ringPic, s_hoverPic, s_closePic, s_closeHotPic,
+                  s_fullPic, s_barPic, s_cards, s_blocks, s_open, s_closing, s_busy, s_fielding, s_w, s_h,
+                  s_cw, s_ch, s_titleH, s_gap, s_cols, s_sheetH, s_scroll, s_scrollTo, s_plusRect, s_plusOn,
+                  s_cam, s_camFrom, s_camTo, s_camAt, s_last, s_focus, s_fullId, s_fullW, s_fullH, s_sel,
+                  s_hover, s_hoverClose, s_hoverPlus, s_filter, s_seen, s_press, s_drag, s_pressClose,
+                  s_pressPlus, s_pressAt, s_mouse, s_dropBlock, s_dropBy, s_dropAfter, s_ask, s_asking,
+                  s_frames, s_ticking);

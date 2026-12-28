@@ -1,5 +1,6 @@
 // Lyra — разрешения сайтов: уведомления и местоположение (запрос, запоминание, показ).
 #include "browser/Permissions.h"
+#include "ui/Windows.h"
 #include <functional>
 #include "app/Log.h"
 #include "browser/GeoLocation.h"
@@ -168,12 +169,6 @@ std::wstring SiteName(const std::string& origin) {
 // In front of the user: the open tab, or a page whose own window is the active one.
 bool InFront(const Tab* t) { return t && (t == ActiveTab() || (t->window && GetForegroundWindow() == t->window)); }
 
-Tab* TabOfPage(WKPageRef page) {
-    for (auto& t : g_tabs) if (t->page == page) return t.get();
-    for (Tab* t : FloatingTabs()) if (t->page == page) return t;
-    return nullptr;
-}
-
 // Answers at once when the site was answered before, otherwise queues the question.
 void Decide(const char* kind, WKPageRef page, WKSecurityOriginRef originRef, WKTypeRef request) {
     Pending p;
@@ -182,7 +177,7 @@ void Decide(const char* kind, WKPageRef page, WKSecurityOriginRef originRef, WKT
     p.request = WKRetain(request);
     if (p.ask.kind == "camera" || p.ask.kind == "microphone" || p.ask.kind == "camera+microphone")
         FillDevices(p.ask, (WKUserMediaPermissionRequestRef)request);
-    Tab* t = TabOfPage(page);
+    TabHere t = FindTabOfPage(page);
     const int known = p.ask.origin.empty() || p.ask.origin == "null" || !t ? 0 : Lookup(kind, p.ask.origin);
     if (known >= 0) { Resolve(p, known == 1); return; }
     p.ask.tabId = t->id;
@@ -196,7 +191,7 @@ void Decide(const char* kind, WKPageRef page, WKSecurityOriginRef originRef, WKT
 void Prune() {
     for (size_t i = 0; i < s_pending.size();) {
         bool live = false;
-        if (const Tab* t = FindTab(s_pending[i].ask.tabId)) live = t->state == TabState::Live;
+        if (TabHere t = FindTab(s_pending[i].ask.tabId)) live = t->state == TabState::Live;
         if (live) { ++i; continue; }
         Resolve(s_pending[i], false);
         s_pending.erase(s_pending.begin() + i);
@@ -218,7 +213,7 @@ std::vector<WKNotificationManagerRef> s_managers;
 NOTIFYICONDATAW TrayData() {
     NOTIFYICONDATAW nid = {};
     nid.cbSize = sizeof(nid);
-    nid.hWnd = g_hWnd;
+    nid.hWnd = g_appWnd;
     nid.uID = kTrayId;
     return nid;
 }
@@ -240,16 +235,16 @@ bool ShowBalloon(const std::wstring& title, const std::wstring& body) {
     NOTIFYICONDATAW nid = TrayData();
     nid.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE | NIF_INFO;
     nid.uCallbackMessage = WM_APP_TRAY;
-    nid.hIcon = (HICON)SendMessageW(g_hWnd, WM_GETICON, ICON_SMALL2, 0);
-    if (!nid.hIcon) nid.hIcon = (HICON)GetClassLongPtrW(g_hWnd, GCLP_HICONSM);
+    nid.hIcon = (HICON)SendMessageW(g_appWnd, WM_GETICON, ICON_SMALL2, 0);
+    if (!nid.hIcon) nid.hIcon = (HICON)GetClassLongPtrW(g_appWnd, GCLP_HICONSM);
     if (!nid.hIcon) nid.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     wcsncpy_s(nid.szTip, kAppName, _TRUNCATE);
     wcsncpy_s(nid.szInfoTitle, title.c_str(), _TRUNCATE);
     wcsncpy_s(nid.szInfo, body.empty() ? L" " : body.c_str(), _TRUNCATE);
     // The large picture in the notification needs Lyra's big icon: with the small one Windows refused
     // the whole notification (ERROR_TIMEOUT) and nothing was shown.
-    HICON big = (HICON)SendMessageW(g_hWnd, WM_GETICON, ICON_BIG, 0);
-    if (!big) big = (HICON)GetClassLongPtrW(g_hWnd, GCLP_HICON);
+    HICON big = (HICON)SendMessageW(g_appWnd, WM_GETICON, ICON_BIG, 0);
+    if (!big) big = (HICON)GetClassLongPtrW(g_appWnd, GCLP_HICON);
     nid.dwInfoFlags = big ? (NIIF_USER | NIIF_LARGE_ICON) : NIIF_INFO;
     nid.hBalloonIcon = big;
     BOOL ok = Shell_NotifyIconW(s_trayAdded ? NIM_MODIFY : NIM_ADD, &nid);
@@ -319,10 +314,11 @@ void SetNotificationProvider(WKNotificationManagerRef manager) {
 }
 
 void BringTabForward(WKPageRef page) {
+    TabHere tab = FindTabOfPage(page);                   // (its window)
     if (IsIconic(g_hWnd)) ShowWindow(g_hWnd, SW_RESTORE);
     SetForegroundWindow(g_hWnd);
     if (!page) return;
-    for (Tab* t : FloatingTabs()) if (t->page == page) { SetForegroundWindow(t->window); return; }
+    if (tab && tab->window) { SetForegroundWindow(tab->window); return; }
     for (int i = 0; i < (int)g_tabs.size(); ++i)
         if (g_tabs[i]->page == page) { if (i != g_active) SelectTab(i); break; }
 }
@@ -341,7 +337,7 @@ void GeoWorker(unsigned generation) {
     while (s_geoGeneration.load() == generation) {
         GeoFix fix = GeoLocateNow(s_geoHigh.load());
         if (s_geoGeneration.load() != generation) break;
-        if (!PostMessageW(g_hWnd, WM_APP_GEO, 0, (LPARAM)new GeoMessage{ generation, fix })) break;
+        if (!PostMessageW(g_appWnd, WM_APP_GEO, 0, (LPARAM)new GeoMessage{ generation, fix })) break;
         for (int i = 0; i < 150 && s_geoGeneration.load() == generation; ++i) Sleep(100);
     }
 }
@@ -398,7 +394,7 @@ void PermissionsDecideStorageAccess(WKPageRef page, WKStringRef domain, WKPageRe
     p.ask.kind = "cookies";
     p.ask.origin = WKStrUtf8(domain);
     p.request = WKRetain(listener);
-    const Tab* t = TabOfPage(page);
+    TabHere t = FindTabOfPage(page);
     if (!t || p.ask.origin.empty()) { Resolve(p, false); return; }
     p.ask.tabId = t->id;
     p.ask.site = ToWide(p.ask.origin);
@@ -434,7 +430,7 @@ std::wstring Shorten(std::wstring s, size_t max) {
 void PermissionsDecideUserMedia(WKPageRef page, WKSecurityOriginRef origin, WKUserMediaPermissionRequestRef request) {
     // Sharing the screen: a picker of screens and windows, shown outside this WebKit callback.
     if (WKUserMediaPermissionRequestRequiresDisplayCapture(request)) {
-        Tab* t = TabOfPage(page);
+        TabHere t = FindTabOfPage(page);
         const std::string originKey = OriginKey(origin);
         if (!InFront(t) || s_screenShare.request || originKey.empty() || originKey == "null") {
             Log("permission: screen sharing %s denied (%s)", originKey.c_str(), s_screenShare.request ? "a picker is open" : "not the active tab");
@@ -457,7 +453,7 @@ void PermissionsScreenSharePicker() {
     s_screenShare = {};
     if (!ask.request) return;
     auto r = ask.request;
-    Tab* t = FindTab(ask.tabId);
+    TabHere t = FindTab(ask.tabId);
     HWND view = t ? t->hwnd : nullptr;
     WKArrayRef uids = WKUserMediaPermissionRequestVideoDeviceUIDs(r);
     std::vector<std::string> ids;

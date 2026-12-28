@@ -1,5 +1,6 @@
 // Lyra — часы анимаций: кадры в такт обновлению экрана, плавное приближение к цели.
 #include "ui/Animation.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/SplitView.h"
 #include "ui/TabDrag.h"
@@ -22,6 +23,7 @@ static std::mutex              s_lock;
 static std::condition_variable s_wake;
 static bool                    s_running = false;     // frames wanted (guarded by s_lock)
 static bool                    s_quit = false;
+static std::atomic<HWND>       s_wnd { nullptr };     // the window that asked last: its display gives the pace
 static std::atomic<bool>       s_posted { false };    // a frame message is waiting in the queue
 static bool                    s_fresh = true;        // no frame yet since the clock started
 static std::vector<bool (*)()> s_tickers;             // (main thread only)
@@ -56,7 +58,8 @@ public:
     ~VBlankClock() { Release(); }
     // False when there is no output to wait on (then DwmFlush).
     bool Wait() {
-        HMONITOR mon = g_hWnd ? MonitorFromWindow(g_hWnd, MONITOR_DEFAULTTOPRIMARY) : MonitorFromPoint({ 0, 0 }, MONITOR_DEFAULTTOPRIMARY);
+        const HWND wnd = s_wnd;
+        HMONITOR mon = wnd ? MonitorFromWindow(wnd, MONITOR_DEFAULTTOPRIMARY) : MonitorFromPoint({ 0, 0 }, MONITOR_DEFAULTTOPRIMARY);
         if (mon != m_monitor) { Release(); Find(mon); }
         return m_output && SUCCEEDED(m_output->WaitForVBlank());
     }
@@ -101,8 +104,8 @@ static void ClockThread() {
         if (waited && GetTickCount64() - t0 > 250) ++slow;   // vblanks not coming (display asleep): DwmFlush from now on
         if (!waited && FAILED(DwmFlush())) Sleep(7);          // no composition: ~144 Hz fallback
         s_refreshAt = RealMs();
-        const bool posted = !s_posted.exchange(true) && g_hWnd;
-        if (posted) PostMessageW(g_hWnd, WM_APP_ANIM_FRAME, 0, 0);
+        const bool posted = !s_posted.exchange(true) && g_appWnd;
+        if (posted) PostMessageW(g_appWnd, WM_APP_ANIM_FRAME, 0, 0);
         // LYRA_ANIM_FPS=1: the clock itself - how often the waits return, how long the longest
         // took, and how many ticks found the previous frame still waiting in the queue.
         static const bool clockLog = [] { wchar_t v[4] = {}; return GetEnvironmentVariableW(L"LYRA_ANIM_FPS", v, 4) && v[0] == L'1'; }();
@@ -127,6 +130,7 @@ static void ClockThread() {
 }
 
 void AnimRequest() {
+    s_wnd = g_hWnd;
     std::lock_guard<std::mutex> lock(s_lock);
     if (s_quit) return;
     if (!s_running) { s_fresh = true; s_frameAt = RealMs(); }   // the first frame after a pause: one refresh later
@@ -146,7 +150,7 @@ static float DisplayFrameSeconds() {
         mi.cbSize = sizeof(mi);
         DEVMODEW dm = {};
         dm.dmSize = sizeof(dm);
-        if (g_hWnd && GetMonitorInfoW(MonitorFromWindow(g_hWnd, MONITOR_DEFAULTTONEAREST), &mi) &&
+        if (s_wnd && GetMonitorInfoW(MonitorFromWindow(s_wnd, MONITOR_DEFAULTTONEAREST), &mi) &&
             EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) && dm.dmDisplayFrequency > 1)
             s_dt = 1.f / (float)dm.dmDisplayFrequency;
     }
@@ -173,22 +177,21 @@ void AnimOnFrame() {
     const float dt = (float)(step / 1000.0);
     static float s_realGap = 0;
     s_realGap = (float)(gap / 1000.0);
-    const bool chrome = ChromeAnimStep(dt);
-    const bool settings = SettingsAnimStep(dt);
-    const bool split = SplitAnimStep(dt);
-    const bool drag = TabDragAnimStep(dt);
-    const bool touchpad = TouchpadAnimStep(dt);
-    const bool swipe = SwipeNavAnimStep(dt);
-    const bool sidebar = SidebarAnimStep(dt);
-    bool tickers = false;
-    for (size_t i = 0; i < s_tickers.size();) {           // (a ticker may add another: index, not iterator)
-        bool (*tick)() = s_tickers[i];
-        if (tick()) { tickers = true; ++i; }
-        else {
-            auto it = std::find(s_tickers.begin(), s_tickers.end(), tick);
-            if (it != s_tickers.end()) s_tickers.erase(it);
+    bool more = SettingsAnimStep(dt);
+    more = TouchpadAnimStep(dt) || more;
+    EachWindow([&] {
+        if (!g_hWnd) return;
+        const bool steps[] = { ChromeAnimStep(dt), SplitAnimStep(dt), TabDragAnimStep(dt), SwipeNavAnimStep(dt), SidebarAnimStep(dt) };
+        for (bool s : steps) more = more || s;
+        for (size_t i = 0; i < s_tickers.size();) {           // (a ticker may add another: index, not iterator)
+            bool (*tick)() = s_tickers[i];
+            if (tick()) { more = true; ++i; }
+            else {
+                auto it = std::find(s_tickers.begin(), s_tickers.end(), tick);
+                if (it != s_tickers.end()) s_tickers.erase(it);
+            }
         }
-    }
+    });
     // LYRA_ANIM_FPS=1: the animation clock's frames per second and longest gap, about every second
     // while something moves (tabs.log).
     static const bool fpsLog = [] { wchar_t v[4] = {}; return GetEnvironmentVariableW(L"LYRA_ANIM_FPS", v, 4) && v[0] == L'1'; }();
@@ -211,17 +214,17 @@ void AnimOnFrame() {
             s_winStart = now; s_frames = 0; s_maxDt = 0; s_work = 0; s_dtSum = 0;
         }
     }
-    if (!chrome && !settings && !split && !drag && !touchpad && !swipe && !sidebar && !tickers) {
+    if (!more) {
         {
             std::lock_guard<std::mutex> lock(s_lock);
             s_running = false;
         }
-        ChromeRepaintFastPieces();                    // the still picture, at full quality (Mica)
+        EachWindow([] { if (g_hWnd) ChromeRepaintFastPieces(); });                    // the still picture, at full quality (Mica)
     }
     // The pieces this frame changed, painted now: WM_PAINT comes only once the queue is empty,
     // so with the pointer moving (or a page sending messages) frames went by unpainted - the
     // chrome painted 90 times a second while the clock ran at 170-240.
-    if (g_hWnd) UpdateWindow(g_hWnd);
+    EachWindow([] { if (g_hWnd) UpdateWindow(g_hWnd); });
 }
 
 bool AnimRunning() {
@@ -436,3 +439,6 @@ void PopupShow(HWND popup, bool activate) {
     ShowWindow(popup, activate ? SW_SHOW : SW_SHOWNA);
     PopupShowEnd(popup);
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_tickers);

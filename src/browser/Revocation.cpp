@@ -1,5 +1,6 @@
 // Lyra - revoked certificates (see Revocation.h).
 #include "browser/Revocation.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/SiteWarnings.h"
 #include "browser/Tab.h"
@@ -122,7 +123,7 @@ void CALLBACK Work(PTP_CALLBACK_INSTANCE instance, void* p) {
     CallbackMayRunLong(instance);
     auto* job = (Job*)p;
     job->verdict = CheckChain(job->chain, job->source);
-    if (!g_hWnd || !PostMessageW(g_hWnd, WM_APP_REVOCATION, 0, (LPARAM)job)) delete job;   // (closing: dropped)
+    if (!g_appWnd || !PostMessageW(g_appWnd, WM_APP_REVOCATION, 0, (LPARAM)job)) delete job;   // (closing: dropped)
 }
 
 } // namespace

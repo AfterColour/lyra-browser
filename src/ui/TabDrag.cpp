@@ -1,5 +1,6 @@
 // Lyra — перетаскивание вкладки: вкладка «поднимается» и летает за мышью.
 #include "ui/TabDrag.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/SplitView.h"
 #include "browser/Tab.h"
@@ -87,7 +88,7 @@ bool EnsureBitmap(int w, int h) {
 }
 
 void Render() {
-    const Tab* t = FindTab(s_id);
+    TabHere t = FindTab(s_id);
     if (!t || !s_wnd) return;
     const float scale = 1.f + 0.06f * s_lift;
     const float m = Margin();
@@ -149,7 +150,7 @@ float Dist(const PointF& a, const PointF& b) { return std::hypot(a.X - b.X, a.Y 
 // Where the lifted tab lies in the list now (it can move while the tab flies back).
 bool SlotOf(RectF* r) {
     int index = -1;
-    if (!FindTab(s_id, &index) || index >= (int)g_L.tabs.size()) return false;
+    if (!FindTabHere(s_id, &index) || index >= (int)g_L.tabs.size()) return false;
     *r = g_L.tabs[index];
     int li = -1, ri = -1;
     if (SplitStripPair(&li, &ri) && (index == li || index == ri)) {
@@ -178,7 +179,7 @@ void TabDragStart(unsigned long long tabId, POINT grab, const RectF& tabRect) {
     if (!registered) {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = GhostProc;
+        wc.lpfnWndProc = InWindow<GhostProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraTabGhost";
         if (!RegisterClassExW(&wc)) return;
@@ -286,3 +287,7 @@ bool TabDragAnimStep(float dt) {
     Render();
     return true;
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_phase, s_id, s_wnd, s_dc, s_bmp, s_old, s_bits, s_bmpSize, s_grab, s_pos, s_goal, s_size,
+                  s_goalSize, s_lift, s_startDist, s_alpha, s_pulseId, s_pulseAt, s_awaySince, s_card);

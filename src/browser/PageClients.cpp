@@ -105,7 +105,7 @@ void LoadInfoPage(Tab& t, const std::wstring& heading, const std::wstring& text,
 
 // --- navigation client --------------------------------------------------------
 static void OnDidStart(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
-    Tab* t = ResolveTab(ci, "didStart");
+    TabHere t = ResolveTab(ci, "didStart");
     if (!t) return;
     t->navStart = GetTickCount();
     Log("tab#%llu didStart", t->id);
@@ -127,7 +127,7 @@ static void OnDidStart(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
 }
 
 static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
-    Tab* t = ResolveTab(ci, "didCommit");
+    TabHere t = ResolveTab(ci, "didCommit");
     if (!t) return;
     t->readerable = false;               // the new page is checked when it finishes
     t->blockedAds = 0;
@@ -155,7 +155,7 @@ static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
 }
 
 static void OnDidFinish(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
-    Tab* t = ResolveTab(ci, "didFinish");
+    TabHere t = ResolveTab(ci, "didFinish");
     if (!t) return;
     Log("tab#%llu didFinish +%lums", t->id, t->navStart ? GetTickCount() - t->navStart : 0UL);
     FindBarPageLoaded(t->id);
@@ -185,7 +185,7 @@ void StopLoadingIndicator(Tab& t) {
 
 // Failure after the page was committed: keep whatever was rendered.
 static void OnDidFail(WKPageRef, WKNavigationRef, WKErrorRef, WKTypeRef, const void* ci) {
-    Tab* t = ResolveTab(ci, "didFail");
+    TabHere t = ResolveTab(ci, "didFail");
     if (!t) return;
     Log("tab#%llu didFail", t->id);
     TransitionLoaded(t->id);
@@ -196,7 +196,7 @@ static void OnDidFail(WKPageRef, WKNavigationRef, WKErrorRef, WKTypeRef, const v
 // show an error page instead of leaving the previous page / a blank view.
 // WebKit explicitly allows loading alternate HTML from inside this callback.
 static void OnDidFailProvisional(WKPageRef, WKNavigationRef, WKErrorRef error, WKTypeRef, const void* ci) {
-    Tab* t = ResolveTab(ci, "didFailProvisional");
+    TabHere t = ResolveTab(ci, "didFailProvisional");
     if (!t) return;
     int code = error ? WKErrorGetErrorCode(error) : 0;
     std::wstring domain, text, url;
@@ -229,7 +229,7 @@ static void OnDidFailProvisional(WKPageRef, WKNavigationRef, WKErrorRef error, W
 }
 
 static void OnWebProcessDidTerminate(WKPageRef, WKProcessTerminationReason reason, const void* ci) {
-    Tab* t = ResolveTab(ci, "webProcessDidTerminate");
+    TabHere t = ResolveTab(ci, "webProcessDidTerminate");
     if (!t) return;
     Log("tab#%llu web process terminated, reason=%d", t->id, (int)reason);
     if (reason == kWKProcessTerminationReasonRequestedByClient) return;
@@ -244,6 +244,7 @@ static void OnWebProcessDidTerminate(WKPageRef, WKProcessTerminationReason reaso
 // (Typed into the address field they are carried out by NavigateActive.)
 static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action, WKFramePolicyListenerRef listener,
                                     WKTypeRef, const void* ci) {
+    const TabHere here(ci ? ((TabCtx*)ci)->tab : nullptr);
     std::wstring url, method;
     if (WKURLRequestRef req = WKNavigationActionCopyRequest(action)) {
         if (WKURLRef u = WKURLRequestCopyURL(req)) {
@@ -425,7 +426,7 @@ static void OnDecidePolicyForResponse(WKPageRef page, WKNavigationResponseRef nr
 // --- state client: title / URL / history buttons change -> repaint immediately ---
 // --- UI client ----------------------------------------------------------------
 static void OnStateChanged(const void* ci) {
-    Tab* t = ResolveTab(ci, "stateChanged");
+    TabHere t = ResolveTab(ci, "stateChanged");
     if (!t) return;
     if (SyncTab(*t)) InvalidateChrome();
     ExtensionsOnTabUpdated(t);
@@ -435,7 +436,7 @@ static void OnStateChanged(const void* ci) {
 // the new page to its opener; we must create the view from it and return the page +1.
 static WKPageRef OnCreateNewPage(WKPageRef, WKPageConfigurationRef conf, WKNavigationActionRef,
                                  WKWindowFeaturesRef, const void* ci) {
-    Tab* opener = ResolveTab(ci, "createNewPage");
+    TabHere opener = ResolveTab(ci, "createNewPage");
     if (!opener) return LinkPreviewNewPage(ci, conf);   // target=_blank in a previewed page: a normal tab
     const bool priv = opener->privateTab;     // the configuration carries the opener's data store
     Tab* t = CreateTabWithConfiguration(conf, true);
@@ -443,14 +444,14 @@ static WKPageRef OnCreateNewPage(WKPageRef, WKPageConfigurationRef conf, WKNavig
     t->privateTab = priv;
     if (opener->window) {                     // from a mini window: the main one shows the new tab
         int index = -1;
-        if (t->group && FindTab(t->id, &index)) TabGroupRemoveTab(index);   // (not the open tab's doing)
+        if (t->group && FindTabHere(t->id, &index)) TabGroupRemoveTab(index);   // (not the open tab's doing)
         MainWindowForward();
     }
     return (WKPageRef)WKRetain(t->page);
 }
 
 static void OnPageClose(WKPageRef, const void* ci) {   // window.close()
-    Tab* t = ResolveTab(ci, "close");
+    TabHere t = ResolveTab(ci, "close");
     if (t) PostMessageW(g_hWnd, WM_APP_CLOSE_TAB, (WPARAM)t->id, 0);
 }
 
@@ -466,7 +467,7 @@ static HWND OwnerOf(const Tab* t) { return t && t->window ? t->window : g_hWnd; 
 
 static void OnJsAlert(WKPageRef, WKStringRef text, WKFrameRef, WKSecurityOriginRef origin,
                       WKPageRunJavaScriptAlertResultListenerRef listener, const void* ci) {
-    if (Tab* t = ResolveTab(ci, "alert")) {
+    if (TabHere t = ResolveTab(ci, "alert")) {
         ModalScope modal;
         MessageBoxW(OwnerOf(t), WKStr(text).c_str(), OriginTitle(origin).c_str(), MB_OK);
     }
@@ -476,7 +477,7 @@ static void OnJsAlert(WKPageRef, WKStringRef text, WKFrameRef, WKSecurityOriginR
 static void OnJsConfirm(WKPageRef, WKStringRef text, WKFrameRef, WKSecurityOriginRef origin,
                         WKPageRunJavaScriptConfirmResultListenerRef listener, const void* ci) {
     bool ok = false;
-    if (Tab* t = ResolveTab(ci, "confirm")) {
+    if (TabHere t = ResolveTab(ci, "confirm")) {
         ModalScope modal;
         ok = MessageBoxW(OwnerOf(t), WKStr(text).c_str(), OriginTitle(origin).c_str(), MB_OKCANCEL) == IDOK;
     }
@@ -489,7 +490,7 @@ static void OnJsPrompt(WKPageRef, WKStringRef text, WKStringRef defaultValue, WK
     st.message = WKStr(text);
     st.value = WKStr(defaultValue);
     bool ok = false;
-    if (Tab* t = ResolveTab(ci, "prompt")) {
+    if (TabHere t = ResolveTab(ci, "prompt")) {
         ModalScope modal;
         ok = PromptDialog(OwnerOf(t), OriginTitle(origin), st);
     }
@@ -505,7 +506,7 @@ static void OnJsPrompt(WKPageRef, WKStringRef text, WKStringRef defaultValue, WK
 // <input type=file>
 static void OnRunOpenPanel(WKPageRef, WKFrameRef, WKOpenPanelParametersRef params,
                            WKOpenPanelResultListenerRef listener, const void* ci) {
-    const Tab* t = ResolveTab(ci, "openPanel");
+    TabHere t = ResolveTab(ci, "openPanel");
     if (!t) { WKOpenPanelResultListenerCancel(listener); return; }
     const bool multiple = WKOpenPanelParametersGetAllowsMultipleFiles(params);
 
@@ -559,16 +560,16 @@ static void OnRunOpenPanel(WKPageRef, WKFrameRef, WKOpenPanelParametersRef param
 
 // --- find on page / window.print() ------------------------------------------------
 static void OnDidFindString(WKPageRef, WKStringRef, unsigned matchCount, const void* ci) {
-    if (Tab* t = ResolveTab(ci, "didFindString")) FindBarDidFind(t->id, matchCount);
+    if (TabHere t = ResolveTab(ci, "didFindString")) FindBarDidFind(t->id, matchCount);
 }
 
 static void OnDidFailToFindString(WKPageRef, WKStringRef, const void* ci) {
-    if (Tab* t = ResolveTab(ci, "didFailToFindString")) FindBarDidFail(t->id);
+    if (TabHere t = ResolveTab(ci, "didFailToFindString")) FindBarDidFail(t->id);
 }
 
 // The page asked to be printed: the print dialog opens once WebKit's call has returned.
 static void OnPrintFrame(WKPageRef, WKFrameRef, const void* ci) {
-    Tab* t = ResolveTab(ci, "printFrame");
+    TabHere t = ResolveTab(ci, "printFrame");
     if (t && !t->window && g_hWnd && !g_closing) PostMessageW(g_hWnd, WM_APP_PRINT, (WPARAM)t->id, 0);
 }
 
@@ -588,7 +589,7 @@ void SetPageClients(WKPageRef page, TabCtx* ctx) {
     nc.navigationResponseDidBecomeDownload = OnResponseBecameDownload;
     nc.contextMenuDidCreateDownload        = OnContextMenuDownload;
     nc.contentRuleListNotification = [](WKPageRef, WKURLRef, WKArrayRef lists, WKArrayRef notes, const void* ci) {
-        if (Tab* t = ResolveTab(ci, "ruleList")) AdBlockCountBlocked(*t, lists, notes);
+        if (TabHere t = ResolveTab(ci, "ruleList")) AdBlockCountBlocked(*t, lists, notes);
     };
     WKPageSetPageNavigationClient(page, &nc.base);
 
@@ -604,7 +605,7 @@ void SetPageClients(WKPageRef page, TabCtx* ctx) {
     ui.printFrame           = OnPrintFrame;
     ui.didNotHandleWheelEvent = [](WKPageRef page, WKNativeEventPtr, const void*) { TouchpadWheelNotHandled(page); };
     ui.isPlayingAudioDidChange = [](WKPageRef page, const void* ci) {
-        Tab* t = ResolveTab(ci, "audio");
+        TabHere t = ResolveTab(ci, "audio");
         if (!t) return;
         t->audible = WKPageIsPlayingAudio(page);
         Log("tab#%llu audio %s", t->id, t->audible ? "on" : "off");
@@ -620,7 +621,7 @@ void SetPageClients(WKPageRef page, TabCtx* ctx) {
     // Pointer Lock: allowed for the tab on screen in the foreground window. WebKit already requires
     // a click in the page and releases the lock on focus loss; the view releases it on Esc.
     ui.requestPointerLock = [](WKPageRef, WKCompletionListenerRef listener, const void* ci) {
-        Tab* t = ResolveTab(ci, "pointerLock");
+        TabHere t = ResolveTab(ci, "pointerLock");
         bool allow = t && t == ActiveTab() && g_hWnd && GetForegroundWindow() == g_hWnd;
         WKBooleanRef result = WKBooleanCreate(allow);
         WKCompletionListenerComplete(listener, result);
@@ -630,10 +631,10 @@ void SetPageClients(WKPageRef page, TabCtx* ctx) {
         ShowToast(Tr(L"Press Esc to show your cursor", L"Нажмите Esc, чтобы вернуть курсор"));
     };
     ui.didLosePointerLock = [](WKPageRef, const void* ci) {
-        if (Tab* t = ResolveTab(ci, "pointerUnlock")) t->pointerLocked = false;
+        if (TabHere t = ResolveTab(ci, "pointerUnlock")) t->pointerLocked = false;
     };
     ui.mouseDidMoveOverElement =[](WKPageRef, WKHitTestResultRef hit, WKEventModifiers, WKTypeRef, const void* ci) {
-        Tab* t = ResolveTab(ci, "hover");
+        TabHere t = ResolveTab(ci, "hover");
         if (!t) return;
         std::wstring url;
         if (hit) if (WKURLRef link = WKHitTestResultCopyAbsoluteLinkURL(hit)) {

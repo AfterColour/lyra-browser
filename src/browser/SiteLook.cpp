@@ -13,6 +13,7 @@
 #include "core/StringUtils.h"
 #include "core/Url.h"
 #include "ui/Chrome.h"
+#include "ui/MainWindow.h"
 
 #include <fstream>
 #include <map>
@@ -198,7 +199,7 @@ void SiteLookSet(Tab& t, const SiteLook& look) {
     if (t.privateTab) s_private[site] = look;      // (a plain one too: the saved look is off here)
     else if (look.Plain()) s_saved.erase(site);
     else s_saved[site] = look;
-    for (auto& o : g_tabs)
+    for (Tab* o : AllTabs())
         if (o->privateTab == t.privateTab && SiteKey(o->url) == site) UpdatePage(*o);
     if (!t.privateTab) {
         s_dirty = true;
@@ -206,7 +207,7 @@ void SiteLookSet(Tab& t, const SiteLook& look) {
         s_saveTimer = SetTimer(nullptr, 0, 500, [](HWND, UINT, UINT_PTR, DWORD) { SiteLookFlush(); });
     }
     if (colored != SiteLookHasColors(t)) DarkPagesRefresh();
-    InvalidateChrome();
+    InvalidateChromeAll();
 }
 
 void SiteLookFlush() {

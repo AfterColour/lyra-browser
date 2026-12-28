@@ -25,6 +25,9 @@ void MainWindowComeBack(bool withStartPage);   // withStartPage: no tab is about
 void MainWindowMiniClosed();                                // restored if minimised, in front
 void TabContextMenu(HWND hWnd, int index, POINT screen);
 void ApplyChromeSettings();
+// In every window (a setting, a bookmark, a download changed).
+void InvalidateChromeAll();
+void RefreshLayoutAll(bool animate = false);
 LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 // Tabs dragged with the mouse.

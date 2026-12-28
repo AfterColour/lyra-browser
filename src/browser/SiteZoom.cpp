@@ -10,6 +10,7 @@
 #include "core/Url.h"
 #include "ui/Glass.h"
 #include "ui/Chrome.h"
+#include "ui/MainWindow.h"
 
 #include <fstream>
 
@@ -80,13 +81,13 @@ bool Lookup(const Tab& t, double* z) {
 
 // Every tab of the site gets its zoom (private ones only from private changes, and the other way).
 void ApplyToSite(const std::wstring& site, bool privateTabs) {
-    for (auto& t : g_tabs) {
+    for (Tab* t : AllTabs()) {
         if (!t->page || t->privateTab != privateTabs || SiteOf(*t) != site) continue;
         WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
     }
     for (Tab* t : FloatingTabs())
         if (t->page && t->privateTab == privateTabs && SiteOf(*t) == site) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
-    InvalidateChrome();
+    InvalidateChromeAll();
     GlassInsetsSync();
 }
 
@@ -148,8 +149,8 @@ void SiteZoomReset(Tab* t) {
 }
 
 void SiteZoomDefaultChanged() {
-    for (auto& t : g_tabs) if (t->page) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
+    for (Tab* t : AllTabs()) if (t->page) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
     for (Tab* t : FloatingTabs()) if (t->page) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
-    InvalidateChrome();
+    InvalidateChromeAll();
     GlassInsetsSync();
 }

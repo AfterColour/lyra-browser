@@ -1,5 +1,6 @@
 // Lyra — палитра команд (Ctrl+K): одно поле для вкладок, команд, закладок и истории.
 #include "ui/CommandPalette.h"
+#include "ui/Windows.h"
 #include "ui/SiteInfo.h"
 #include "ui/LookPanel.h"
 #include "ui/QrPopup.h"
@@ -378,7 +379,7 @@ void Run(int i) {
     SetForegroundWindow(g_hWnd);
     Log("palette: %s", ToUtf8(r.title).c_str());
     switch (r.kind) {
-    case Row::TabRow: { int index = -1; if (FindTab(r.tabId, &index)) SelectTab(index); break; }
+    case Row::TabRow: { int index = -1; if (FindTabHere(r.tabId, &index)) SelectTab(index); break; }
     case Row::Command: if (r.run) r.run(); break;
     case Row::BookmarkRow: case Row::HistoryRow: NavigateActive(r.url); FocusWebView(); break;
     case Row::Search: case Row::Go: NavigateActive(r.url); FocusWebView(); break;
@@ -408,7 +409,7 @@ void Scroll(int rows) {
 void CloseSelectedTab() {
     if (!s_tabsMode || s_sel < 0 || s_sel >= (int)s_rows.size() || s_rows[s_sel].kind != Row::TabRow) return;
     int index = -1;
-    if (!FindTab(s_rows[s_sel].tabId, &index)) return;
+    if (!FindTabHere(s_rows[s_sel].tabId, &index)) return;
     const int keep = s_sel;
     CloseTab(index);
     if (!s_wnd) return;
@@ -575,7 +576,7 @@ static void ShowPalette(bool tabs) {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
         wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = WndProc;
+        wc.lpfnWndProc = InWindow<WndProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraCommandPalette";
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -601,7 +602,7 @@ static void ShowPalette(bool tabs) {
     SendMessageW(s_edit, 0x1501 /* EM_SETCUEBANNER */, TRUE,
                  (LPARAM)(tabs ? Tr(L"Search open and recently closed tabs", L"Поиск по открытым и недавно закрытым вкладкам")
                                : Tr(L"Search tabs, commands, bookmarks and history", L"Вкладки, команды, закладки и история")));
-    s_oldEdit = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)EditProc);
+    s_oldEdit = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)InWindow<EditProc>);
     {
         HDC dc = GetDC(s_edit);
         HGDIOBJ old = SelectObject(dc, s_editFont);
@@ -618,3 +619,7 @@ static void ShowPalette(bool tabs) {
     SetFocus(s_edit);
     Log(tabs ? "palette: tab search open" : "palette: open");
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_wnd, s_edit, s_oldEdit, s_editFont, s_bgBrush, s_editH, s_rows, s_sel, s_hover, s_tracking,
+                  s_tabsMode, s_top);

@@ -1,5 +1,6 @@
 // Lyra — группы вкладок: цветные именованные группы в списке вкладок, сворачивание, меню.
 #include "browser/TabGroups.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/SplitView.h"
 #include "browser/Tab.h"
@@ -53,7 +54,7 @@ int NextColor() {
 
 int IndexOfId(unsigned long long tabId) {
     int i = -1;
-    return FindTab(tabId, &i) ? i : -1;
+    return FindTabHere(tabId, &i) ? i : -1;
 }
 
 // Moves the tab at `from` so that it stands right after the last tab of the group (which
@@ -96,7 +97,7 @@ bool TabGroupRange(unsigned id, int* first, int* last) {
 
 int TabGroupTabCount(unsigned id) {
     int n = 0;
-    for (auto& t : g_tabs) if (t->group == id) ++n;
+    for (Tab* t : AllTabs()) if (t->group == id) ++n;     // (a group is in one window; Normalize asks for all groups)
     return n;
 }
 
@@ -306,7 +307,7 @@ void TabGroupStartRename(unsigned id) {
     if (!s_edit) {
         s_edit = CreateOpaqueEdit(g_hWnd, kGroupEditId, (HINSTANCE)GetWindowLongPtrW(g_hWnd, GWLP_HINSTANCE));
         if (!s_edit) return;
-        s_editOldProc = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)GroupEditProc);
+        s_editOldProc = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)InWindow<GroupEditProc>);
         SendMessageW(s_edit, EM_LIMITTEXT, 60, 0);
     }
     SendMessageW(s_edit, WM_SETFONT, (WPARAM)g_editFont, FALSE);
@@ -523,3 +524,6 @@ void TabGroupsRestore(std::vector<TabGroup> groups) {
     }
     TabGroupsNormalize();
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_edit, s_editOldProc, s_editId);

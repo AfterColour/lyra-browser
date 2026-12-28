@@ -4,6 +4,7 @@
 // (%LOCALAPPDATA%\Lyra\Favicons\<host>.png, refreshed after a week) -> download on a worker
 // thread. The worker only fetches bytes; decoding (GDI+) and saving happen on the UI thread.
 #include "browser/Favicons.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "core/Constants.h"
 #include "core/Settings.h"
@@ -170,7 +171,7 @@ static void WorkerLoop() {
             s_queue.pop_front();
         }
         auto* result = new FetchResult{ job.key, Fetch(job) };
-        if (!g_hWnd || !PostMessageW(g_hWnd, WM_APP_FAVICON, 0, (LPARAM)result)) delete result;
+        if (!g_appWnd || !PostMessageW(g_appWnd, WM_APP_FAVICON, 0, (LPARAM)result)) delete result;
     }
 }
 

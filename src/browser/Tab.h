@@ -2,6 +2,7 @@
 #pragma once
 
 #include "common/Platform.h"
+#include "ui/Windows.h"
 
 enum class TabState { Live, Closing, Closed };
 struct TabCtx;
@@ -13,6 +14,7 @@ struct Tab {
     WKViewRef    view = nullptr;
     WKPageRef    page = nullptr;
     HWND         hwnd = nullptr;
+    LyraWindow*  home = nullptr;    // the full window whose tab list it is in; null: none (spare, preview, mini window)
     HWND         window = nullptr;  // the mini window it is in (ui/MiniWindow); null: the main window
     bool         detached = false;  // ...and it was a tab of the main window before (dragged out)
     HWND         pipHwnd = nullptr; // the view while it is in the picture-in-picture window (hwnd is null then)
@@ -81,4 +83,21 @@ struct Tab {
 struct TabCtx {
     unsigned long long id  = 0;
     Tab*               tab = nullptr;   // nullptr once the tab is closing/closed
+};
+
+// What ResolveTab and FindTab return: the tab, with its window entered for as long as this lives (see
+// ui/Windows.h), so g_tabs, g_L and the rest are those of the tab's own window. Keep it in a
+// variable while working on the tab; a bare pointer is .get().
+class TabHere {
+public:
+    TabHere(Tab* t = nullptr) : m_scope(t ? t->home : nullptr), m_tab(t) {}
+    Tab* get() const { return m_tab; }
+    Tab* operator->() const { return m_tab; }
+    Tab& operator*() const { return *m_tab; }
+    explicit operator bool() const { return m_tab != nullptr; }
+    operator Tab*() const & { return m_tab; }
+    operator Tab*() const && = delete;                 // (the window would be left at once)
+private:
+    WindowScope m_scope;
+    Tab* m_tab;
 };

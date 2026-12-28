@@ -251,23 +251,17 @@ SyncLogin* Find(const std::string& origin, const std::wstring& username) {
     return nullptr;
 }
 
-Tab* TabOfPage(WKPageRef page) {
-    for (auto& t : g_tabs) if (t->page == page && t->state == TabState::Live) return t.get();
-    for (Tab* t : FloatingTabs()) if (t->page == page) return t;
-    return nullptr;
-}
-
 void Prune() {
     for (size_t i = 0; i < s_pending.size();) {
         bool live = false;
-        if (const Tab* t = FindTab(s_pending[i].ask.tabId)) live = t->state == TabState::Live;
+        if (TabHere t = FindTab(s_pending[i].ask.tabId)) live = t->state == TabState::Live;
         if (live) ++i; else s_pending.erase(s_pending.begin() + i);
     }
 }
 
 void OfferSave(WKPageRef page, const std::string& origin, std::wstring user, const std::wstring& password) {
     if (!g_prefs.savePasswords || password.empty() || IsNever(origin)) return;
-    if (Tab* pt = TabOfPage(page)) if (pt->privateTab) return;      // nothing is kept from private tabs
+    if (TabHere pt = FindTabOfPage(page)) if (pt->privateTab) return;      // nothing is kept from private tabs
     // A step with only the password (the name was on the previous page): the site's only sign-in.
     if (user.empty()) {
         int n = 0;
@@ -280,7 +274,7 @@ void OfferSave(WKPageRef page, const std::string& origin, std::wstring user, con
         Save();
         return;
     }
-    Tab* t = TabOfPage(page);
+    TabHere t = FindTabOfPage(page);
     if (!t) return;
     for (auto& p : s_pending)
         if (p.ask.tabId == t->id && p.ask.origin == origin) {      // the same sign-in typed again

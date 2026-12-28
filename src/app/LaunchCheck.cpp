@@ -1,5 +1,6 @@
 // Lyra — проверка, даёт ли Windows запускать программы Lyra и загружать её DLL (см. LaunchCheck.h).
 #include "app/LaunchCheck.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "common/LaunchCheck.h"
 #include "core/Constants.h"
@@ -118,7 +119,7 @@ int LaunchCheckRun(const wchar_t* commandLine) {
 }
 
 void LaunchWatchStart() {
-    if (g_hWnd) SetTimer(g_hWnd, TIMER_LAUNCH_WATCH, 20 * 1000, nullptr);
+    if (g_appWnd) SetTimer(g_appWnd, TIMER_LAUNCH_WATCH, 20 * 1000, nullptr);
 }
 
 namespace {
@@ -143,12 +144,12 @@ bool LaunchWatchCrashLoop(unsigned long long tabId) {
     count = 0;
     s_loopUntil = now + 60 * 1000;
     s_crashLoop = true;
-    if (g_hWnd) SetTimer(g_hWnd, TIMER_LAUNCH_WATCH, 200, nullptr);
+    if (g_appWnd) SetTimer(g_appWnd, TIMER_LAUNCH_WATCH, 200, nullptr);
     return true;
 }
 
 void LaunchWatchTimer() {
-    KillTimer(g_hWnd, TIMER_LAUNCH_WATCH);
+    KillTimer(g_appWnd, TIMER_LAUNCH_WATCH);
     const bool loop = s_crashLoop;
     s_crashLoop = false;
     if (s_explained) return;

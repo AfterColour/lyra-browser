@@ -5,6 +5,7 @@
 // page into a bitmap), asked for when the card is shown and kept per tab for a while, so the
 // card of a tab seen a moment ago shows at once.
 #include "ui/TabHoverCard.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/MediaControls.h"
 #include "browser/Tab.h"
@@ -100,7 +101,7 @@ float TextHeight(Graphics& g, const std::wstring& s, Font* f, float w, int maxLi
 }
 
 void Paint() {
-    Tab* t = FindTab(s_tabId);
+    TabHere t = FindTab(s_tabId);
     int index = -1;
     if (!s_wnd || !t || !FindTab(s_tabId, &index) || index >= (int)g_L.tabs.size()) { TabHoverCardHide(); return; }
     const RectF tr = g_L.tabs[index];
@@ -248,7 +249,7 @@ bool EnsureWindow() {
     static bool registered = false;
     if (!registered) {
         WNDCLASSEXW wc = { sizeof(wc) };
-        wc.lpfnWndProc = Proc;
+        wc.lpfnWndProc = InWindow<Proc>;
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpszClassName = L"LyraTabHoverCard";
         if (!RegisterClassExW(&wc)) return false;
@@ -295,3 +296,6 @@ void TabHoverCardForget(unsigned long long tabId) {
     s_asking.erase(tabId);
     if (s_tabId == tabId) TabHoverCardHide();
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_wnd, s_index, s_tabId, s_shown, s_hiddenAt);

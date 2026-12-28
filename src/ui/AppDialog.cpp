@@ -1,5 +1,6 @@
 // Lyra — «Сделать приложением»: имя, значок и ярлыки сайта, который станет приложением.
 #include "ui/AppDialog.h"
+#include "ui/Windows.h"
 #include "browser/Favicons.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
@@ -279,7 +280,7 @@ void AppDialogClose() {
 }
 
 void AppDialogShow(unsigned long long tabId) {
-    Tab* t = FindTab(tabId);
+    TabHere t = FindTab(tabId);
     if (!t || !t->page || !g_hWnd || t->privateTab || !WebAppPossible(t->url)) { MessageBeep(MB_ICONWARNING); return; }
     if (const WebApp* have = WebAppForUrl(t->url)) {
         MiniWindowOpenApp(have->id);
@@ -291,7 +292,7 @@ void AppDialogShow(unsigned long long tabId) {
     if (!registered) {
         WNDCLASSEXW wc = { sizeof(wc) };
         wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = Proc;
+        wc.lpfnWndProc = InWindow<Proc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraAppDialog";
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -334,7 +335,7 @@ void AppDialogShow(unsigned long long tabId) {
         SetWindowTheme(s_edit, L"", L"");
         SendMessageW(s_edit, WM_SETFONT, (WPARAM)s_editFont, FALSE);
         SendMessageW(s_edit, EM_SETLIMITTEXT, 60, 0);
-        s_oldEdit = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)EditProc);
+        s_oldEdit = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)InWindow<EditProc>);
     }
     PopupShow(s_wnd, true);
     SetForegroundWindow(s_wnd);
@@ -367,3 +368,8 @@ void WebAppAskRemove(HWND owner, const std::wstring& appId) {
     { ModalScope modal; r = MessageBoxW(owner, msg.c_str(), kAppName, MB_YESNO | MB_ICONQUESTION); }
     if (r == IDYES) WebAppRemove(appId);
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_wnd, s_edit, s_oldEdit, s_url, s_name, s_source, s_picture, s_start, s_desktop, s_asking,
+                  s_wanted, s_round, s_hover, s_down, s_focus, s_tracking, s_closing, s_editFont, s_fieldBrush,
+                  s_fTitle, s_fText, s_fBold, s_fSmall, s_fGlyph);

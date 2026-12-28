@@ -1,5 +1,6 @@
 // Lyra - the sandbox of the engine's processes (see SandboxCheck.h).
 #include "app/SandboxCheck.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/Tab.h"
 #include "browser/WebContext.h"
@@ -56,7 +57,7 @@ void Check(const char* what, DWORD pid, const wchar_t* offSwitch) {
     if (!level || strcmp(level, "NONE") != 0 || s_warned || g_prefs.sandboxWarningOff) return;
     if (Env(offSwitch) && !Env(L"LYRA_TEST_SANDBOX")) return;       // switched off on purpose
     s_warned = true;
-    PostMessageW(g_hWnd, WM_APP_SANDBOX, 0, 0);                     // (not from inside the engine's callback)
+    PostMessageW(g_appWnd, WM_APP_SANDBOX, 0, 0);                     // (not from inside the engine's callback)
 }
 
 } // namespace

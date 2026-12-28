@@ -1,5 +1,6 @@
 // Lyra - the open page's address as a QR code (see QrPopup.h).
 #include "ui/QrPopup.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/Reader.h"
 #include "browser/Tab.h"
@@ -264,7 +265,7 @@ void QrPopupShow() {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
         wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = PopupProc;
+        wc.lpfnWndProc = InWindow<PopupProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraQrPopup";
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -292,3 +293,7 @@ void QrPopupShow() {
     SetForegroundWindow(s_popup);
     SetFocus(s_popup);
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_popup, s_code, s_url, s_hover, s_down, s_tracking, s_closing, s_fTitle, s_fText, s_fSmall,
+                  s_fBold);

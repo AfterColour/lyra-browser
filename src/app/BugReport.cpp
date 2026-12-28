@@ -183,7 +183,7 @@ std::wstring Build(Summary& sum) {
     if (regSize) o << L", " << (regSize >> 10) << L" KB";
     o << L"\r\n\r\n";
 
-    o << L"== Tabs\r\n  " << g_tabs.size() << L" open\r\n\r\n";
+    o << L"== Tabs\r\n  " << AllTabs().size() << L" open\r\n\r\n";
 
     o << L"== Extensions\r\n";
     const auto exts = ExtensionsList();

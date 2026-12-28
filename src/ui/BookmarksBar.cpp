@@ -1,5 +1,6 @@
 // Lyra — панель закладок под адресной строкой (папка «Избранное»).
 #include "ui/BookmarksBar.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/Bookmarks.h"
 #include "browser/Favicons.h"
@@ -172,7 +173,7 @@ void BookmarksBarToggle() {
     g_prefs.bookmarksBar = !g_prefs.bookmarksBar;
     SaveSettings();
     Log("bookmarks bar: %s", g_prefs.bookmarksBar ? "shown" : "hidden");
-    RefreshLayout();
+    RefreshLayoutAll();
 }
 
 float BookmarksBarHeight() { return std::floor(S(32)); }
@@ -297,3 +298,6 @@ void BookmarksBarContextMenu(int index, POINT screenPt) {
     }
     InvalidateChrome();
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_items, s_hidden, s_overflow, s_cachedW, s_cachedX, s_cachedY, s_cachedSig, s_empty);

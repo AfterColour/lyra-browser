@@ -1,5 +1,6 @@
 // Lyra — сайты как приложения: список, значки, ярлыки, своя кнопка на панели задач.
 #include "browser/WebApps.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "app/Profiles.h"
 #include "browser/Favicons.h"
@@ -287,7 +288,7 @@ void Work(const std::string& json, const std::wstring& pageUrl, Answer* a) {
         a->icon = std::move(bytes);
         break;
     }
-    if (!g_hWnd || !PostMessageW(g_hWnd, WM_APP_WEBAPP, 0, (LPARAM)a)) delete a;
+    if (!g_appWnd || !PostMessageW(g_appWnd, WM_APP_WEBAPP, 0, (LPARAM)a)) delete a;
 }
 
 struct Ask { std::wstring url; Answer* answer; };

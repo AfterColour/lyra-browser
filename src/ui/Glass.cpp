@@ -1,5 +1,6 @@
 // Lyra - the start page's wallpaper behind the panels (see Glass.h).
 #include "ui/Glass.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/StartPage.h"
 #include "browser/Tab.h"
@@ -190,7 +191,7 @@ void Work() {
             s_done = std::move(p);
             s_doneKey = job.key;
         }
-        if (g_hWnd) PostMessageW(g_hWnd, WM_APP_GLASS, 0, 0);
+        if (g_appWnd) PostMessageW(g_appWnd, WM_APP_GLASS, 0, 0);
     }
     if (SUCCEEDED(co)) CoUninitialize();
 }
@@ -213,6 +214,9 @@ const Builtin kBuiltins[] = {
 const Builtin kNight = { "night", { 180, { { 0, 0x121626 }, { 1, 0x121626 } }, 2 }, { { 1.2f, .9f, .5f, .3f, 0x000000, .55f, 0, 1, .22f } }, 1 };
 const Builtin kNightLight = { "night", { 180, { { 0, 0xF3EEE4 }, { 1, 0xF3EEE4 } }, 2 }, { { 1.2f, .9f, .5f, .3f, 0x1E2233, .55f, 0, 1, .08f } }, 1 };
 
+int BuiltinHeight(int winW, int winH) { return std::max(1, std::min(400, (int)std::lround(200.0 * winH / std::max(1, winW)))); }
+bool s_builtinDirty = false;
+
 void Render(const std::string& id, int winW, int winH, Pic& out) {
     const Builtin* b = g_dark ? &kNight : &kNightLight;
     for (const Builtin& k : kBuiltins) if (id == k.id) b = &k;
@@ -224,7 +228,7 @@ void Render(const std::string& id, int winW, int winH, Pic& out) {
         b = &plain;
     }
     out.w = 200;
-    out.h = std::max(1, std::min(400, (int)std::lround(200.0 * winH / std::max(1, winW))));
+    out.h = BuiltinHeight(winW, winH);
     out.px.resize((size_t)out.w * out.h * 3);
     auto part = [](unsigned rgb, int c) { return (float)((rgb >> (16 - 8 * c)) & 255); };
     const float W = (float)out.w, H = (float)out.h, a = b->base.deg * 3.14159265f / 180.f;
@@ -318,7 +322,11 @@ Bitmap* Window(const RectF& need) {
     if (cr.right != s_winW || cr.bottom != s_winH) {
         DropWindow();
         s_winW = cr.right; s_winH = cr.bottom;
-        if (!s_builtin.empty()) { Render(s_builtin, s_winW, s_winH, s_base); s_tintedOk = false; }   // (its gradients follow the window's shape)
+    }
+    // (a built-in one's gradients follow the window's shape; the last one made may be another window's)
+    if (!s_builtin.empty() && (s_builtinDirty || s_base.h != BuiltinHeight(s_winW, s_winH))) {
+        Render(s_builtin, s_winW, s_winH, s_base);
+        s_builtinDirty = s_tintedOk = false;
     }
     if (!s_tintedOk) Tint();
     if (!s_tintedOk) return nullptr;
@@ -348,9 +356,12 @@ Bitmap* Window(const RectF& need) {
 }
 
 void Changed() {
-    DropWindow();
     s_tintedOk = false;
-    if (g_hWnd) { InvalidateChrome(); SidebarInvalidate(); }
+    s_builtinDirty = true;
+    EachWindow([] {
+        DropWindow();
+        if (g_hWnd) { InvalidateChrome(); SidebarInvalidate(); }
+    });
 }
 }  // namespace
 
@@ -454,7 +465,13 @@ std::wstring GlassInsets(const Tab* t) {
     return buf;
 }
 
+static void SyncHere(Tab* only);
 void GlassInsetsSync(Tab* only) {
+    if (only) { WindowScope scope(only->home); SyncHere(only); }
+    else EachWindow([] { SyncHere(nullptr); });
+}
+
+static void SyncHere(Tab* only) {
     static std::map<unsigned long long, std::wstring> s_told;
     if (g_closing || (!GlassActive() && s_told.empty())) return;
     if (!only)                                            // (closed tabs)
@@ -472,3 +489,6 @@ void GlassInsetsSync(Tab* only) {
     }
     if (!GlassActive()) s_told.clear();
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_win, s_winW, s_winH, s_tiles);

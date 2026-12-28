@@ -13,6 +13,7 @@
 // change after another keeps the cover up and only swaps its picture: there is no gap between.
 #include "ui/Overview.h"
 #include "ui/TabTransition.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
@@ -87,9 +88,9 @@ HBITMAP NewDib(HDC ref, int w, int h) {
 // lies over it and the screen is copied (fast); otherwise the window itself is asked for its
 // picture (PrintWindow with PW_RENDERFULLCONTENT: DWM's picture, GPU-drawn pages included), so
 // another window over Lyra never ends up in the picture.
-bool CaptureFromScreen(Picture& p, const RECT& pa, int w, int h) {
+bool CaptureFromScreen(HWND wnd, Picture& p, const RECT& pa, int w, int h) {
     POINT tl = { pa.left, pa.top };
-    ClientToScreen(g_hWnd, &tl);
+    ClientToScreen(wnd, &tl);
     HDC screen = GetDC(nullptr);
     HDC mem = CreateCompatibleDC(screen);
     if (!p.bmp || p.w != w || p.h != h) {
@@ -110,19 +111,19 @@ bool CaptureFromScreen(Picture& p, const RECT& pa, int w, int h) {
     return ok;
 }
 
-bool CaptureInto(Picture& p, const RECT& pa, bool foreground) {
+bool CaptureInto(HWND wnd, Picture& p, const RECT& pa, bool foreground) {     // (on any thread)
     const int w = pa.right - pa.left, h = pa.bottom - pa.top;
-    if (w <= 0 || h <= 0 || IsIconic(g_hWnd) || !IsWindowVisible(g_hWnd)) return false;
-    if (foreground) return CaptureFromScreen(p, pa, w, h);
+    if (w <= 0 || h <= 0 || IsIconic(wnd) || !IsWindowVisible(wnd)) return false;
+    if (foreground) return CaptureFromScreen(wnd, p, pa, w, h);
     RECT cr;
-    GetClientRect(g_hWnd, &cr);
+    GetClientRect(wnd, &cr);
     HDC screen = GetDC(nullptr);
     HDC whole = CreateCompatibleDC(screen), mem = CreateCompatibleDC(screen);
     HBITMAP all = NewDib(screen, cr.right, cr.bottom);
     bool ok = false;
     if (all && whole && mem) {
         HGDIOBJ oldAll = SelectObject(whole, all);
-        if (PrintWindow(g_hWnd, whole, 0x1 | 0x2)) {          // PW_CLIENTONLY | PW_RENDERFULLCONTENT
+        if (PrintWindow(wnd, whole, 0x1 | 0x2)) {          // PW_CLIENTONLY | PW_RENDERFULLCONTENT
             if (!p.bmp || p.w != w || p.h != h) {
                 FreePicture(p);
                 p.bmp = NewDib(screen, w, h);
@@ -168,7 +169,7 @@ void Capture(const Tab& t, bool spare) {
         if (had != s_pictures.end()) { FreePicture(had->second); s_pictures.erase(had); }   // (it may have scrolled since)
         return;
     }
-    if (!CaptureInto(s_pictures[t.id], pa, GetForegroundWindow() == g_hWnd)) {
+    if (!CaptureInto(g_hWnd, s_pictures[t.id], pa, GetForegroundWindow() == g_hWnd)) {
         FreePicture(s_pictures[t.id]);
         s_pictures.erase(t.id);
         return;
@@ -195,7 +196,7 @@ void CaptureLater(const Tab& t) {
     s_flightId = t.id;
     s_flightShot = s_shot;
     std::thread([k, pa, foreground, start = IsStartPageUrl(t.url), wnd = g_hWnd, thumbW = OverviewThumbWidth()] {
-        if (CaptureInto(k->pic, pa, foreground)) {
+        if (CaptureInto(wnd, k->pic, pa, foreground)) {
             if (start) k->startCopy = CopyOf(k->pic);
             k->thumb = ThumbOf(k->pic.bmp, thumbW);    // for the tab overview
         }
@@ -273,7 +274,7 @@ bool EnsureCoverWindow() {
     if (!registered) {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = CoverProc;
+        wc.lpfnWndProc = InWindow<CoverProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraTabCover";
         if (!RegisterClassExW(&wc)) return false;
@@ -288,6 +289,7 @@ bool EnsureCoverWindow() {
 void PaintedCallback(WKErrorRef, void* context) {
     // WebKit's thread is the UI thread here, but go through the queue so the cover goes away
     // after the page's own paint messages.
+    TabHere t = FindTab((unsigned long long)(uintptr_t)context);       // (its window)
     if (g_hWnd) PostMessageW(g_hWnd, WM_APP_TAB_PAINTED, (WPARAM)(uintptr_t)context, 0);
 }
 
@@ -400,7 +402,7 @@ void TransitionLoaded(unsigned long long tabId) {
     ++s_shot;
     if (!s_waitLoad || tabId != s_waitTab) { s_fresh.erase(tabId); return; }
     s_waitLoad = false;
-    if (Tab* t = FindTab(tabId))
+    if (TabHere t = FindTab(tabId))
         if (t->page) { s_repaints = 2; WKPageForceRepaint(t->page, (void*)(uintptr_t)tabId, PaintedCallback); return; }
     s_fresh.erase(tabId);
     s_paintedAt = GetTickCount();
@@ -409,7 +411,7 @@ void TransitionLoaded(unsigned long long tabId) {
 void TransitionPainted(unsigned long long tabId) {
     if (!s_waitTab || tabId != s_waitTab || s_paintedAt) return;
     if (--s_repaints > 0) {
-        if (Tab* t = FindTab(tabId))
+        if (TabHere t = FindTab(tabId))
             if (t->page) { WKPageForceRepaint(t->page, (void*)(uintptr_t)tabId, PaintedCallback); return; }
     }
     s_fresh.erase(tabId);
@@ -439,7 +441,7 @@ void TransitionTick() {
     HideCover();
     // What is on screen now is the tab itself, drawn: its picture for the next time (and the
     // start page's for new tabs). Not yet: painting waits while it is taken, and tabs still move.
-    SetTimer(g_hWnd, TIMER_TAB_PICTURE, 500, PictureWhenStill);
+    SetTimer(g_hWnd, TIMER_TAB_PICTURE, 500, InWindowTimer<PictureWhenStill>);
 }
 
 void TransitionPrepare() {
@@ -455,7 +457,8 @@ void TransitionPrepare() {
     EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM lp) -> BOOL {
         Look& l = *(Look*)lp;
         RECT r, x;
-        if (h != g_hWnd && IsWindowVisible(h) && GetWindowRect(h, &r) && IntersectRect(&x, &r, &l.page)) l.over = true;
+        for (LyraWindow* w : AllWindows()) if (WindowHandle(w) == h) return TRUE;   // (another window beside or behind)
+        if (IsWindowVisible(h) && GetWindowRect(h, &r) && IntersectRect(&x, &r, &l.page)) l.over = true;
         return !l.over;
     }, (LPARAM)&look);
     if (look.over) return;
@@ -479,7 +482,7 @@ HBITMAP TransitionPictureNow(const Tab& t) {
 
 HBITMAP TransitionPicture(unsigned long long tabId) {
     const Picture* p = PictureOf(tabId);
-    const Tab* t = p ? nullptr : FindTab(tabId);
+    const Tab* t = p ? nullptr : FindTab(tabId).get();
     if (t && (IsStartPageUrl(t->url) || s_fresh.count(tabId))) p = Fitting(&s_startPicture);
     return p ? p->bmp : nullptr;
 }
@@ -502,3 +505,7 @@ void TransitionForget(unsigned long long tabId) {
     }
     if (s_waitTab == tabId) HideCover();
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_cover, s_waitTab, s_shownAt, s_fadeAt, s_paintedAt, s_repaints, s_timeoutMs, s_settleMs,
+                  s_waitLoad);

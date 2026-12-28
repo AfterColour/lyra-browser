@@ -54,7 +54,7 @@ struct AskCtx { unsigned long long tabId; bool manual; };
 void OnTypedAnswer(WKTypeRef result, WKErrorRef, void* ctx) {
     std::unique_ptr<AskCtx> c((AskCtx*)ctx);
     s_asking.erase(std::remove(s_asking.begin(), s_asking.end(), c->tabId), s_asking.end());
-    Tab* t = FindTab(c->tabId);
+    TabHere t = FindTab(c->tabId);
     if (!t || !TabSleepBlocker(*t).empty()) return;
     const bool typed = result && WKGetTypeID(result) == WKBooleanGetTypeID() && WKBooleanGetValue((WKBooleanRef)result);
     if (typed) {
@@ -66,8 +66,7 @@ void OnTypedAnswer(WKTypeRef result, WKErrorRef, void* ctx) {
         std::wstring q = Tr(L"Text typed into this tab will be lost. Put it to sleep anyway?",
                             L"Введённый на этой вкладке текст пропадёт. Всё равно усыпить её?");
         if (MessageBoxW(g_hWnd, q.c_str(), L"Lyra", MB_YESNO | MB_ICONQUESTION) != IDYES) return;
-        t = FindTab(c->tabId);
-        if (!t || !TabSleepBlocker(*t).empty()) return;
+        if (!FindTab(c->tabId) || !TabSleepBlocker(*t).empty()) return;
     }
     Unload(*t, c->manual ? "from the menu" : "not used for a while");
 }
@@ -87,6 +86,7 @@ void TabSleepInit() {
 }
 
 std::wstring TabSleepBlocker(const Tab& t) {
+    WindowScope scope(t.home);
     if (t.state != TabState::Live || !t.page) return L"-";
     if (t.sleeping || t.lazyPending) return Tr(L"It is not loaded", L"Она не загружена");
     if (&t == ActiveTab()) return Tr(L"It is the open tab", L"Это открытая вкладка");
@@ -113,7 +113,7 @@ void TabSleepTick() {
     const ULONGLONG now = GetTickCount64();
     // One tab per tick, the one hidden longest.
     Tab* pick = nullptr;
-    for (auto& tp : g_tabs) {
+    for (Tab* tp : AllTabs()) {
         Tab& t = *tp;
         if (!t.hiddenSince || now - t.hiddenSince < after || !TabSleepBlocker(t).empty()) continue;
         if (std::find(s_asking.begin(), s_asking.end(), t.id) != s_asking.end()) continue;
@@ -134,6 +134,6 @@ void SleepTabNow(Tab& t) {
 }
 
 void SleepOtherTabs() {
-    for (auto& tp : g_tabs)
+    for (Tab* tp : AllTabs())
         if (TabSleepBlocker(*tp).empty()) Ask(*tp, false);
 }

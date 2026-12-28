@@ -5,6 +5,7 @@
 // the link (no flicker between neighbouring links), when the pointer leaves the page or the
 // window is not in front; it moves to the right corner when the pointer comes near it.
 #include "ui/LinkStatus.h"
+#include "ui/Windows.h"
 #include "browser/SplitView.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
@@ -45,6 +46,10 @@ RECT PageRect() {
     return r;
 }
 
+static std::wstring s_lastText;                       // the last picture
+static int s_lastX = 0, s_lastY = 0, s_lastW = 0, s_lastH = 0;
+static bool s_lastDark = false;
+
 void Paint() {
     if (!s_wnd || s_url.empty()) return;
     const RECT page = PageRect();
@@ -81,11 +86,8 @@ void Paint() {
     const int x = s_right ? page.right - margin - w : page.left + margin;
     const int y = page.bottom - hi - margin;
     // Nothing changed since the last picture: nothing to do (the timer calls this often).
-    static std::wstring lastText;
-    static int lastX = 0, lastY = 0, lastW = 0, lastH = 0;
-    static bool lastDark = false;
-    if (IsWindowVisible(s_wnd) && text == lastText && x == lastX && y == lastY && w == lastW && hi == lastH && g_dark == lastDark) return;
-    lastText = text; lastX = x; lastY = y; lastW = w; lastH = hi; lastDark = g_dark;
+    if (IsWindowVisible(s_wnd) && text == s_lastText && x == s_lastX && y == s_lastY && w == s_lastW && hi == s_lastH && g_dark == s_lastDark) return;
+    s_lastText = text; s_lastX = x; s_lastY = y; s_lastW = w; s_lastH = hi; s_lastDark = g_dark;
 
     // Draw on a 32-bit top-down DIB (premultiplied alpha for UpdateLayeredWindow).
     BITMAPINFO bi = {};
@@ -159,7 +161,7 @@ LRESULT CALLBACK Proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     switch (msg) {
     case WM_TIMER:
         if (w == kTimer) {
-            Tab* t = FindTab(s_tabId);
+            TabHere t = FindTab(s_tabId);
             const bool onScreen = t && (t == ActiveTab() || SplitVisible(*t));
             if (!onScreen || !PointerOnPage() || (s_lostAt && GetTickCount() - s_lostAt > 160)) { HideNow(); return 0; }
             Paint();                                     // follows window moves and the pointer
@@ -179,7 +181,7 @@ bool EnsureWindow() {
     static bool registered = false;
     if (!registered) {
         WNDCLASSEXW wc = { sizeof(wc) };
-        wc.lpfnWndProc = Proc;
+        wc.lpfnWndProc = InWindow<Proc>;
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpszClassName = L"LyraLinkStatus";
         if (!RegisterClassExW(&wc)) return false;
@@ -209,3 +211,7 @@ void LinkStatusUpdate(const Tab& t, const std::wstring& url) {
 }
 
 void LinkStatusHide() { HideNow(); }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_wnd, s_url, s_tabId, s_viewWnd, s_lostAt, s_right,
+                  s_lastText, s_lastX, s_lastY, s_lastW, s_lastH, s_lastDark);

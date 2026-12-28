@@ -22,6 +22,7 @@
 // Stored in the profile: sidebar.json (web panels, reading list, notes) and [Sidebar] in
 // settings.ini (the open panel and its width).
 #include "ui/Sidebar.h"
+#include "ui/Windows.h"
 #include "ui/Animation.h"
 #include "ui/AutoHide.h"
 #include "app/Log.h"
@@ -111,7 +112,8 @@ bool s_kbd = false;                              // auto-hide: brought out from 
 bool s_pinned = false;                           // on hover: opened by a click (stays)
 int s_hoverItem = -1;                            // on hover: the icon pointed at, opening soon
 ULONGLONG s_hoverSince = 0, s_leaveSince = 0, s_zoneSince = 0;
-HHOOK s_hook = nullptr;
+HHOOK s_hook = nullptr;                          // (one for all windows)
+bool s_hookWanted = false;
 UINT_PTR s_poll = 0;
 int s_menuDepth = 0;                             // a sidebar menu or dialog is open: nothing hides
 void EnsureHost();
@@ -300,8 +302,10 @@ void RunInPage(const std::string& script) {
 }
 
 void Changed(const char* section) {
-    if (s_open >= 0 && s_open < kBuiltins && strcmp(kSections[s_open], section) == 0)
-        RunInPage(std::string("window.lyraChanged && lyraChanged('") + section + "')");
+    EachWindow([section] {
+        if (s_open >= 0 && s_open < kBuiltins && strcmp(kSections[s_open], section) == 0)
+            RunInPage(std::string("window.lyraChanged && lyraChanged('") + section + "')");
+    });
 }
 
 void OnBookmarksChanged() {
@@ -313,9 +317,11 @@ void OnSyncChanged() {
     static bool shown = false;
     if (shown != SyncOn()) {                               // its icon comes and goes with it
         shown = SyncOn();
-        if (!shown && s_open == kDevicesItem) SidebarItemClick(kDevicesItem);
-        RefreshLayout();
-        SidebarInvalidate();
+        EachWindow([] {
+            if (!shown && s_open == kDevicesItem) SidebarItemClick(kDevicesItem);
+            RefreshLayout();
+            SidebarInvalidate();
+        });
     }
     Changed("devices");
 }
@@ -424,7 +430,12 @@ std::string HandleMessage(const JsonValue& m) {
     return "null";
 }
 
-void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const void*) {
+// The built-in panels' page is one per window; its callbacks carry the window's id.
+LyraWindow* PageWindow(const void* info) { return WindowById((int)(uintptr_t)info); }
+const void* PageInfo() { return (const void*)(uintptr_t)WindowId(CurrentWindow()); }
+
+void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const void* info) {
+    WindowScope scope(PageWindow(info));
     std::string body;
     if (WKTypeRef b = WKScriptMessageGetBody(message); b && WKGetTypeID(b) == WKStringGetTypeID()) body = WKStrUtf8((WKStringRef)b);
     JsonValue m;
@@ -457,7 +468,8 @@ void LoadUrl(WKPageRef page, const std::wstring& url) {
     }
 }
 
-void OnInternalPolicy(WKPageRef, WKNavigationActionRef action, WKFramePolicyListenerRef listener, WKTypeRef, const void*) {
+void OnInternalPolicy(WKPageRef, WKNavigationActionRef action, WKFramePolicyListenerRef listener, WKTypeRef, const void* info) {
+    WindowScope scope(PageWindow(info));
     std::wstring url;
     if (WKURLRequestRef req = WKNavigationActionCopyRequest(action)) {
         if (WKURLRef u = WKURLRequestCopyURL(req)) {
@@ -473,7 +485,8 @@ void OnInternalPolicy(WKPageRef, WKNavigationActionRef action, WKFramePolicyList
 
 int s_pendingShow = -1;                          // a section asked for before the page had loaded
 
-void OnInternalFinish(WKPageRef, WKNavigationRef, WKTypeRef, const void*) {
+void OnInternalFinish(WKPageRef, WKNavigationRef, WKTypeRef, const void* info) {
+    WindowScope scope(PageWindow(info));
     s_viewLoaded = true;
     if (s_pendingShow >= 0 && s_pendingShow < kBuiltins) RunInPage(std::string("window.lyraShow && lyraShow('") + kSections[s_pendingShow] + "')");
     s_pendingShow = -1;
@@ -494,7 +507,7 @@ void EnsureInternalView(int item) {
     if (g_dataStore) WKPageConfigurationSetWebsiteDataStore(conf, g_dataStore);
     s_controller = WKUserContentControllerCreate();
     WKStringRef name = WKStringCreateWithUTF8CString("lyraSidebar");
-    WKUserContentControllerAddScriptMessageHandler(s_controller, name, OnMessage, nullptr);
+    WKUserContentControllerAddScriptMessageHandler(s_controller, name, OnMessage, PageInfo());
     WKRelease(name);
     WKPageConfigurationSetUserContentController(conf, s_controller);
     EnsureHost();
@@ -510,13 +523,17 @@ void EnsureInternalView(int item) {
     WKViewSetIsInWindow(s_view, true);
     WKPageNavigationClientV0 nc = {};
     nc.base.version = 0;
+    nc.base.clientInfo = PageInfo();
     nc.decidePolicyForNavigationAction = OnInternalPolicy;
     nc.didFinishNavigation = OnInternalFinish;
     WKPageSetPageNavigationClient(s_page, &nc.base);
     LoadUrl(s_page, PageUrl(item));
 }
 
-WKPageRef OnWebCreatePage(WKPageRef, WKPageConfigurationRef conf, WKNavigationActionRef, WKWindowFeaturesRef, const void*) {
+WKPageRef OnWebCreatePage(WKPageRef page, WKPageConfigurationRef conf, WKNavigationActionRef, WKWindowFeaturesRef, const void*) {
+    LyraWindow* in = nullptr;
+    for (auto& w : s_web) if (w->page == page) in = WindowOf(w->hwnd);
+    WindowScope scope(in);
     Tab* t = CreateTabWithConfiguration(conf, true);       // a link for a new window: a tab
     return t ? (WKPageRef)WKRetain(t->page) : nullptr;
 }
@@ -529,9 +546,24 @@ void OnWebFinish(WKPageRef page, WKNavigationRef, WKTypeRef, const void*) {
         if (WKStringRef ts = WKPageCopyTitle(page)) {
             std::wstring title = WKStr(ts);
             WKRelease(ts);
-            if (!title.empty() && title != w->title && title.size() < 80) { w->title = title; Save(); InvalidateChrome(); InvalHost(); }
+            if (!title.empty() && title != w->title && title.size() < 80) { w->title = title; Save(); EachWindow([] { InvalidateChrome(); InvalHost(); }); }
         }
     }
+}
+
+void FinishClose();
+
+// A web panel's page is one for all windows (one Telegram, one player): it goes to the window it is
+// opened in, and the panel closes where it was.
+void BringWebView(WebPanel& w, int item) {
+    EnsureHost();
+    if (!w.hwnd || !s_host || GetParent(w.hwnd) == s_host) return;
+    {
+        WindowScope scope(WindowOf(w.hwnd));
+        if (s_open == item) FinishClose();
+        ShowWindow(w.hwnd, SW_HIDE);
+    }
+    WKViewSetParentWindow(w.view, s_host);
 }
 
 void EnsureWebView(WebPanel& w) {
@@ -639,6 +671,7 @@ void SetOpen(int item, bool focus = true) {
         else if (!s_viewLoaded) s_pendingShow = item;      // (made ahead, still loading)
         else RunInPage(std::string("window.lyraShow && lyraShow('") + kSections[item] + "')");
     } else if (WebPanel* w = WebAt(item)) {
+        BringWebView(*w, item);
         EnsureWebView(*w);
     }
     SaveState();
@@ -674,6 +707,7 @@ void AddWebPanel() {
     w->title = HostOf(url);
     s_web.push_back(std::move(w));
     Save();
+    EachWindow([] { RefreshLayout(); });
     Log("sidebar: web panel added (%ls)", HostOf(url).c_str());
     SetOpen(kWebBase + (int)s_web.size() - 1);
 }
@@ -823,6 +857,12 @@ POINT HostToMain(HWND h, LPARAM lp) {
     return p;
 }
 
+static HDC s_picDC = nullptr;
+static HBITMAP s_picBmp = nullptr;
+static HGDIOBJ s_picOld = nullptr;
+static int s_picW = 0, s_picH = 0;
+static float s_picKey[12] = {};
+static bool s_picWhole = false;
 LRESULT CALLBACK HostProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     switch (m) {
     case WM_PAINT: {
@@ -842,12 +882,6 @@ LRESULT CALLBACK HostProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         }
         DeleteObject(rgn);
         if (pieces.empty()) pieces.push_back(ps.rcPaint);
-        static HDC s_picDC = nullptr;
-        static HBITMAP s_picBmp = nullptr;
-        static HGDIOBJ s_picOld = nullptr;
-        static int s_picW = 0, s_picH = 0;
-        static float s_picKey[12] = {};
-        static bool s_picWhole = false;
         RECT cr;
         GetClientRect(h, &cr);
         // What the picture shows. (The strip's highlight is in the host only with auto-hide; the
@@ -966,7 +1000,7 @@ void EnsureHost() {
     if (!registered) {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = HostProc;
+        wc.lpfnWndProc = InWindow<HostProc>;
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
         wc.lpszClassName = L"LyraSidebarHost";
@@ -985,7 +1019,7 @@ void NeedPoll() {
     const bool need = g_prefs.sidebar && mode != kDocked &&
         (s_hoverItem >= 0 || s_leaveSince || s_zoneSince || (mode == kAutoHide && s_autoShown) ||
          (mode == kHover && s_open >= 0 && !s_pinned && s_closing < 0));
-    if (need && !s_poll) s_poll = SetTimer(nullptr, 0, 50, PollProc);
+    if (need && !s_poll) s_poll = WindowTimer(50, PollProc);
     else if (!need && s_poll) { KillTimer(nullptr, s_poll); s_poll = 0; }
 }
 
@@ -1098,8 +1132,9 @@ void ClickAt(POINT p, HWND hwnd) {
 }
 
 LRESULT CALLBACK MouseHookProc(int code, WPARAM wp, LPARAM lp) {
-    if (code == HC_ACTION && g_hWnd && !TestPointer()) {
+    if (code == HC_ACTION && !TestPointer()) {
         const MOUSEHOOKSTRUCT* m = (const MOUSEHOOKSTRUCT*)lp;
+        WindowScope scope(WindowOf(m->hwnd));
         if (m->hwnd && GetAncestor(m->hwnd, GA_ROOT) == g_hWnd) {
             POINT p = m->pt;
             ScreenToClient(g_hWnd, &p);
@@ -1120,7 +1155,9 @@ LRESULT CALLBACK MouseHookProc(int code, WPARAM wp, LPARAM lp) {
 }
 
 void UpdateHook() {
-    const bool want = g_prefs.sidebar && Mode() != kDocked;
+    s_hookWanted = g_prefs.sidebar && Mode() != kDocked;
+    bool want = false;
+    for (LyraWindow* w : AllWindows()) want = want || ValueIn(w, s_hookWanted);
     if (want && !s_hook) s_hook = SetWindowsHookExW(WH_MOUSE, MouseHookProc, nullptr, GetCurrentThreadId());
     else if (!want && s_hook) { UnhookWindowsHookEx(s_hook); s_hook = nullptr; }
 }
@@ -1135,18 +1172,23 @@ void ResetTransient() {
 
 // --- public -------------------------------------------------------------------------------------
 void SidebarInit() {
-    Load();
-    s_open = (int)GetPrivateProfileIntW(L"Sidebar", L"Open", -1, g_settingsFile.c_str());
+    static bool loaded = false;
+    const bool first = !loaded;
+    loaded = true;
+    if (first) Load();
+    s_open = !first ? -1 : (int)GetPrivateProfileIntW(L"Sidebar", L"Open", -1, g_settingsFile.c_str());
     s_last = (int)GetPrivateProfileIntW(L"Sidebar", L"Last", 0, g_settingsFile.c_str());
-    s_width = (float)GetPrivateProfileIntW(L"Sidebar", L"Width", (int)kDefaultW, g_settingsFile.c_str());
+    if (first) s_width = (float)GetPrivateProfileIntW(L"Sidebar", L"Width", (int)kDefaultW, g_settingsFile.c_str());
     s_width = std::max(kMinW, std::min(kMaxW, s_width));
     if (!ValidItem(s_open)) s_open = -1;
     if (!ValidItem(s_last)) s_last = 0;
-    g_syncChanged = OnSyncChanged;
-    s_prevBookmarksChanged = g_bookmarksChanged;
-    g_bookmarksChanged = &OnBookmarksChanged;
-    s_prevDownloadsChanged = g_downloadsChanged;
-    g_downloadsChanged = &OnDownloadsChanged;
+    if (first) {
+        g_syncChanged = OnSyncChanged;
+        s_prevBookmarksChanged = g_bookmarksChanged;
+        g_bookmarksChanged = &OnBookmarksChanged;
+        s_prevDownloadsChanged = g_downloadsChanged;
+        g_downloadsChanged = &OnDownloadsChanged;
+    }
     if (s_open >= 0 && g_prefs.sidebar) {
         const int item = s_open;
         s_open = -1;
@@ -1159,10 +1201,10 @@ void SidebarInit() {
 }
 
 void SidebarShutdown() {
-    for (auto& w : s_web) DestroyView(w->view, w->page, w->hwnd);
+    for (auto& w : s_web) if (w->hwnd && GetParent(w->hwnd) == s_host) DestroyView(w->view, w->page, w->hwnd);
     DestroyView(s_view, s_page, s_viewHwnd);
     if (s_controller) { WKRelease(s_controller); s_controller = nullptr; }
-    if (s_hook) { UnhookWindowsHookEx(s_hook); s_hook = nullptr; }
+    if (s_hook && AllWindows().size() < 2) { UnhookWindowsHookEx(s_hook); s_hook = nullptr; }
     if (s_poll) { KillTimer(nullptr, s_poll); s_poll = 0; }
     if (s_host && IsWindow(s_host)) DestroyWindow(s_host);
     s_host = nullptr;
@@ -1185,7 +1227,7 @@ void SidebarTestPointer(WPARAM kind, LPARAM lp) {
 }
 
 void SidebarListPages(std::vector<std::pair<std::wstring, WKPageRef>>& out) {
-    if (s_page) out.push_back({ L"sidebar panels", s_page });
+    EachWindow([&] { if (s_page) out.push_back({ L"sidebar panels", s_page }); });
     for (auto& w : s_web) if (w->page) out.push_back({ L"sidebar web panel " + w->title, w->page });
 }
 
@@ -1317,14 +1359,17 @@ void SidebarPaint(Graphics& g, bool transparent) {
     PaintStrip(g, !transparent, hk, g_hover.index, dk, g_down.index);
 }
 
+static bool s_prewarm = false;
+static RECT s_lastCover = {};
+static int s_rgnL = 0, s_rgnR = 0, s_rgnW = -1, s_rgnH = -1;
+static bool s_wasSliding = false;
 void SidebarPositionViews() {
     const int mode = Mode();
     // The built-in panels' page is made a moment after startup (hidden), so the first panel opens
     // at once instead of after the page has loaded.
-    static bool s_prewarm = false;
     if (!s_view && !s_prewarm && g_prefs.sidebar && g_hWnd && s_strip.Width > 0) {
         s_prewarm = true;
-        SetTimer(nullptr, 0, 2500, [](HWND, UINT, UINT_PTR id, DWORD) {
+        WindowTimer(2500, [](HWND, UINT, UINT_PTR id, DWORD) {
             KillTimer(nullptr, id);
             if (s_view || !g_prefs.sidebar || !g_hWnd) return;
             EnsureInternalView(s_last >= 0 && s_last < kBuiltins ? s_last : 0);
@@ -1342,7 +1387,6 @@ void SidebarPositionViews() {
     // presented by the GPU process and does not repaint on its own when it is uncovered (the host's
     // old pixels, then black, stayed there): that part of its window is invalidated and the page is
     // asked for a fresh frame (either alone was not enough).
-    static RECT s_lastCover = {};
     auto uncovered = [&](const RECT& cover) {
         if (mode != kDocked && !IsRectEmpty(&s_lastCover)) {
             RECT both;
@@ -1367,7 +1411,7 @@ void SidebarPositionViews() {
         // The views are hidden themselves too: a view only learns it is shown again from its own
         // WM_SHOWWINDOW (one made or left visible inside the hidden host stayed blank).
         if (s_viewHwnd && (GetWindowLongW(s_viewHwnd, GWL_STYLE) & WS_VISIBLE)) ShowWindow(s_viewHwnd, SW_HIDE);
-        for (auto& p : s_web) if (p->hwnd && (GetWindowLongW(p->hwnd, GWL_STYLE) & WS_VISIBLE)) ShowWindow(p->hwnd, SW_HIDE);
+        for (auto& p : s_web) if (p->hwnd && GetParent(p->hwnd) == s_host && (GetWindowLongW(p->hwnd, GWL_STYLE) & WS_VISIBLE)) ShowWindow(p->hwnd, SW_HIDE);
         if (IsWindowVisible(s_host)) ShowWindow(s_host, SW_HIDE);
         uncovered(RECT {});
         return;
@@ -1420,7 +1464,7 @@ void SidebarPositionViews() {
         else if (GetWindowLongW(s_viewHwnd, GWL_STYLE) & WS_VISIBLE) ShowWindow(s_viewHwnd, SW_HIDE);
     }
     for (auto& p : s_web) {
-        if (!p->hwnd) continue;
+        if (!p->hwnd || GetParent(p->hwnd) != s_host) continue;
         if (p.get() == web) place(p->hwnd, p->view);
         else if (GetWindowLongW(p->hwnd, GWL_STYLE) & WS_VISIBLE) ShowWindow(p->hwnd, SW_HIDE);
     }
@@ -1431,7 +1475,6 @@ void SidebarPositionViews() {
     // The host's visible part changes without redrawing all of it (with a redraw each frame of
     // the panel's slide repainted the whole panel): what it newly shows is painted by the host,
     // what it stopped covering by the main window under it (the page: `uncovered`, below).
-    static int s_rgnL = 0, s_rgnR = 0, s_rgnW = -1, s_rgnH = -1;
     HRGN cur = CreateRectRgn(0, 0, 0, 0);
     const bool clipped = GetWindowRgn(s_host, cur) != ERROR;
     DeleteObject(cur);
@@ -1458,7 +1501,6 @@ void SidebarPositionViews() {
     }
     s_rgnW = hw; s_rgnH = hh;
     uncovered(RECT { hx + rl, (LONG)hr.Y, hx + std::max(rl, rr), (LONG)hr.Y + hh });
-    static bool s_wasSliding = false;
     if (sliding || s_wasSliding) {
         // The header moves with the panel's slide; the rest is one color, and what a slide newly
         // shows is invalidated by Windows (a moved host keeps its painted pixels).
@@ -1560,12 +1602,14 @@ void SidebarItemMenu(int index, POINT pt) {
         const int i = index - kWebBase;
         DestroyView(w->view, w->page, w->hwnd);
         s_web.erase(s_web.begin() + i);
-        if (s_open == index) s_open = -1;
-        else if (s_open > index && s_open >= kWebBase) --s_open;
-        if (s_last >= index && s_last >= kWebBase) s_last = 0;
         Save();
+        EachWindow([index] {
+            if (s_open == index) { s_open = -1; s_closing = -1; }
+            else if (s_open > index && s_open >= kWebBase) --s_open;
+            if (s_last >= index && s_last >= kWebBase) s_last = 0;
+            RefreshLayout();
+        });
         SaveState();
-        RefreshLayout();
         break;
     }
     case kSide:
@@ -1629,7 +1673,7 @@ void SidebarResizeEnd() {
 }
 
 void SidebarToggle() {
-    if (!g_prefs.sidebar) { g_prefs.sidebar = true; SaveSettings(); UpdateHook(); }
+    if (!g_prefs.sidebar) { g_prefs.sidebar = true; SaveSettings(); SidebarSettingsChanged(); }
     const bool close = s_open >= 0 && s_closing < 0 && (Mode() != kAutoHide || s_autoShown);
     if (close) {
         SetOpen(-1);
@@ -1644,7 +1688,7 @@ void SidebarToggle() {
 }
 
 void SidebarOpen(int item) {
-    if (!g_prefs.sidebar) { g_prefs.sidebar = true; SaveSettings(); UpdateHook(); }
+    if (!g_prefs.sidebar) { g_prefs.sidebar = true; SaveSettings(); SidebarSettingsChanged(); }
     if (Mode() == kAutoHide) { s_kbd = true; ShowAuto(true); }
     if (Mode() == kHover) s_pinned = true;
     SetOpen(item);
@@ -1652,12 +1696,14 @@ void SidebarOpen(int item) {
 }
 
 void SidebarSettingsChanged() {
-    if (!g_prefs.sidebar && s_open >= 0) { s_open = -1; s_closing = -1; s_revealDir = 0; s_reveal = 1; SaveState(); }
-    ResetTransient();
-    UpdateHook();
-    NeedPoll();
-    RefreshLayout();
-    InvalidateRect(g_hWnd, nullptr, FALSE);
+    EachWindow([] {
+        if (!g_prefs.sidebar && s_open >= 0) { s_open = -1; s_closing = -1; s_revealDir = 0; s_reveal = 1; SaveState(); }
+        ResetTransient();
+        UpdateHook();
+        NeedPoll();
+        RefreshLayout();
+        InvalidateRect(g_hWnd, nullptr, FALSE);
+    });
 }
 
 void SidebarAddCurrentToReadingList() {
@@ -1676,8 +1722,18 @@ void SidebarAddCurrentToReadingList() {
 }
 
 void SidebarThemeChanged() {
-    InvalHost();
-    if (s_view) WKViewSetUseDarkAppearance(s_view, g_dark);
     for (auto& w : s_web) if (w->view) WKViewSetUseDarkAppearance(w->view, g_dark);
-    if (s_page) { s_viewLoaded = false; LoadUrl(s_page, PageUrl(s_open >= 0 && s_open < kBuiltins ? s_open : s_last < kBuiltins ? s_last : 0)); }
+    EachWindow([] {
+        InvalHost();
+        if (s_view) WKViewSetUseDarkAppearance(s_view, g_dark);
+        if (s_page) { s_viewLoaded = false; LoadUrl(s_page, PageUrl(s_open >= 0 && s_open < kBuiltins ? s_open : s_last < kBuiltins ? s_last : 0)); }
+    });
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_open, s_last, s_strip, s_panel, s_header, s_items, s_buttons, s_sepY, s_reveal,
+                  s_revealDir, s_closing, s_markY, s_markA, s_host, s_hostRect, s_hKind, s_hIdx, s_dKind,
+                  s_dIdx, s_auto, s_autoDir, s_autoShown, s_kbd, s_pinned, s_hoverItem, s_hoverSince,
+                  s_leaveSince, s_zoneSince, s_poll, s_menuDepth, s_view, s_page, s_viewHwnd, s_viewLoaded,
+                  s_controller, s_resizing, s_resizeStartX, s_resizeStartW, s_pendingShow, s_hostPicDirty,
+                  s_picDC, s_picBmp, s_picOld, s_picW, s_picH, s_picKey, s_picWhole, s_prewarm, s_lastCover, s_rgnL, s_rgnR, s_rgnW, s_rgnH, s_wasSliding, s_hookWanted);

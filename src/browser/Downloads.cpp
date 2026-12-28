@@ -457,7 +457,7 @@ static void Track(WKDownloadRef download) {
         WKRelease(req);
     }
     if (WKPageRef page = WKDownloadGetOriginatingPage(download))
-        for (auto& t : g_tabs) if (t->page == page) d.privateTab = t->privateTab;
+        if (TabHere t = FindTabOfPage(page)) d.privateTab = t->privateTab;
     s_items.insert(s_items.begin(), d);
     if (s_items.size() > kMaxItems) {
         // Drop the oldest entries that are not running.
@@ -479,7 +479,7 @@ static void Track(WKDownloadRef download) {
 
 // A link opened in a new tab that turns out to be a file leaves an empty tab behind.
 static void CloseTabIfEmptyPopup(const void* ci) {
-    Tab* t = ResolveTab(ci, "download");
+    TabHere t = ResolveTab(ci, "download");
     if (t && t->window) {                                // a mini window opened for a file
         if (t->pageUrl.empty() && MiniWindowCloseTab(t->id)) MainWindowForward();
         return;

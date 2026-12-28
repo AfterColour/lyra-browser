@@ -11,6 +11,7 @@
 // before a page is left; they are kept per back/forward item (WKBackForwardListItemRef), the
 // newest few only.
 #include "ui/SwipeNav.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
@@ -259,7 +260,7 @@ bool EnsureWindow() {
     HINSTANCE hi = GetModuleHandleW(nullptr);
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = SwipeProc;
+    wc.lpfnWndProc = InWindow<SwipeProc>;
     wc.hInstance = hi;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = L"LyraSwipe";
@@ -274,7 +275,7 @@ void PaintedCallback(WKErrorRef, void* context) {
 }
 
 void AskRepaint() {
-    Tab* t = FindTab(s_tab);
+    TabHere t = FindTab(s_tab);
     if (!t || !t->page) return;
     s_repaintAsked = true;
     s_repaints = 2;
@@ -397,7 +398,7 @@ void SwipeNavRelease() {
     s_phase = Phase::Settling;
     Log("swipe: released at %.0f%% (%.0f px/s) -> %s", progress * 100, v, s_commit ? (s_back ? "back" : "forward") : "stay");
     if (s_commit) {
-        if (Tab* t = FindTab(s_tab)) {
+        if (TabHere t = FindTab(s_tab)) {
             if (s_back) WKPageGoBack(t->page);       // loading starts while the picture slides
             else WKPageGoForward(t->page);
         }
@@ -407,7 +408,7 @@ void SwipeNavRelease() {
 
 bool SwipeNavAnimStep(float dt) {
     if (s_phase == Phase::Idle) return false;
-    Tab* t = FindTab(s_tab);
+    TabHere t = FindTab(s_tab);
     if (!t || t != ActiveTab() || g_closing) { Hide(); return false; }
     if (s_phase == Phase::Tracking) return false;    // drawn as the fingers move
     if (s_phase == Phase::Settling) {
@@ -449,7 +450,7 @@ void SwipeNavCommitted(unsigned long long tabId) {
 void SwipeNavPainted(unsigned long long tabId) {
     if (s_phase == Phase::Idle || tabId != s_tab || !s_repaints) return;
     if (--s_repaints > 0) {
-        if (Tab* t = FindTab(tabId)) { WKPageForceRepaint(t->page, (void*)(uintptr_t)tabId, PaintedCallback); return; }
+        if (TabHere t = FindTab(tabId)) { WKPageForceRepaint(t->page, (void*)(uintptr_t)tabId, PaintedCallback); return; }
     }
     s_paintedAt = std::max<DWORD>(1, GetTickCount());
 }
@@ -465,3 +466,9 @@ void SwipeNavForget(unsigned long long tabId) {
 void SwipeNavCancel() {
     if (s_phase != Phase::Idle) Hide();
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_shots, s_phase, s_tab, s_back, s_w, s_h, s_off, s_end, s_vel, s_lastMove, s_commit,
+                  s_waitStart, s_paintedAt, s_repaints, s_repaintAsked, s_wnd, s_frameDC, s_curDC, s_targetDC,
+                  s_shadowDC, s_blackDC, s_frameBmp, s_curBmp, s_targetBmp, s_shadowBmp, s_blackBmp,
+                  s_frameOld, s_curOld, s_targetOld, s_shadowOld, s_blackOld, s_shadowW);

@@ -8,6 +8,7 @@
 // costs the main thread only a few numbers. Meanwhile the chrome underneath draws only its
 // background (ChromeHideContents).
 #include "ui/LayoutMorph.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "core/Settings.h"
 #include "ui/Animation.h"
@@ -306,7 +307,7 @@ void LayoutMorphGo() {
     HINSTANCE hi = GetModuleHandleW(nullptr);
     if (!registered) {
         WNDCLASSW wc = {};
-        wc.lpfnWndProc = Proc;
+        wc.lpfnWndProc = InWindow<Proc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraLayoutMorph";
         registered = RegisterClassW(&wc) != 0;
@@ -394,3 +395,7 @@ void LayoutMorphGo() {
     s_start = AnimMs();
     Log("layout morph: prepared in %u ms;%s", (unsigned)(NowMs() - t0), s_steps.c_str());
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_wnd, s_target, s_root, s_pieces, s_page, s_fill, s_fillPic, s_c0, s_c1, s_old, s_pagePx,
+                  s_w, s_h, s_pending, s_start, s_length, s_frames, s_steps, s_stepAt);

@@ -17,6 +17,7 @@
 //   cust-done                end customizing
 // A built-in layout is never changed: the first change makes "My layout" (UiEdit).
 #include "ui/Customize.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/WebContext.h"
 #include "core/Localization.h"
@@ -491,7 +492,7 @@ static void CreatePanel() {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
         wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = PanelWndProc;
+        wc.lpfnWndProc = InWindow<PanelWndProc>;
         wc.hInstance = hi;
         wc.lpszClassName = kPanelClass;
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -719,3 +720,7 @@ void CustomizePaint(Graphics& g) {
         DrawGlyph(g, UiItemGlyph(s_pressItem), gr, T.icon, g_fIcon.get());
     }
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_active, s_sel, s_hover, s_pressItem, s_pressPt, s_dragging, s_dragPt, s_drop, s_panel,
+                  s_view, s_page, s_viewHwnd, s_ready);

@@ -10,6 +10,7 @@
 // of taking a new one mid-redraw, which could catch the empty window: it comes back to opaque if
 // it had begun to fade, waits again, and dissolves once, straight to the final look.
 #include "ui/Crossfade.h"
+#include "ui/Windows.h"
 #include "core/Settings.h"
 #include "ui/MainWindow.h"
 #include "ui/Animation.h"
@@ -105,7 +106,7 @@ void CrossfadeBegin() {
     HINSTANCE hi = GetModuleHandleW(nullptr);
     if (!registered) {
         WNDCLASSW wc = {};
-        wc.lpfnWndProc = CrossfadeProc;
+        wc.lpfnWndProc = InWindow<CrossfadeProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraCrossfade";
         if (!RegisterClassW(&wc)) { Finish(); return; }
@@ -129,3 +130,6 @@ void CrossfadeBegin() {
     s_rise = 0;
     AnimAddTicker(CrossfadeTick);
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_wnd, s_dc, s_bmp, s_oldBmp, s_start, s_hold, s_fade, s_rise, s_alpha, s_from, s_period);

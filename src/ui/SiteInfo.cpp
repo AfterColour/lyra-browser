@@ -4,6 +4,7 @@
 // takes the focus and closes when it loses it. Every row acts at once (no "Apply"); deleting the
 // site's data asks for a second click.
 #include "ui/SiteInfo.h"
+#include "ui/Windows.h"
 #include "browser/Revocation.h"
 #include "browser/AdBlock.h"
 #include "browser/DarkPages.h"
@@ -77,7 +78,7 @@ constexpr float kW = 360, kPad = 14, kRowH = 36;
 
 Tab* PanelTab() {
     int index = -1;
-    return s_tabId ? FindTab(s_tabId, &index) : nullptr;
+    return s_tabId ? FindTab(s_tabId, &index).get() : nullptr;
 }
 
 Color PopupBg() { return g_dark ? Color(37, 39, 44) : Color(255, 255, 255); }
@@ -688,7 +689,7 @@ void SiteInfoToggle() {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
         wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = PopupProc;
+        wc.lpfnWndProc = InWindow<PopupProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraSiteInfo";
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -748,3 +749,9 @@ void SiteInfoInit() {
         });
     });
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_popup, s_inMenu, s_closing, s_tracking, s_closedAt, s_hover, s_down, s_rows, s_height,
+                  s_fTitle, s_fText, s_fBold, s_fSmall, s_fGlyph, s_fGlyphSm, s_tabId, s_url, s_host, s_origin,
+                  s_https, s_issuer, s_expires, s_certError, s_chain, s_dataSize, s_records, s_generation,
+                  s_confirmDelete, s_deleting);

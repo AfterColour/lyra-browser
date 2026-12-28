@@ -10,6 +10,7 @@
 // (mouseDidMoveOverElement, Tab::hoverLink), so the hook knows the click is on a link without
 // asking the page; the press and its release never reach the page.
 #include "ui/LinkPreview.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/StartPage.h"
 #include "browser/Tab.h"
@@ -303,14 +304,14 @@ bool RegisterClasses() {
     HINSTANCE hi = GetModuleHandleW(nullptr);
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = DimProc;
+    wc.lpfnWndProc = InWindow<DimProc>;
     wc.hInstance = hi;
     wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
     wc.lpszClassName = L"LyraLinkPreviewDim";
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     if (!RegisterClassExW(&wc)) return false;
     wc.style = CS_DROPSHADOW;
-    wc.lpfnWndProc = CardProc;
+    wc.lpfnWndProc = InWindow<CardProc>;
     wc.hbrBackground = nullptr;
     wc.lpszClassName = L"LyraLinkPreviewCard";
     if (!RegisterClassExW(&wc)) return false;
@@ -333,6 +334,7 @@ Tab* TabOfWindow(HWND hwnd) {
 LRESULT CALLBACK MouseHook(int code, WPARAM wParam, LPARAM lParam) {
     if (code == HC_ACTION) {
         const MOUSEHOOKSTRUCT* m = (const MOUSEHOOKSTRUCT*)lParam;
+        WindowScope scope(WindowOf(m->hwnd));
         if (wParam == WM_LBUTTONUP && s_swallowUp) { s_swallowUp = false; return 1; }
         if (wParam == WM_LBUTTONDOWN && (GetKeyState(VK_MENU) & 0x8000) && !(GetKeyState(VK_CONTROL) & 0x8000) &&
             !(GetKeyState(VK_SHIFT) & 0x8000) && g_prefs.linkPreview) {
@@ -363,7 +365,7 @@ void CALLBACK TestOpenTimer(HWND, UINT, UINT_PTR id, DWORD) {
     if (bar != std::wstring::npos) { url = spec.substr(0, bar); adoptMs = (UINT)_wtoi(spec.c_str() + bar + 1); }
     Log("link preview test: %ls (adopt after %u ms)", url.c_str(), adoptMs);
     LinkPreviewOpen(url);
-    if (adoptMs) SetTimer(nullptr, 0, adoptMs, TestAdoptTimer);
+    if (adoptMs) WindowTimer(adoptMs, TestAdoptTimer);
 }
 
 }  // namespace
@@ -371,7 +373,7 @@ void CALLBACK TestOpenTimer(HWND, UINT, UINT_PTR id, DWORD) {
 void LinkPreviewInit() {
     if (!s_hook) s_hook = SetWindowsHookExW(WH_MOUSE, MouseHook, nullptr, GetCurrentThreadId());
     wchar_t buf[8] = {};
-    if (GetEnvironmentVariableW(L"LYRA_TEST_LINKPREVIEW", buf, ARRAYSIZE(buf))) SetTimer(nullptr, 0, 2500, TestOpenTimer);
+    if (GetEnvironmentVariableW(L"LYRA_TEST_LINKPREVIEW", buf, ARRAYSIZE(buf))) WindowTimer(2500, TestOpenTimer);
 }
 
 bool LinkPreviewVisible() { return s_card != nullptr; }
@@ -488,3 +490,7 @@ WKPageRef LinkPreviewNewPage(const void* clientInfo, WKPageConfigurationRef conf
     PostMessageW(s_card, kMsgClose, 0, 0);              // not from inside the previewed page's callback
     return (WKPageRef)WKRetain(t->page);
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_dim, s_card, s_tab, s_ownerTab, s_url, s_title, s_progress, s_loading, s_hover, s_down,
+                  s_tracking, s_dimAlpha, s_swallowUp, s_fGlyph, s_dimStart);

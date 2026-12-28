@@ -1,5 +1,6 @@
 // Lyra - do the pages reach the screen? (see GraphicsWatch.h)
 #include "app/GraphicsWatch.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "app/SafeMode.h"
 #include "browser/Tab.h"
@@ -37,7 +38,7 @@ bool Env(const wchar_t* name) {
     return GetEnvironmentVariableW(name, v, ARRAYSIZE(v)) && v[0] == L'1';
 }
 
-void Look(UINT ms) { if (!s_done && g_hWnd) SetTimer(g_hWnd, TIMER_GRAPHICS_WATCH, ms, nullptr); }
+void Look(UINT ms) { if (!s_done && g_appWnd) SetTimer(g_appWnd, TIMER_GRAPHICS_WATCH, ms, nullptr); }
 
 int Distance(DWORD a, DWORD b) {
     return abs((int)(a >> 16 & 255) - (int)(b >> 16 & 255)) + abs((int)(a >> 8 & 255) - (int)(b >> 8 & 255)) + abs((int)(a & 255) - (int)(b & 255));
@@ -216,7 +217,7 @@ void GraphicsWatchPageLoaded(const Tab& t) {
 }
 
 void GraphicsWatchTimer() {
-    KillTimer(g_hWnd, TIMER_GRAPHICS_WATCH);
+    KillTimer(g_appWnd, TIMER_GRAPHICS_WATCH);
     if (s_done) return;
     Tab* t = ActiveTab();
     if (!t || !t->page || !t->hwnd || t->loading) return;            // (its load ends in another look)

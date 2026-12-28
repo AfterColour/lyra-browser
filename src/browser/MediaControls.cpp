@@ -69,7 +69,7 @@ bool s_polling = false, s_shown = false, s_ok = false;
 
 Tab* MediaTab() {
     if (!s_tabId) return nullptr;
-    Tab* t = FindTab(s_tabId);
+    Tab* t = FindTab(s_tabId).get();
     return t && t->state == TabState::Live && t->page && !t->lazyPending ? t : nullptr;
 }
 
@@ -138,7 +138,7 @@ void Poll(Tab& t) {
 } // namespace
 
 void MediaControlsInit() {
-    s_ok = SystemMediaInit(g_hWnd);
+    s_ok = SystemMediaInit(g_appWnd);
     if (!s_ok) return;
     WKUserContentControllerRef controller = AdBlockUserContentController();
     if (!controller) { Log("media: no user content controller"); s_ok = false; return; }
@@ -163,7 +163,7 @@ void MediaControlsTick() {
     Tab* playing = nullptr;
     if (Tab* a = ActiveTab()) if (PlaysAudio(*a)) playing = a;
     if (!playing) if (Tab* m = MediaTab()) if (PlaysAudio(*m)) playing = m;
-    if (!playing) for (auto& t : g_tabs) if (PlaysAudio(*t)) { playing = t.get(); break; }
+    if (!playing) for (Tab* t : AllTabs()) if (PlaysAudio(*t)) { playing = t; break; }
     if (!playing) for (Tab* t : FloatingTabs()) if (PlaysAudio(*t)) { playing = t; break; }
     if (playing && playing->id != s_tabId) {
         s_tabId = playing->id;
@@ -252,7 +252,7 @@ void MediaCaptureMenu(int index, POINT screen) {
     if (kinds > 1) { AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING, kStopAll, Tr(L"Stop all", L"\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0432\u0441\u0451")); MenuSetIcon(m, kStopAll, L"\uE71A"); }
     const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, screen.x, screen.y, g_hWnd);
     DestroyMenu(m);
-    Tab* t = FindTab(tabId);
+    TabHere t = FindTab(tabId);
     if (!t || !t->page || !cmd) return;
     WKMediaCaptureKinds kindsToStop = 0;
     switch (cmd) {

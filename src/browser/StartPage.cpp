@@ -212,7 +212,7 @@ static void LoadInTab(Tab& t, const std::wstring& url) {
 
 static void RefreshHistoryPages() {
     std::wstring fresh;
-    for (auto& tp : g_tabs) {
+    for (Tab* tp : AllTabs()) {
         Tab& t = *tp;
         if (t.state != TabState::Live || !t.page || !IsHistoryPageUrl(t.url)) continue;
         if (fresh.empty()) fresh = HistoryPageUrl();       // rewrites the file once
@@ -227,7 +227,7 @@ static void RefreshBookmarksPages(unsigned long long skip = 0, const std::wstrin
     // The page is written (bookmarks, importers) only when a tab shows it: an extension changing
     // bookmarks one by one wrote it for every change, ~25 ms each.
     std::wstring fresh;
-    for (auto& tp : g_tabs) {
+    for (Tab* tp : AllTabs()) {
         Tab& t = *tp;
         if (t.state != TabState::Live || !t.page || !IsBookmarksPageUrl(t.url)) continue;
         if (t.id == skip) continue;
@@ -271,7 +271,7 @@ static void IgnoreScriptResult(WKTypeRef, WKErrorRef, void*) {}
 
 void PushDownloadsToPages() {
     std::string script;
-    for (auto& tp : g_tabs) {
+    for (Tab* tp : AllTabs()) {
         Tab& t = *tp;
         if (t.state != TabState::Live || !t.page || !IsDownloadsPageUrl(t.url)) continue;
         if (script.empty()) script = "window.lyraDownloads && lyraDownloads(" + ToUtf8(DownloadsJson()) + ")";
@@ -343,7 +343,8 @@ bool LyraCommandAllowed(const std::wstring& pageUrl, const std::wstring& command
 }
 
 static void ReloadStartPages(unsigned long long skip) {
-    for (auto& tp : g_tabs) {
+    for (Tab* tp : AllTabs()) {
+        WindowScope scope(tp->home);             // (the address tells where the page lies in its window)
         Tab& t = *tp;
         if (t.state != TabState::Live || !t.page || !IsStartPageUrl(t.url) || t.id == skip) continue;
         if (t.url.find(L"welcome=1") != std::wstring::npos) continue;
@@ -359,7 +360,7 @@ static unsigned long long s_quietTab = 0;
 static void OnBookmarksChanged() {
     ReloadStartPages(s_quietTab);
     RefreshBookmarksPages(s_quietTab);
-    InvalidateChrome();                          // the star in the address field
+    InvalidateChromeAll();                       // the star in the address field
 }
 static const bool s_hooked = (g_bookmarksChanged = &OnBookmarksChanged, true);
 
@@ -368,7 +369,8 @@ static std::wstring WithoutInsets(const std::wstring& url) { return url.substr(0
 
 void RefreshStartPages() {
     GlassRefresh();
-    for (auto& tp : g_tabs) {
+    for (Tab* tp : AllTabs()) {
+        WindowScope scope(tp->home);             // (the address tells where the page lies in its window)
         Tab& t = *tp;
         if (t.state != TabState::Live || !t.page || !IsStartPageUrl(t.url)) continue;
         if (t.url.find(L"welcome=1") != std::wstring::npos) continue;   // restyles itself as you choose
@@ -380,7 +382,7 @@ void RefreshStartPages() {
     RefreshBookmarksPages();
     // The downloads page follows the look too.
     std::wstring fresh;
-    for (auto& tp : g_tabs) {
+    for (Tab* tp : AllTabs()) {
         Tab& t = *tp;
         if (t.state != TabState::Live || !t.page || !IsDownloadsPageUrl(t.url)) continue;
         if (fresh.empty()) fresh = DownloadsPageUrl();
@@ -451,19 +453,19 @@ static void HandleBookmarksCommand(unsigned long long tabId, const std::wstring&
         if (path.empty()) return;
         const int n = BookmarkExportHtml(path);
         int index = -1;
-        if (Tab* t = FindTab(tabId, &index)) LoadInTab(*t, BookmarksPageUrl() + L"&exported=" + std::to_wstring(n));
+        if (TabHere t = FindTab(tabId, &index)) LoadInTab(*t, BookmarksPageUrl() + L"&exported=" + std::to_wstring(n));
     } else if (verb == L"import" && QueryString(query, L"from") == L"html") {
         const std::wstring path = PickOpenFile(g_hWnd, Tr(L"Import bookmarks", L"Импорт закладок"),
                                                Tr(L"Bookmarks file (HTML)", L"Файл закладок (HTML)"), L"*.html;*.htm");
         if (path.empty()) return;
         const int n = BookmarkImportHtml(path);
         int index = -1;
-        if (Tab* t = FindTab(tabId, &index)) LoadInTab(*t, BookmarksPageUrl() + L"&imported=" + std::to_wstring(n));
+        if (TabHere t = FindTab(tabId, &index)) LoadInTab(*t, BookmarksPageUrl() + L"&imported=" + std::to_wstring(n));
     } else if (verb == L"import") {
         const int n = BookmarkImport(UrlDecode(QueryString(query, L"from")));
         // The page that asked shows how many came in.
         int index = -1;
-        if (Tab* t = FindTab(tabId, &index)) LoadInTab(*t, BookmarksPageUrl() + L"&imported=" + std::to_wstring(n));
+        if (TabHere t = FindTab(tabId, &index)) LoadInTab(*t, BookmarksPageUrl() + L"&imported=" + std::to_wstring(n));
     } else if (verb == L"favs") {
         // The start page used to keep Favorites itself: it hands them over once (t=..&u=.. pairs).
         std::vector<std::pair<std::wstring, std::wstring>> list;
@@ -565,7 +567,7 @@ void HandleLyraUrl(unsigned long long tabId, const std::wstring& url) {
     if (command == L"lyra://start-wallpaper-file") { // "Your own picture": the file dialog
         if (WallpaperPickFile()) {
             int index = -1;
-            if (Tab* t = FindTab(tabId, &index)) LoadInTab(*t, StartPageUrl() + L"&picked=1");
+            if (TabHere t = FindTab(tabId, &index)) LoadInTab(*t, StartPageUrl() + L"&picked=1");
         }
         return;
     }
@@ -573,14 +575,14 @@ void HandleLyraUrl(unsigned long long tabId, const std::wstring& url) {
         const std::wstring text = UrlDecode(QueryString(query, L"q"));
         int index = -1;
         if (!text.empty())
-            if (Tab* t = FindTab(tabId, &index)) LoadInTab(*t, ToWide(ResolveInput(text)));
+            if (TabHere t = FindTab(tabId, &index)) LoadInTab(*t, ToWide(ResolveInput(text)));
         return;
     }
     if (command == L"lyra://welcome-import") {        // the welcome's bookmarks step
         const std::wstring from = UrlDecode(QueryString(query, L"from"));
         const int n = BookmarkImport(from);
         int index = -1;
-        if (Tab* t = FindTab(tabId, &index))
+        if (TabHere t = FindTab(tabId, &index))
             LoadInTab(*t, StartPageUrl(true) + L"&step=bookmarks&imported=" + std::to_wstring(n) +
                           L"&from=" + ToWide(UrlEncode(ToUtf8(from))));
         return;
@@ -633,16 +635,16 @@ void HandleLyraUrl(unsigned long long tabId, const std::wstring& url) {
         ApplyTheme(ResolveDark());
         ApplyChromeSettings();
     } else if (oldSavePasswords != g_prefs.savePasswords && g_hWnd) {
-        InvalidateRect(g_hWnd, nullptr, FALSE);     // (the key in the address field)
+        InvalidateChromeAll();                      // (the key in the address field)
     }
     if (sidebarChanged) SidebarSettingsChanged();
     if (oldLanguage != g_prefs.language) {
         SettingsLanguageChanged();
-        if (g_hWnd) InvalidateRect(g_hWnd, nullptr, FALSE);
+        EachWindow([] { InvalidateRect(g_hWnd, nullptr, FALSE); });
     }
     if (done) {
         int index = -1;
-        if (Tab* t = FindTab(tabId, &index)) {
+        if (TabHere t = FindTab(tabId, &index)) {
             if (WKURLRef u = WKURLCreateWithUTF8CString(ToUtf8(StartPageUrl()).c_str())) {
                 WKPageLoadURL(t->page, u);
                 WKRelease(u);

@@ -1,5 +1,6 @@
 // Lyra — полноэкранный режим для видео и элементов страницы.
 #include "ui/FullScreen.h"
+#include "ui/Windows.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "ui/AddressBar.h"
@@ -42,7 +43,7 @@ void NoticeShow(const Tab& t, const RECT& screenRect) {
     if (!font) return;
     if (!s_notice) {
         WNDCLASSEXW wc = { sizeof(wc) };
-        wc.lpfnWndProc = NoticeProc;
+        wc.lpfnWndProc = InWindow<NoticeProc>;
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpszClassName = L"LyraFullScreenNotice";
         RegisterClassExW(&wc);
@@ -156,3 +157,6 @@ void ExitFullScreenForTabSwitch() {
     }
     RestoreFromFullScreen();                          // in case the page does not answer
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_notice);

@@ -1,5 +1,6 @@
 // Lyra - synchronization of bookmarks, open tabs, history and settings (see Sync.h).
 #include "sync/Sync.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/Bookmarks.h"
 #include "browser/History.h"
@@ -138,7 +139,7 @@ void Next() {
     s_running = true;
     std::thread([step = s_steps.front().get()] {
         const SyncResult r = step->work();
-        PostMessageW(g_hWnd, WM_APP_SYNC, 0, (LPARAM)r);
+        PostMessageW(g_appWnd, WM_APP_SYNC, 0, (LPARAM)r);
     }).detach();
 }
 
@@ -255,7 +256,7 @@ bool Web(const std::wstring& url) { return url.compare(0, 7, L"http://") == 0 ||
 std::vector<SyncedTab> OpenTabs() {
     std::vector<SyncedTab> out;
     if (!g_prefs.syncTabs) return out;
-    for (auto& t : g_tabs) {
+    for (Tab* t : AllTabs()) {
         if (t->state != TabState::Live || t->privateTab || out.size() >= 500) continue;
         const std::wstring& url = t->lazyPending ? t->lazyUrl : t->pageUrl;
         if (Web(url) && url.size() < 4000) out.push_back({ ToUtf8(t->title.substr(0, 300)), ToUtf8(url) });

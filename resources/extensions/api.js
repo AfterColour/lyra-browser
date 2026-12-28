@@ -341,10 +341,10 @@ function (EXT) {
     };
     const windows = {
       WINDOW_ID_NONE: -1, WINDOW_ID_CURRENT: -2,
-      get: (id, ...rest) => withCallback(call("windows.get"), splitCallback(rest)),
+      get: (id, ...rest) => withCallback(call("windows.get", { windowId: id }), splitCallback(rest)),
       getCurrent: (...args) => withCallback(call("windows.get"), splitCallback(args)),
       getLastFocused: (...args) => withCallback(call("windows.get"), splitCallback(args)),
-      getAll: (...args) => withCallback(call("windows.get").then((w) => [w]), splitCallback(args)),
+      getAll: (...args) => withCallback(call("windows.getAll"), splitCallback(args)),
       create: (props, cb) => withCallback(call("tabs.create", { props: { url: Array.isArray((props || {}).url) ? props.url[0] : (props || {}).url } }).then(() => call("windows.get")), cb),
       update: (...args) => withCallback(call("windows.get"), splitCallback(args)),
       remove: stub(undefined),

@@ -1,5 +1,6 @@
 // Lyra — разделённый экран: две вкладки рядом в одном окне.
 #include "browser/SplitView.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/Session.h"
 #include "browser/Tab.h"
@@ -27,14 +28,15 @@ RECT s_paneL = {}, s_paneR = {}, s_divider = {};     // last layout, client coor
 bool s_dragging = false, s_hoverDivider = false;
 int s_dragOffset = 0;
 DWORD s_lastDown = 0;
-HHOOK s_hook = nullptr;
+HHOOK s_hook = nullptr;          // (one for all windows)
+bool s_hookWanted = false;
 
 int Margin() { return std::max(2, (int)std::lround(S(3))); }
 int Gutter() { return std::max(6, (int)std::lround(S(8))); }
 int MinPane() { return (int)std::lround(S(220)); }
 
-Tab* Left() { return s_left ? FindTab(s_left) : nullptr; }
-Tab* Right() { return s_right ? FindTab(s_right) : nullptr; }
+Tab* Left() { return s_left ? FindTab(s_left).get() : nullptr; }
+Tab* Right() { return s_right ? FindTab(s_right).get() : nullptr; }
 
 bool Inside(const RECT& r, int x, int y) { return x >= r.left && x < r.right && y >= r.top && y < r.bottom; }
 
@@ -47,6 +49,7 @@ Tab* PaneOf(HWND h) {
 
 // A click into the half that is not open makes it the open tab (after the click is delivered).
 LRESULT CALLBACK MouseHook(int code, WPARAM wParam, LPARAM lParam) {
+    WindowScope scope(code == HC_ACTION ? WindowOf(((const MOUSEHOOKSTRUCT*)lParam)->hwnd) : nullptr);
     if (code == HC_ACTION && (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN || wParam == WM_MBUTTONDOWN ||
                               wParam == WM_XBUTTONDOWN) && SplitShown()) {
         const MOUSEHOOKSTRUCT* m = (const MOUSEHOOKSTRUCT*)lParam;
@@ -57,6 +60,8 @@ LRESULT CALLBACK MouseHook(int code, WPARAM wParam, LPARAM lParam) {
 }
 
 void Hook(bool on) {
+    s_hookWanted = on;
+    for (LyraWindow* w : AllWindows()) on = on || ValueIn(w, s_hookWanted);
     if (on && !s_hook) s_hook = SetWindowsHookExW(WH_MOUSE, MouseHook, nullptr, GetCurrentThreadId());
     if (!on && s_hook) { UnhookWindowsHookEx(s_hook); s_hook = nullptr; }
 }
@@ -78,21 +83,21 @@ void RepaintHalves(bool now);
 // The two tabs side by side in the tab list, left half first: they are drawn as one tab.
 void Arrange() {
     int li = -1, ri = -1;
-    if (!FindTab(s_left, &li) || !FindTab(s_right, &ri) || ri == li + 1) return;
+    if (!FindTabHere(s_left, &li) || !FindTabHere(s_right, &ri) || ri == li + 1) return;
     MoveTab(ri, ri > li ? li + 1 : li);
 }
 
 void Pair(unsigned long long left, unsigned long long right) {
     {
-        const Tab* a = FindTab(left);
-        const Tab* b = FindTab(right);
+        TabHere a = FindTab(left);
+        TabHere b = FindTab(right);
         if (!a || !b || a->pinned || b->pinned) { Log("split: tab#%llu | tab#%llu refused (pinned)", left, right); return; }
     }
     if (s_left || s_right) {
         // A tab of the old pair that is not in the new one: back to the background.
         for (unsigned long long id : { s_left, s_right })
             if (id && id != left && id != right)
-                if (Tab* t = FindTab(id)) if (t != ActiveTab()) t->hiddenSince = GetTickCount64();
+                if (TabHere t = FindTab(id)) if (t != ActiveTab()) t->hiddenSince = GetTickCount64();
         Forget();
     }
     s_left = left;
@@ -276,7 +281,7 @@ bool BeginCover() {
     if (!registered) {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = CoverProc;
+        wc.lpfnWndProc = InWindow<CoverProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraSplitCover";
         if (!RegisterClassExW(&wc)) return false;
@@ -357,7 +362,7 @@ bool SplitPaired(const Tab* a, const Tab* b) {
 
 void SplitWith(unsigned long long otherId) {
     Tab* a = ActiveTab();
-    Tab* o = FindTab(otherId);
+    TabHere o = FindTab(otherId);
     if (!a || !o || a == o) return;
     if (SplitPaired(a, o)) return;
     if (a->id == s_right) Pair(o->id, a->id);           // the open tab keeps its side
@@ -384,7 +389,7 @@ void SplitOpenLink(unsigned long long fromId, const std::wstring& url, bool priv
     Tab* n = OpenInNewTab(url, true, privateTab);
     if (!n) return;
     int index = -1;
-    if (!FindTab(fromId, &index)) return;
+    if (!FindTabHere(fromId, &index)) return;
     if (ActiveTab() && ActiveTab()->id != fromId) SelectTab(index);
     if (fromId == s_right) Pair(n->id, fromId);
     else Pair(fromId, n->id);
@@ -412,7 +417,7 @@ void SplitClose() {
     Log("split: closed");
     const Tab* a = ActiveTab();
     for (unsigned long long id : { s_left, s_right })
-        if (Tab* t = FindTab(id)) if (t != a) t->hiddenSince = GetTickCount64();
+        if (TabHere t = FindTab(id)) if (t != a) t->hiddenSince = GetTickCount64();
     Forget();
     RefreshLayout(true);
     InvalidateRect(g_hWnd, nullptr, FALSE);
@@ -547,7 +552,7 @@ bool SplitMouse(UINT msg, int x, int y) {
 
 void SplitFocusTab(unsigned long long id) {
     int index = -1;
-    Tab* t = FindTab(id, &index);
+    TabHere t = FindTab(id, &index);
     if (!t || !SplitHas(*t) || t == ActiveTab()) return;
     SelectTab(index);
     InvalidateRect(g_hWnd, nullptr, FALSE);              // the outline moves
@@ -609,12 +614,12 @@ void SplitTabDragEnd(bool drop) {
     s_dragTab = s_dropTab = 0;
     InvalidateChrome();
     if (!drop || !dragged || !target) return;
-    Tab* d = FindTab(dragged);
-    Tab* t = FindTab(target);
+    TabHere d = FindTab(dragged);
+    TabHere t = FindTab(target);
     if (!d || !t || d == t) return;
     Log("split: tab#%llu dropped on tab#%llu (%s)", dragged, target, right ? "right" : "left");
     int index = -1;
-    if (ActiveTab() != d && FindTab(dragged, &index)) SelectTab(index);   // the dragged tab is the open one
+    if (ActiveTab() != d && FindTabHere(dragged, &index)) SelectTab(index);   // the dragged tab is the open one
     if (right) Pair(target, dragged);
     else Pair(dragged, target);
     SessionLoadLazyTab(*t);
@@ -629,15 +634,23 @@ bool SplitDropHint(int index, bool* right) {
 
 bool SplitStripPair(int* left, int* right) {
     int li = -1, ri = -1;
-    if (!s_left || !s_right || !FindTab(s_left, &li) || !FindTab(s_right, &ri) || ri != li + 1) return false;
+    if (!s_left || !s_right || !FindTabHere(s_left, &li) || !FindTabHere(s_right, &ri) || ri != li + 1) return false;
     if (left) *left = li;
     if (right) *right = ri;
     return true;
 }
 
 void SplitDetach(unsigned long long id) {
-    Tab* t = FindTab(id);
+    TabHere t = FindTab(id);
     if (!t || !SplitPartnerOf(*t)) return;
     Log("split: tab#%llu dragged out -> ordinary tabs", id);
     SplitClose();                                        // (the open tab stays open)
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_left, s_right, s_ratio, s_target, s_viewRatio, s_dragTab, s_dropTab, s_dropRight, s_paneL,
+                  s_paneR, s_divider, s_dragging, s_hoverDivider, s_dragOffset, s_lastDown, s_lastRepaint,
+                  s_cover, s_coverDC, s_snapDC, s_coverBmp, s_snapBmp, s_coverOld, s_snapOld, s_coverBits,
+                  s_coverSize, s_coverPos, s_snapL, s_snapR, s_fillL, s_fillR, s_coverState, s_waitPaints,
+                  s_coverSince, s_coverAlpha,
+                  s_hookWanted);

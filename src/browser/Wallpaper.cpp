@@ -1,5 +1,6 @@
 // Lyra - the start page's layout file and wallpaper pictures (see Wallpaper.h).
 #include "browser/Wallpaper.h"
+#include "ui/Windows.h"
 #include "app/Http.h"
 #include "app/Log.h"
 #include "browser/CustomThemes.h"
@@ -160,7 +161,7 @@ void WallpaperBingEnsure() {
         }
         Log("start page: picture of the day %s%ls", ok ? "updated" : "failed: ", ok ? L"" : err.c_str());
         s_bingBusy = false;
-        if (ok && g_hWnd) PostMessageW(g_hWnd, WM_APP_WALLPAPER, 0, 0);
+        if (ok && g_appWnd) PostMessageW(g_appWnd, WM_APP_WALLPAPER, 0, 0);
     }).detach();
 }
 

@@ -35,7 +35,7 @@ static void OnProbeDone(WKTypeRef result, WKErrorRef error, void* ctx) {
     else s = "(no result)";
     Log("probe tab#%llu: %s", (unsigned long long)(uintptr_t)ctx, s.c_str());
     if (GetEnvironmentVariableW(L"LYRA_PROBE_SNAPSHOT", nullptr, 0))
-        if (Tab* t = FindTab((unsigned long long)(uintptr_t)ctx); t && t->page) WKPageTakeSnapshot(t->page, 1600, 1200, OnSnapshot, nullptr);
+        if (TabHere t = FindTab((unsigned long long)(uintptr_t)ctx); t && t->page) WKPageTakeSnapshot(t->page, 1600, 1200, OnSnapshot, nullptr);
 }
 
 // LYRA_PROBE_COMMIT=1: the script starts as soon as the page is there, also if it never finishes loading.

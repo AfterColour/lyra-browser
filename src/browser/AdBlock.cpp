@@ -12,6 +12,7 @@
 // selectors (:has-text and the like), regular-expression rules and redirects have no WebKit
 // counterpart and are skipped.
 #include "browser/AdBlock.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/TabManager.h"
 #include "core/Constants.h"
@@ -519,7 +520,7 @@ void WorkerMain() {
         DWORD t0 = GetTickCount();
         built->json = ConvertList(text, &built->rules);
         Log("adblock: %ls -> %d rules in %lums", job.id.c_str(), built->rules, GetTickCount() - t0);
-        if (!g_hWnd || g_closing || !PostMessageW(g_hWnd, WM_APP_ADBLOCK, 0, (LPARAM)built)) delete built;
+        if (!g_appWnd || g_closing || !PostMessageW(g_appWnd, WM_APP_ADBLOCK, 0, (LPARAM)built)) delete built;
     }
 }
 

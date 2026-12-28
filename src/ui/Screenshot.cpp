@@ -1,5 +1,6 @@
 // Lyra — снимок страницы: видимая часть или вся страница, в буфер обмена или в PNG-файл.
 #include "ui/Screenshot.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
@@ -198,7 +199,7 @@ void Take(int action) {
             const std::string s = WKStrUtf8((WKStringRef)result);
             sscanf_s(s.c_str(), "%lf,%lf,%lf", &cw, &ch, &dpr);
         }
-        Tab* t = FindTab(c->r->tabId);
+        TabHere t = FindTab(c->r->tabId);
         if (!t || !t->page) return;
         uint32_t w = 0, h = 0;
         if (cw > 0 && ch > 0 && dpr > 0) {
@@ -232,7 +233,7 @@ void ShowToast(const std::wstring& text) {
     if (!g_hWnd) return;
     if (!s_toast) {
         WNDCLASSEXW wc = { sizeof(wc) };
-        wc.lpfnWndProc = ToastProc;
+        wc.lpfnWndProc = InWindow<ToastProc>;
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpszClassName = L"LyraToast";
         RegisterClassExW(&wc);
@@ -321,3 +322,6 @@ void ScreenshotMenu() {
     DestroyMenu(m);
     if (cmd) Take(cmd);
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_toast, s_toastText);

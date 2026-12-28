@@ -45,7 +45,7 @@ ULONGLONG CpuMs(HANDLE h) {
 
 void MemorySaverTick() {
     if (!g_prefs.memorySaver || !g_hWnd) { s_procs.clear(); return; }
-    const bool minimized = IsIconic(g_hWnd) != FALSE;
+    bool minimized = true, sidebarOpen = false;       // (every window)
     // What may give its memory back: the processes of pages not on screen. A process also runs
     // the pages on screen when WebKit put them together: those stay.
     std::vector<std::pair<std::wstring, WKPageRef>> pages;
@@ -56,18 +56,23 @@ void MemorySaverTick() {
     ExtensionsListPages(pages);
     std::set<DWORD> shown, candidates;
     std::map<DWORD, std::wstring> what;
-    Tab* act = ActiveTab();
-    Tab* partner = act ? SplitPartnerOf(*act) : nullptr;
     std::set<WKPageRef> onScreen;
-    if (!minimized) {
+    EachWindow([&] {
+        if (IsIconic(g_hWnd) || MainWindowAway()) return;
+        minimized = false;
+        sidebarOpen = sidebarOpen || SidebarPanelOpen();
+        Tab* act = ActiveTab();
+        Tab* partner = act ? SplitPartnerOf(*act) : nullptr;
         if (act && act->page) onScreen.insert(act->page);
         if (partner && partner->page) onScreen.insert(partner->page);
-        for (auto& t : g_tabs) if (t->pipHwnd && t->page) onScreen.insert(t->page);   // picture-in-picture
+    });
+    if (!minimized) {
+        for (Tab* t : AllTabs()) if (t->pipHwnd && t->page) onScreen.insert(t->page);   // picture-in-picture
     }
     for (size_t i = 0; i < pages.size(); ++i) {
         const DWORD pid = (DWORD)WKPageGetProcessIdentifier(pages[i].second);
         if (!pid) continue;
-        const bool sidebarShown = i >= tabsEnd && i < sidebarEnd && SidebarPanelOpen() && !minimized;
+        const bool sidebarShown = i >= tabsEnd && i < sidebarEnd && sidebarOpen;
         if (onScreen.count(pages[i].second) || sidebarShown) shown.insert(pid);
         candidates.insert(pid);
         std::wstring& w = what[pid];

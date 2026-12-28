@@ -5,6 +5,7 @@
 // changing the page's size: nothing in it is laid out again, and the buttons, menus and the
 // address field work as always because they are the real ones.
 #include "ui/AutoHide.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/SplitView.h"
 #include "browser/Tab.h"
@@ -226,3 +227,6 @@ void AutoHideTestPointer(WPARAM what, LPARAM lp) {
     if (what == 3) { RunCommand((int)lp); return; }
     s_testPt = { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) };
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_e, s_full, s_fullStyle, s_fullPlacement);

@@ -223,17 +223,18 @@ void ThemeReapplyUiColors() {
     UiApplyColors(g_th);
     if (g_editBrush) DeleteObject(g_editBrush);
     g_editBrush = CreateSolidBrush(ToColorRef(g_th.pillFocus));
-    if (g_hWnd) {
+    if (g_hWnd) GlassRefresh();
+    EachWindow([] {
+        if (!g_hWnd) return;
         ApplyDwm(g_hWnd);
         UpdateMainBackdrop(true);
-        GlassRefresh();
         InvalidateRect(g_hWnd, nullptr, FALSE);
         if (g_urlEdit) InvalidateRect(g_urlEdit, nullptr, TRUE);
-    }
+    });
 }
 
 void ApplyTheme(bool dark, bool fade) {
-    if (g_hWnd && fade) CrossfadeBegin();         // light/dark and accent changes dissolve too
+    if (fade) EachWindow([] { if (g_hWnd) CrossfadeBegin(); });         // light/dark and accent changes dissolve too
     const CustomTheme* theme = CustomThemeActive();
     const bool colors = theme && theme->useColors;
     if (colors) dark = theme->dark;
@@ -256,12 +257,13 @@ void ApplyTheme(bool dark, bool fade) {
     if (g_editBrush) DeleteObject(g_editBrush);
     g_editBrush = CreateSolidBrush(ToColorRef(g_th.pillFocus));
 
-    if (g_hWnd) {
+    EachWindow([] {
+        if (!g_hWnd) return;
         ApplyDwm(g_hWnd);
         UpdateMainBackdrop(true);
         InvalidateRect(g_hWnd, nullptr, FALSE);
         if (g_urlEdit) InvalidateRect(g_urlEdit, nullptr, TRUE);
-    }
+    });
     SettingsThemeChanged();
     TabsApplyAppearance();                // sites see it as prefers-color-scheme
     RefreshStartPages();                  // the start page follows the theme and accent

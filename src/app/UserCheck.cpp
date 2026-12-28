@@ -1,5 +1,6 @@
 // Lyra - "is it you?" (see UserCheck.h). Windows is asked on a thread of its own: it can take its time.
 #include "app/UserCheck.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "core/Constants.h"
 #include "ui/MainWindow.h"
@@ -51,7 +52,7 @@ void ConfirmUser(HWND owner, const std::wstring& why, std::function<void()> then
     if (GetTickCount64() < s_until) { then(); return; }
     s_asking = true;
     s_then = std::move(then);
-    std::thread([owner, why] { PostMessageW(g_hWnd, WM_APP_USER_CHECK, 0, (LPARAM)Ask(owner, why)); }).detach();
+    std::thread([owner, why] { PostMessageW(g_appWnd, WM_APP_USER_CHECK, 0, (LPARAM)Ask(owner, why)); }).detach();
 }
 
 void UserCheckDone(LPARAM lp) {

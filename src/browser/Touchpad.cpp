@@ -73,9 +73,9 @@ size_t s_simIndex = 0;
 int s_simFrame = -1;                     // >= 0 while a simulated gesture plays
 float s_simX = 0, s_simY = 0, s_simScale = 1;
 
-Tab* TabOfWindow(HWND h) {
+TabHere TabOfWindow(HWND h) {
     if (!h) return nullptr;
-    for (auto& t : g_tabs) if (t->hwnd == h && t->page && t->view && t->state == TabState::Live) return t.get();
+    for (Tab* t : AllTabs()) if (t->hwnd == h && t->page && t->view && t->state == TabState::Live) return t;
     return nullptr;
 }
 
@@ -98,7 +98,7 @@ void ResetViewport(HWND h) {
 }
 
 void PinchEnd() {
-    Tab* t = TabOfWindow(s_g.hwnd);
+    TabHere t = TabOfWindow(s_g.hwnd);
     if (t && s_g.pageScale < 1.03 && s_g.pageScale != 1.0) {     // close to 100 %: exactly 100 %
         s_g.pageScale = 1.0;
         WKViewScalePageAroundPoint(t->view, 1.0, PointerIn(s_g.hwnd));
@@ -120,7 +120,7 @@ void StartGesture(HWND h) {
     EndGesture();
     s_g.hwnd = h;
     s_g.fingersDown = true;
-    if (Tab* t = TabOfWindow(h)) s_g.pageScale = WKPageGetScaleFactor(t->page);
+    if (TabHere t = TabOfWindow(h)) s_g.pageScale = WKPageGetScaleFactor(t->page);
 }
 
 void StatusChanged(HWND h, DIRECTMANIPULATION_STATUS current, DIRECTMANIPULATION_STATUS previous) {
@@ -167,7 +167,7 @@ void ContentUpdated(HWND h, float scale, float x, float y) {
     s_g.lastX = x;
     s_g.lastY = y;
     s_g.lastScale = scale;
-    Tab* t = TabOfWindow(h);
+    TabHere t = TabOfWindow(h);
     if (!t) return;
 
     if (s_g.mode == Mode::Overview) return;          // it opened: the rest of the pinch is spent
@@ -443,7 +443,7 @@ bool TouchpadAnimStep(float) {
 
 void TouchpadWheelNotHandled(WKPageRef page) {
     if (!g_prefs.swipeNav || s_g.mode != Mode::Scroll || !s_g.fingersDown || s_g.sent > 6) return;
-    Tab* t = TabOfWindow(s_g.hwnd);
+    TabHere t = TabOfWindow(s_g.hwnd);
     if (!t || t->page != page || t != ActiveTab()) return;
     // Mostly sideways so far (DirectManipulation's rails keep a sideways swipe sideways).
     if (std::fabs(s_g.accX) < 3.f || std::fabs(s_g.accX) < 2.f * std::fabs(s_g.accY)) return;

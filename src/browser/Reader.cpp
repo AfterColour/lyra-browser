@@ -54,13 +54,10 @@ std::wstring FileName(const std::wstring& url) {
     return name;
 }
 
-Tab* TabById(unsigned long long id) {
-    Tab* t = FindTab(id);
-    return t && t->state == TabState::Live ? t : nullptr;
-}
+TabHere TabById(unsigned long long id) { return FindTab(id); }
 
 void OnProbe(WKTypeRef result, WKErrorRef, void* ctx) {
-    Tab* t = TabById((unsigned long long)(uintptr_t)ctx);
+    TabHere t = TabById((unsigned long long)(uintptr_t)ctx);
     if (!t) return;
     const bool yes = result && WKGetTypeID(result) == WKStringGetTypeID() && WKStr((WKStringRef)result) == L"1";
     if (yes != t->readerable) { t->readerable = yes; InvalidateChrome(); }
@@ -76,7 +73,7 @@ std::string JsonForScriptTag(std::string json) {
 
 void OnArticle(WKTypeRef result, WKErrorRef, void* ctx) {
     s_busy = false;
-    Tab* t = TabById((unsigned long long)(uintptr_t)ctx);
+    TabHere t = TabById((unsigned long long)(uintptr_t)ctx);
     if (!t || !t->page) return;
     std::string json;
     if (result && WKGetTypeID(result) == WKStringGetTypeID()) json = WKStrUtf8((WKStringRef)result);
@@ -193,7 +190,7 @@ void ReaderToggle() {
 
 void ReaderLyraUrl(unsigned long long tabId, const std::wstring& command, const std::wstring& query) {
     if (command == L"lyra://reader-exit") {
-        if (Tab* t = TabById(tabId)) ExitReader(*t);
+        if (TabHere t = TabById(tabId)) ExitReader(*t);
         return;
     }
     if (command == L"lyra://reader-prefs") {             // the reader page's Aa panel

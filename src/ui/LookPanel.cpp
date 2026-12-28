@@ -3,6 +3,7 @@
 // A small window owned by the main window, built like the site panel: it takes the focus and closes
 // when it loses it. While the eye is held down the page shows as the site made it.
 #include "ui/LookPanel.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/SiteLook.h"
 #include "browser/Tab.h"
@@ -50,7 +51,7 @@ double s_h = 0, s_s = 0, s_v = 0;        // the colour being picked: hue 0..360,
 
 Tab* PanelTab() {
     int index = -1;
-    return s_tabId ? FindTab(s_tabId, &index) : nullptr;
+    return s_tabId ? FindTab(s_tabId, &index).get() : nullptr;
 }
 
 Color PopupBg() { return g_dark ? Color(37, 39, 44) : Color(255, 255, 255); }
@@ -610,7 +611,7 @@ void LookPanelToggle() {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
         wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = PopupProc;
+        wc.lpfnWndProc = InWindow<PopupProc>;
         wc.hInstance = hi;
         wc.lpszClassName = L"LyraLookPanel";
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
@@ -641,7 +642,7 @@ void LookPanelToggle() {
         SetWindowTheme(s_edit, g_dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
         SendMessageW(s_edit, WM_SETFONT, (WPARAM)s_editFont, FALSE);
         SendMessageW(s_edit, EM_SETLIMITTEXT, 60000, 0);
-        s_editProc = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)EditProc);
+        s_editProc = (WNDPROC)SetWindowLongPtrW(s_edit, GWLP_WNDPROC, (LONG_PTR)InWindow<EditProc>);
         ShowCss(s_look.css);
         PlaceEdit();
     }
@@ -651,3 +652,9 @@ void LookPanelToggle() {
     InvalidateChrome();
     Log("look panel: %ls", s_host.c_str());
 }
+
+// The state of one window (ui/Windows.h).
+LYRA_WINDOW_STATE(s_popup, s_edit, s_editProc, s_editFont, s_editBrush, s_closing, s_tracking, s_cssOpen,
+                  s_closedAt, s_hover, s_down, s_picked, s_cells, s_cssBox, s_height, s_ySize, s_yFont,
+                  s_yColor, s_fTitle, s_fText, s_fBold, s_fSmall, s_fGlyph, s_fGlyphSm, s_tabId, s_host,
+                  s_look, s_h, s_s, s_v);

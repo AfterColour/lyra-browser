@@ -1,5 +1,6 @@
 // Lyra - small copies of big pictures for previews (see Previews.h).
 #include "ui/Previews.h"
+#include "ui/Windows.h"
 #include "app/Log.h"
 #include "core/Constants.h"
 #include "ui/MainWindow.h"
@@ -83,7 +84,7 @@ void Work() {
         s_pending.erase(job.second);
         if (!ok) s_failed.insert(job.first);
     }
-    if (g_hWnd) PostMessageW(g_hWnd, WM_APP_PREVIEWS, 0, 0);
+    if (g_appWnd) PostMessageW(g_appWnd, WM_APP_PREVIEWS, 0, 0);
 }
 
 }  // namespace
