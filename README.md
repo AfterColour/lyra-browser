@@ -20,9 +20,10 @@ the Chrome Web Store and Firefox Add-ons, and updates itself in the background.
 **Tabs and windows**
 - Tabs next to the address, in a row of their own or down the side; a sidebar on the left, on the
   right or switched off, with bookmarks, history, notes and web panels (any site, Telegram for example)
+- Several full windows, each with its own tabs, sidebar and workspace; tabs move between them by dragging
 - Split view, pinned tabs, tab groups, workspaces and stacks; tabs you have not opened for a while
   fall asleep and give their memory back
-- Profiles: separate windows for work and home, each with its own history, passwords and logins
+- Profiles: windows for work and home, each with its own history, passwords and logins
 
 **Looks**
 - Light and dark, eight accent colours, three toolbar sizes, a bookmarks bar
@@ -35,6 +36,8 @@ the Chrome Web Store and Firefox Add-ons, and updates itself in the background.
 - Ad and tracker blocking, YouTube ads included; tracking parameters removed from links
 - Protection from tracking: content from other sites gets no cookies unless you allow it, and
   fingerprints drawn from graphics and sound differ from site to site
+- A VPN for the browser: add a WireGuard file of a service you choose; when the connection is lost, nothing
+  goes around it. Sites can be told another place, time zone and language
 - Private tabs; passwords and passkeys kept encrypted on the computer or in Bitwarden or Proton
   Pass, sign-in with Windows Hello
 - Every part of the engine runs in a sandbox: pages in an AppContainer, graphics and network in
