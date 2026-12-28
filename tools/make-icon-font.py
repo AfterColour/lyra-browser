@@ -20,7 +20,7 @@ MAP = {
     0xE74F: "speaker_mute", 0xE765: "keyboard", 0xE767: "speaker_2", 0xE76B: "chevron_left",
     0xE76C: "chevron_right", 0xE774: "globe", 0xE77A: "pin_off", 0xE790: "color",
     0xE7A7: "arrow_undo", 0xE7C4: "tab_desktop", 0xE80F: "home", 0xE81C: "history",
-    0xE81D: "location", 0xE838: "folder_open", 0xE896: "arrow_download", 0xE8A0: "split_vertical",
+    0xE81D: "location", 0xE707: "location", 0xE838: "folder_open", 0xE896: "arrow_download", 0xE8A0: "split_vertical",
     0xE8A3: "zoom_in", 0xE8A5: "document", 0xE8AB: "arrow_swap", 0xE8B7: "folder",
     0xE8B9: "picture_in_picture", 0xE8BB: "dismiss", 0xE8C1: "translate", 0xE8C8: "copy",
     0xE8D7: "key", 0xE921: "subtract", 0xE922: "maximize", 0xE923: "square_multiple",
@@ -33,6 +33,38 @@ MAP = {
     0xE72A: "arrow_right", 0xE72B: "arrow_left", 0xE7EF: "people", 0xE8F4: "folder_add",
     0xE70F: "edit", 0xE71A: "stop", 0xE7A6: "arrow_redo", 0xE740: "full_screen_maximize", 0xE8EE: "arrow_repeat_all", 0xE768: "play", 0xE769: "pause", 0xE8D6: "music_note_2",
 }
+
+# The shield of the VPN button (0xEA18), drawn here: two outlines, the inner one the other way round.
+def add_shield(font):
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+    em = font["head"].unitsPerEm
+    pen = TTGlyphPen(None)
+    p = lambda x, y: (round(x * em / 20), round((20.5 - y) * em / 20))
+    def outline(i, back):
+        l, r, t, m = 3.5 + i, 16.5 - i, 4.3 + i * .9, 9.6
+        pts = [("m", p(10, 2.2 + i * 1.15)), ("q", p(12.6, t), p(r, t)), ("l", p(r, m)), ("q", p(r, 15.4 - i), p(10, 18 - i * 1.1)),
+               ("q", p(l, 15.4 - i), p(l, m)), ("l", p(l, t)), ("q", p(7.4, t), p(10, 2.2 + i * 1.15))]
+        if back:                                         # from the end to the start
+            ends = [s[-1] for s in pts]
+            turned = [("m", ends[-1])]
+            for k in range(len(pts) - 1, 0, -1): turned.append((pts[k][0],) + tuple(pts[k][1:-1]) + (ends[k - 1],))
+            pts = turned
+        for s in pts:
+            if s[0] == "m": pen.moveTo(s[1])
+            elif s[0] == "l": pen.lineTo(s[1])
+            else: pen.qCurveTo(*s[1:])
+        pen.closePath()
+    outline(0, False)
+    outline(1.15, True)
+    name = "lyra_shield"
+    order = [g for g in font.getGlyphOrder() if g != name] + [name]
+    font.setGlyphOrder(order)
+    font["glyf"].glyphOrder = order
+    font["glyf"].glyphs[name] = pen.glyph()
+    font["hmtx"].metrics[name] = (em, 0)
+    font["maxp"].numGlyphs = len(order)
+    for t in font["cmap"].tables:
+        if t.isUnicode(): t.cmap[0xEA18] = name
 
 def main(src):
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "resources", "icons", "LyraIcons.ttf")
@@ -88,8 +120,9 @@ def main(src):
                    (0, "Icons from Fluent UI System Icons, Copyright (c) 2020 Microsoft Corporation, MIT License")):
         n.setName(s, nid, 3, 1, 0x409)
         n.setName(s, nid, 1, 0, 0)
+    add_shield(base)
     base.save(out)
-    print(out, os.path.getsize(out), "bytes,", len(newmap), "icons")
+    print(out, os.path.getsize(out), "bytes,", len(newmap) + 1, "icons")
 
 if __name__ == "__main__":
     main(sys.argv[1])

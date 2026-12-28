@@ -24,6 +24,12 @@ What you type in the address bar goes to the search engine you chose in Settings
 browser. Site icons are loaded from the sites themselves. Extensions you install, such as a
 password manager, work with their own services under their own privacy policies.
 
+**VPN.** Lyra has no VPN servers of its own: you add a WireGuard file of the VPN service you chose,
+and that service then sees which sites you connect to, as your internet provider does without it. The
+file with its key is kept encrypted on your computer. While the VPN is on, pages and everything in the
+table above go through it; only addresses of your own computer and home network are opened directly.
+Windows itself and other programs do not use it.
+
 **Crashes and problem reports.** Crash dumps are saved only on your computer. "Report a problem"
 saves a text file on your computer and opens a new GitHub issue; nothing is sent unless you attach
 the file yourself. The file lists Lyra's version, Windows, the graphics card, your settings,
@@ -57,6 +63,12 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser/issues).
 То, что вы вводите в адресную строку, уходит выбранной в настройках поисковой системе, как в любом
 браузере. Значки сайтов загружаются с самих сайтов. Установленные вами расширения, например менеджер
 паролей, работают со своими сервисами по собственным правилам конфиденциальности.
+
+**VPN.** Своих VPN-серверов у Lyra нет: вы добавляете файл WireGuard того сервиса, который выбрали,
+и он видит, к каким сайтам вы подключаетесь, как без VPN это видит ваш провайдер. Файл с ключом
+хранится на вашем компьютере в зашифрованном виде. Пока VPN включён, через него идут и страницы, и
+всё, что перечислено в таблице; напрямую открываются только адреса вашего компьютера и домашней сети.
+Сама Windows и другие программы им не пользуются.
 
 **Сбои и отчёты о проблемах.** Дампы сбоев сохраняются только на вашем компьютере. «Сообщить
 о проблеме» сохраняет текстовый файл на вашем компьютере и открывает новое обращение на GitHub;

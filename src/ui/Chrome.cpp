@@ -11,6 +11,9 @@
 #include "ui/Windows.h"
 #include "ui/LookPanel.h"
 #include "ui/SiteInfo.h"
+#include "ui/VpnPanel.h"
+#include "browser/Location.h"
+#include "browser/Vpn.h"
 #include "ui/TabTransition.h"
 #include "ui/TabHoverCard.h"
 #include "ui/BookmarksBar.h"
@@ -227,13 +230,14 @@ static RectF* ItemRect(Layout& L, int item) {
     case kItemWorkspaces: return &L.workspacesBtn;
     case kItemProfile:   return &L.profileBtn;
     case kItemOverview:  return &L.overviewBtn;
+    case kItemVpn:       return &L.vpnBtn;
     }
     return nullptr;                                      // the extensions: L.ext
 }
 static const RectF* ItemRect(const Layout& L, int item) { return ItemRect(const_cast<Layout&>(L), item); }
 
 static const Hit::Kind kItemHit[kItemCount] = {
-    Hit::Back, Hit::Forward, Hit::Reload, Hit::Home, Hit::NewTab, Hit::Downloads, Hit::ExtAction, Hit::SidebarBtn, Hit::More, Hit::WorkspacesBtn, Hit::ProfileBtn, Hit::OverviewBtn
+    Hit::Back, Hit::Forward, Hit::Reload, Hit::Home, Hit::NewTab, Hit::Downloads, Hit::ExtAction, Hit::SidebarBtn, Hit::More, Hit::WorkspacesBtn, Hit::ProfileBtn, Hit::OverviewBtn, Hit::VpnBtn
 };
 
 static size_t ExtCount() { return std::min<size_t>(ExtensionButtons().size(), 8); }
@@ -258,7 +262,35 @@ static size_t ItemButtons(int item) {
     return std::max<size_t>(ExtCount(), CustomizeActive() ? 1 : 0);
 }
 
+// The VPN's button has its state beside the shield: "VPN", "Connecting", the country, "Lost".
+static std::wstring VpnLabel() {
+    switch (VpnNow()) {
+    case VpnState::Connecting: return Tr(L"Connecting", L"Подключение");
+    case VpnState::Lost:       return Tr(L"No connection", L"Обрыв");
+    case VpnState::On:
+        if (const VpnServer* s = VpnChosen()) {
+            const int i = PlaceIndex(s->zone);
+            const std::wstring name = i < 0 ? s->name : Places()[(size_t)i].land;
+            return name.size() > 18 ? name.substr(0, 17) + L"\x2026" : name;
+        }
+        break;
+    default: break;
+    }
+    return L"VPN";
+}
+
+static float VpnWidth(float size) {
+    if (CustomizeActive() || g_clientW < S(620) || !g_fTab) return size;
+    static Bitmap bmp(1, 1, PixelFormat32bppPARGB);
+    Graphics mg(&bmp);
+    StringFormat sf(StringFormat::GenericTypographic());
+    RectF box;
+    mg.MeasureString(VpnLabel().c_str(), -1, g_fTab.get(), PointF(0, 0), &sf, &box);
+    return std::ceil(box.Width) + S(8) + S(16) + S(5) + S(9);
+}
+
 static float ItemSpan(int item, float btn, float gap) {
+    if (item == kItemVpn) return VpnWidth(ItemSize(item, btn));
     const size_t m = ItemButtons(item);
     return m ? ItemSize(item, btn) * (float)m + gap * (float)(m - 1) : 0.f;
 }
@@ -283,7 +315,7 @@ static void PutItem(Layout& L, int item, int zone, int index, float x, float row
         L.ext.resize(n);
         for (size_t i = 0; i < n; ++i) L.ext[i] = RectF(x + (float)i * (sz + gap), y, sz, sz);
     } else {
-        *ItemRect(L, item) = RectF(x, y, sz, sz);
+        *ItemRect(L, item) = RectF(x, y, item == kItemVpn ? span : sz, sz);
     }
     L.slots.push_back({ item, zone, index, RectF(x, y, span, sz) });
 }
@@ -1425,6 +1457,7 @@ static bool HitDirtyRect(const Hit& h, RectF* out) {
     case Hit::SidebarBtn: *out = L.inField[kItemSidebar] ? L.pill : L.sidebarBtn; return true;
     case Hit::WorkspacesBtn: *out = L.inField[kItemWorkspaces] ? L.pill : L.workspacesBtn; return true;
     case Hit::OverviewBtn: *out = L.inField[kItemOverview] ? L.pill : L.overviewBtn; return true;
+    case Hit::VpnBtn: *out = L.inField[kItemVpn] ? L.pill : L.vpnBtn; return true;
     case Hit::ProfileBtn: *out = L.inField[kItemProfile] ? L.pill : L.profileBtn; return true;
     case Hit::Update:    *out = L.update; return true;
     case Hit::CapMin:    *out = L.capMin; return true;
@@ -1719,6 +1752,23 @@ static void DrawChrome(Graphics& g, int w, int h) {
         case kItemNewTab:  toolButton(L.newTab, L"\uE710", WsTabEnd() < metrics::kMaxTabs, Hit::NewTab, f, itemInk(item)); break;
         case kItemSidebar: toolButton(L.sidebarBtn, UiItemGlyph(item), true, Hit::SidebarBtn, f, itemInk(item)); break;
         case kItemOverview: toolButton(L.overviewBtn, UiItemGlyph(item), true, Hit::OverviewBtn, f, itemInk(item)); break;
+        case kItemVpn: {
+            const RectF& r = L.vpnBtn;
+            if (r.Width <= 0 || !InPaint(r, 2.f)) break;
+            const VpnState state = VpnNow();
+            const Color ink = CustomizeActive() || state == VpnState::Off ? itemInk(item)
+                            : state == VpnState::On ? VpnGreen() : state == VpnState::Lost ? VpnRed() : T.text2;
+            hoverFill(r, MakeHit(Hit::VpnBtn, -1), dwn(Hit::VpnBtn, -1) || VpnPanelVisible(), btnRad);
+            if (r.Width < r.Height + S(8)) { DrawGlyph(g, UiItemGlyph(item), r, ink, f); break; }
+            DrawGlyph(g, UiItemGlyph(item), RectF(r.X + S(8), r.Y, S(16), r.Height), ink, g_fIconSm.get());
+            StringFormat vf(StringFormat::GenericTypographic());
+            vf.SetLineAlignment(StringAlignmentCenter);
+            vf.SetFormatFlags(vf.GetFormatFlags() | StringFormatFlagsNoWrap);
+            SolidBrush b(state == VpnState::Off ? T.text : ink);
+            const float tx = r.X + S(8) + S(16) + S(5);
+            g.DrawString(VpnLabel().c_str(), -1, g_fTab.get(), RectF(tx, r.Y, r.GetRight() - tx, r.Height), &vf, &b);
+            break;
+        }
         case kItemWorkspaces:                            // the active workspace's icon
             toolButton(L.workspacesBtn, CustomizeActive() ? UiItemGlyph(item) : WorkspaceIconGlyph(ActiveWorkspace().icon),
                        true, Hit::WorkspacesBtn, f, itemInk(item));

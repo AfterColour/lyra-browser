@@ -1,5 +1,6 @@
 // Lyra — загрузки: сохранение файлов, прогресс, список загрузок, команды «открыть / в папке / отменить».
 #include "browser/Downloads.h"
+#include "browser/Vpn.h"
 #include "app/Log.h"
 #include "browser/History.h"
 #include "browser/Tab.h"
@@ -421,14 +422,17 @@ static void MarkFromInternet(const DownloadItem& d) {
 }
 
 static void OnDidFinish(WKDownloadRef download, const void*) {
+    std::wstring done;
     if (DownloadItem* d = FindByRef(download)) {
         MarkFromInternet(*d);
         WIN32_FILE_ATTRIBUTE_DATA fa = {};
         if (GetFileAttributesExW(d->path.c_str(), GetFileExInfoStandard, &fa))
             d->received = ((long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
         Log("download finished: %ls", d->path.c_str());
+        done = d->path;
     }
     Finish(download, DownloadItem::Done, L"");
+    if (!done.empty()) VpnDownloaded(done);              // a server's file? The panel offers to add it
 }
 
 static void OnDidFail(WKDownloadRef download, WKErrorRef error, WKDataRef, const void*) {

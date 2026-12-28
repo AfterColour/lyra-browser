@@ -23,6 +23,8 @@
 #include "ui/WindowPlace.h"
 #include "ui/MouseGestures.h"
 #include "ui/SiteInfo.h"
+#include "ui/VpnPanel.h"
+#include "browser/Vpn.h"
 #include "ui/EditKeys.h"
 #include "browser/Session.h"
 #include "ui/FindBar.h"
@@ -678,6 +680,7 @@ static void MainWindowGoAway(HWND hWnd) {
     DownloadsPopupClose();
     BookmarkPopupClose();
     SiteInfoClose();
+    VpnPanelClose();
     FindBarClose();
     LinkPreviewClose();
     KillTimer(hWnd, TIMER_SPARE_TAB);
@@ -709,7 +712,7 @@ static bool ForWholeApp(UINT msg, WPARAM wParam) {
     switch (msg) {
     case WM_APP_FAVICON: case WM_APP_TRANSLATE: case WM_APP_MEDIA: case WM_APP_TRAY: case WM_APP_GEO: case WM_APP_ADBLOCK:
     case WM_APP_WALLPAPER: case WM_APP_UPDATE: case WM_APP_WEBAUTHN: case WM_APP_GLASS: case WM_APP_USER_CHECK: case WM_APP_SYNC:
-    case WM_APP_WEBAPP: case WM_APP_REVOCATION: case WM_APP_SANDBOX: case WM_APP_PROXY: case WM_APP_PREVIEWS: case WM_APP_DNR:
+    case WM_APP_WEBAPP: case WM_APP_REVOCATION: case WM_APP_SANDBOX: case WM_APP_PROXY: case WM_APP_VPN: case WM_APP_PREVIEWS: case WM_APP_DNR:
     case WM_APP_EXT_INSTALL: case WM_APP_THEME: case WM_COPYDATA: case WM_APP_OPEN_URL:
         return true;
     case WM_TIMER:
@@ -1153,6 +1156,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             case Hit::Zoom:     SiteZoomReset(); break;
             case Hit::Look:     LookPanelToggle(); break;
             case Hit::SiteInfo: SiteInfoToggle(); break;
+            case Hit::VpnBtn: VpnPanelToggle(); break;
             case Hit::BookmarkItem: BookmarksBarClick(up.index, (GetKeyState(VK_CONTROL) & 0x8000) != 0); break;
             case Hit::SideItem: SidebarItemClick(up.index); break;
             case Hit::SideButton: SidebarButtonClick(up.index); break;
@@ -1531,6 +1535,9 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return 0;
     case WM_APP_PROXY:
         SystemProxyChanged(lParam);
+        return 0;
+    case WM_APP_VPN:
+        VpnEvent(wParam, lParam);
         return 0;
     case WM_APP_OPEN_URL: {
         std::unique_ptr<std::wstring> url((std::wstring*)lParam);

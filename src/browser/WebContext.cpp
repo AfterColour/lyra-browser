@@ -1,5 +1,6 @@
 // Lyra — контекст WebKit, профиль (cookies, хранилище) и применение настроек к движку.
 #include "browser/WebContext.h"
+#include "browser/Vpn.h"
 #include "app/Log.h"
 #include "core/Settings.h"
 #include "core/StringUtils.h"
@@ -100,6 +101,7 @@ void ApplyWebPrefs() {
             WKRelease(key);
         }
     }
+    WebRtcApply();
     ApplyFrameRate();
 }
 
@@ -134,8 +136,16 @@ void ScrollSmoothly(WKPreferencesRef prefs) {
     WKRelease(key);
 }
 
+void WebRtcApply() {
+    if (!g_preferences) return;
+    const bool on = VpnNow() == VpnState::Off;
+    WKPreferencesSetPeerConnectionEnabled(g_preferences, on);
+    for (WKPreferencesRef p : FollowingPrefs()) WKPreferencesSetPeerConnectionEnabled(p, on);
+}
+
 void FollowFrameRate(WKPreferencesRef prefs) {
     if (!prefs) return;
+    WKPreferencesSetPeerConnectionEnabled(prefs, VpnNow() == VpnState::Off);
     auto& list = FollowingPrefs();
     if (std::find(list.begin(), list.end(), prefs) == list.end()) list.push_back((WKPreferencesRef)WKRetain(prefs));
     SetNear60(prefs, Near60());

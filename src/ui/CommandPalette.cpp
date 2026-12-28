@@ -3,6 +3,7 @@
 #include "ui/FullWindows.h"
 #include "ui/Windows.h"
 #include "ui/SiteInfo.h"
+#include "ui/VpnPanel.h"
 #include "ui/LookPanel.h"
 #include "ui/QrPopup.h"
 #include "browser/DarkPages.h"
@@ -63,6 +64,7 @@ const std::vector<CommandDef>& Commands() {
         { L"QR code for this page", L"QR-\u043A\u043E\u0434 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u044B", L"qr code phone share \u0442\u0435\u043B\u0435\u0444\u043E\u043D \u043F\u043E\u0434\u0435\u043B\u0438\u0442\u044C\u0441\u044F \u043A\u043E\u0434", "qr-code", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_QRCODE, 0); }, L"\uED14", [] { return QrPopupCanShow(); } },
         { L"Look of this site", L"Вид сайта", L"colors font css style theme boost цвета шрифт стиль размер текста оформление", "site-look", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_SITELOOK, 0); }, L"\uE790", [] { return LookPanelAvailable(); } },
         { L"Dark theme on this site", L"Тёмная тема на этом сайте", L"dark mode night invert theme тёмный режим ночной затемнить", "darken", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_DARKSITE, 0); }, L"\uE708", [] { const Tab* t = ActiveTab(); return t && DarkPagesCan(*t); } },
+        { L"Turn the VPN on or off", L"Включить или выключить VPN", L"vpn wireguard proxy ip впн сервер", "vpn", [] { VpnToggle(); }, L"\uEA18" },
         { L"Copy page address", L"Копировать адрес страницы", L"url link ссылка", "copy-address", [] { RunCommand(CMD_COPYURL); }, L"\uE8C8" },
         { L"History", L"История", L"visited посещённые", "history", [] { RunCommand(CMD_HISTORY); }, L"\uE81C" },
         { L"Bookmarks", L"Закладки", L"favorites избранное", "bookmarks", [] { RunCommand(CMD_BOOKMARKS); }, L"\uE728" },

@@ -4,6 +4,7 @@
 #include "browser/AdBlock.h"
 #include "browser/Permissions.h"
 #include "browser/TabManager.h"
+#include "browser/Vpn.h"
 #include "browser/WebContext.h"
 #include "core/Json.h"
 #include "core/Localization.h"
@@ -121,6 +122,8 @@ const std::vector<Place>& Places() {
         p.latitude = a->n;
         p.longitude = o->n;
         const std::string &city = names->items[at].s, &land = country->items[at].s;
+        p.land = ToWide(land);
+        p.english = country->items[0].s;
         p.title = ToWide(city == land ? city : city + ", " + land);
         list.push_back(std::move(p));
     }
@@ -137,7 +140,7 @@ int PlaceIndex(const std::string& zone) {
 }
 
 const Place* LocationShown() {
-    if (!g_prefs.otherPlace) return nullptr;
+    if (!g_prefs.otherPlace) return VpnPlace();
     const int i = PlaceIndex(g_prefs.placeZone);
     return i < 0 ? nullptr : &Places()[(size_t)i];
 }
@@ -172,7 +175,7 @@ void LocationApply() {
         if (p) {
             s_latitude = p->latitude;
             s_longitude = p->longitude;
-            LocationParse(g_prefs.placeCoords, s_latitude, s_longitude);
+            if (g_prefs.otherPlace) LocationParse(g_prefs.placeCoords, s_latitude, s_longitude);
         }
     }
     SetZone(p ? p->zone : std::string());
@@ -183,7 +186,7 @@ void LocationApply() {
 
 void LocationInit() {
     AdBlockSetUserScript("own-time", LocationOwnPagesScript(), true);
-    if (g_prefs.otherPlace) LocationApply();
+    if (LocationShown()) LocationApply();
 }
 
 bool LocationOverride(GeoFix& fix) {

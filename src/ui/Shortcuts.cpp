@@ -216,7 +216,7 @@ const std::vector<ShortcutGroup>& ShortcutGroups() {
                                   "print", "screenshot", "bookmark", "bookmark-all", "reading-list", "copy-address", "qr-code", "pip",
                                   "hide-elements", "site-info", "adblock-site" } },
         { L"View", L"Вид", { "zoom-in", "zoom-out", "zoom-reset", "full-screen", "bookmarks-bar", "sidebar", "notes", "customize" } },
-        { L"Browser", L"Браузер", { "palette", "history", "bookmarks", "downloads", "settings", "passwords", "clear-data", "devtools" } },
+        { L"Browser", L"Браузер", { "palette", "history", "bookmarks", "downloads", "settings", "passwords", "vpn", "clear-data", "devtools" } },
     };
     return groups;
 }

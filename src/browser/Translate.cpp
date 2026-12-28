@@ -1,5 +1,6 @@
 // Lyra — перевод страниц: Google (без ключа) или DeepL (свой ключ API).
 #include "browser/Translate.h"
+#include "browser/SystemProxy.h"
 #include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/Tab.h"
@@ -182,16 +183,14 @@ std::string HttpPost(const wchar_t* host, const std::wstring& path, const std::s
                      const std::wstring& headers, DWORD& status) {
     status = 0;
     std::string out;
-    HINTERNET session = WinHttpOpen(L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lyra",
-                                    WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET session = OwnHttpSession(L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lyra");
     if (!session) return out;
     WinHttpSetTimeouts(session, 10000, 10000, 15000, 30000);
     HINTERNET connect = WinHttpConnect(session, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
     HINTERNET request = connect ? WinHttpOpenRequest(connect, L"POST", path.c_str(), nullptr, WINHTTP_NO_REFERER,
                                                      WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr;
     std::wstring h = L"Content-Type: application/x-www-form-urlencoded\r\n" + headers;
-    if (request && WinHttpSendRequest(request, h.c_str(), (DWORD)-1L, (LPVOID)body.data(), (DWORD)body.size(), (DWORD)body.size(), 0) &&
-        WinHttpReceiveResponse(request, nullptr)) {
+    if (request && OwnHttpSend(request, h.c_str(), body)) {
         DWORD size = sizeof(status);
         WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
                             &status, &size, WINHTTP_NO_HEADER_INDEX);

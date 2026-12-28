@@ -1,5 +1,6 @@
 // Lyra - plain downloads for the updater and the start page (see Http.h).
 #include "app/Http.h"
+#include "browser/SystemProxy.h"
 #include "core/Localization.h"
 #include "LyraVersion.h"
 #include <winhttp.h>
@@ -7,7 +8,7 @@
 
 // Into `body`, or into the file `out` (then `expect` bytes drive the percentage).
 bool HttpFetch(const std::wstring& url, std::string* body, const std::wstring& out, unsigned long long expect,
-               std::atomic<int>* percent, std::wstring& err) {
+               std::atomic<int>* percent, std::wstring& err, size_t bodyLimit) {
     HANDLE file = INVALID_HANDLE_VALUE;
     if (!out.empty()) {
         file = CreateFileW(out.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
@@ -43,8 +44,7 @@ bool HttpFetch(const std::wstring& url, std::string* body, const std::wstring& o
         uc.lpszExtraInfo = extra; uc.dwExtraInfoLength = 2048;
         HINTERNET ses = nullptr, con = nullptr, req = nullptr;
         if (WinHttpCrackUrl(url.c_str(), 0, 0, &uc)) {
-            ses = WinHttpOpen(L"Lyra/" LYRA_VERSION_WSTR, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
-            if (!ses) ses = WinHttpOpen(L"Lyra/" LYRA_VERSION_WSTR, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+            ses = OwnHttpSession(L"Lyra/" LYRA_VERSION_WSTR);
         }
         if (ses) {
             WinHttpSetTimeouts(ses, 15000, 15000, 30000, 60000);
@@ -52,8 +52,7 @@ bool HttpFetch(const std::wstring& url, std::string* body, const std::wstring& o
         }
         if (con) req = WinHttpOpenRequest(con, L"GET", (std::wstring(path) + extra).c_str(), nullptr, WINHTTP_NO_REFERER,
                                           WINHTTP_DEFAULT_ACCEPT_TYPES, uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0);
-        if (req && WinHttpSendRequest(req, L"Cache-Control: no-cache\r\n", (DWORD)-1L, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
-            WinHttpReceiveResponse(req, nullptr)) {
+        if (req && OwnHttpSend(req, L"Cache-Control: no-cache\r\n")) {
             DWORD status = 0, len = sizeof(status);
             WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &len, WINHTTP_NO_HEADER_INDEX);
             if (status == 200) {
@@ -67,7 +66,7 @@ bool HttpFetch(const std::wstring& url, std::string* body, const std::wstring& o
                     if (!sink(buf.data(), got)) { ok = false; break; }
                     total += got;
                     if (expect && percent) *percent = (int)(total * 100 / expect);
-                    if (body && body->size() > (1 << 20)) { ok = false; break; }   // a manifest is small
+                    if (body && body->size() > bodyLimit) { ok = false; break; }
                 }
                 if (!ok) err = Tr(L"the connection broke off", L"соединение прервалось");
             } else {

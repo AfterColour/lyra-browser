@@ -63,6 +63,7 @@ const wchar_t* UiItemName(int item) {
     case kItemWorkspaces: return Tr(L"Workspaces", L"Пространства");
     case kItemProfile:    return Tr(L"Profile", L"Профиль");
     case kItemOverview:   return Tr(L"Tab overview", L"Обзор вкладок");
+    case kItemVpn:        return L"VPN";
     }
     return L"";
 }
@@ -81,6 +82,7 @@ const wchar_t* UiItemGlyph(int item) {
     case kItemWorkspaces: return L"\uE8A9";
     case kItemProfile:    return L"\uE77B";
     case kItemOverview:   return L"\uE7C4";
+    case kItemVpn:        return L"\uEA18";
     }
     return L"";
 }
@@ -154,7 +156,7 @@ UiLayoutDef UiBuiltin(int mode) {
     s.bar = k[0]; s.strip = k[1]; s.btn = k[2]; s.tab = k[3]; s.icon = k[4]; s.font = k[5]; s.sideW = k[6];
     s.tabMaxW = mode == kLayoutSeparate ? 200.f : 150.f;
     s.fieldMaxW = mode == kLayoutCompact ? 860.f : mode == kLayoutVertical ? 640.f : 0.f;
-    d.zones[kZoneRight] = { kItemExtensions, kItemDownloads, kItemProfile, kItemMenu };
+    d.zones[kZoneRight] = { kItemVpn, kItemExtensions, kItemDownloads, kItemProfile, kItemMenu };
     d.zones[kZoneTabEnd] = { kItemNewTab };
     if (mode == kLayoutSeparate) {
         d.zones[kZoneLeft] = { kItemBack, kItemForward, kItemReload };
@@ -183,7 +185,7 @@ static Color ParseColor(const std::string& s) {
 }
 
 static const char* const kZoneKeys[kZoneCount] = { "left", "right", "field", "tabEnd", "stripLeft", "stripRight", "sideTop" };
-static const char* const kItemKeys[kItemCount] = { "back", "forward", "reload", "home", "newTab", "downloads", "extensions", "sidebar", "menu", "workspaces", "profile", "overview" };
+static const char* const kItemKeys[kItemCount] = { "back", "forward", "reload", "home", "newTab", "downloads", "extensions", "sidebar", "menu", "workspaces", "profile", "overview", "vpn" };
 static const char* const kColorKeys[kColCount] = { "frame", "field", "fieldBorder", "tabActive", "text", "text2", "icon", "accent", "hover" };
 
 static int ItemByKey(const std::string& k) {
@@ -290,9 +292,12 @@ static bool ParseLayout(const JsonValue& o, UiLayoutDef& d) {
 
 // layouts.json versions: 2 added the profile button. Layouts saved before it get the button
 // once, before the menu (where the built-in layouts have it); removing it later sticks.
-static const int kLayoutsVersion = 2;
+// 3 added the VPN button: right of the address field.
+static const int kLayoutsVersion = 3;
 
 static void AddNewItems(UiLayoutDef& d, int version) {
+    if (version < 3 && UiItemZone(d, kItemVpn, nullptr) < 0)
+        d.zones[kZoneRight].insert(d.zones[kZoneRight].begin(), kItemVpn);
     if (version < 2 && UiItemZone(d, kItemProfile, nullptr) < 0) {
         int at = 0;
         const int z = UiItemZone(d, kItemMenu, &at);

@@ -64,6 +64,7 @@ constexpr UINT WM_APP_SANDBOX       = WM_APP + 30;  // an engine process runs wi
 constexpr UINT WM_APP_LINK_PREVIEW = WM_APP + 28;  // Alt+click on a link (ui/LinkPreview); lParam new std::wstring* (the link)
 constexpr UINT WM_APP_SCREEN_SHARE = WM_APP + 27;  // a page asked to share the screen: show the picker (Permissions.cpp)
 constexpr UINT WM_APP_SWIPE_PAINTED = WM_APP + 25; // swiping: the new page has drawn under the picture; wParam tab id (ui/SwipeNav)
+constexpr UINT WM_APP_VPN          = WM_APP + 0x60;  // the VPN connected, or lost its server; see browser/Vpn.cpp
 constexpr UINT WM_APP_PROXY        = WM_APP + 24;  // the Windows proxy setting changed; lParam see browser/SystemProxy.cpp
 constexpr UINT WM_APP_PREVIEWS     = WM_APP + 23;  // small copies of pictures are ready (ui/Previews.cpp)
 constexpr UINT WM_APP_DNR          = WM_APP + 22;  // an extension's network rules were converted (browser/Extensions.cpp)

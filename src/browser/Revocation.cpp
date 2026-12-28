@@ -1,8 +1,10 @@
 // Lyra - revoked certificates (see Revocation.h).
 #include "browser/Revocation.h"
 #include "ui/Windows.h"
+#include "app/Http.h"
 #include "app/Log.h"
 #include "browser/SiteWarnings.h"
+#include "browser/SystemProxy.h"
 #include "browser/Tab.h"
 #include "core/Constants.h"
 #include "core/Settings.h"
@@ -14,6 +16,7 @@
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <set>
 
 namespace {
@@ -54,6 +57,23 @@ Crl Retrieve(const std::wstring& url, DWORD flags) {
     return Crl((PCCRL_CONTEXT)p);
 }
 
+// While the VPN is on: Windows would fetch the list past it. Kept until Lyra ends.
+Crl RetrieveThroughVpn(const std::wstring& url) {
+    static std::mutex lock;
+    static std::map<std::wstring, std::string> kept;
+    std::string der;
+    {
+        std::lock_guard<std::mutex> hold(lock);
+        if (auto it = kept.find(url); it != kept.end()) der = it->second;
+    }
+    std::wstring error;
+    if (der.empty() && !HttpFetch(url, &der, L"", 0, nullptr, error, kMaxListBytes)) return nullptr;
+    Crl crl(CertCreateCRLContext(X509_ASN_ENCODING, (const BYTE*)der.data(), (DWORD)der.size()));
+    std::lock_guard<std::mutex> hold(lock);
+    if (crl) kept[url] = std::move(der);
+    return crl;
+}
+
 // The list at `url`: the copy Windows keeps while it is recent, else a new one.
 Crl List(const std::wstring& url) {
     FILETIME ft; GetSystemTimeAsFileTime(&ft);
@@ -61,7 +81,7 @@ Crl List(const std::wstring& url) {
     Crl kept = Retrieve(url, CRYPT_CACHE_ONLY_RETRIEVAL);
     if (kept && Ticks(kept->pCrlInfo->NextUpdate) > now &&
         Ticks(kept->pCrlInfo->ThisUpdate) + kListFreshDays * 24 * 3600 * 10000000ULL > now) return kept;
-    Crl fresh = Retrieve(url, CRYPT_WIRE_ONLY_RETRIEVAL);
+    Crl fresh = OwnProxyServer().empty() ? Retrieve(url, CRYPT_WIRE_ONLY_RETRIEVAL) : RetrieveThroughVpn(url);
     return fresh ? std::move(fresh) : std::move(kept);
 }
 

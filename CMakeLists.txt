@@ -176,6 +176,20 @@ add_custom_target(lyra_resources ALL
 add_dependencies(Lyra lyra_resources)
 
 # ----------------------------------------------------------------------------
+#  The VPN's program (tools/get-wireproxy.py puts it into third_party/)
+# ----------------------------------------------------------------------------
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/wireproxy.exe")
+    add_custom_target(lyra_vpn ALL
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/third_party/wireproxy.exe" "${LYRA_RUN_DIR}"
+        VERBATIM
+    )
+    add_dependencies(Lyra lyra_vpn)
+else()
+    message(WARNING "third_party/wireproxy.exe is missing: the VPN will not work. Run python tools/get-wireproxy.py")
+endif()
+
+# ----------------------------------------------------------------------------
 #  GStreamer runtime (only when WEBKIT_BUILD_DIR is a WebKit built with
 #  -DUSE_GSTREAMER=ON, see C:/WebKit/build-webkit-gst.bat)
 # ----------------------------------------------------------------------------

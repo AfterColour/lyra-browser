@@ -30,6 +30,11 @@ bool SiteWarningsFailed(Tab& t, const std::wstring& url, const std::wstring& det
 // and so does every later visit until "Try again".
 void SiteWarningsRevoked(const std::wstring& host);
 
+// The VPN (browser/Vpn) has no connection: pages being opened show that they wait; with the
+// connection back, or the VPN off, they load.
+void SiteWarningsVpnHold();
+void SiteWarningsVpnBack();
+
 // Sites allowed over HTTP (Settings > Security).
 size_t HttpsExceptionCount();
 void HttpsExceptionsClear();

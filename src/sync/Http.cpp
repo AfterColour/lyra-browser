@@ -1,10 +1,12 @@
 // Lyra - synchronization: one HTTP request (see Http.h).
 #include "sync/Http.h"
+#include "browser/SystemProxy.h"
 #include "common/Platform.h"
 #include "core/StringUtils.h"
 #include "LyraVersion.h"
 
 #include <winhttp.h>
+#include <mutex>
 
 const std::string& SyncTestServer() {
     static const std::string s = [] {
@@ -46,25 +48,34 @@ int SyncHttp(const char* method, const std::string& url, const std::string& head
     URL_COMPONENTS uc = { sizeof(uc) };
     uc.dwHostNameLength = uc.dwUrlPathLength = uc.dwExtraInfoLength = (DWORD)-1;
     if (!WinHttpCrackUrl(wide.c_str(), 0, 0, &uc)) return 0;
-    // One session for all: the connection to the drive stays open between the requests.
-    static HINTERNET session = [] {
-        HINTERNET s = WinHttpOpen(L"Lyra/" LYRA_VERSION_WSTR, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0);
-        if (!s) s = WinHttpOpen(L"Lyra/" LYRA_VERSION_WSTR, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
-        if (s) WinHttpSetTimeouts(s, 15000, 15000, 30000, 30000);
-        return s;
-    }();
+    // One session for all: the connection to the drive stays open between the requests. Turning the
+    // VPN on or off starts another one (the old one is left: a request may still be using it).
+    static std::mutex lock;
+    static HINTERNET kept = nullptr;
+    static std::wstring keptProxy;
+    const std::wstring vpn = OwnProxyServer();
+    HINTERNET session;
+    {
+        std::lock_guard<std::mutex> hold(lock);
+        if (!kept || keptProxy != vpn) {
+            kept = OwnHttpSession(L"Lyra/" LYRA_VERSION_WSTR);
+            keptProxy = vpn;
+            if (kept) WinHttpSetTimeouts(kept, 15000, 15000, 30000, 30000);
+        }
+        session = kept;
+    }
     HINTERNET con = session ? WinHttpConnect(session, std::wstring(uc.lpszHostName, uc.dwHostNameLength).c_str(), uc.nPort, 0) : nullptr;
     HINTERNET req = con ? WinHttpOpenRequest(con, ToWide(method).c_str(), std::wstring(uc.lpszUrlPath).c_str(), nullptr, WINHTTP_NO_REFERER,
                                              WINHTTP_DEFAULT_ACCEPT_TYPES, uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0) : nullptr;
     DWORD status = 0, len = sizeof status;
     if (req) {
         // Nor does Windows sign in by itself with the account of the user, or keep cookies.
-        DWORD no = WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_AUTHENTICATION | WINHTTP_DISABLE_COOKIES;
+        DWORD no = WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES | (vpn.empty() ? WINHTTP_DISABLE_AUTHENTICATION : 0);
+        DWORD never = WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH;
+        WinHttpSetOption(req, WINHTTP_OPTION_AUTOLOGON_POLICY, &never, sizeof never);
         WinHttpSetOption(req, WINHTTP_OPTION_DISABLE_FEATURE, &no, sizeof no);
         const std::wstring head = ToWide(headers);
-        bool ok = WinHttpSendRequest(req, head.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : head.c_str(), (DWORD)head.size(),
-                                     body.empty() ? WINHTTP_NO_REQUEST_DATA : (void*)body.data(), (DWORD)body.size(), (DWORD)body.size(), 0) &&
-            WinHttpReceiveResponse(req, nullptr);
+        bool ok = OwnHttpSend(req, head.c_str(), body);
         if (!ok && untrusted) *untrusted = GetLastError() == ERROR_WINHTTP_SECURE_FAILURE;
         ok = ok && WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &len, WINHTTP_NO_HEADER_INDEX);
         for (std::string buf(1 << 16, '\0'); ok;) {

@@ -158,6 +158,8 @@ void LoadSettings() {
     g_prefs.clearExitDownloads = geti(L"ClearOnExitDownloads", 0) != 0;
     g_prefs.adBlock  = geti(L"AdBlock", 1) != 0;
     g_prefs.otherPlace = geti(L"OtherPlace", 0) != 0;
+    g_prefs.vpnStart = geti(L"VpnAtStart", 0) != 0;
+    g_prefs.vpnPlace = geti(L"VpnPlace", 1) != 0;
     g_prefs.placeLanguage = geti(L"PlaceLanguage", 0) != 0;
     {
         wchar_t text[128] = {};
@@ -165,6 +167,8 @@ void LoadSettings() {
         g_prefs.placeZone = ToUtf8(text);
         GetPrivateProfileStringW(L"Browser", L"PlaceCoordinates", L"", text, ARRAYSIZE(text), g_settingsFile.c_str());
         g_prefs.placeCoords = text;
+        GetPrivateProfileStringW(L"Browser", L"VpnServer", L"", text, ARRAYSIZE(text), g_settingsFile.c_str());
+        g_prefs.vpnServer = ToUtf8(text);
     }
     g_prefs.stripTracking = geti(L"StripTracking", 1) != 0;
     g_prefs.hideFromTrackers = geti(L"HideFromTrackers", 1) != 0;
@@ -330,6 +334,7 @@ void SaveSettings() {
     puti(L"ClearOnExitHistory", g_prefs.clearExitHistory); puti(L"ClearOnExitCookies", g_prefs.clearExitCookies);
     puti(L"HideFromTrackers", g_prefs.hideFromTrackers);
     puti(L"OtherPlace", g_prefs.otherPlace); puti(L"PlaceLanguage", g_prefs.placeLanguage);
+    puti(L"VpnAtStart", g_prefs.vpnStart); puti(L"VpnPlace", g_prefs.vpnPlace); put(L"VpnServer", ToWide(g_prefs.vpnServer).c_str());
     put(L"PlaceZone", ToWide(g_prefs.placeZone).c_str()); put(L"PlaceCoordinates", g_prefs.placeCoords.c_str());
     puti(L"RevokedCertificates", g_prefs.revokedCertificates); puti(L"SandboxWarningOff", g_prefs.sandboxWarningOff); puti(L"ClearOnExitCache", g_prefs.clearExitCache); puti(L"ClearOnExitDownloads", g_prefs.clearExitDownloads); puti(L"AdBlock", g_prefs.adBlock); puti(L"StripTracking", g_prefs.stripTracking); puti(L"HttpsOnly", g_prefs.httpsOnly); puti(L"DangerousSites", g_prefs.dangerousSites); puti(L"DarkPages", g_prefs.darkPages); puti(L"SavePasswords", g_prefs.savePasswords);
     puti(L"TranslateService", g_prefs.translateService); puti(L"TranslateTarget", g_prefs.translateTarget);

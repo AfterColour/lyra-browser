@@ -5,6 +5,7 @@
 #include "browser/DangerousSites.h"
 #include "browser/StartPage.h"
 #include "browser/Tab.h"
+#include "browser/Vpn.h"
 #include "core/Localization.h"
 #include "core/Settings.h"
 #include "core/StringUtils.h"
@@ -17,7 +18,7 @@
 
 namespace {
 
-enum Kind { kNone, kHttps, kDanger, kRevoked };
+enum Kind { kNone, kHttps, kDanger, kRevoked, kVpn };
 
 std::set<std::wstring> s_allowed;          // hosts allowed over HTTP (saved)
 std::set<std::wstring> s_allowedPrivate;   // ... from private tabs (this session only)
@@ -103,14 +104,55 @@ void GoBackPast(Tab& t, const std::wstring& host) {
     else LoadInPage(t, StartPageUrl());
 }
 
-// The warning page, shown in place of `url` (the address field keeps showing it).
-void ShowWarning(Tab& t, int kind, const std::wstring& url, const std::wstring& continueUrl, const std::wstring& details) {
+struct Notice {
+    std::wstring accent, mark, heading, text, note, details, primary, other;   // the last two: the buttons
+};
+
+// A page of Lyra's own in place of `url` (the address field keeps showing it).
+void ShowNotice(Tab& t, int kind, const std::wstring& url, const std::wstring& continueUrl, const Notice& n) {
     if (!t.page) return;
-    const std::wstring host = UrlHost(continueUrl);
     t.warnKind = kind;
     t.warnCommitPending = true;
     t.warnUrl = continueUrl;
     t.warnToken = NewToken();
+    const std::wstring cmd = L"lyra://warning-";
+    std::wstring html =
+        L"<!doctype html><html><head><meta charset='utf-8'>"
+        L"<meta name='color-scheme' content='light dark'><title>" + HtmlEscape(n.heading) + L"</title>"
+        L"<style>"
+        L"body{font:15px/1.5 'Segoe UI',system-ui,sans-serif;margin:0;display:flex;min-height:100vh;"
+        L"align-items:center;justify-content:center;background:Canvas;color:CanvasText}"
+        L"main{max-width:580px;padding:32px}"
+        L".mark{width:44px;height:44px;border-radius:50%;background:" + n.accent + L";color:#fff;display:flex;"
+        L"align-items:center;justify-content:center;font:600 26px 'Segoe UI';margin-bottom:18px}"
+        L"h1{font-size:22px;font-weight:600;margin:0 0 8px}"
+        L"p{margin:0 0 12px;opacity:.85}.note{font-size:13px;opacity:.6}"
+        L"code{font:12px Consolas,monospace;opacity:.6;word-break:break-all}"
+        L".row{display:flex;gap:10px;align-items:center;margin-top:20px;flex-wrap:wrap}"
+        L"button{font:inherit;padding:7px 20px;border-radius:7px;cursor:pointer}"
+        L".main{border:0;background:#0a64d8;color:#fff}"
+        L".other{border:1px solid #8886;background:transparent;color:inherit}"
+        L"</style></head><body><main><div class='mark'>" + n.mark + L"</div>"
+        L"<h1>" + HtmlEscape(n.heading) + L"</h1>"
+        L"<p>" + HtmlEscape(n.text) + L"</p>"
+        L"<p class='note'>" + HtmlEscape(n.note) + L"</p>";
+    if (!n.details.empty()) html += L"<p><code>" + HtmlEscape(n.details) + L"</code></p>";
+    html += L"<div class='row'>"
+            L"<button class='main' onclick='location.href=" + HtmlEscape(JsString(cmd + L"back?t=" + t.warnToken)) + L"'>" +
+            HtmlEscape(n.primary) + L"</button>"
+            L"<button class='other' onclick='location.href=" + HtmlEscape(JsString(cmd + L"continue?t=" + t.warnToken)) + L"'>" +
+            HtmlEscape(n.other) + L"</button></div></main></body></html>";
+
+    t.skipPolicyUrl = url;
+    WKStringRef body = WKStringCreateWithUTF8CString(ToUtf8(html).c_str());
+    WKURLRef unreachable = WKURLCreateWithUTF8CString(ToUtf8(url).c_str());
+    WKPageLoadAlternateHTMLString(t.page, body, nullptr, unreachable);
+    WKRelease(unreachable);
+    WKRelease(body);
+}
+
+void ShowWarning(Tab& t, int kind, const std::wstring& url, const std::wstring& continueUrl, const std::wstring& details) {
+    const std::wstring host = UrlHost(continueUrl);
     const bool danger = kind == kDanger, revoked = kind == kRevoked;
     const std::wstring heading = danger ? Tr(L"Deceptive site", L"Мошеннический сайт")
                                : revoked ? Tr(L"This site's certificate is revoked", L"Сертификат этого сайта отозван")
@@ -132,42 +174,21 @@ void ShowWarning(Tab& t, int kind, const std::wstring& url, const std::wstring& 
         : Tr(L"If you continue, Lyra remembers the choice for this site.", L"Если продолжить, Lyra запомнит выбор для этого сайта.");
     const std::wstring proceed = danger ? Tr(L"Open anyway", L"Всё равно открыть")
                                : revoked ? Tr(L"Try again", L"Повторить") : Tr(L"Continue over HTTP", L"Продолжить по HTTP");
-    const std::wstring accent = danger || revoked ? L"#d1343b" : L"#c77700";
-    const std::wstring cmd = L"lyra://warning-";
-    std::wstring html =
-        L"<!doctype html><html><head><meta charset='utf-8'>"
-        L"<meta name='color-scheme' content='light dark'><title>" + HtmlEscape(heading) + L"</title>"
-        L"<style>"
-        L"body{font:15px/1.5 'Segoe UI',system-ui,sans-serif;margin:0;display:flex;min-height:100vh;"
-        L"align-items:center;justify-content:center;background:Canvas;color:CanvasText}"
-        L"main{max-width:580px;padding:32px}"
-        L".mark{width:44px;height:44px;border-radius:50%;background:" + accent + L";color:#fff;display:flex;"
-        L"align-items:center;justify-content:center;font:600 26px 'Segoe UI';margin-bottom:18px}"
-        L"h1{font-size:22px;font-weight:600;margin:0 0 8px}"
-        L"p{margin:0 0 12px;opacity:.85}.note{font-size:13px;opacity:.6}"
-        L"code{font:12px Consolas,monospace;opacity:.6;word-break:break-all}"
-        L".row{display:flex;gap:10px;align-items:center;margin-top:20px;flex-wrap:wrap}"
-        L"button{font:inherit;padding:7px 20px;border-radius:7px;cursor:pointer}"
-        L".main{border:0;background:#0a64d8;color:#fff}"
-        L".other{border:1px solid #8886;background:transparent;color:inherit}"
-        L"</style></head><body><main><div class='mark'>!</div>"
-        L"<h1>" + HtmlEscape(heading) + L"</h1>"
-        L"<p>" + HtmlEscape(text) + L"</p>"
-        L"<p class='note'>" + HtmlEscape(note) + L"</p>";
-    if (!details.empty()) html += L"<p><code>" + HtmlEscape(details) + L"</code></p>";
-    html += L"<div class='row'>"
-            L"<button class='main' onclick='location.href=" + HtmlEscape(JsString(cmd + L"back?t=" + t.warnToken)) + L"'>" +
-            HtmlEscape(Tr(L"Go back", L"Назад")) + L"</button>"
-            L"<button class='other' onclick='location.href=" + HtmlEscape(JsString(cmd + L"continue?t=" + t.warnToken)) + L"'>" +
-            HtmlEscape(proceed) + L"</button></div></main></body></html>";
-
-    t.skipPolicyUrl = url;
-    WKStringRef body = WKStringCreateWithUTF8CString(ToUtf8(html).c_str());
-    WKURLRef unreachable = WKURLCreateWithUTF8CString(ToUtf8(url).c_str());
-    WKPageLoadAlternateHTMLString(t.page, body, nullptr, unreachable);
-    WKRelease(unreachable);
-    WKRelease(body);
+    ShowNotice(t, kind, url, continueUrl, { danger || revoked ? L"#d1343b" : L"#c77700", L"!", heading, text, note, details,
+                                            Tr(L"Go back", L"Назад"), proceed });
     Log("tab#%llu warning %s for %ls", t.id, danger ? "deceptive site" : revoked ? "revoked certificate" : "https", host.c_str());
+}
+
+// The VPN has no connection: the page waits instead of going around it.
+void ShowVpnWait(Tab& t, const std::wstring& url) {
+    const bool lost = VpnNow() == VpnState::Lost;
+    ShowNotice(t, kVpn, url, url, { L"#c77700", L"!",
+        lost ? Tr(L"The page is stopped", L"Страница остановлена") : Tr(L"Waiting for the VPN", L"Жду подключения VPN"),
+        lost ? Tr(L"The VPN has disconnected, so Lyra sends nothing from your real address.", L"VPN отключился, поэтому Lyra ничего не отправляет с вашего настоящего адреса.")
+             : Tr(L"The server does not answer yet. Lyra will not open the page without the VPN.", L"Сервер пока не отвечает. Lyra не откроет страницу без VPN."),
+        Tr(L"Lyra keeps trying and opens the page as soon as the connection is there.", L"Lyra пробует подключиться сама и откроет страницу, как только появится связь."), L"",
+        Tr(L"Connect again", L"Подключиться снова"), Tr(L"Continue without the VPN", L"Продолжить без VPN") });
+    Log("tab#%llu waits for the VPN", t.id);
 }
 
 } // namespace
@@ -180,6 +201,11 @@ bool SiteWarningsDecide(Tab& t, const std::wstring& url, const std::wstring& met
     std::wstring port;
     const std::wstring host = UrlHost(url, &port);
     if (host.empty()) return false;
+
+    if (VpnHolds(url)) {
+        ShowVpnWait(t, url);
+        return true;
+    }
 
     if (g_prefs.dangerousSites && !s_dangerOpened.count(host) && DangerousSiteIs(host)) {
         ShowWarning(t, kDanger, url, url, L"");
@@ -225,6 +251,11 @@ void SiteWarningsCommand(Tab& t, const std::wstring& url, bool userGesture) {
     }
     t.warnToken.clear();
     if (url.compare(0, 20, L"lyra://warning-back?") == 0) {
+        if (t.warnKind == kVpn) {                         // "Connect again"; the page follows by itself
+            VpnReconnect();
+            ShowVpnWait(t, t.warnUrl);
+            return;
+        }
         if (t.warnKind == kRevoked) GoBackPast(t, UrlHost(t.warnUrl));
         else if (t.page && WKPageCanGoBack(t.page)) WKPageGoBack(t.page);
         else if (t.window) MiniWindowCloseTab(t.id);
@@ -244,6 +275,7 @@ void SiteWarningsCommand(Tab& t, const std::wstring& url, bool userGesture) {
         else { s_allowed.insert(host); Save(); }
         Log("tab#%llu allowed over http: %ls", t.id, host.c_str());
     }
+    if (t.warnKind == kVpn && VpnNow() != VpnState::Off) { VpnTurn(false); return; }   // loads every page that waits
     t.warnKind = kNone;
     LoadInPage(t, t.warnUrl);
 }
@@ -256,6 +288,10 @@ void SiteWarningsCommitted(Tab& t, const std::wstring& url) {
 }
 
 bool SiteWarningsFailed(Tab& t, const std::wstring& url, const std::wstring& details) {
+    if (VpnNow() != VpnState::Off && VpnNow() != VpnState::On && _wcsnicmp(url.c_str(), L"http", 4) == 0) {
+        ShowVpnWait(t, url);
+        return true;
+    }
     if (!g_prefs.httpsOnly || t.httpsHost.empty() || t.httpsFrom.empty()) return false;
     if (_wcsnicmp(url.c_str(), L"https:", 6) != 0 || UrlHost(url) != t.httpsHost) return false;
     if (GetTickCount64() - t.httpsTick > 120000) return false;
@@ -269,6 +305,23 @@ void SiteWarningsRevoked(const std::wstring& host) {
     for (Tab* tab : AllTabs())
         if (TabHere t = tab; t->state == TabState::Live && t->page && t->warnKind == kNone && UrlHost(t->pageUrl) == host)
             ShowWarning(*t, kRevoked, t->pageUrl, t->pageUrl, L"");
+}
+
+// What was being opened when the connection went: those loads would never end.
+void SiteWarningsVpnHold() {
+    for (Tab* tab : AllTabs())
+        if (TabHere t = tab; t->state == TabState::Live && t->page && t->loading && t->warnKind == kNone) {
+            const std::wstring url = t->askedUrl.empty() ? t->pageUrl : t->askedUrl;
+            if (VpnHolds(url)) { WKPageStopLoading(t->page); ShowVpnWait(*t, url); }
+        } else if (t->state == TabState::Live && t->page && t->warnKind == kVpn) ShowVpnWait(*t, t->warnUrl);
+}
+
+void SiteWarningsVpnBack() {
+    for (Tab* tab : AllTabs())
+        if (TabHere t = tab; t->state == TabState::Live && t->page && t->warnKind == kVpn) {
+            t->warnKind = kNone;
+            LoadInPage(*t, t->warnUrl);
+        }
 }
 
 size_t HttpsExceptionCount() { Load(); return s_allowed.size(); }

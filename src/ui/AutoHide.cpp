@@ -106,7 +106,7 @@ bool PopupOpen() {
         if (!IsWindowVisible(h)) return TRUE;
         wchar_t cls[64] = {};
         GetClassNameW(h, cls, 64);
-        for (const wchar_t* c : { L"LyraBookmarkPopup", L"LyraDownloadsPopup", L"LyraSiteInfo", L"LyraSuggestions",
+        for (const wchar_t* c : { L"LyraBookmarkPopup", L"LyraDownloadsPopup", L"LyraSiteInfo", L"LyraVpnPanel", L"LyraSuggestions",
                                   L"LyraPermissionPrompt", L"LyraQrPopup", L"LyraExtensionPopup", L"LyraTabGhost" })
             if (!wcscmp(cls, c)) { *(bool*)out = true; return FALSE; }
         return TRUE;

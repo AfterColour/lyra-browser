@@ -12,6 +12,7 @@
 // selectors (:has-text and the like), regular-expression rules and redirects have no WebKit
 // counterpart and are skipped.
 #include "browser/AdBlock.h"
+#include "browser/SystemProxy.h"
 #include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/TabManager.h"
@@ -101,8 +102,7 @@ bool WriteFileBytes(const std::wstring& path, const std::string& data) {
 // ---- download (worker thread) ---------------------------------------------------------------
 bool HttpsGet(const wchar_t* host, const wchar_t* path, std::string& out) {
     bool ok = false;
-    HINTERNET session = WinHttpOpen(L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lyra",
-                                    WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET session = OwnHttpSession(L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lyra");
     if (!session) return false;
     WinHttpSetTimeouts(session, 10000, 10000, 15000, 30000);
     if (HINTERNET conn = WinHttpConnect(session, host, INTERNET_DEFAULT_HTTPS_PORT, 0)) {
@@ -110,8 +110,7 @@ bool HttpsGet(const wchar_t* host, const wchar_t* path, std::string& out) {
                                                WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)) {
             DWORD decompress = WINHTTP_DECOMPRESSION_FLAG_ALL;
             WinHttpSetOption(req, WINHTTP_OPTION_DECOMPRESSION, &decompress, sizeof(decompress));
-            if (WinHttpSendRequest(req, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
-                WinHttpReceiveResponse(req, nullptr)) {
+            if (OwnHttpSend(req)) {
                 DWORD status = 0, size = sizeof(status);
                 WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                                     WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);

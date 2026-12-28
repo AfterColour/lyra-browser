@@ -1,5 +1,6 @@
 // Lyra - the phishing site list (see DangerousSites.h).
 #include "browser/DangerousSites.h"
+#include "browser/SystemProxy.h"
 #include "app/Log.h"
 #include "core/Localization.h"
 #include "core/Settings.h"
@@ -152,8 +153,7 @@ void LoadSaved() {
 // 200: a new list in `body`; 304: unchanged; 0: failed.
 int Download(const std::string& etag, std::string& body, std::string& newTag) {
     int result = 0;
-    HINTERNET session = WinHttpOpen(L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lyra",
-                                    WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET session = OwnHttpSession(L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lyra");
     if (!session) return 0;
     WinHttpSetTimeouts(session, 10000, 10000, 15000, 60000);
     if (HINTERNET conn = WinHttpConnect(session, kHost, INTERNET_DEFAULT_HTTPS_PORT, 0)) {
@@ -163,9 +163,7 @@ int Download(const std::string& etag, std::string& body, std::string& newTag) {
             WinHttpSetOption(req, WINHTTP_OPTION_DECOMPRESSION, &decompress, sizeof(decompress));
             std::wstring headers;
             if (!etag.empty()) headers = L"If-None-Match: " + ToWide(etag) + L"\r\n";
-            if (WinHttpSendRequest(req, headers.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str(),
-                                   headers.empty() ? 0 : (DWORD)-1L, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
-                WinHttpReceiveResponse(req, nullptr)) {
+            if (OwnHttpSend(req, headers.c_str())) {
                 DWORD status = 0, size = sizeof(status);
                 WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                                     WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);

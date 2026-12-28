@@ -24,4 +24,5 @@ void FaviconsKeepOnly(const std::vector<std::wstring>& pages);
 
 // Main window: a download finished (lParam from WM_APP_FAVICON).
 void FaviconArrived(LPARAM lParam);
+void FaviconsRetry();                    // the connection is another one: ask again for what did not come
 void FaviconsShutdown();

@@ -7,7 +7,8 @@
 struct Place {
     std::string zone, country, language;     // "Europe/Amsterdam", "NL", "nl-NL"
     double latitude = 0, longitude = 0;
-    std::wstring title;                      // "Amsterdam, Netherlands" in the interface language
+    std::wstring title, land;                // "Amsterdam, Netherlands" in the interface language; the country
+    std::string english;                     // the country in English
 };
 
 const std::vector<Place>& Places();          // resources\places.json, sorted by title

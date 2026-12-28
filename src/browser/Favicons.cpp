@@ -4,6 +4,7 @@
 // (%LOCALAPPDATA%\Lyra\Favicons\<host>.png, refreshed after a week) -> download on a worker
 // thread. The worker only fetches bytes; decoding (GDI+) and saving happen on the UI thread.
 #include "browser/Favicons.h"
+#include "browser/SystemProxy.h"
 #include "ui/Windows.h"
 #include "app/Log.h"
 #include "core/Constants.h"
@@ -67,7 +68,7 @@ static std::string Get(const std::wstring& url, size_t limit) {
     uc.lpszExtraInfo = extra; uc.dwExtraInfoLength = ARRAYSIZE(extra);
     if (!WinHttpCrackUrl(url.c_str(), 0, 0, &uc)) return data;
     const std::wstring object = std::wstring(path) + extra;
-    HINTERNET session = WinHttpOpen(kAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET session = OwnHttpSession(kAgent);
     if (!session) return data;
     WinHttpSetTimeouts(session, 4000, 4000, 4000, 6000);
     if (HINTERNET conn = WinHttpConnect(session, host, uc.nPort, 0)) {
@@ -76,8 +77,7 @@ static std::string Get(const std::wstring& url, size_t limit) {
                                                WINHTTP_DEFAULT_ACCEPT_TYPES, flags)) {
             DWORD never = WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH;      // no Windows sign-in for a site's icon
             WinHttpSetOption(req, WINHTTP_OPTION_AUTOLOGON_POLICY, &never, sizeof(never));
-            if (WinHttpSendRequest(req, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
-                WinHttpReceiveResponse(req, nullptr)) {
+            if (OwnHttpSend(req)) {
                 DWORD status = 0, size = sizeof(status);
                 WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                                     WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
@@ -237,6 +237,8 @@ static bool CacheIsOld(const std::wstring& path) {
     t2.LowPart = now.dwLowDateTime; t2.HighPart = now.dwHighDateTime;
     return t2.QuadPart > t1.QuadPart && (t2.QuadPart - t1.QuadPart) / 10000000ULL > 7ULL * 24 * 3600;
 }
+
+void FaviconsRetry() { s_failed.clear(); }
 
 static void StartFetch(const std::wstring& key, const std::wstring& pageUrl) {
     if (s_pending.count(key)) return;

@@ -42,6 +42,7 @@
 #include "browser/Downloads.h"
 #include "browser/Favicons.h"
 #include "browser/SystemProxy.h"
+#include "browser/Vpn.h"
 #include "browser/History.h"
 #include "browser/StartPage.h"
 #include "app/CrashDump.h"
@@ -278,6 +279,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     TrackingProtectionApply();
     SystemProxyInit();                                 // the Windows proxy (VPN clients' "system proxy" mode)
 
+    VpnInit();                                         // the VPN for pages and for Lyra's own requests
+
     g_preferences = WKPreferencesCreate();
     ApplyWebPrefs();                                   // JS, images, storage, fonts... from settings
     WKPreferencesSetSuppressesIncrementalRendering(g_preferences, false);
@@ -386,6 +389,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     DangerousSitesShutdown();
     PermissionsShutdown();
     if (g_preferences) { WKRelease(g_preferences); g_preferences = nullptr; }
+    VpnShutdown();
     SystemProxyShutdown();
     if (g_dataStore)   { WKRelease(g_dataStore);   g_dataStore = nullptr; }
     if (g_context)     { WKRelease(g_context);     g_context = nullptr; }

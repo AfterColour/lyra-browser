@@ -93,6 +93,9 @@ struct Prefs {
     std::string placeZone = "Europe/Amsterdam";   // which one of resources\places.json
     std::wstring placeCoords;    // coordinates typed by hand, or empty
     bool placeLanguage = false;  // ...and its language
+    std::string vpnServer;       // the chosen server (browser/Vpn), its id in vpn.dat
+    bool vpnStart = false;       // the VPN goes on with Lyra
+    bool vpnPlace = true;        // while it is on, sites are told the place of its server
     bool stripTracking = true;   // utm_*, fbclid, gclid ... dropped from opened and copied links (core/CleanUrl)
     bool httpsOnly = true;       // http:// pages open as https://, with a warning before plain HTTP (browser/SiteWarnings)
     bool revokedCertificates = true;  // look pages' certificates up in the issuers' revocation lists (browser/Revocation)

@@ -19,6 +19,7 @@
 #include "browser/History.h"
 #include "browser/HistoryImport.h"
 #include "browser/Location.h"
+#include "browser/Vpn.h"
 #include "core/Url.h"
 #include "browser/StartPage.h"
 #include "browser/Tab.h"
@@ -927,16 +928,47 @@ void BuildPages() {
         p.rows.push_back(RCustom(L"note", Tr(L"Changes apply to pages opened after them.", L"Изменения действуют для страниц, открытых после них.")));
         g_pages.push_back(std::move(p));
     }
-    {   // Location: what sites are told instead of the real place
-        SPage p; p.name = Tr(L"Location", L"Местоположение"); p.icon = L"\uE707"; p.group = 5;
+    {   // The VPN, and what sites are told instead of the real place
+        SPage p; p.name = Tr(L"VPN and location", L"VPN и место"); p.icon = L"\uE707"; p.group = 5;
         const Place* shown = LocationShown();
         const auto apply = [save]() { LocationApply(); save(); };
+        p.rows.push_back(RHeader(L"VPN"));
+        p.rows.push_back(RButton(Tr(L"WireGuard servers", L"Серверы WireGuard"),
+            Tr(L"The .conf files of Proton and other VPN services fit. Lyra keeps them encrypted.", L"Подходят файлы .conf от Proton и других VPN. Lyra хранит их зашифрованными."),
+            Tr(L"Add a file\x2026", L"Добавить файл\x2026"), [] { VpnPickFile(g_setHwnd); }));
+        for (const VpnServer& server : VpnServers()) {
+            const std::string id = server.id;
+            const std::wstring title = VpnTitle(server);
+            p.rows.push_back(RButton(title.c_str(), title == server.name ? L"" : server.name.c_str(), Tr(L"Delete", L"Удалить"), [id, title] {
+                const std::wstring q = Fill(Tr(L"Delete the server \x201C{name}\x201D?\n\nIts key is deleted with it. The file can be downloaded again from the VPN service.",
+                                               L"Удалить сервер «{name}»?\n\nВместе с ним удалится его ключ. Файл можно снова скачать у VPN-сервиса."), L"{name}", title);
+                if (MessageBoxW(g_setHwnd, q.c_str(), Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES) VpnRemove(id);
+            }));
+        }
+        std::vector<std::wstring> titles;
+        for (const Place& place : Places()) titles.push_back(place.title);
+        if (const VpnServer* server = VpnChosen()) {
+            const std::string id = server->id;
+            std::vector<std::wstring> cities = titles;
+            cities.insert(cities.begin(), Tr(L"Not known", L"Неизвестен"));
+            p.rows.push_back(RChoice(Tr(L"City of the chosen server", L"Город выбранного сервера"), Tr(L"Lyra finds the country by the name of the file.", L"Страну Lyra узнаёт по имени файла."), std::move(cities),
+                [id]() { for (const VpnServer& s : VpnServers()) if (s.id == id) return PlaceIndex(s.zone) + 1; return 0; },
+                [id](int i) { VpnSetZone(id, i > 0 && i <= (int)Places().size() ? Places()[(size_t)i - 1].zone : std::string()); }));
+            p.rows.push_back(RToggle(Tr(L"Turn the VPN on with Lyra", L"Включать VPN при запуске Lyra"),
+                Tr(L"Pages wait until it is connected.", L"Страницы подождут, пока он подключится."), &g_prefs.vpnStart, save));
+        }
+        p.rows.push_back(RHeader(Tr(L"Location", L"Местоположение")));
+        {
+            SRow follow = RToggle(Tr(L"Location as the VPN's", L"Местоположение как у VPN"),
+                Tr(L"The coordinates and the time zone change together with the server.", L"Координаты и часовой пояс меняются вместе с сервером."), &g_prefs.vpnPlace, nullptr);
+            follow.getInt = []() { return g_prefs.vpnPlace && !g_prefs.otherPlace ? 1 : 0; };
+            follow.setInt = [](int on) { VpnFollowSet(on != 0); };
+            p.rows.push_back(std::move(follow));
+        }
         p.rows.push_back(RToggle(Tr(L"Another place for sites", L"Другое место для сайтов"),
             Tr(L"Changes the coordinates and the time zone. Your IP address stays the same, and sites can tell the country by it.",
                L"Меняет координаты и часовой пояс. IP-адрес остаётся прежним, и страну по нему всё равно видно."),
             &g_prefs.otherPlace, [apply]() { apply(); SettingsRefresh(); }));
-        std::vector<std::wstring> titles;
-        for (const Place& place : Places()) titles.push_back(place.title);
         p.rows.push_back(RChoice(Tr(L"City", L"Город"), L"", std::move(titles),
             []() { return std::max(0, PlaceIndex(g_prefs.placeZone)); },
             [apply](int i) {
@@ -964,7 +996,8 @@ void BuildPages() {
                     SettingsRefresh();
                 });
             coords.right = usual;
-            p.rows.push_back(std::move(coords));
+            if (g_prefs.otherPlace) p.rows.push_back(std::move(coords));
+            else p.rows.push_back(RInfo(Tr(L"Coordinates", L"Координаты"), usual));
             p.rows.push_back(RInfo(Tr(L"Time zone", L"Часовой пояс"), ToWide(shown->zone)));
         }
         p.rows.push_back(RCustom(L"note", Tr(L"Sites still ask before they get the location. Open pages may need a reload.",

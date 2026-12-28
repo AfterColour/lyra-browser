@@ -12,7 +12,7 @@ import glob, os, re, shutil, struct, subprocess, sys
 LYRA = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUN = os.path.join(LYRA, "run")
 PROGRAMS = ["Lyra.exe", "WebKitWebProcess.exe", "WebKitNetworkProcess.exe",
-            "WebKitGPUProcess.exe", "gst-plugin-scanner.exe"]
+            "WebKitGPUProcess.exe", "gst-plugin-scanner.exe", "wireproxy.exe"]
 # GStreamer plugins not shipped. gsthip (AMD HIP) is not used for playback, and when a web process
 # registers it (a missing or outdated plugin cache) its plugin_init waits forever inside AMD's
 # driver: YouTube never finished loading on AMD graphics. CMakeLists.txt removes it from run\ too.
@@ -155,12 +155,14 @@ def main():
             texts.append((p + " " + ports[p], c))
     texts.append(("Mozilla Readability (reader view)", os.path.join(LYRA, "resources", "readability-LICENSE.md")))
     texts.append(("Fluent UI System Icons (icon font used when Windows has no Segoe icon font)", os.path.join(LYRA, "resources", "icons", "FluentSystemIcons-LICENSE.txt")))
+    texts.append(("wireproxy (the VPN) and the Go libraries inside it", os.path.join(LYRA, "legal", "wireproxy-licenses.txt")))
     missing = [t for t, p in texts if not os.path.isfile(p)]
     if missing:
         fail("license text not found: " + ", ".join(missing))
 
     comps = ["- WebKit (modified, see above), with ANGLE, Skia and the Web Inspector libraries"]
     comps += ["- %s %s" % (p, ports[p]) for p in sorted(ports)]
+    comps += ["- wireproxy (ISC) with wireguard-go, gVisor and other Go libraries"]
     comps += ["- Mozilla Readability"]
     comps += ["- Fluent UI System Icons (Microsoft, MIT)"]
     header = open(os.path.join(LYRA, "legal", "notices-header.txt"), encoding="utf-8").read()

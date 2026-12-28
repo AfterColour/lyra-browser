@@ -18,6 +18,7 @@
 #include <WebKit/WKWebsiteDataStoreRefCurl.h>
 #include <winhttp.h>
 #include <atomic>
+#include <mutex>
 #include <thread>
 
 namespace {
@@ -28,8 +29,11 @@ struct Pick {
     bool operator==(const Pick& o) const { return url == o.url && noProxy == o.noProxy; }
 };
 
-Pick s_current;
+Pick s_current;                                      // what Windows is set to
 bool s_haveCurrent = false;
+std::string s_vpn;                                   // the VPN's proxy: instead of it
+std::mutex s_ownLock;
+OwnProxy s_own;                                      // under s_ownLock
 std::vector<WKWebsiteDataStoreRef> s_stores;   // not owned
 std::thread s_watcher;
 HANDLE s_stop = nullptr;
@@ -186,8 +190,9 @@ Pick ReadPick(bool withScript) {
     return p;
 }
 
-void ApplyTo(WKWebsiteDataStoreRef store, const Pick& p) {
+void ApplyTo(WKWebsiteDataStoreRef store, const Pick& windows) {
     if (!store) return;
+    const Pick p = s_vpn.empty() ? windows : Pick { s_vpn, kDirectHosts };
     if (p.url.empty()) {   // none: libcurl's own default (the environment variables, if any)
         WKWebsiteDataStoreEnableDefaultNetworkProxySettings(store);
         return;
@@ -243,10 +248,80 @@ void Watch() {
 
 } // namespace
 
+const char* const kDirectHosts = "localhost,127.0.0.0/8,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,.local";
+
+void SystemProxyOverride(const std::string& url) {
+    if (url == s_vpn) return;
+    s_vpn = url;
+    Log("proxy: %s", url.empty() ? "as Windows is set" : "the VPN");
+    for (auto store : s_stores) ApplyTo(store, s_current);
+}
+
+void OwnProxySet(const OwnProxy& proxy) {
+    std::lock_guard<std::mutex> hold(s_ownLock);
+    s_own = proxy;
+}
+
+std::wstring OwnProxyServer() {
+    std::lock_guard<std::mutex> hold(s_ownLock);
+    return s_own.server;
+}
+
+void* OwnHttpSession(const wchar_t* agent) {
+    OwnProxy own;
+    {
+        std::lock_guard<std::mutex> hold(s_ownLock);
+        own = s_own;
+    }
+    if (!own.server.empty())
+        return WinHttpOpen(agent, WINHTTP_ACCESS_TYPE_NAMED_PROXY, own.server.c_str(),
+                           L"<local>;localhost;127.*;10.*;172.16.*;172.17.*;172.18.*;172.19.*;172.20.*;172.21.*;172.22.*;172.23.*;172.24.*;172.25.*;172.26.*;172.27.*;172.28.*;172.29.*;172.30.*;172.31.*;192.168.*;169.254.*", 0);
+    HINTERNET ses = WinHttpOpen(agent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!ses) ses = WinHttpOpen(agent, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    return ses;
+}
+
+static bool SetLogin(HINTERNET request, const OwnProxy& own) {
+    return WinHttpSetCredentials(request, WINHTTP_AUTH_TARGET_PROXY, WINHTTP_AUTH_SCHEME_BASIC, own.user.c_str(), own.password.c_str(), nullptr) != FALSE;
+}
+
+bool OwnHttpSend(void* request, const wchar_t* headers, const std::string& body) {
+    OwnProxy own;
+    {
+        std::lock_guard<std::mutex> hold(s_ownLock);
+        own = s_own;
+    }
+    const auto send = [&] {
+        return WinHttpSendRequest(request, headers && *headers ? headers : WINHTTP_NO_ADDITIONAL_HEADERS, headers && *headers ? (DWORD)-1L : 0,
+                                  body.empty() ? WINHTTP_NO_REQUEST_DATA : (LPVOID)body.data(), (DWORD)body.size(), (DWORD)body.size(), (DWORD_PTR)&own) &&
+               WinHttpReceiveResponse(request, nullptr);
+    };
+    if (own.server.empty()) return send();
+    // The password goes along at once and anew with every redirect. Not after "407": wireproxy leaves
+    // that connection open and WinHTTP waits for its end.
+    if (!SetLogin(request, own)) return false;
+    WinHttpSetStatusCallback(request, [](HINTERNET h, DWORD_PTR context, DWORD, LPVOID, DWORD) { SetLogin(h, *(const OwnProxy*)context); },
+                             WINHTTP_CALLBACK_FLAG_REDIRECT, 0);
+    DWORD size = 0;
+    WinHttpQueryOption(request, WINHTTP_OPTION_URL, nullptr, &size);
+    std::wstring url(size / sizeof(wchar_t) + 1, L'\0');
+    if (!WinHttpQueryOption(request, WINHTTP_OPTION_URL, url.data(), &size) || _wcsnicmp(url.c_str(), L"https", 5) != 0) {
+        // wireproxy joins a plain http connection to its first host: another host needs another one.
+        DWORD no = WINHTTP_DISABLE_KEEP_ALIVE;
+        WinHttpSetOption(request, WINHTTP_OPTION_DISABLE_FEATURE, &no, sizeof(no));
+    }
+    const bool ok = send();
+    const DWORD error = GetLastError();
+    WinHttpSetStatusCallback(request, nullptr, 0, 0);
+    if (!ok) Log("proxy: a request of Lyra's own did not get through the VPN (error %lu)", error);
+    SetLastError(error);
+    return ok;
+}
+
 void SystemProxyApply(WKWebsiteDataStoreRef store) {
     if (!store || std::find(s_stores.begin(), s_stores.end(), store) != s_stores.end()) return;
     s_stores.push_back(store);
-    if (s_haveCurrent) ApplyTo(store, s_current);
+    if (s_haveCurrent || !s_vpn.empty()) ApplyTo(store, s_current);
 }
 
 void SystemProxyForget(WKWebsiteDataStoreRef store) {

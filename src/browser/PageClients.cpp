@@ -223,6 +223,8 @@ static void OnDidFailProvisional(WKPageRef, WKNavigationRef, WKErrorRef error, W
                                                   : text + L" (" + domain + L" " + std::to_wstring(code) + L")"))
         return;
 
+    // All that a proxy tells is that it could not connect: a mistyped name too.
+    if (code == 97 && domain == L"CurlErrorDomain") text.clear();
     LoadInfoPage(*t, Tr(L"This page can\x2019t be opened", L"Не удаётся открыть страницу"),
                  text.empty() ? std::wstring(Tr(L"The server could not be reached.", L"Сервер недоступен.")) : text,
                  domain + L" " + std::to_wstring(code) + L" \x2014 " + url, url);
