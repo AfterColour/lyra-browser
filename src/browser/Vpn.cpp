@@ -7,6 +7,7 @@
 #include "browser/SystemProxy.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
+#include "browser/VpnDoor.h"
 #include "browser/WebContext.h"
 #include "core/Constants.h"
 #include "core/Json.h"
@@ -254,10 +255,12 @@ struct Run {
     unsigned number = 0;
     Conf conf;
     int socks = 0, http = 0, info = 0;                   // ports on 127.0.0.1
+    std::vector<int> names;                              // ... and UDP ones that lead to the DNS servers
+    std::shared_ptr<VpnDoor> door;                       // what the pages use
     std::string password;
     std::wstring file;                                   // wireproxy's settings while it starts (without the private key)
     HANDLE stop = nullptr;
-    ~Run() { if (stop) CloseHandle(stop); SecureZeroMemory(conf.key.data(), conf.key.size()); }
+    ~Run() { if (door) door->Close(); if (stop) CloseHandle(stop); SecureZeroMemory(conf.key.data(), conf.key.size()); }
 };
 
 VpnState s_state = VpnState::Off;
@@ -265,11 +268,11 @@ bool s_slow = false, s_broken = false;
 unsigned s_runs = 0;
 std::shared_ptr<Run> s_run;
 
-int FreePort() {
+int FreePort(int type = SOCK_STREAM) {
     WSADATA data;
     if (WSAStartup(MAKEWORD(2, 2), &data)) return 0;
     int port = 0;
-    const SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    const SOCKET s = socket(AF_INET, type, 0);
     sockaddr_in a = {};
     a.sin_family = AF_INET;
     a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
@@ -280,18 +283,26 @@ int FreePort() {
     return port;
 }
 
+// Without a DNS server names would be looked up by Windows, outside the tunnel.
+std::vector<std::string> DnsServers(const Conf& c) {
+    std::vector<std::string> dns = Addresses(c.dns);
+    if (dns.empty()) dns.push_back("1.1.1.1");
+    return dns;
+}
+
 std::string ProxyConf(const Run& r) {
     const Conf& c = r.conf;
     const std::string local = "BindAddress = 127.0.0.1:";
-    // Without a DNS server names would be looked up by Windows, outside the tunnel.
-    std::vector<std::string> dns = Addresses(c.dns);
-    if (dns.empty()) dns.push_back("1.1.1.1");
+    const std::vector<std::string> dns = DnsServers(c);
     std::string s = "[Interface]\nPrivateKey = $LYRA_VPN_KEY\nAddress = " + Joined(Addresses(c.address)) + "\nDNS = " + Joined(dns) + "\n";
     if (!c.mtu.empty() && c.mtu.find_first_not_of("0123456789") == std::string::npos) s += "MTU = " + c.mtu + "\n";
     s += "CheckAlive = " + dns[0] + "\nCheckAliveInterval = 3\n\n[Peer]\nPublicKey = " + c.publicKey + "\n";
     if (!c.presharedKey.empty()) s += "PresharedKey = " + c.presharedKey + "\n";
     const std::string allowed = Joined(Addresses(c.allowed));
     s += "Endpoint = " + c.endpoint + "\nAllowedIPs = " + (allowed.empty() ? "0.0.0.0/0, ::/0" : allowed) + "\nPersistentKeepalive = 25\n";
+    for (size_t i = 0; i < std::min(r.names.size(), dns.size()); ++i)
+        s += "\n[UDPProxyTunnel]\n" + local + std::to_string(r.names[i]) + "\nTarget = " +
+             (dns[i].find(':') == std::string::npos ? dns[i] : "[" + dns[i] + "]") + ":53\nInactivityTimeout = 60\n";
     const std::string login = "Username = lyra\nPassword = $LYRA_VPN_PASSWORD\n";
     s += "\n[Socks5]\n" + local + std::to_string(r.socks) + "\n" + login;
     return s + "\n[http]\n" + local + std::to_string(r.http) + "\n" + login;
@@ -435,6 +446,7 @@ void Refresh() {
 }
 
 void StopRun() {
+    if (s_run && s_run->door) s_run->door->Close();
     if (s_run) SetEvent(s_run->stop);                    // its thread ends wireproxy.exe, then itself
     s_run.reset();
 }
@@ -449,6 +461,7 @@ void StartRun() {
     r->socks = FreePort();
     r->http = FreePort();
     r->info = FreePort();
+    for (size_t i = 0; i < std::min<size_t>(2, DnsServers(r->conf).size()); ++i) r->names.push_back(FreePort(SOCK_DGRAM));
     r->password = Hex(16);
     r->file = g_settingsDir + L"\\vpn-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(r->number) + L".tmp";
     r->stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -456,7 +469,15 @@ void StartRun() {
     s_slow = s_broken = false;
     Log("vpn: connecting");
     // From here on nothing goes around it.
-    SystemProxyOverride("socks5h://lyra:" + r->password + "@127.0.0.1:" + std::to_string(r->socks));
+    VpnRoute route;
+    route.socks = r->socks;
+    route.dns = r->names;
+    route.user = "lyra";
+    route.password = r->password;
+    route.ipv6 = r->conf.address.find(':') != std::string::npos;
+    r->door = VpnDoor::Open(route);
+    if (!r->door) Log("vpn: no port for the pages' proxy");
+    SystemProxyOverride("socks5h://lyra:" + r->password + "@127.0.0.1:" + std::to_string(r->door ? r->door->Port() : r->socks));
     OwnProxySet({ L"127.0.0.1:" + std::to_wstring(r->http), L"lyra", ToWide(r->password) });
     s_run = r;
     std::thread(Watch, r).detach();
