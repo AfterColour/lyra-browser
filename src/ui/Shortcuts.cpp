@@ -30,7 +30,7 @@ const KeyName kNames[] = {
 // The defaults. The first keys are the ones the menus show.
 const std::map<std::string, const wchar_t*>& Defaults() {
     static const std::map<std::string, const wchar_t*> d = {
-        { "new-tab", L"Ctrl+T" }, { "private-tab", L"Ctrl+Shift+N" }, { "close-tab", L"Ctrl+W" }, { "reopen-tab", L"Ctrl+Shift+T" },
+        { "new-tab", L"Ctrl+T" }, { "new-window", L"Ctrl+N" }, { "private-tab", L"Ctrl+Shift+N" }, { "close-tab", L"Ctrl+W" }, { "reopen-tab", L"Ctrl+Shift+T" },
         { "next-tab", L"Ctrl+Tab" }, { "previous-tab", L"Ctrl+Shift+Tab" }, { "search-tabs", L"Ctrl+Shift+A" }, { "overview", L"Ctrl+Shift+Space" },
         { "address", L"Ctrl+L" }, { "reload", L"Ctrl+R|F5" }, { "back", L"Alt+Left" }, { "forward", L"Alt+Right" },
         { "find", L"Ctrl+F" }, { "find-next", L"F3|Ctrl+G" }, { "find-previous", L"Shift+F3|Ctrl+Shift+G" }, { "reader", L"F9" },
@@ -210,7 +210,7 @@ void Finish(const Combos& keys) {
 
 const std::vector<ShortcutGroup>& ShortcutGroups() {
     static const std::vector<ShortcutGroup> groups = {
-        { L"Tabs", L"Вкладки", { "new-tab", "private-tab", "close-tab", "reopen-tab", "next-tab", "previous-tab", "search-tabs", "overview",
+        { L"Tabs", L"Вкладки", { "new-tab", "new-window", "private-tab", "close-tab", "reopen-tab", "next-tab", "previous-tab", "search-tabs", "overview",
                                  "duplicate-tab", "detach-tab", "make-app", "pin-tab", "sleep-others", "split", "split-swap", "new-workspace", "next-workspace", "previous-workspace" } },
         { L"Page", L"Страница", { "address", "back", "forward", "reload", "find", "find-next", "find-previous", "reader", "translate", "darken",
                                   "print", "screenshot", "bookmark", "bookmark-all", "reading-list", "copy-address", "qr-code", "pip",

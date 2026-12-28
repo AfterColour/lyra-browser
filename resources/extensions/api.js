@@ -346,7 +346,7 @@ function (EXT) {
       getLastFocused: (...args) => withCallback(call("windows.get"), splitCallback(args)),
       getAll: (...args) => withCallback(call("windows.getAll"), splitCallback(args)),
       create: (props, cb) => withCallback(call("tabs.create", { props: { url: Array.isArray((props || {}).url) ? props.url[0] : (props || {}).url } }).then(() => call("windows.get")), cb),
-      update: (...args) => withCallback(call("windows.get"), splitCallback(args)),
+      update: (id, info, cb) => withCallback(call("windows.update", { windowId: id, info: info || {} }), cb),
       remove: stub(undefined),
       onCreated: makeEvent(), onRemoved: makeEvent(), onFocusChanged: makeEvent("windows.onFocusChanged"),
     };

@@ -30,11 +30,14 @@ extern HWND g_appWnd;
 
 LyraWindow* CurrentWindow();
 LyraWindow* WindowOf(HWND h);            // the window that h is, is in, or belongs to; null: none
-LyraWindow* FrontWindow();               // the one used last; never null once there is one
+LyraWindow* FrontWindow();               // the open one used last (the first window if none is open); null only before there is any
 HWND        WindowHandle(LyraWindow* w);
 int         WindowId(LyraWindow* w);     // 1, 2, ... never used again
 LyraWindow* WindowById(int id);          // null: closed
 const std::vector<LyraWindow*>& AllWindows();   // in the order they were opened, the first is g_appWnd's
+std::vector<LyraWindow*> OpenWindows();  // without the first one while it is hidden, the one used last in front
+void WindowSetAway(LyraWindow* w, bool away);   // hidden or back (MainWindowSetAway)
+bool WindowIsAway(LyraWindow* w);
 
 LyraWindow* WindowAdd();                 // before its HWND is made (WM_CREATE then runs in it)
 void WindowSetHandle(LyraWindow* w, HWND h);

@@ -1,5 +1,6 @@
 // Lyra — рабочие пространства: отдельные наборы вкладок (со своими закреплёнными), переключатель.
 #include "browser/Workspaces.h"
+#include "ui/FullWindows.h"
 #include "ui/Windows.h"
 #include "app/Log.h"
 #include "browser/SplitView.h"
@@ -98,6 +99,33 @@ int WorkspaceIndex(unsigned id) {
     return -1;
 }
 
+std::vector<unsigned> NamedWorkspaces() {
+    std::vector<unsigned> ids;
+    for (const Workspace& w : g_workspaces) if (!w.unnamed) ids.push_back(w.id);
+    return ids;
+}
+
+static std::wstring FreeWindowName() {                   // "Window 2", the first number that is free
+    for (int n = 2;; ++n) {
+        const std::wstring name = std::wstring(Tr(L"Window ", L"Окно ")) + std::to_wstring(n);
+        if (std::none_of(g_workspaces.begin(), g_workspaces.end(), [&](const Workspace& x) { return x.name == name; })) return name;
+    }
+}
+
+unsigned WorkspaceAddUnnamed() {
+    Workspace w;
+    w.id = s_nextId++;
+    w.unnamed = true;
+    w.name = FreeWindowName();
+    g_workspaces.push_back(w);
+    return w.id;
+}
+
+void WorkspaceForget(unsigned id) {
+    const int i = WorkspaceIndex(id);
+    if (i >= 0) g_workspaces.erase(g_workspaces.begin() + i);
+}
+
 int WsTabEnd() {
     int n = 0;
     while (n < (int)g_tabs.size() && g_tabs[n]->workspace == g_workspace) ++n;
@@ -140,6 +168,8 @@ int WorkspaceActivateFor(int tabIndex) {
     if (t->workspace == g_workspace) return tabIndex;
     const unsigned long long id = t->id;
     Log("workspace %u -> %u (for tab#%llu)", g_workspace, t->workspace, id);
+    if (ActiveWorkspace().unnamed)
+        WindowTimer(50, [](HWND, UINT, UINT_PTR timer, DWORD) { KillTimer(nullptr, timer); FullWindowsTidy(); });
     SetActive(t->workspace);
     int at = tabIndex;
     FindTabHere(id, &at);
@@ -147,37 +177,32 @@ int WorkspaceActivateFor(int tabIndex) {
 }
 
 void WorkspaceSwitch(unsigned id) {
-    Workspace* w = FindWorkspace(id);
-    if (!w || id == g_workspace) return;
+    if (!FindWorkspace(id) || id == g_workspace || g_tabOp) return;
+    if (LyraWindow* w = WorkspaceWindow(id)) { FullWindowShow(w); return; }
     Log("workspace %u -> %u", g_workspace, id);
+    TabsGather(id);
     SetActive(id);
-    w = FindWorkspace(id);
-    int at = -1;
-    if (w->lastTab && FindTabHere(w->lastTab, &at) && at < WsTabEnd()) {
-        SelectTab(at);
-    } else if (WsTabEnd() > 0) {
-        SelectTab(0);
-    } else {
-        RunCommand(CMD_NEWTAB);                          // nothing in it yet: a new tab
-    }
-    RefreshLayout(false);                                // the other list at once, no glide
-    InvalidateChrome();
+    FullWindowFill();                                    // the other list at once, no glide
+    FullWindowsTidy();
 }
 
 void WorkspaceSwitchByIndex(int index) {
-    if (index >= 0 && index < (int)g_workspaces.size()) WorkspaceSwitch(g_workspaces[index].id);
+    const std::vector<unsigned> ids = NamedWorkspaces();
+    if (index >= 0 && index < (int)ids.size()) WorkspaceSwitch(ids[index]);
 }
 
 void WorkspaceSwitchRelative(int delta) {
-    const int n = (int)g_workspaces.size();
+    const std::vector<unsigned> ids = NamedWorkspaces();
+    const int n = (int)ids.size();
+    const auto here = std::find(ids.begin(), ids.end(), g_workspace);
+    if (here == ids.end()) { WorkspaceSwitchByIndex(delta > 0 ? 0 : n - 1); return; }
     if (n < 2) return;
-    const int i = std::max(0, WorkspaceIndex(g_workspace));
-    WorkspaceSwitchByIndex(((i + delta) % n + n) % n);
+    WorkspaceSwitchByIndex((((int)(here - ids.begin()) + delta) % n + n) % n);
 }
 
 void WorkspaceNew() {
     EnsureOne();
-    std::wstring name = DefaultName(g_workspaces.size());
+    std::wstring name = DefaultName(NamedWorkspaces().size());
     if (!Ask(Tr(L"New workspace", L"Новое пространство"), name, Tr(L"Name:", L"Название:"))) return;
     Workspace w;
     w.id = s_nextId++;
@@ -193,7 +218,10 @@ void WorkspaceRename(unsigned id) {
     if (!w) return;
     std::wstring name = w->name;
     if (!Ask(Tr(L"Rename workspace", L"Переименовать пространство"), name, Tr(L"Name:", L"Название:"))) return;
-    if ((w = FindWorkspace(id))) w->name = name;
+    if ((w = FindWorkspace(id))) {                       // (a window's own one becomes a workspace)
+        w->name = name;
+        w->unnamed = false;
+    }
     InvalidateChrome();
 }
 
@@ -204,7 +232,8 @@ void WorkspaceSetIcon(unsigned id, int icon) {
 
 void WorkspaceDelete(unsigned id) {
     Workspace* w = FindWorkspace(id);
-    if (!w || g_workspaces.size() < 2) return;
+    const std::vector<unsigned> named = NamedWorkspaces();
+    if (!w || w->unnamed || named.size() < 2) return;
     std::vector<unsigned long long> ids;
     for (auto& t : g_tabs) if (t->workspace == id && t->state == TabState::Live) ids.push_back(t->id);
     if (!ids.empty()) {
@@ -214,8 +243,16 @@ void WorkspaceDelete(unsigned id) {
         if (MessageBoxW(g_hWnd, msg.c_str(), kAppName, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
     }
     if (id == g_workspace) {                             // to the one before it (or after it)
-        const int i = WorkspaceIndex(id);
-        WorkspaceSwitch(g_workspaces[i > 0 ? i - 1 : 1].id);
+        const int at = (int)(std::find(named.begin(), named.end(), id) - named.begin()), n = (int)named.size();
+        unsigned to = 0;
+        for (int k = 1; k < n && !to; ++k)
+            for (int i : { at - k, at + k }) if (!to && i >= 0 && i < n && !WorkspaceWindow(named[i])) to = named[i];
+        if (!to) {                                       // each of the others has a window: this one goes with it
+            if ((w = FindWorkspace(id))) w->unnamed = true;
+            PostMessageW(g_hWnd, WM_CLOSE, kCloseByUser, 0);
+            return;
+        }
+        WorkspaceSwitch(to);
         if (g_workspace == id) return;
     }
     Log("workspace %u deleted (%zu tab(s))", id, ids.size());
@@ -236,6 +273,7 @@ void WorkspaceMoveTab(int tabIndex, unsigned id) {
     Tab* t = g_tabs[tabIndex].get();
     if (t->workspace == id) return;
     const unsigned long long tid = t->id;
+    LyraWindow* there = WorkspaceWindow(id);
     if (SplitHas(*t)) SplitClose();
     // The open tab leaves: the one next to it opens (a new tab, if it was the only one).
     if (tabIndex == g_active) {
@@ -246,6 +284,12 @@ void WorkspaceMoveTab(int tabIndex, unsigned id) {
         t = g_tabs[tabIndex].get();
     }
     Log("tab#%llu -> workspace %u", tid, id);
+    if (there) {                                         // open in another window: it goes over there
+        std::unique_ptr<Tab> tab = TabTakeOut(tabIndex, WindowHandle(there));
+        WindowScope scope(there);
+        TabPutIn(std::move(tab), -1);
+        return;
+    }
     t->group = 0;                                        // (its group stays where it was)
     t->workspace = id;
     MoveTab(tabIndex, (int)g_tabs.size() - 1);           // at the end of that workspace's tabs
@@ -257,20 +301,33 @@ void WorkspaceMoveTab(int tabIndex, unsigned id) {
 // ---- menus ----------------------------------------------------------------------------------
 void WorkspaceMenu(POINT screen) {
     EnsureOne();
-    enum : UINT { kNew = 1, kRename, kDelete, kNext, kPrev, kSwitch0 = 100, kIcon0 = 200 };
+    enum : UINT { kNew = 1, kRename, kDelete, kHere, kSwitch0 = 1000, kWindow0 = 2000, kIcon0 = 3000 };
     HMENU m = CreatePopupMenu();
-    for (size_t i = 0; i < g_workspaces.size(); ++i) {
-        const Workspace& w = g_workspaces[i];
+    const std::vector<unsigned> named = NamedWorkspaces();
+    const bool several = OpenWindows().size() > 1;
+    const wchar_t* const here = Tr(L"here", L"здесь");
+    if (ActiveWorkspace().unnamed) {
+        AppendMenuW(m, MF_STRING | MF_CHECKED, kHere, (ActiveWorkspace().name + L"\t" + here).c_str());
+        MenuSetIcon(m, kHere, L"\uE8A7");
+    }
+    for (size_t i = 0; i < named.size(); ++i) {
+        const Workspace& w = *FindWorkspace(named[i]);
+        const UINT item = kSwitch0 + (UINT)i;
         std::wstring text = w.name;
-        if (i < 9) text += L"\tCtrl+Alt+" + std::to_wstring(i + 1);
-        AppendMenuW(m, MF_STRING | (w.id == g_workspace ? MF_CHECKED : 0), kSwitch0 + (UINT)i, text.c_str());
-        MenuSetIcon(m, kSwitch0 + (UINT)i, WorkspaceIconGlyph(w.icon));
+        const bool elsewhere = w.id != g_workspace && WorkspaceWindow(w.id);
+        if (elsewhere) text += std::wstring(L"\t") + Tr(L"in another window", L"в другом окне");
+        else if (several && w.id == g_workspace) text += std::wstring(L"\t") + here;
+        else if (i < 9) text += L"\tCtrl+Alt+" + std::to_wstring(i + 1);
+        AppendMenuW(m, MF_STRING | (w.id == g_workspace ? MF_CHECKED : 0), item, text.c_str());
+        MenuSetIcon(m, item, WorkspaceIconGlyph(w.icon));
+        if (!elsewhere && w.id != g_workspace) MenuSetSide(m, item, kWindow0 + (UINT)i, L"\uE8A7");     // in a window of its own
     }
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, kNew, Tr(L"New workspace\x2026", L"Новое пространство\x2026"));
     MenuSetIcon(m, kNew, L"");
     const Workspace& cur = ActiveWorkspace();
-    AppendMenuW(m, MF_STRING, kRename, Tr(L"Rename\x2026", L"Переименовать\x2026"));
+    AppendMenuW(m, MF_STRING, kRename, cur.unnamed ? Tr(L"Keep as a workspace\x2026", L"Сохранить как пространство\x2026")
+                                                       : Tr(L"Rename\x2026", L"Переименовать\x2026"));
     MenuSetIcon(m, kRename, L"");
     HMENU icons = CreatePopupMenu();
     static const wchar_t* const kIconNames[kWorkspaceIconCount][2] = {
@@ -281,13 +338,18 @@ void WorkspaceMenu(POINT screen) {
         AppendMenuW(icons, MF_STRING | (k == cur.icon ? MF_CHECKED : 0), kIcon0 + k, Tr(kIconNames[k][0], kIconNames[k][1]));
         MenuSetIcon(icons, kIcon0 + k, WorkspaceIconGlyph(k));
     }
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)icons, Tr(L"Icon", L"Значок"));
-    AppendMenuW(m, MF_STRING | (g_workspaces.size() < 2 ? MF_GRAYED : 0), kDelete, Tr(L"Delete workspace", L"Удалить пространство"));
+    if (cur.unnamed) DestroyMenu(icons);
+    else {
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)icons, Tr(L"Icon", L"Значок"));
+        AppendMenuW(m, MF_STRING | (named.size() < 2 ? MF_GRAYED : 0), kDelete, Tr(L"Delete workspace", L"Удалить пространство"));
+    }
     MenuSetIcon(m, kDelete, L"");
     const unsigned curId = cur.id;
     const int cmd = MenuTrack(m, TPM_LEFTALIGN | TPM_TOPALIGN, screen.x, screen.y, g_hWnd);
     DestroyMenu(m);
-    if (cmd >= (int)kSwitch0 && cmd < (int)kSwitch0 + (int)g_workspaces.size()) WorkspaceSwitchByIndex(cmd - kSwitch0);
+    const int n = (int)named.size();
+    if (cmd >= (int)kSwitch0 && cmd < (int)kSwitch0 + n) WorkspaceSwitch(named[cmd - kSwitch0]);
+    else if (cmd >= (int)kWindow0 && cmd < (int)kWindow0 + n) FullWindowOpenWorkspace(named[cmd - kWindow0]);
     else if (cmd == kNew) WorkspaceNew();
     else if (cmd == kRename) WorkspaceRename(curId);
     else if (cmd == kDelete) WorkspaceDelete(curId);
@@ -295,30 +357,34 @@ void WorkspaceMenu(POINT screen) {
 }
 
 void WorkspacesAppendTabMenu(HMENU menu, int tabIndex, UINT firstId) {
-    if (tabIndex < 0 || tabIndex >= (int)g_tabs.size() || g_workspaces.size() < 2) return;
+    const std::vector<unsigned> named = NamedWorkspaces();
+    if (tabIndex < 0 || tabIndex >= (int)g_tabs.size() || named.size() < 2) return;
     const Tab& t = *g_tabs[tabIndex];
     if (t.privateTab) return;
     HMENU sub = CreatePopupMenu();
-    for (size_t i = 0; i < g_workspaces.size() && i < kWorkspaceTabMenuIds; ++i) {
-        if (g_workspaces[i].id == t.workspace) continue;
-        AppendMenuW(sub, MF_STRING, firstId + (UINT)i, g_workspaces[i].name.c_str());
-        MenuSetIcon(sub, firstId + (UINT)i, WorkspaceIconGlyph(g_workspaces[i].icon));
+    for (size_t i = 0; i < named.size() && i < kWorkspaceTabMenuIds; ++i) {
+        if (named[i] == t.workspace) continue;
+        const Workspace& w = *FindWorkspace(named[i]);
+        AppendMenuW(sub, MF_STRING, firstId + (UINT)i, w.name.c_str());
+        MenuSetIcon(sub, firstId + (UINT)i, WorkspaceIconGlyph(w.icon));
     }
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)sub, Tr(L"Move to workspace", L"Переместить в пространство"));
 }
 
 bool WorkspacesTabMenuCommand(UINT cmd, int tabIndex, UINT firstId) {
     if (cmd < firstId || cmd >= firstId + kWorkspaceTabMenuIds) return false;
+    const std::vector<unsigned> named = NamedWorkspaces();
     const size_t i = cmd - firstId;
-    if (i < g_workspaces.size()) WorkspaceMoveTab(tabIndex, g_workspaces[i].id);
+    if (i < named.size()) WorkspaceMoveTab(tabIndex, named[i]);
     return true;
 }
 
 // ---- session --------------------------------------------------------------------------------
-std::string WorkspacesSessionLines() {
+std::string WorkspacesSessionLines(const std::vector<unsigned>& windows) {
     EnsureOne();
     std::string out;
     for (auto& w : g_workspaces) {
+        if (w.unnamed && std::find(windows.begin(), windows.end(), w.id) == windows.end()) continue;
         std::string name = ToUtf8(w.name);
         for (auto& c : name) if (c == '\r' || c == '\n') c = ' ';
         out += "workspace " + std::to_string(w.id) + " " + (w.id == g_workspace ? "1" : "0") + " " +
@@ -346,6 +412,7 @@ void WorkspacesRestore(const std::vector<Workspace>& list, unsigned active) {
     // the session gave them, which the caller set.
     g_workspaces = list;
     for (auto& w : g_workspaces) { w.lastTab = 0; s_nextId = std::max(s_nextId, w.id + 1); }
+    for (auto& w : g_workspaces) if (w.unnamed && w.name == L"-") w.name = FreeWindowName();     // (closed a moment before Lyra)
     g_workspace = FindWorkspace(active) ? active : g_workspaces.front().id;
     WorkspacesNormalize();
 }

@@ -34,7 +34,7 @@ double s_pulseAt = 0;
 constexpr DWORD kPulseMs = 420;
 
 ULONGLONG s_awaySince = 0;        // far from the tab list since then (0: near it)
-float s_card = 0.f;               // 0 the tab .. 1 the small window it becomes when let go
+float s_card = 0.f;               // 0 the tab .. 1 the window it becomes when let go
 constexpr ULONGLONG kArmMs = 250;
 
 float Margin() { return std::ceil(S(20)); }
@@ -130,7 +130,7 @@ void Render() {
                 StringFormat cf(StringFormat::GenericTypographic());
                 cf.SetAlignment(StringAlignmentCenter);
                 cf.SetLineAlignment(StringAlignmentCenter);
-                g.DrawString(Tr(L"Let go to open it in its own window", L"Отпустите, и вкладка откроется в отдельном окне"), -1, g_fTab.get(), body, &cf, &tb);
+                g.DrawString(Tr(L"Let go to open it in a new window", L"Отпустите, и вкладка откроется в новом окне"), -1, g_fTab.get(), body, &cf, &tb);
             }
         }
         g.TranslateTransform(face.X, face.Y);

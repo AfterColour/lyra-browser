@@ -29,6 +29,10 @@ constexpr int kSliderStep = 5;
 struct Slider { HMENU menu; UINT id; int value, max; std::function<void(int)> changed; };
 std::vector<std::unique_ptr<Slider>> s_sliders;
 int s_dragLevel = -1, s_dragItem = -1;         // the slider under the pressed button
+struct Side { HMENU menu; UINT id, sideId; const wchar_t* glyph; };
+std::vector<Side> s_sides;
+bool s_overSide = false;                       // the pointer (or →) is on the hovered item's button
+constexpr float kSideW = 30;
 
 struct Item {
     std::wstring text, keys;
@@ -36,6 +40,8 @@ struct Item {
     UINT id = 0;
     HMENU sub = nullptr;
     Slider* slider = nullptr;
+    UINT side = 0;                // the id of the button at its right end
+    const wchar_t* sideGlyph = nullptr;
     bool sep = false, enabled = true, checked = false;
     wchar_t mnemonic = 0;
     int pos = 0;
@@ -48,7 +54,7 @@ struct Level {
     HWND wnd = nullptr;
     std::vector<Item> items;
     int hover = -1;
-    bool iconCol = false, arrows = false;
+    bool iconCol = false, arrows = false, sides = false;
     int w = 0, h = 0;
     float pillY = 0, pillH = 0, pillA = 0;   // the highlight, as drawn
     bool pillMoving = false;                 // it glides or fades (PillTick)
@@ -122,6 +128,7 @@ std::vector<Item> ReadMenu(HMENU m) {
         it.checked = (mi.fState & MFS_CHECKED) != 0;
         it.icon = (const wchar_t*)mi.dwItemData;
         for (auto& s : s_sliders) if (s->menu == m && s->id == it.id) it.slider = s.get();
+        for (const Side& s : s_sides) if (s.menu == m && s.id == it.id) { it.side = s.sideId; it.sideGlyph = s.glyph; }
         out.push_back(it);
     }
     while (!out.empty() && out.back().sep) out.pop_back();
@@ -137,6 +144,7 @@ void Layout(Level& L, float itemH = kItemH) {
         for (auto& it : L.items) {
             if (it.icon || it.checked) L.iconCol = true;
             if (it.sub) L.arrows = true;
+            if (it.side) L.sides = true;
             if (it.sep) continue;
             RectF b;
             g.MeasureString(it.text.c_str(), -1, s_fText.get(), PointF(0, 0), &sf, &b);
@@ -147,7 +155,7 @@ void Layout(Level& L, float itemH = kItemH) {
             }
         }
         float w = S(kPad) * 2 + (L.iconCol ? S(kIconX + kIconW + kTextGap) : S(kRightPad)) + textW +
-                  (keysW > 0 ? S(kKeysGap) + keysW : 0) + (L.arrows ? S(kArrowW) : 0) + S(kRightPad);
+                  (keysW > 0 ? S(kKeysGap) + keysW : 0) + (L.arrows ? S(kArrowW) : 0) + (L.sides ? S(kSideW) : 0) + S(kRightPad);
         w = std::clamp(w, S(kMinW), S(kMaxW));
         L.w = (int)std::ceil(w);
     }
@@ -162,6 +170,11 @@ void Layout(Level& L, float itemH = kItemH) {
 }
 
 RectF ItemRect(const Level& L, const Item& it) { return RectF(S(kPad), it.y, (float)L.w - S(kPad) * 2, it.h); }
+
+RectF SideRect(const Level& L, const Item& it) {
+    const RectF r = ItemRect(L, it);
+    return it.side ? RectF(r.GetRight() - S(kSideW + 3), r.Y + S(3), S(kSideW), r.Height - S(6)) : RectF();
+}
 
 // The track of a slider item: under its text, from there to the right edge.
 RectF TrackRect(const Level& L, const Item& it) {
@@ -257,6 +270,15 @@ void Paint(Level& L, HDC hdc) {
                 if (it.sub) DrawGlyph(g, L"", RectF(right - S(kArrowW) + S(4), r.Y, S(kArrowW), r.Height), it.enabled ? T.text2 : T.iconDis, s_fIconSm.get());
                 right -= S(kArrowW);
             }
+            if (L.sides) {
+                if (it.side) {
+                    const RectF b = SideRect(L, it);
+                    const bool on = s_overSide && L.hover == (int)i;
+                    if (on) FillRound(g, T.pressed, b, S(5));
+                    DrawGlyph(g, it.sideGlyph, b, on ? T.icon : T.text2, s_fIconSm.get());
+                }
+                right -= S(kSideW);
+            }
             if (it.checked && it.icon) {                 // the icon is tinted; a check mark on the right too
                 DrawGlyph(g, L"", RectF(right - S(16), r.Y, S(16), r.Height), it.enabled ? T.accent : T.iconDis, s_fIconSm.get());
                 right -= S(24);
@@ -330,6 +352,7 @@ void SetHover(int li, int idx, bool jump = false) {
     if (idx >= 0 && (idx >= (int)L.items.size() || L.items[idx].sep)) idx = -1;
     if (L.hover == idx) return;
     L.hover = idx;
+    s_overSide = false;
     PillTarget(L, jump);
 }
 
@@ -429,7 +452,7 @@ void HitAt(POINT pt, int& li, int& idx) {
 
 void Choose(int li, int idx) {
     const Item& it = s_levels[li].items[idx];
-    s_result = (int)it.id;
+    s_result = (int)(s_overSide && it.side ? it.side : it.id);
     s_resultMenu = s_levels[li].menu;
     s_resultPos = it.pos;
     s_done = true;
@@ -458,8 +481,18 @@ void OnMouseMove(POINT pt) {
     }
     const Level& L = s_levels[li];
     if (idx >= 0 && !L.items[idx].enabled) idx = -1;
-    if (L.hover == idx) return;
+    bool side = false;
+    if (idx >= 0 && L.items[idx].side) {
+        POINT c = pt;
+        ScreenToClient(L.wnd, &c);
+        side = SideRect(L, L.items[idx]).Contains((float)c.x, (float)c.y);
+    }
+    if (L.hover == idx) {
+        if (side != s_overSide) { s_overSide = side; InvalidateRect(L.wnd, nullptr, FALSE); }
+        return;
+    }
     SetHover(li, idx);
+    s_overSide = side;
     // Hovering an item of a menu closes the submenus beyond it (unless this item opens it).
     if ((int)s_levels.size() > li + 1 && !(idx >= 0 && L.items[idx].sub == s_levels[li + 1].menu)) CloseLevelsFrom(li + 1);
     if (idx >= 0 && L.items[idx].sub) {
@@ -492,8 +525,10 @@ bool HandleKey(UINT msg, WPARAM vk) {
     case VK_RIGHT:
         if (L.hover >= 0 && L.items[L.hover].slider) SliderSet(last, L.hover, L.items[L.hover].slider->value + kSliderStep);
         else if (L.hover >= 0 && L.items[L.hover].sub) OpenSub(last, L.hover, true);
+        else if (L.hover >= 0 && L.items[L.hover].side) { s_overSide = true; InvalidateRect(L.wnd, nullptr, FALSE); }
         break;
     case VK_LEFT:
+        if (s_overSide) { s_overSide = false; InvalidateRect(L.wnd, nullptr, FALSE); break; }
         if (L.hover >= 0 && L.items[L.hover].slider) SliderSet(last, L.hover, L.items[L.hover].slider->value - kSliderStep);
         else if (last > 0) CloseLevelsFrom(last);
         break;
@@ -624,6 +659,8 @@ void MenuSetSlider(HMENU menu, UINT id, int value, int max, std::function<void(i
     s_sliders.push_back(std::make_unique<Slider>(Slider{ menu, id, std::clamp(value, 0, max), max, std::move(changed) }));
 }
 
+void MenuSetSide(HMENU menu, UINT id, UINT sideId, const wchar_t* glyph) { s_sides.push_back({ menu, id, sideId, glyph }); }
+
 bool MenuActive() { return s_active; }
 void MenuCancel() { if (s_active) Cancel(); }
 
@@ -694,6 +731,8 @@ int MenuTrack(HMENU menu, UINT flags, int x, int y, HWND owner, HMENU* chosenMen
     if (GetCapture() == root) ReleaseCapture();
     CloseLevelsFrom(0);
     s_sliders.clear();
+    s_sides.clear();
+    s_overSide = false;
     s_active = false;
     if (chosenMenu) *chosenMenu = s_resultMenu;
     if (chosenPos) *chosenPos = s_resultPos;

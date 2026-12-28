@@ -3,6 +3,10 @@
 
 #include "common/Platform.h"
 
+struct WindowPlaceData { RECT r = {}; bool max = false; int dpi = 96; };   // r: when not maximised
+bool WindowPlaceGet(WindowPlaceData& place);     // the current window's
+void WindowPlacePut(HWND wnd, WindowPlaceData place);    // moved to a screen that is there; WindowPlaceShow maximises
+
 // After the window is made, before it is shown: its size and place from the last time.
 // A place on a screen that is gone moves to the nearest one.
 void WindowPlaceRestore(HWND wnd);

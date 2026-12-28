@@ -2,6 +2,7 @@
 #pragma once
 
 #include "common/Platform.h"
+#include "browser/TabGroups.h"
 #include "browser/Tab.h"
 
 // Closed tabs for Ctrl+Shift+T and the menu's "Recently closed" (most recent last): enough to
@@ -15,7 +16,19 @@ struct ClosedTab {
     int          groupColor = 0;
     bool         groupCollapsed = false;
     bool         pinned = false;
+    // A closed window (ui/FullWindows): title is what the menu says. Its own tabs come back with it;
+    // a workspace's (`workspace`) stayed in the workspace.
+    bool         window = false;
+    unsigned     workspace = 0;
+    std::vector<ClosedTab> tabs;
+    std::vector<TabGroup> groups;
+    int          active = 0;     // which of `tabs` was open
+    RECT         place = {};
+    bool         maximized = false;
+    int          dpi = 96;
+    ULONGLONG    closedAt = 0;
 };
+struct LyraWindow;
 extern std::vector<ClosedTab> g_closedTabs;
 
 extern std::vector<std::unique_ptr<Tab>> g_tabs;
@@ -58,6 +71,8 @@ void CreatePrivateTab();             // Ctrl+Shift+N: a private (incognito) tab
 // open tab stays) or in front, and private or not.
 Tab* OpenInNewTab(const std::wstring& input, bool background, bool privateTab);
 void ReopenClosedTab(int which = -1);   // an index into g_closedTabs; -1: the last closed
+bool ClosedTabOf(const Tab& t, int index, ClosedTab* out);     // false: nothing to bring back (private, empty)
+Tab* CreateLazyTab(const ClosedTab& c); // hidden, at the end of the list; loads when it is shown
 // The tab menu: a copy of the tab (with its back/forward list) right after it, opened; closing
 // the others (pinned tabs stay) or the ones after it.
 void DuplicateTab(int index);
@@ -72,7 +87,8 @@ int PinnedTabCount();
 // A tab dragged in the tab list and dropped before the tab at `insertAt` (g_tabs.size(): at the
 // end): it moves there; among the pinned tabs it becomes pinned, past them it is unpinned.
 void DropTabAt(unsigned long long id, int insertAt);
-void CloseTab(int i);
+void CloseTab(int i, bool remember = true);     // remember: for Ctrl+Shift+T
+void CloseTabsPrivateDone();             // after CloseAllTabs: the private tabs' data goes with the last of them
 void CloseAllTabs();
 void HandleTabCrashed(unsigned long long id, int reason);
 // Unloads a background tab (browser/TabSleep.cpp): its page and web process go away, a new empty
@@ -104,8 +120,11 @@ void DestroyPreviewTab(std::unique_ptr<Tab> tab);
 // index finds it. It stays out of g_tabs until it is adopted.
 void TabFloat(Tab& t, HWND window);
 const std::vector<Tab*>& FloatingTabs();
-// A tab dragged out of the tab list (ui/MiniWindow.cpp): the live page goes over to `window` as it is.
-bool TabCanDetach(int index);            // not pinned, not the only one, not in picture-in-picture
-std::unique_ptr<Tab> TabTakeOut(int index, HWND window);
-void TabDetachedClosed(const Tab& t);    // its window closes: for Ctrl+Shift+T, and the extensions
+// Between full windows (ui/FullWindows.cpp): the live page goes over as it is.
+bool TabCanLeave(int index);             // not in picture-in-picture, not a video in full screen
+std::unique_ptr<Tab> TabTakeOut(int index, HWND window);      // `window`: where it goes; another tab opens here, if there is one
+// Into the current window's open workspace, before the tab at `insertAt` (-1: at the end), and opened.
+void TabPutIn(std::unique_ptr<Tab> tab, int insertAt);
+void TabsHandOver(LyraWindow* to);       // the current window's tabs of workspaces that are not open go there
+void TabsGather(unsigned workspace);     // the workspace's tabs that other windows hold come to this one, not opened
 bool IsPreviewContext(const void* clientInfo, unsigned long long id);   // a callback of preview tab `id`

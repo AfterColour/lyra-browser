@@ -17,6 +17,7 @@ struct ChromeDims {
 };
 ChromeDims CurrentDims();
 
+void ChromeWindowGone();                          // the window is being destroyed: its drawing objects freed
 enum TabLayoutMode { kLayoutCompact = 0, kLayoutSeparate = 1, kLayoutVertical = 2 };
 
 // ----------------------------------------------------------------------------

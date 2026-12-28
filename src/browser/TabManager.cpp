@@ -1,5 +1,6 @@
 // Lyra — список вкладок: создание, закрытие, переключение, навигация, восстановление.
 #include "browser/TabManager.h"
+#include "ui/FullWindows.h"
 #include "ui/Windows.h"
 #include "browser/TrackingProtection.h"
 #include "app/LaunchCheck.h"
@@ -225,6 +226,25 @@ static void TouchMru(unsigned long long id) {
     s_mru.insert(s_mru.begin(), id);
 }
 
+static unsigned long long s_nudgeId = 0;
+
+// In another window than it was made in, a view shows nothing until its size changes once more (a
+// repaint alone does not bring it back): a moment later it is made 1 px narrower, then the layout
+// puts it back.
+static void NudgeView(unsigned long long id) {
+    s_nudgeId = id;
+    WindowTimer(60, [](HWND, UINT, UINT_PTR timer, DWORD) {
+        KillTimer(nullptr, timer);
+        TabHere t = FindTab(s_nudgeId);
+        if (!t || !t->hwnd || !IsWindowVisible(t->hwnd)) return;
+        RECT r;
+        GetWindowRect(t->hwnd, &r);
+        SetWindowPos(t->hwnd, nullptr, 0, 0, std::max<LONG>(1, r.right - r.left - 1), r.bottom - r.top,
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        WindowTimer(60, [](HWND, UINT, UINT_PTR id2, DWORD) { KillTimer(nullptr, id2); RefreshLayout(); });
+    });
+}
+
 void SelectTab(int i) {
     if (i < 0 || i >= (int)g_tabs.size()) return;
     i = WorkspaceActivateFor(i);                         // another workspace's tab: that workspace opens
@@ -256,6 +276,7 @@ void SelectTab(int i) {
         ShowWindow(h, SW_SHOW);
         SidebarRaise();                  // (a panel over the page stays over it)
     }
+    if (std::exchange(to->moved, false)) NudgeView(to->id);
     SessionLoadLazyTab(*g_tabs[i]);
     if (from != to) ExtensionsOnTabActivated(to);
     OverviewTabSelected();
@@ -365,11 +386,17 @@ static WKPageConfigurationRef CreatePageConfiguration() {
 // Creates a view from `conf` (not consumed) and makes it the active tab.
 WKPageConfigurationRef CreatePageConfigurationForTab() { return CreatePageConfiguration(); }
 
+static bool s_makingLazy = false;        // tabs brought back: the limit on new ones does not count
+
 Tab* CreateTabWithConfiguration(WKPageConfigurationRef conf, bool openedByPage, bool select) {
     if (g_closing) return nullptr;
+    if (MainWindowAway() && !OpenWindows().empty()) {    // (this window was closed, others are open)
+        WindowScope scope(FrontWindow());
+        return CreateTabWithConfiguration(conf, openedByPage, select);
+    }
     if (MainWindowAway()) MainWindowComeBack(false);     // (an app window's link: the tab needs its window)
     if (g_tabOp) { Log("CreateTab re-entered during a tab operation -> ignored"); return nullptr; }
-    if ((int)g_tabs.size() >= metrics::kMaxTabs) {
+    if (WsTabEnd() >= metrics::kMaxTabs && !s_makingLazy) {
         Log("CreateTab: tab limit (%d) reached", metrics::kMaxTabs);
         MessageBeep(MB_ICONWARNING);
         return nullptr;
@@ -577,7 +604,7 @@ void DiscardSpareTab() {
 
 // Ctrl+T with the start page: the prepared one becomes the new tab.
 static bool AdoptSpareTab() {
-    if (!s_spare || g_closing || g_tabOp || (int)g_tabs.size() >= metrics::kMaxTabs) return false;
+    if (!s_spare || g_closing || g_tabOp || WsTabEnd() >= metrics::kMaxTabs) return false;
     if (!s_spare->page || !s_spare->hwnd || !IsWindow(s_spare->hwnd)) { DiscardSpareTab(); return false; }
     std::unique_ptr<Tab> tab = std::move(s_spare);
     Tab* raw = tab.get();
@@ -717,10 +744,10 @@ static void DestroyTab(Tab& t) {
     Log("tab#%llu destroy: end", id);
 }
 
-static void RememberClosedTab(const Tab& t, int index) {
-    if (t.privateTab) return;
+bool ClosedTabOf(const Tab& t, int index, ClosedTab* out) {
+    if (t.privateTab) return false;
     const std::wstring url = t.lazyPending ? t.lazyUrl : t.url;
-    if (url.empty() || url == L"about:blank") return;
+    if (url.empty() || url == L"about:blank") return false;
     ClosedTab c;
     c.url = url;
     c.title = t.title;
@@ -730,8 +757,31 @@ static void RememberClosedTab(const Tab& t, int index) {
     c.pinned = t.pinned;
     if (t.lazyPending) c.state = t.lazyState;            // (not loaded: the saved one)
     else if (t.page && !IsInternalPageUrl(t.url)) c.state = SessionPageState(t.page);
+    *out = std::move(c);
+    return true;
+}
+
+static void RememberClosedTab(const Tab& t, int index) {
+    ClosedTab c;
+    if (!ClosedTabOf(t, index, &c)) return;
     g_closedTabs.push_back(std::move(c));
     if (g_closedTabs.size() > 25) g_closedTabs.erase(g_closedTabs.begin());
+}
+
+// Like a restored tab: created hidden, it loads its back/forward list when it is shown.
+Tab* CreateLazyTab(const ClosedTab& c) {
+    WKPageConfigurationRef conf = CreatePageConfigurationForTab();
+    s_makingLazy = true;
+    Tab* t = CreateTabWithConfiguration(conf, false, false);
+    s_makingLazy = false;
+    WKRelease(conf);
+    if (!t) return nullptr;
+    t->lazyPending = true;
+    t->lazyUrl = c.url;
+    t->lazyState = c.state;
+    t->url = c.url;
+    t->title = c.title.empty() ? HostOf(c.url) : c.title;
+    return t;
 }
 
 void ReopenClosedTab(int which) {
@@ -739,17 +789,10 @@ void ReopenClosedTab(int which) {
     if (which < 0 || which >= (int)g_closedTabs.size()) which = (int)g_closedTabs.size() - 1;
     const ClosedTab c = g_closedTabs[which];
     g_closedTabs.erase(g_closedTabs.begin() + which);
-    // Like a restored tab: created hidden, it loads its back/forward list when it is shown.
-    WKPageConfigurationRef conf = CreatePageConfigurationForTab();
-    Tab* t = CreateTabWithConfiguration(conf, false, false);
-    WKRelease(conf);
+    if (c.window) { FullWindowReopen(c); return; }
+    Tab* t = CreateLazyTab(c);
     if (!t) { g_closedTabs.insert(g_closedTabs.begin() + which, c); return; }
     const unsigned long long id = t->id;
-    t->lazyPending = true;
-    t->lazyUrl = c.url;
-    t->lazyState = c.state;
-    t->url = c.url;
-    t->title = c.title.empty() ? HostOf(c.url) : c.title;
     int at = -1;
     if (c.pinned && FindTabHere(id, &at)) SetTabPinned(at, true);
     // Back to its place (pinned ones among the pinned, the others after them).
@@ -904,11 +947,18 @@ void DropTabAt(unsigned long long id, int insertAt) {
     InvalidateChrome();
 }
 
-void CloseTab(int i) {
+void CloseTab(int i, bool remember) {
     if (g_closing) return;
     if (g_tabOp) { Log("CloseTab(%d) re-entered during a tab operation -> ignored", i); return; }
     if (g_modalDepth > 0) { Log("CloseTab(%d) while a page dialog is open -> ignored", i); return; }
     if (i < 0 || i >= (int)g_tabs.size()) return;
+    if (i < WsTabEnd() && WsTabEnd() == 1 && OpenWindows().size() > 1) {      // the window goes with its last tab
+        if (g_closeRequested) return;
+        g_closeRequested = true;
+        if (remember) RememberClosedTab(*g_tabs[i], i);
+        PostMessageW(g_hWnd, WM_CLOSE, kCloseLastTab, 0);
+        return;
+    }
     if (i < WsTabEnd() && WsTabEnd() == 1 && g_tabs.size() > 1) {
         // The last tab of a workspace (others have tabs): a new tab takes its place.
         const unsigned long long id = g_tabs[i]->id;
@@ -926,7 +976,7 @@ void CloseTab(int i) {
 
     Log("CloseTab: begin index=%d tab#%llu loading=%d active=%d tabs=%d", i, g_tabs[i]->id,
         (int)g_tabs[i]->loading, g_active, (int)g_tabs.size());
-    RememberClosedTab(*g_tabs[i], i);
+    if (remember) RememberClosedTab(*g_tabs[i], i);
     ExtensionsOnTabRemoved(g_tabs[i]->id);
 
     // 1) Take the tab out of our own state and cut off callbacks, so nothing that
@@ -964,48 +1014,116 @@ void CloseTab(int i) {
     Log("CloseTab: done (tabs=%d)", (int)g_tabs.size());
 }
 
-bool TabCanDetach(int i) {
+bool TabCanLeave(int i) {
     if (g_closing || g_tabOp || g_modalDepth > 0 || i < 0 || i >= (int)g_tabs.size()) return false;
     const Tab& t = *g_tabs[i];
-    if (t.state != TabState::Live || t.pinned || !t.page || !t.hwnd || t.pipHwnd || t.hwnd == g_fullScreenView) return false;
-    return i < WsTabEnd() && WsTabEnd() > 1;             // (the window keeps at least one)
+    return t.state == TabState::Live && t.page && t.hwnd && !t.pipHwnd && t.hwnd != g_fullScreenView;
 }
 
-std::unique_ptr<Tab> TabTakeOut(int i, HWND window) {
-    if (!window || !TabCanDetach(i)) return nullptr;
-    const unsigned long long id = g_tabs[i]->id;
-    SplitDetach(id);                                     // ordinary tabs again
-    if (!FindTabHere(id, &i)) return nullptr;
-    TabGroupRemoveTab(i);
-    if (!FindTabHere(id, &i)) return nullptr;
-    TabOpGuard guard;
-    const bool wasActive = g_active == i;
-    // Like CloseTab, only the page lives on.
+// Out of the list, like CloseTab, only the page lives on; its view is `window`'s from now on.
+static std::unique_ptr<Tab> TakeFromList(int i, HWND window) {
     std::unique_ptr<Tab> out = std::move(g_tabs[i]);
     g_tabs.erase(g_tabs.begin() + i);
-    s_mru.erase(std::remove(s_mru.begin(), s_mru.end(), id), s_mru.end());
-    s_parkedAt.erase(id);
+    s_mru.erase(std::remove(s_mru.begin(), s_mru.end(), out->id), s_mru.end());
+    s_parkedAt.erase(out->id);
     if (g_active > i) --g_active;
-    else if (wasActive) g_active = std::min(i, std::max(0, WsTabEnd() - 1));
-    if (wasActive && g_active >= 0 && g_active < (int)g_tabs.size()) TransitionBegin(out.get(), g_tabs[g_active].get());
-    TransitionForget(id);
+    TransitionForget(out->id);
+    ShowWindow(out->hwnd, SW_HIDE);
     WKViewSetParentWindow(out->view, window);
-    TabFloat(*out, window);
-    out->detached = true;
-    out->hiddenSince = 0;
+    out->home = nullptr;
+    out->hiddenSince = GetTickCount64();
     g_hover = Hit();
     g_down = Hit();
-    RefreshLayout(true);
-    if (wasActive) SelectTab(g_active);
-    InvalidateChrome();
-    Log("tab#%llu taken out into its own window (tabs=%d)", id, (int)g_tabs.size());
     return out;
 }
 
-void TabDetachedClosed(const Tab& t) {
-    RememberClosedTab(t, WsTabEnd());
-    ExtensionsOnTabRemoved(t.id);
+std::unique_ptr<Tab> TabTakeOut(int i, HWND window) {
+    if (!window || !TabCanLeave(i) || i >= WsTabEnd()) return nullptr;
+    const unsigned long long id = g_tabs[i]->id;
+    SplitDetach(id);                                     // ordinary tabs again
+    if (!FindTabHere(id, &i)) return nullptr;
+    if (!g_tabs[i]->pinned) TabGroupRemoveTab(i);
+    if (!FindTabHere(id, &i)) return nullptr;
+    TabOpGuard guard;
+    const bool wasActive = g_active == i, last = WsTabEnd() == 1;
+    const int next = i + 1 < WsTabEnd() ? i + 1 : i - 1;
+    if (wasActive && !last) TransitionBegin(g_tabs[i].get(), g_tabs[next].get());
+    std::unique_ptr<Tab> out = TakeFromList(i, window);
+    if (last) g_active = -1;                             // (the window closes: ui/FullWindows)
+    else if (wasActive) g_active = std::min(i, WsTabEnd() - 1);
+    RefreshLayout(true);
+    if (wasActive && !last) SelectTab(g_active);
+    InvalidateChrome();
+    Log("tab#%llu taken out (tabs=%d)", id, (int)g_tabs.size());
+    return out;
 }
+
+void TabPutIn(std::unique_ptr<Tab> tab, int insertAt) {
+    if (!tab) return;
+    Tab* raw = tab.get();
+    const unsigned long long id = raw->id, activeId = ActiveTab() ? ActiveTab()->id : 0;
+    raw->workspace = ActiveWorkspace().id;
+    raw->home = CurrentWindow();
+    raw->moved = true;
+    const int pinned = PinnedTabCount(), end = WsTabEnd();
+    if (insertAt < 0) insertAt = end;
+    insertAt = raw->pinned ? std::min(insertAt, pinned) : std::clamp(insertAt, pinned, end);
+    g_tabs.insert(g_tabs.begin() + insertAt, std::move(tab));
+    if (activeId) FindTabHere(activeId, &g_active);
+    if (!raw->pinned) TabGroupsAfterDrop(insertAt);      // (between the tabs of a group: into it)
+    RefreshLayout(true);
+    int at = -1;
+    if (FindTabHere(id, &at)) SelectTab(at);
+    InvalidateChrome();
+    Log("tab#%llu put into window %d (tabs=%d)", id, WindowId(CurrentWindow()), (int)g_tabs.size());
+}
+
+void TabsGather(unsigned workspace) {
+    const HWND here = g_hWnd;
+    std::vector<std::unique_ptr<Tab>> moved;
+    LyraWindow* self = CurrentWindow();
+    for (LyraWindow* w : AllWindows()) {
+        if (w == self) continue;
+        WindowScope scope(w);
+        if (g_workspace == workspace && !MainWindowAway()) continue;             // (open there: they are its own)
+        for (int i = 0; i < (int)g_tabs.size();) {
+            Tab& t = *g_tabs[i];
+            if (t.workspace != workspace || t.state != TabState::Live) { ++i; continue; }
+            const unsigned long long id = t.id;
+            if (t.pipHwnd) PipExit(false, false);
+            if (SplitHas(t)) SplitDetach(id);
+            if (!FindTabHere(id, &i) || !g_tabs[i]->hwnd) { ++i; continue; }
+            moved.push_back(TakeFromList(i, here));
+        }
+    }
+    if (moved.empty()) return;
+    Log("workspace %u: %zu tab(s) come from other windows", workspace, moved.size());
+    for (auto& t : moved) {
+        t->home = self;
+        t->moved = true;
+        g_tabs.push_back(std::move(t));
+    }
+    WorkspacesNormalize();
+}
+
+void TabsHandOver(LyraWindow* to) {
+    if (!to || to == CurrentWindow()) return;
+    std::vector<std::unique_ptr<Tab>> moved;
+    for (int i = WsTabEnd(); i < (int)g_tabs.size();) {
+        if (g_tabs[i]->pipHwnd) { const unsigned long long id = g_tabs[i]->id; PipExit(false, false); if (!FindTabHere(id, &i)) break; }
+        moved.push_back(TakeFromList(i, WindowHandle(to)));
+    }
+    if (moved.empty()) return;
+    WindowScope scope(to);
+    for (auto& t : moved) {
+        t->home = to;
+        t->moved = true;
+        g_tabs.push_back(std::move(t));
+    }
+    WorkspacesNormalize();
+}
+
+void CloseTabsPrivateDone() { ReleasePrivateStoreIfUnused(); }
 
 void CloseAllTabs() {
     TabOpGuard guard;
@@ -1094,19 +1212,16 @@ bool IsPreviewContext(const void* clientInfo, unsigned long long id) {
     return c && id && c->id == id && !c->tab;
 }
 
-static unsigned long long s_nudgeId = 0;
-
 Tab* AdoptPreviewTab(std::unique_ptr<Tab> tab) {
     if (!tab) return nullptr;
-    if (g_closing || g_tabOp || (int)g_tabs.size() >= metrics::kMaxTabs || !tab->page || !tab->hwnd || !IsWindow(tab->hwnd)) {
-        if ((int)g_tabs.size() >= metrics::kMaxTabs) MessageBeep(MB_ICONWARNING);
+    if (g_closing || g_tabOp || WsTabEnd() >= metrics::kMaxTabs || !tab->page || !tab->hwnd || !IsWindow(tab->hwnd)) {
+        if (WsTabEnd() >= metrics::kMaxTabs) MessageBeep(MB_ICONWARNING);
         DestroyPreviewTab(std::move(tab));
         return nullptr;
     }
     Tab* raw = tab.get();
     // A link from another program has nothing to do with the open tab: not into its group.
-    const bool floating = raw->window != nullptr, returning = raw->detached;
-    raw->detached = false;
+    const bool floating = raw->window != nullptr;
     TabUnfloat(*raw);
     Tab* opener = ActiveTab();
     WKViewSetParentWindow(raw->view, g_hWnd);
@@ -1123,23 +1238,11 @@ Tab* AdoptPreviewTab(std::unique_ptr<Tab> tab) {
     if (opener && !floating && !raw->privateTab && !opener->privateTab) TabGroupsTabOpenedFrom(*raw, opener);
     Log("tab#%llu CREATED from a %s (tabs=%d)", raw->id, floating ? "mini window" : "link preview", (int)g_tabs.size());
     SyncTab(*raw);
-    if (!returning) ExtensionsOnTabCreated(raw);        // (one dragged out never went away for them)
+    ExtensionsOnTabCreated(raw);
     RefreshLayout(true);
     int at = -1;
     if (FindTabHere(raw->id, &at)) SelectTab(at);
-    // In its new window the view shows nothing until its size changes once more (a repaint alone
-    // does not bring it back): a moment later it is made 1 px narrower, then the layout puts it back.
-    s_nudgeId = raw->id;
-    WindowTimer(60, [](HWND, UINT, UINT_PTR id, DWORD) {
-        KillTimer(nullptr, id);
-        TabHere t = FindTab(s_nudgeId);
-        if (!t || !t->hwnd || !IsWindowVisible(t->hwnd)) return;
-        RECT r;
-        GetWindowRect(t->hwnd, &r);
-        SetWindowPos(t->hwnd, nullptr, 0, 0, std::max<LONG>(1, r.right - r.left - 1), r.bottom - r.top,
-                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-        WindowTimer(60, [](HWND, UINT, UINT_PTR id2, DWORD) { KillTimer(nullptr, id2); RefreshLayout(); });
-    });
+    NudgeView(raw->id);
     return raw;
 }
 

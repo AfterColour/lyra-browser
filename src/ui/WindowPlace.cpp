@@ -15,7 +15,7 @@
 
 namespace {
 
-struct Place { RECT r = {}; bool max = false; int dpi = 96; };
+using Place = WindowPlaceData;
 
 bool s_ready = false;          // the window is shown: from now on its changes are the user's
 bool s_max = false;            // opens maximised / was maximised at the last look
@@ -89,6 +89,12 @@ void WindowPlaceRestore(HWND wnd) {
     if (!Read(p)) return;
     s_saved = p;
     s_hasSaved = true;
+    WindowPlacePut(wnd, p);
+}
+
+bool WindowPlaceGet(WindowPlaceData& place) { return g_hWnd && Current(place); }
+
+void WindowPlacePut(HWND wnd, WindowPlaceData p) {
     s_max = p.max;
     Fit(p.r);
     auto put = [&] {
@@ -107,6 +113,7 @@ void WindowPlaceRestore(HWND wnd) {
 
 void WindowPlaceShow(HWND wnd, int cmdShow) {
     const bool minimised = cmdShow == SW_SHOWMINIMIZED || cmdShow == SW_MINIMIZE || cmdShow == SW_SHOWMINNOACTIVE;
+    s_ready = false;                                     // (the sizes on the way are not the user's)
     if (s_max && minimised) {                            // a shortcut that starts it minimised: maximised once opened
         WINDOWPLACEMENT wp = { sizeof(wp) };
         GetWindowPlacement(wnd, &wp);
@@ -140,5 +147,6 @@ void WindowPlaceSizeChanged(WPARAM sizeType) {
     WindowPlaceSave();
 }
 
-// The state of one window (ui/Windows.h).
-LYRA_WINDOW_STATE(s_ready, s_max, s_saved, s_hasSaved);
+// The state of one window (ui/Windows.h). window.txt is the place of the one used last; those of the
+// others are in the session.
+LYRA_WINDOW_STATE(s_ready, s_max);

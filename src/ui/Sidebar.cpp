@@ -1201,6 +1201,13 @@ void SidebarInit() {
 }
 
 void SidebarShutdown() {
+    if (s_picDC) {
+        SelectObject(s_picDC, s_picOld);
+        DeleteObject(s_picBmp);
+        DeleteDC(s_picDC);
+        s_picDC = nullptr;
+        s_picBmp = nullptr;
+    }
     for (auto& w : s_web) if (w->hwnd && GetParent(w->hwnd) == s_host) DestroyView(w->view, w->page, w->hwnd);
     DestroyView(s_view, s_page, s_viewHwnd);
     if (s_controller) { WKRelease(s_controller); s_controller = nullptr; }

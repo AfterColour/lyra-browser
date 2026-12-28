@@ -12,15 +12,20 @@ struct Workspace {
     std::wstring name;
     int          icon = 0;                   // index into the icon set (WorkspaceIconGlyph)
     unsigned long long lastTab = 0;          // the tab that was open when it was left
+    // Of a window that has no workspace open (ui/FullWindows.h): in no list, gone with the window.
+    bool         unnamed = false;
 };
 extern std::vector<Workspace> g_workspaces;
-extern unsigned g_workspace;                 // the active one's id
+extern unsigned g_workspace;                 // the active one's id; each window has another one
 
 constexpr int kWorkspaceIconCount = 12;
 const wchar_t* WorkspaceIconGlyph(int icon);
 Workspace* FindWorkspace(unsigned id);
 Workspace& ActiveWorkspace();
 int  WorkspaceIndex(unsigned id);            // its place in g_workspaces, -1: none
+std::vector<unsigned> NamedWorkspaces();     // what the lists show, in order
+unsigned WorkspaceAddUnnamed();
+void WorkspaceForget(unsigned id);           // without a word; its tabs are gone already
 
 int  WsTabEnd();                             // how many tabs the active workspace has (they come first)
 bool TabInActiveWorkspace(int index);
@@ -29,7 +34,8 @@ bool TabHidden(int index);
 // Ids that exist, at least one workspace, the order above. Fixes g_active by tab id.
 void WorkspacesNormalize();
 
-void WorkspaceSwitch(unsigned id);           // its last open tab opens (or a new tab, if it has none)
+// Its last open tab opens (or a new tab, if it has none). Open in another window: that one comes to the front.
+void WorkspaceSwitch(unsigned id);
 void WorkspaceSwitchByIndex(int index);      // Ctrl+Alt+1..9
 void WorkspaceSwitchRelative(int delta);
 void WorkspaceNew();                         // asks for a name, then switches to it
@@ -49,6 +55,7 @@ bool WorkspacesTabMenuCommand(UINT cmd, int tabIndex, UINT firstId);
 constexpr UINT kWorkspaceTabMenuIds = 40;    // ids the tab menu reserves
 
 // Session: "workspace <id> <active 0|1> <icon> <name>" lines; a tab's "ws <id>".
-std::string WorkspacesSessionLines();
+// `windows`: the unnamed ones to save.
+std::string WorkspacesSessionLines(const std::vector<unsigned>& windows);
 bool WorkspacesSessionParse(const char* value, Workspace* out, bool* active);
 void WorkspacesRestore(const std::vector<Workspace>& list, unsigned active);

@@ -8,6 +8,8 @@ struct LyraWindow {
     int   id = 0;
     HWND  wnd = nullptr;
     bool  gone = false;
+    bool  away = false;
+    unsigned used = 0;                   // the higher, the later it was in front
     std::vector<void*> kept;             // by WindowVarBase, while it is not the current one
 };
 
@@ -21,7 +23,7 @@ std::vector<const WindowVarBase*>& Vars() {              // (used while static o
 std::vector<LyraWindow*> s_all;
 std::vector<LyraWindow*> s_gone;                         // closed, their state still to be freed
 LyraWindow* s_current = nullptr;
-LyraWindow* s_front = nullptr;
+unsigned s_uses = 0;
 int s_depth = 0;                                         // WindowScopes on the stack that exchanged something
 int s_nextId = 1;
 std::map<UINT_PTR, std::pair<int, TIMERPROC>> s_timers;  // WindowTimer: the window's id
@@ -52,7 +54,22 @@ LyraWindow* CurrentWindow() { return s_current; }
 const std::vector<LyraWindow*>& AllWindows() { return s_all; }
 HWND WindowHandle(LyraWindow* w) { return w ? w->wnd : nullptr; }
 int WindowId(LyraWindow* w) { return w ? w->id : 0; }
-LyraWindow* FrontWindow() { return s_front ? s_front : s_all.empty() ? nullptr : s_all.front(); }
+
+std::vector<LyraWindow*> OpenWindows() {
+    std::vector<LyraWindow*> open;
+    for (LyraWindow* w : s_all) if (!w->away) open.push_back(w);
+    std::stable_sort(open.begin(), open.end(), [](LyraWindow* a, LyraWindow* b) { return a->used > b->used; });
+    return open;
+}
+
+LyraWindow* FrontWindow() {
+    LyraWindow* front = nullptr;
+    for (LyraWindow* w : s_all) if (!w->away && (!front || w->used > front->used)) front = w;
+    return front ? front : s_all.empty() ? nullptr : s_all.front();
+}
+
+void WindowSetAway(LyraWindow* w, bool away) { if (w) w->away = away; }
+bool WindowIsAway(LyraWindow* w) { return w && w->away; }
 
 LyraWindow* WindowById(int id) {
     for (LyraWindow* w : s_all) if (w->id == id) return w;
@@ -60,7 +77,8 @@ LyraWindow* WindowById(int id) {
 }
 
 LyraWindow* WindowOf(HWND h) {
-    if (s_all.size() < 2) return s_current;              // (one window: everything is its own)
+    if (s_all.size() < 2)                                // (one window: everything is its own)
+        return s_current && s_current->gone && !s_all.empty() ? s_all.front() : s_current;
     for (int guard = 0; h && guard < 16; ++guard) {
         const HWND root = GetAncestor(h, GA_ROOT);
         if (root) h = root;
@@ -81,7 +99,6 @@ LyraWindow* WindowAdd() {
         for (const WindowVarBase* v : Vars()) w->kept.push_back(v->Make());
     }
     s_all.push_back(w);
-    if (!s_front) s_front = w;
     return w;
 }
 
@@ -95,11 +112,10 @@ void WindowRemove(LyraWindow* w) {
     w->gone = true;
     w->wnd = nullptr;
     s_all.erase(std::remove(s_all.begin(), s_all.end(), w), s_all.end());
-    if (s_front == w) s_front = nullptr;
     s_gone.push_back(w);
 }
 
-void WindowActivated(LyraWindow* w) { if (w && !w->gone) s_front = w; }
+void WindowActivated(LyraWindow* w) { if (w && !w->gone) w->used = ++s_uses; }
 
 void WindowsIdle(const MSG& msg) {
     if (s_depth) return;                                 // (cannot be: the outermost loop only)

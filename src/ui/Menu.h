@@ -18,6 +18,10 @@ void MenuSetIcon(HMENU menu, UINT id, const wchar_t* glyph);
 // the menu stays open. Lasts until the menu shown next is closed.
 void MenuSetSlider(HMENU menu, UINT id, int value, int max, std::function<void(int)> changed);
 
+// A small button at the right end of the item: choosing it gives `sideId` instead (→ on the keyboard).
+// Lasts until the menu shown next is closed.
+void MenuSetSide(HMENU menu, UINT id, UINT sideId, const wchar_t* glyph);
+
 // Shows the menu at (x, y) in screen coordinates and returns the chosen command id, 0 when it is
 // dismissed (like TrackPopupMenu with TPM_RETURNCMD). flags: TPM_LEFTALIGN / TPM_CENTERALIGN /
 // TPM_RIGHTALIGN and TPM_TOPALIGN / TPM_BOTTOMALIGN; the menu flips to stay on the screen.

@@ -1,5 +1,6 @@
 // Lyra — команды браузера, горячие клавиши и меню «Ещё».
 #include "browser/SiteZoom.h"
+#include "ui/FullWindows.h"
 #include "ui/Overview.h"
 #include "ui/Commands.h"
 #include "ui/FullScreen.h"
@@ -155,6 +156,7 @@ void RunCommand(int cmd) {
         if (Tab* t = ActiveTab()) { g_homePage = IsStartPageUrl(t->url) ? std::wstring(kStartAlias) : t->url; SaveSettings(); }
         break;
     case CMD_REOPENTAB: ReopenClosedTab(); break;
+    case CMD_NEWWINDOW: FullWindowNew(); break;
     case CMD_DEVTOOLS:  ShowWebInspector(); break;
     case CMD_HISTORY:   OpenHistory(); break;
     case CMD_BOOKMARKS: OpenBookmarks(); break;
@@ -184,6 +186,7 @@ void ShowMoreMenu() {
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     }
     AppendMenuW(m, MF_STRING, CMD_NEWTAB,    Keyed("new-tab", Tr(L"New Tab\tCtrl+T", L"Новая вкладка\tCtrl+T")).c_str());
+    AppendMenuW(m, MF_STRING, CMD_NEWWINDOW, Keyed("new-window", Tr(L"New Window\tCtrl+N", L"Новое окно\tCtrl+N")).c_str());
     AppendMenuW(m, MF_STRING, CMD_NEWPRIVATE, Keyed("private-tab", Tr(L"New Private Tab\tCtrl+Shift+N", L"Новая приватная вкладка\tCtrl+Shift+N")).c_str());
     AppendMenuW(m, MF_STRING, CMD_CLOSETAB,  Keyed("close-tab", Tr(L"Close Tab\tCtrl+W", L"Закрыть вкладку\tCtrl+W")).c_str());
     AppendMenuW(m, MF_STRING | (g_closedTabs.empty() ? MF_GRAYED : 0), CMD_REOPENTAB,
@@ -278,7 +281,7 @@ void ShowMoreMenu() {
     AppendMenuW(m, MF_STRING | (CustomizeActive() ? MF_CHECKED : 0), CMD_CUSTOMIZE, Tr(L"Customize Toolbar\x2026", L"Настроить интерфейс\x2026"));
     AppendMenuW(m, MF_STRING, CMD_SETTINGS,  Keyed("settings", Tr(L"Settings\x2026\tCtrl+,", L"Настройки\x2026\tCtrl+,")).c_str());
     static const struct { UINT id; const wchar_t* glyph; } icons[] = {
-        { CMD_UPDATE, L"\uE72C" }, { CMD_NEWTAB, L"\uE710" }, { CMD_NEWPRIVATE, L"\uED1A" }, { CMD_CLOSETAB, L"\uE711" },
+        { CMD_UPDATE, L"\uE72C" }, { CMD_NEWTAB, L"\uE710" }, { CMD_NEWWINDOW, L"\uE8A7" }, { CMD_NEWPRIVATE, L"\uED1A" }, { CMD_CLOSETAB, L"\uE711" },
         { CMD_REOPENTAB, L"\uE7A7" }, { CMD_HISTORY, L"\uE81C" }, { CMD_BOOKMARKS, L"\uE728" }, { CMD_PASSWORDS, L"\uE8D7" },
         { CMD_DOWNLOADS, L"\uE896" }, { CMD_BOOKMARK_PAGE, L"\uE734" }, { CMD_ADBLOCK_SITE, L"\uE72E" }, { CMD_COPYURL, L"\uE71B" },
         { CMD_SETHOME, L"\uE80F" }, { CMD_READER, L"\uE736" }, { CMD_TRANSLATE, L"\uE8C1" }, { CMD_PIP, L"\uE8B9" },

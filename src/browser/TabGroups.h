@@ -68,6 +68,6 @@ void TabGroupsTabOpenedFrom(Tab& t, const Tab* opener);
 void TabGroupsAfterDrop(int index);                  // DropTabAt: the group follows the neighbours
 
 // Session: the groups as "group <id> <color> <collapsed> <name>" lines; reading them back.
-std::string TabGroupsSessionLines();
+std::string TabGroupsSessionLines(const std::vector<TabGroup>& more = {});    // `more`: of windows closed just now
 bool TabGroupsSessionParse(const std::string& lineAfterKey, TabGroup* out);
 void TabGroupsRestore(std::vector<TabGroup> groups); // after the tabs got their ids back

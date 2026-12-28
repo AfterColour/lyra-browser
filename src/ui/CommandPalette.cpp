@@ -1,5 +1,6 @@
 // Lyra — палитра команд (Ctrl+K): одно поле для вкладок, команд, закладок и истории.
 #include "ui/CommandPalette.h"
+#include "ui/FullWindows.h"
 #include "ui/Windows.h"
 #include "ui/SiteInfo.h"
 #include "ui/LookPanel.h"
@@ -47,6 +48,7 @@ static void StepTab(int by) {
 const std::vector<CommandDef>& Commands() {
     static std::vector<CommandDef> list = {
         { L"New tab", L"Новая вкладка", L"open create", "new-tab", [] { RunCommand(CMD_NEWTAB); }, L"\uE710" },
+        { L"New window", L"Новое окно", L"open create", "new-window", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_NEWWINDOW, 0); }, L"\uE8A7" },
         { L"New private tab", L"Новая приватная вкладка", L"incognito private инкогнито", "private-tab", [] { RunCommand(CMD_NEWPRIVATE); }, L"\uE72E" },
         { L"Reopen closed tab", L"Вернуть закрытую вкладку", L"restore undo восстановить", "reopen-tab", [] { RunCommand(CMD_REOPENTAB); }, L"\uE7A7" },
         { L"Search tabs", L"Поиск по вкладкам", L"tabs list find вкладки список найти", "search-tabs", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_TABSEARCH, 0); }, L"\uE773" },
@@ -105,7 +107,8 @@ const std::vector<CommandDef>& Commands() {
         { L"Previous tab", L"Предыдущая вкладка", L"switch переключить", "previous-tab", [] { StepTab(-1); }, L"\uE76B" },
         { L"Duplicate tab", L"Дублировать вкладку", L"copy clone копия", "duplicate-tab", [] { DuplicateTab(g_active); }, L"\uE8C8" },
         { L"Make this site an app", L"Сделать сайт приложением", L"install pwa shortcut установить ярлык пуск", "make-app", [] { AppDialogShowActive(); }, L"\uE7C4" },
-        { L"Move tab to its own window", L"Открыть вкладку в отдельном окне", L"detach tear off window вытащить окно", "detach-tab", [] { MiniWindowDetachActive(); }, L"\uE8A7" },
+        { L"Move tab to new window", L"Вкладку в новое окно", L"detach tear off window вытащить отдельное окно", "detach-tab", [] { if (Tab* t = ActiveTab()) TabToNewWindow(t->id, nullptr); }, L"\uE8A7",
+          [] { return WsTabEnd() > 1; } },
         { L"Back", L"Назад", L"previous page", "back", [] { GoBack(); }, L"\uE72B" },
         { L"Forward", L"Вперёд", L"next page", "forward", [] { GoForward(); }, L"\uE72A" },
         { L"Full screen", L"Во весь экран", L"window окно", "full-screen", [] { WindowFullScreenToggle(); }, L"\uE740" },
@@ -182,10 +185,17 @@ std::wstring EngineName() {
 }
 
 // Tab search: the open tabs in their order, then the recently closed ones (newest first).
+// A tab that is not in this window's list: its workspace, or that it is in another window.
+std::wstring WhereIs(const Tab& t) {
+    if (t.workspace == g_workspace) return {};
+    const Workspace* w = FindWorkspace(t.workspace);
+    return w && !w->unnamed ? w->name : std::wstring(Tr(L"In another window", L"В другом окне"));
+}
+
 void RebuildTabs(const std::vector<std::wstring>& words) {
     const Tab* active = ActiveTab();
     std::vector<std::pair<int, Row>> open, closed;
-    for (auto& tp : g_tabs) {
+    for (Tab* tp : AllTabs()) {                          // (this window's first)
         const Tab& t = *tp;
         if (t.state != TabState::Live) continue;
         const std::wstring url = t.lazyPending ? t.lazyUrl : t.url;
@@ -199,8 +209,7 @@ void RebuildTabs(const std::vector<std::wstring>& words) {
         r.tabId = t.id;
         r.privateTab = t.privateTab;
         std::wstring detail = IsInternalPageUrl(url) ? std::wstring(L"Lyra") : HostOf(url);
-        if (t.workspace != g_workspace)
-            if (const Workspace* w = FindWorkspace(t.workspace)) detail = w->name + L" · " + detail;
+        if (const std::wstring where = WhereIs(t); !where.empty()) detail = where + L" · " + detail;
         if (&t == active) detail = Tr(L"Open now", L"Открыта сейчас");
         else if (t.audible && !t.muted) detail = Tr(L"Playing · ", L"Звук · ") + detail;
         else if (t.sleeping || t.lazyPending) detail = Tr(L"Not loaded · ", L"Не загружена · ") + detail;
@@ -217,7 +226,7 @@ void RebuildTabs(const std::vector<std::wstring>& words) {
         r.title = title;
         r.url = c.url;
         r.closedIndex = k;
-        r.detail = Tr(L"Closed · ", L"Закрыта · ") + HostOf(c.url);
+        r.detail = c.window ? std::wstring(Tr(L"Closed window", L"Закрытое окно")) : Tr(L"Closed · ", L"Закрыта · ") + HostOf(c.url);
         closed.push_back({ sc, r });
     }
     if (!words.empty()) {
@@ -254,7 +263,7 @@ void Rebuild() {
 
     // Open tabs (not the one already open).
     std::vector<std::pair<int, Row>> tabs;
-    for (auto& tp : g_tabs) {
+    for (Tab* tp : AllTabs()) {                          // (this window's first)
         const Tab& t = *tp;
         if (&t == active || t.state != TabState::Live) continue;
         const std::wstring title = t.title.empty() ? HostOf(t.url) : t.title;
@@ -267,8 +276,7 @@ void Rebuild() {
         r.tabId = t.id;
         r.privateTab = t.privateTab;
         r.detail = Tr(L"Switch to tab", L"Перейти на вкладку");
-        if (t.workspace != g_workspace)
-            if (const Workspace* w = FindWorkspace(t.workspace)) r.detail += L" · " + w->name;
+        if (const std::wstring where = WhereIs(t); !where.empty()) r.detail += L" · " + where;
         tabs.push_back({ sc, r });
     }
     // Commands, in both languages.
@@ -286,9 +294,10 @@ void Rebuild() {
         r.run = c.run;
         cmds.push_back({ sc, r });
     }
-    for (size_t i = 0; i < g_workspaces.size() && g_workspaces.size() > 1; ++i) {
-        const Workspace& w = g_workspaces[i];
-        if (w.id == g_workspace) continue;
+    const std::vector<unsigned> named = NamedWorkspaces();
+    for (size_t i = 0; i < named.size(); ++i) {
+        if (named[i] == g_workspace) continue;
+        const Workspace& w = *FindWorkspace(named[i]);
         const std::wstring title = Tr(L"Switch to workspace: ", L"Перейти в пространство: ") + w.name;
         const int sc = MatchScore(words, Lower(std::wstring(L"workspace space switch пространство перейти ") + w.name), Lower(title));
         if (!sc) continue;
@@ -379,7 +388,7 @@ void Run(int i) {
     SetForegroundWindow(g_hWnd);
     Log("palette: %s", ToUtf8(r.title).c_str());
     switch (r.kind) {
-    case Row::TabRow: { int index = -1; if (FindTabHere(r.tabId, &index)) SelectTab(index); break; }
+    case Row::TabRow: FullWindowShowTab(r.tabId); break;
     case Row::Command: if (r.run) r.run(); break;
     case Row::BookmarkRow: case Row::HistoryRow: NavigateActive(r.url); FocusWebView(); break;
     case Row::Search: case Row::Go: NavigateActive(r.url); FocusWebView(); break;

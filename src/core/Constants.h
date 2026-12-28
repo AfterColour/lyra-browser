@@ -5,7 +5,7 @@
 
 // Sizes of the window chrome depend on the toolbar size setting: see ChromeDims in ui/Chrome.h.
 namespace metrics {
-constexpr int kMaxTabs = 20;
+constexpr int kMaxTabs = 20;             // in a workspace; tabs brought back or moved there may be more
 }  // namespace metrics
 
 constexpr int   ID_URL_EDIT = 1001;
@@ -72,6 +72,7 @@ constexpr UINT WM_APP_THEME        = WM_APP + 20;  // a theme was downloaded; wP
 constexpr UINT WM_APP_PAGE_MENU    = WM_APP + 19;  // a page's context menu is ready to be shown (browser/ContextMenu.cpp)
 constexpr UINT WM_APP_OPEN_URL     = WM_APP + 16;  // a second Lyra.exe handed over a URL; lParam new std::wstring*
 // WM_COPYDATA tag of that hand-over (main.cpp -> MainWindow.cpp): 'LYRA'
+constexpr WPARAM kCloseLastTab = 2;                 // WM_CLOSE: its last tab closed or went to another window
 constexpr WPARAM kCloseByUser = 1;                  // WM_CLOSE: the user closed the main window (or its last tab)
 constexpr ULONG_PTR kOpenUrlCopyData = 0x4C595241;
 constexpr ULONG_PTR kOpenAppCopyData = 0x4C595242;   // the same for "--app=<id>" (browser/WebApps)
@@ -80,6 +81,6 @@ constexpr UINT WM_APP_LYRA_URL     = WM_APP + 4;   // a start page asked for lyr
 enum Cmd {
     CMD_NEWTAB = 301, CMD_CLOSETAB, CMD_COPYURL,
     CMD_ZOOMIN, CMD_ZOOMOUT, CMD_ZOOMRESET, CMD_SETHOME, CMD_SETTINGS,
-    CMD_REOPENTAB, CMD_DEVTOOLS, CMD_HISTORY, CMD_BOOKMARKS, CMD_BOOKMARK_PAGE, CMD_DOWNLOADS, CMD_ADBLOCK_SITE, CMD_FIND, CMD_PRINT, CMD_PASSWORDS, CMD_NEWPRIVATE, CMD_PIP, CMD_READER, CMD_TRANSLATE, CMD_PALETTE, CMD_SPLIT, CMD_UPDATE, CMD_TABSEARCH, CMD_SCREENSHOT, CMD_BOOKMARKSBAR, CMD_SIDEBAR, CMD_READINGLIST, CMD_CUSTOMIZE, CMD_BOOKMARK_ALL, CMD_QRCODE, CMD_DARKSITE, CMD_FULLWINDOW, CMD_OVERVIEW, CMD_SITELOOK,
-    CMD_LAST = CMD_SITELOOK                  // the end of the range WM_COMMAND takes as a command
+    CMD_REOPENTAB, CMD_DEVTOOLS, CMD_HISTORY, CMD_BOOKMARKS, CMD_BOOKMARK_PAGE, CMD_DOWNLOADS, CMD_ADBLOCK_SITE, CMD_FIND, CMD_PRINT, CMD_PASSWORDS, CMD_NEWPRIVATE, CMD_PIP, CMD_READER, CMD_TRANSLATE, CMD_PALETTE, CMD_SPLIT, CMD_UPDATE, CMD_TABSEARCH, CMD_SCREENSHOT, CMD_BOOKMARKSBAR, CMD_SIDEBAR, CMD_READINGLIST, CMD_CUSTOMIZE, CMD_BOOKMARK_ALL, CMD_QRCODE, CMD_DARKSITE, CMD_FULLWINDOW, CMD_OVERVIEW, CMD_SITELOOK, CMD_NEWWINDOW,
+    CMD_LAST = CMD_NEWWINDOW                 // the end of the range WM_COMMAND takes as a command
 };

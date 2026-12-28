@@ -145,6 +145,9 @@ void InvalidateChromeExtButtons() {
 // Pieces painted with fast blending while something moved (Mica, see PaintChrome).
 static HRGN s_fastRgn = nullptr;
 
+void ChromeWindowGone() { if (s_fastRgn) { DeleteObject(s_fastRgn); s_fastRgn = nullptr; } }
+
+
 void ChromeRepaintFastPieces() {
     if (!g_hWnd || !s_fastRgn) return;
     RECT box;
@@ -1713,7 +1716,7 @@ static void DrawChrome(Graphics& g, int w, int h) {
         case kItemForward: toolButton(L.fwd,  L"\uE76C", cur && cur->canFwd,  Hit::Forward, f, itemInk(item)); break;
         case kItemReload:  toolButton(L.reload, (cur && cur->loading) ? L"\uE711" : L"\uE72C", cur != nullptr, Hit::Reload, f, itemInk(item)); break;
         case kItemHome:    toolButton(L.home, UiItemGlyph(item), true, Hit::Home, f, itemInk(item)); break;
-        case kItemNewTab:  toolButton(L.newTab, L"\uE710", (int)g_tabs.size() < metrics::kMaxTabs, Hit::NewTab, f, itemInk(item)); break;
+        case kItemNewTab:  toolButton(L.newTab, L"\uE710", WsTabEnd() < metrics::kMaxTabs, Hit::NewTab, f, itemInk(item)); break;
         case kItemSidebar: toolButton(L.sidebarBtn, UiItemGlyph(item), true, Hit::SidebarBtn, f, itemInk(item)); break;
         case kItemOverview: toolButton(L.overviewBtn, UiItemGlyph(item), true, Hit::OverviewBtn, f, itemInk(item)); break;
         case kItemWorkspaces:                            // the active workspace's icon

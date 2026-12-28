@@ -15,8 +15,8 @@ struct Tab {
     WKPageRef    page = nullptr;
     HWND         hwnd = nullptr;
     LyraWindow*  home = nullptr;    // the full window whose tab list it is in; null: none (spare, preview, mini window)
-    HWND         window = nullptr;  // the mini window it is in (ui/MiniWindow); null: the main window
-    bool         detached = false;  // ...and it was a tab of the main window before (dragged out)
+    HWND         window = nullptr;  // the mini window it is in (ui/MiniWindow); null: a full window
+    bool         moved = false;     // it came from another window and has not been shown in this one yet (SelectTab)
     HWND         pipHwnd = nullptr; // the view while it is in the picture-in-picture window (hwnd is null then)
     std::wstring title = L"New Tab";
     std::wstring url;               // what the address bar shows: pageUrl, or askedUrl until it loads

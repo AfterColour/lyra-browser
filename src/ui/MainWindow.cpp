@@ -1,5 +1,6 @@
 // Lyra — главное окно: оконная процедура, размещение страниц.
 #include "ui/Overview.h"
+#include "ui/FullWindows.h"
 #include "ui/MainWindow.h"
 #include "ui/Windows.h"
 #include "ui/LookPanel.h"
@@ -110,6 +111,7 @@ static bool   g_trackingMouse = false;
 static unsigned long long s_tabPressId = 0;
 static POINT s_tabPressPt = {};
 static bool s_tabDragging = false;
+static bool s_pillPress = false;                 // the press is on the address field (compact layout: the open tab)
 static POINT s_tabLastPt = {};
 static RectF s_tabPressRect;                     // where the grabbed tab (or half) was on screen when pressed
 
@@ -239,6 +241,24 @@ static bool FarFromTabs(int x, int y) {
     return off >= S(90);
 }
 
+// The tab is over another window's tab list: that window and the place there.
+static int s_dropWindow = 0, s_dropAt = -1;              // (a drag is one for all windows)
+static void DropInto(LyraWindow* w, int at) {
+    if (s_dropWindow && s_dropWindow != WindowId(w))
+        if (LyraWindow* old = WindowById(s_dropWindow)) { WindowScope scope(old); SetTabInsertHint(-1); }
+    s_dropWindow = WindowId(w);
+    s_dropAt = at;
+    if (w) { WindowScope scope(w); SetTabInsertHint(at); }
+}
+
+static LyraWindow* OtherWindowAt(POINT screen) {
+    const HWND under = WindowFromPoint(screen);          // (the lifted tab lets the point through)
+    const HWND root = under ? GetAncestor(under, GA_ROOT) : nullptr;
+    if (!root || root == g_hWnd) return nullptr;
+    for (LyraWindow* w : OpenWindows()) if (WindowHandle(w) == root) return w;
+    return nullptr;
+}
+
 static void TabDragMove(int x, int y) {
     if (!s_tabPressId) return;
     int pressed = -1;
@@ -253,7 +273,19 @@ static void TabDragMove(int x, int y) {
     }
     TabDragMoveTo({ x, y });
     s_tabLastPt = { x, y };
-    TabDragAway(g_prefs.tabTearOff && TabCanDetach(pressed) && FarFromTabs(x, y));
+    const bool canLeave = TabCanLeave(pressed);
+    POINT screen = { x, y };
+    ClientToScreen(g_hWnd, &screen);
+    LyraWindow* other = canLeave ? OtherWindowAt(screen) : nullptr;
+    int there = -1;
+    if (other) { WindowScope scope(other); there = TabStripDropIndex(screen); }
+    DropInto(there >= 0 ? other : nullptr, there);
+    TabDragAway(g_prefs.tabTearOff && canLeave && there < 0 && (other || FarFromTabs(x, y)));
+    if (other) {                                         // (covered by that window, this one's list is not meant)
+        SplitTabDragOver(s_tabPressId, -1, false);
+        SetTabInsertHint(-1);
+        return;
+    }
     int target = -1, insertAt = -1;
     bool right = false;
     TabDropAt(pressed, x, y, &target, &right, &insertAt);
@@ -267,6 +299,17 @@ static bool TabDragEnd(bool drop) {
     s_tabPressId = 0;
     s_tabDragging = false;
     if (!was) return false;
+    LyraWindow* const dropTo = WindowById(s_dropWindow);
+    const int dropAt = s_dropAt;
+    DropInto(nullptr, -1);
+    if (drop && dropTo) {                                 // into the tab list of another window
+        SetTabInsertHint(-1);
+        SplitTabDragEnd(false);
+        TabDragDismiss();
+        if (GetCapture() == g_hWnd) ReleaseCapture();
+        TabToWindow(pressedId, dropTo, dropAt);
+        return true;
+    }
     if (drop && TabDragArmed()) {                        // pulled out: a window of its own, under the pointer
         SetTabInsertHint(-1);
         SplitTabDragEnd(false);
@@ -274,7 +317,7 @@ static bool TabDragEnd(bool drop) {
         if (GetCapture() == g_hWnd) ReleaseCapture();
         POINT at = s_tabLastPt;
         ClientToScreen(g_hWnd, &at);
-        MiniWindowDetachTab(pressedId, &at);
+        TabToNewWindow(pressedId, &at);
         return true;
     }
     // Where the lifted tab lands: on the tab it was dropped on, or back in its place.
@@ -490,11 +533,21 @@ static void PagesSeeMinimized(bool minimized) {
 // A tab's context menu; `pt`: on the screen.
 void TabContextMenu(HWND hWnd, int at, POINT pt) {
     const unsigned long long id = g_tabs[at]->id;
-    enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kMuteTab, kMuteSite, kVolume, kMakeApp, kDetach, kSend = 800, kWorkspaces = 900, kGroups = 1000 };
+    enum { kSleep = 1, kSleepOthers, kClose, kSplitWith, kSplitSwap, kSplitClose, kPin, kReload, kDuplicate, kCloseOthers, kCloseRight, kMuteTab, kMuteSite, kVolume, kMakeApp, kDetach, kWindows = 700, kSend = 800, kWorkspaces = 900, kGroups = 1000 };
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING, kReload, at == g_active ? Keyed("reload", Tr(L"Reload\tCtrl+R", L"Обновить\tCtrl+R")).c_str() : Tr(L"Reload", L"Обновить"));
     AppendMenuW(m, MF_STRING, kDuplicate, Tr(L"Duplicate", L"Дублировать"));
-    if (!g_tabs[at]->pinned) AppendMenuW(m, MF_STRING | (TabCanDetach(at) ? 0 : MF_GRAYED), kDetach, Tr(L"Move to its own window", L"Открыть в отдельном окне"));
+    const bool canLeave = TabCanLeave(at);
+    AppendMenuW(m, MF_STRING | (canLeave && WsTabEnd() > 1 ? 0 : MF_GRAYED), kDetach, Tr(L"Move to new window", L"Вкладку в новое окно"));
+    std::vector<int> windows;
+    for (LyraWindow* w : OpenWindows()) {
+        if (w == CurrentWindow() || windows.size() >= 20) continue;
+        std::wstring text = Fill(Tr(L"To window \x201C{name}\x201D", L"В окно \x00AB{name}\x00BB"), L"{name}", FullWindowName(w));
+        for (auto& ch : text) if (ch == L'&') ch = L'+'; else if (ch == L'\t') ch = L' ';
+        AppendMenuW(m, MF_STRING | (canLeave ? 0 : MF_GRAYED), kWindows + (UINT)windows.size(), text.c_str());
+        MenuSetIcon(m, kWindows + (UINT)windows.size(), L"\uE8A7");
+        windows.push_back(WindowId(w));
+    }
     if (g_tabs[at]->page && !g_tabs[at]->lazyPending && !g_tabs[at]->privateTab && WebAppPossible(g_tabs[at]->url)) {
         AppendMenuW(m, MF_STRING, kMakeApp, Tr(L"Make it an app\x2026", L"Сделать приложением\x2026"));
         MenuSetIcon(m, kMakeApp, L"\uE7C4");
@@ -538,7 +591,7 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
         if (!(target.pinned || (at != g_active && open && open->pinned))) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
         if (!target.pinned) TabGroupsAppendTabMenu(m, at, kGroups);   // tab groups
         WorkspacesAppendTabMenu(m, at, kWorkspaces);
-        if (!target.pinned || g_workspaces.size() > 1) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        if (!target.pinned || NamedWorkspaces().size() > 1) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     }
     const std::wstring why = TabSleepBlocker(*g_tabs[at]);
     std::wstring sleepText = Tr(L"Put tab to sleep", L"Усыпить вкладку");
@@ -579,7 +632,8 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
     }
     else if (cmd == kDuplicate) DuplicateTab(index);
     else if (SyncSendMenuChosen((UINT)cmd, kSend, t->lazyPending ? t->lazyUrl : t->pageUrl, t->title)) {}
-    else if (cmd == kDetach) MiniWindowDetachTab(id, nullptr);
+    else if (cmd == kDetach) TabToNewWindow(id, nullptr);
+    else if (cmd >= kWindows && cmd < kWindows + (int)windows.size()) TabToWindow(id, WindowById(windows[cmd - kWindows]));
     else if (cmd == kMakeApp) AppDialogShow(id);
     else if (cmd == kMuteTab) MediaToggleMute(index);
     else if (cmd == kMuteSite) SiteMuteToggle(index);
@@ -601,12 +655,13 @@ static bool s_glowing = false;            // the downloads button, as last drawn
 static int s_notches = 0, s_tabNotches = 0;   // the wheel, less than a step so far
 static DWORD s_lastWheel = 0;
 
-void MainWindowStartAway() { s_away = true; }
+void MainWindowSetAway(bool away) { s_away = away; WindowSetAway(CurrentWindow(), away); }
+void MainWindowStartAway() { MainWindowSetAway(true); }
 bool MainWindowAway() { return s_away; }
 
 void MainWindowComeBack(bool withStartPage) {
-    if (!s_away || !g_hWnd || g_closing || g_tabOp) return;
-    s_away = false;
+    if (!s_away || !g_hWnd || g_closing || g_tabOp || !OpenWindows().empty()) return;
+    MainWindowSetAway(false);
     Log("main window: back");
     WindowPlaceShow(g_hWnd, SW_SHOWNORMAL);
     UpdateWindow(g_hWnd);
@@ -614,7 +669,7 @@ void MainWindowComeBack(bool withStartPage) {
     ScheduleSpareTab(3000);
 }
 
-// The user closed the main window (or its last tab) while app windows are open.
+// The user closed the last full window (or its last tab) while app windows are open.
 static void MainWindowGoAway(HWND hWnd) {
     Log("main window: away (tabs=%d), app windows stay", (int)g_tabs.size());
     WindowPlaceSave();
@@ -627,21 +682,23 @@ static void MainWindowGoAway(HWND hWnd) {
     LinkPreviewClose();
     KillTimer(hWnd, TIMER_SPARE_TAB);
     SessionSave(true);
-    s_away = true;
+    MainWindowSetAway(true);
     ShowWindow(hWnd, SW_HIDE);
     MiniWindowsCloseAll(true);
     CloseAllTabs();
     HistorySave();
     DownloadsSave();
     g_closeRequested = false;
+    if (hWnd != g_appWnd) DestroyWindow(hWnd);           // (the first one, hidden already, comes back)
 }
 
 void MainWindowMiniClosed() {
-    if (s_away && g_hWnd && !g_closing && !MiniWindowsOpen()) PostMessageW(g_hWnd, WM_CLOSE, 0, 0);
+    if (g_appWnd && !g_closing && OpenWindows().empty() && !MiniWindowsOpen()) PostMessageW(g_appWnd, WM_CLOSE, 0, 0);
 }
 
 void MainWindowForward() {
     if (!g_hWnd) return;
+    if (s_away && !OpenWindows().empty()) { WindowScope scope(FrontWindow()); MainWindowForward(); return; }
     MainWindowComeBack(true);
     if (IsIconic(g_hWnd)) ShowWindow(g_hWnd, SW_RESTORE);
     SetForegroundWindow(g_hWnd);
@@ -653,7 +710,7 @@ static bool ForWholeApp(UINT msg, WPARAM wParam) {
     case WM_APP_FAVICON: case WM_APP_TRANSLATE: case WM_APP_MEDIA: case WM_APP_TRAY: case WM_APP_GEO: case WM_APP_ADBLOCK:
     case WM_APP_WALLPAPER: case WM_APP_UPDATE: case WM_APP_WEBAUTHN: case WM_APP_GLASS: case WM_APP_USER_CHECK: case WM_APP_SYNC:
     case WM_APP_WEBAPP: case WM_APP_REVOCATION: case WM_APP_SANDBOX: case WM_APP_PROXY: case WM_APP_PREVIEWS: case WM_APP_DNR:
-    case WM_APP_EXT_INSTALL: case WM_APP_THEME:
+    case WM_APP_EXT_INSTALL: case WM_APP_THEME: case WM_COPYDATA: case WM_APP_OPEN_URL:
         return true;
     case WM_TIMER:
         return wParam == TIMER_UPDATE || wParam == TIMER_UPDATE_PROGRESS || wParam == TIMER_LAUNCH_WATCH || wParam == TIMER_GRAPHICS_WATCH;
@@ -681,6 +738,12 @@ static void AppTick() {
 
 static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
+// The end of Lyra: the first window last, its WM_DESTROY ends the message loop.
+static void DestroyAllWindows() {
+    const std::vector<LyraWindow*> all = AllWindows();
+    for (size_t i = all.size(); i-- > 0;) if (HWND h = WindowHandle(all[i]); h && IsWindow(h)) DestroyWindow(h);
+}
+
 LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg != WM_CREATE && ForWholeApp(msg, wParam)) {
         WindowScope scope(FrontWindow());
@@ -706,13 +769,14 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         g_urlEdit = CreateOpaqueEdit(hWnd, ID_URL_EDIT, (HINSTANCE)GetWindowLongPtrW(hWnd, GWLP_HINSTANCE));
         g_oldEditProc = (WNDPROC)SetWindowLongPtrW(g_urlEdit, GWLP_WNDPROC, (LONG_PTR)InWindow<UrlEditProc>);
         RebuildResources();
-        ApplyTheme(ResolveDark());
+        if (hWnd == g_appWnd) ApplyTheme(ResolveDark());
+        else { ApplyDwm(hWnd); UpdateMainBackdrop(true); }
         SetTimer(hWnd, TIMER_UI, 30, nullptr);
         LinkPreviewInit();
         MouseGesturesInit();
     SiteInfoInit();
     EditKeysInit();
-    SuggestSelfTest();
+    if (hWnd == g_appWnd) SuggestSelfTest();
         return 0;
     }
     case WM_GETMINMAXINFO: {
@@ -739,7 +803,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         WindowPlaceSave();
         break;
     case WM_ENDSESSION:                  // Windows shuts down or signs out
-        if (wParam) WindowPlaceSave();
+        if (wParam && CurrentWindow() == FrontWindow()) WindowPlaceSave();
         break;
     case WM_MOVE:
         SuggestHide();
@@ -994,6 +1058,16 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (h.kind == Hit::Pill) {
             g_down = Hit();
             POINT at = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            // Compact layout: the field is the open tab too. Let go in place, it is typed in; moved, it is dragged.
+            if (Tab* t = ActiveTab(); t && g_L.mode == kLayoutCompact && !IsEditing()) {
+                s_tabPressRect = PressedTabRect(g_active, g_active);
+                s_tabPressId = t->id;
+                s_tabPressPt = at;
+                s_tabDragging = false;
+                s_pillPress = true;
+                SetCapture(hWnd);
+                return 0;
+            }
             ShowUrlEdit(g_prefs.fieldSelectAll ? nullptr : &at);
             return 0;
         }
@@ -1016,10 +1090,17 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (CustomizeMouse(msg, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam))) return 0;
         if (SidebarResizing()) { SidebarResizeEnd(); if (GetCapture() == hWnd) ReleaseCapture(); return 0; }
         if (SplitMouse(msg, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam))) return 0;
+        const bool pill = std::exchange(s_pillPress, false);
         if (TabDragEnd(true)) {                          // a tab dropped (on another tab: split view)
             g_down = Hit();
             if (GetCapture() == hWnd) ReleaseCapture();
             InvalidateChrome();
+            return 0;
+        }
+        if (pill) {
+            if (GetCapture() == hWnd) ReleaseCapture();
+            POINT at = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            ShowUrlEdit(g_prefs.fieldSelectAll ? nullptr : &at);
             return 0;
         }
         Hit up = HitTest(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
@@ -1246,7 +1327,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (wParam == TIMER_EXIT_CLEAR) {
             KillTimer(hWnd, TIMER_EXIT_CLEAR);
             Log("exit: clearing is taking too long, closing");
-            DestroyWindow(hWnd);
+            DestroyAllWindows();
             return 0;
         }
         if (wParam == TIMER_SPARE_TAB) {
@@ -1491,7 +1572,15 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             g_closeRequested = false;
             return 0;
         }
-        if (wParam == kCloseByUser && !s_away && MiniWindowAppsOpen()) {
+        if (wParam == kCloseLastTab && WsTabEnd() > 1) { // (another one opened meanwhile)
+            g_closeRequested = false;
+            return 0;
+        }
+        if (wParam && !s_away && OpenWindows().size() > 1) {
+            FullWindowClose(wParam == kCloseLastTab);
+            return 0;
+        }
+        if (wParam && !s_away && MiniWindowAppsOpen()) {
             MainWindowGoAway(hWnd);
             return 0;
         }
@@ -1503,28 +1592,33 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             { ModalScope modal; r = MessageBoxW(hWnd, msg.c_str(), kAppName, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2); }
             if (r != IDYES) {
                 g_closeRequested = false;
-                if (s_away && !MiniWindowsOpen()) MainWindowForward();   // (Lyra must not stay without any window)
+                if (OpenWindows().empty() && !MiniWindowsOpen()) MainWindowForward();   // (Lyra must not stay without any window)
                 return 0;
             }
         }
         Log("WM_CLOSE: shutting down (tabs=%d active=%d)", (int)g_tabs.size(), g_active);
-        WindowPlaceSave();
         g_closing = true;
-        KillTimer(hWnd, TIMER_UI);
-        SuggestHide();
-        DownloadsPopupClose();
-        BookmarkPopupClose();
-        FindBarClose();
-        LinkPreviewClose();
-        SessionSave(true);               // the tabs, for the next start (those in their own windows too)
+        EachWindow([] {
+            KillTimer(g_hWnd, TIMER_UI);
+            SuggestHide();
+            DownloadsPopupClose();
+            BookmarkPopupClose();
+            FindBarClose();
+            LinkPreviewClose();
+        });
+        {
+            WindowScope front(FrontWindow());
+            WindowPlaceSave();
+            SessionSave(true);           // the tabs, for the next start
+        }
         MiniWindowsCloseAll();
-        CloseAllTabs();
+        EachWindow([] { CloseAllTabs(); });
         HistorySave();
         DownloadsSave();
         if (g_prefs.clearExitHistory || g_prefs.clearExitCookies || g_prefs.clearExitCache || g_prefs.clearExitDownloads) {
             // Settings > Privacy > "When Lyra closes, clear": all time. The window goes at once; it is
             // destroyed when the engine has removed its part (at most a few seconds).
-            ShowWindow(hWnd, SW_HIDE);
+            EachWindow([] { ShowWindow(g_hWnd, SW_HIDE); });
             ClearDataChoice c;
             c.range = (int)ClearDataRanges().size() - 1;   // all time
             c.history = g_prefs.clearExitHistory;
@@ -1533,34 +1627,42 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             c.downloads = g_prefs.clearExitDownloads;
             c.permissions = c.passwords = false;
             Log("exit: clearing%s%s%s%s", c.history ? " history" : "", c.cookies ? " cookies" : "", c.cache ? " cache" : "", c.downloads ? " downloads" : "");
-            SetTimer(hWnd, TIMER_EXIT_CLEAR, 6000, nullptr);
-            ClearBrowsingData(c, [hWnd]() {
+            SetTimer(g_appWnd, TIMER_EXIT_CLEAR, 6000, nullptr);
+            ClearBrowsingData(c, []() {
                 Log("exit: cleared");
-                if (IsWindow(hWnd)) DestroyWindow(hWnd);
+                DestroyAllWindows();
             });
             return 0;
         }
-        DestroyWindow(hWnd);
+        DestroyAllWindows();
         return 0;
 
     case WM_DESTROY:
         KillTimer(hWnd, TIMER_UI);
         KillTimer(hWnd, TIMER_TAB_UNFREEZE);
-        AnimShutdown();
         SwipeNavCancel();
-        TouchpadShutdown();
         SidebarShutdown();
-        if (g_editBrush) { DeleteObject(g_editBrush); g_editBrush = nullptr; }
+        ChromeWindowGone();
         if (g_editFont) { DeleteObject(g_editFont); g_editFont = nullptr; }
+        if (hWnd != g_appWnd) return 0;
+        AnimShutdown();
+        TouchpadShutdown();
+        if (g_editBrush) { DeleteObject(g_editBrush); g_editBrush = nullptr; }
         PostQuitMessage(0);
         return 0;
+    case WM_NCDESTROY:
+        if (hWnd == g_appWnd) break;
+        Log("window %d: closed", WindowId(CurrentWindow()));
+        g_hWnd = nullptr;
+        WindowRemove(CurrentWindow());
+        break;
     }
     return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
 // The state of one window (ui/Windows.h).
 LYRA_WINDOW_STATE(g_hWnd, g_fullScreenView, g_savedStyle, g_savedPlacement, g_dpi, g_clientW, g_tick,
-                  g_trackingMouse, s_tabPressId, s_tabPressPt, s_tabDragging, s_tabLastPt, s_tabPressRect,
+                  g_trackingMouse, s_tabPressId, s_tabPressPt, s_tabDragging, s_pillPress, s_tabLastPt, s_tabPressRect,
                   g_trackingNc, s_unfreezeArmed, s_away,
                   s_hidden,
                   s_glowing, s_notches, s_tabNotches, s_lastWheel);

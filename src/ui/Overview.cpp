@@ -426,7 +426,7 @@ void Arrange() {
         if (!there.count(c->id)) c->gone = true;
         else if (TabHere t = FindTab(c->id)) DrawCard(*c, *t);
     }
-    s_plusOn = s_filter.empty() && (int)g_tabs.size() < metrics::kMaxTabs;
+    s_plusOn = s_filter.empty() && WsTabEnd() < metrics::kMaxTabs;
     const int loose = (int)tabs[0].size() + (s_plusOn ? 1 : 0);
     // One short row only: in the middle.
     const int across = groups.size() == 1 ? std::min(s_cols, std::max(1, loose)) : s_cols;

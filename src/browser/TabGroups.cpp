@@ -484,11 +484,14 @@ void TabGroupsAfterDrop(int index) {
     else t.group = 0;
 }
 
-std::string TabGroupsSessionLines() {
+std::string TabGroupsSessionLines(const std::vector<TabGroup>& more) {
     std::string out;
-    for (auto& g : g_groups) {
-        bool saved = false;                              // (a group of private tabs only is not saved)
-        for (auto& t : g_tabs) if (t->group == g.id && !t->privateTab && t->state == TabState::Live) saved = true;
+    std::vector<TabGroup> all = g_groups;
+    all.insert(all.end(), more.begin(), more.end());
+    for (size_t i = 0; i < all.size(); ++i) {
+        const TabGroup& g = all[i];
+        bool saved = i >= g_groups.size();                              // (a group of private tabs only is not saved)
+        for (const Tab* t : AllTabs()) if (t->group == g.id && !t->privateTab && t->state == TabState::Live) saved = true;
         if (!saved) continue;
         std::string name = ToUtf8(g.name);
         for (auto& c : name) if (c == '\r' || c == '\n') c = ' ';

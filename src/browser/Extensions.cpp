@@ -1,5 +1,6 @@
 // Lyra — расширения браузера (см. Extensions.h).
 #include "app/SafeMode.h"
+#include "ui/FullWindows.h"
 #include "ui/Windows.h"
 #include "browser/Extensions.h"
 #include "ui/Animation.h"
@@ -958,7 +959,7 @@ void EvalInWorld(WKPageRef page, const std::wstring& world, const std::string& s
 }
 
 // ---- tabs as the extensions see them --------------------------------------------------------
-bool Visible(const Tab& t) { return t.state == TabState::Live && !t.privateTab && (!t.window || t.detached); }
+bool Visible(const Tab& t) { return t.state == TabState::Live && !t.privateTab && !t.window; }
 
 std::string TabJson(const Tab& t) {
     WindowScope scope(t.home);
@@ -2698,6 +2699,13 @@ void HandleMessage(const HandlerCtx& ctx, WKScriptMessageRef message, WKCompleti
     }
     if (op == "windows.get") {
         LyraWindow* w = WindowByArg(msg.get("windowId"));
+        WindowScope scope(w);
+        answer = w ? "{\"value\":" + WindowJson() + "}" : "{\"error\":\"No window with this id.\"}";
+        return;
+    }
+    if (op == "windows.update") {
+        LyraWindow* w = WindowByArg(msg.get("windowId"));
+        if (const JsonValue* info = msg.get("info"); w && info && info->flag("focused")) FullWindowShow(w);
         WindowScope scope(w);
         answer = w ? "{\"value\":" + WindowJson() + "}" : "{\"error\":\"No window with this id.\"}";
         return;
