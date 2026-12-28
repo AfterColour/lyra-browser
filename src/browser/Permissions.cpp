@@ -4,6 +4,7 @@
 #include <functional>
 #include "app/Log.h"
 #include "browser/GeoLocation.h"
+#include "browser/Location.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "browser/WebContext.h"
@@ -335,7 +336,8 @@ struct GeoMessage { unsigned generation; GeoFix fix; };
 
 void GeoWorker(unsigned generation) {
     while (s_geoGeneration.load() == generation) {
-        GeoFix fix = GeoLocateNow(s_geoHigh.load());
+        GeoFix fix;
+        if (!LocationOverride(fix)) fix = GeoLocateNow(s_geoHigh.load());
         if (s_geoGeneration.load() != generation) break;
         if (!PostMessageW(g_appWnd, WM_APP_GEO, 0, (LPARAM)new GeoMessage{ generation, fix })) break;
         for (int i = 0; i < 150 && s_geoGeneration.load() == generation; ++i) Sleep(100);
@@ -650,9 +652,17 @@ void PermissionsTrayMessage(WPARAM, LPARAM lParam) {
     }
 }
 
+// Another place for sites, or the real one again: pages that watch the position get it now.
+void PermissionsLocationChanged() {
+    if (!s_geoUpdating) return;
+    const unsigned generation = ++s_geoGeneration;
+    std::thread(GeoWorker, generation).detach();
+}
+
 void PermissionsGeolocationResult(LPARAM lParam) {
     std::unique_ptr<GeoMessage> m((GeoMessage*)lParam);
     if (!s_geoManager || !s_geoUpdating || m->generation != s_geoGeneration.load()) return;
+    LocationOverride(m->fix);                            // (switched on while Windows was looking)
     if (m->fix.ok) {
         WKGeolocationPositionRef p = WKGeolocationPositionCreate(m->fix.timestamp, m->fix.latitude,
                                                                  m->fix.longitude, m->fix.accuracy);

@@ -18,6 +18,7 @@
 #include "browser/Downloads.h"
 #include "browser/History.h"
 #include "browser/HistoryImport.h"
+#include "browser/Location.h"
 #include "core/Url.h"
 #include "browser/StartPage.h"
 #include "browser/Tab.h"
@@ -256,6 +257,12 @@ void OpenSitePermissionsSettings() {
     ShowSettingsWindow();
     SettingsLanguageChanged();                           // rebuilt: the list is up to date
     if (s_permissionsPage >= 0) SettingsOpenPage(s_permissionsPage);
+}
+
+static int s_locationPage = -1;                        // Location (BuildPages)
+void OpenLocationSettings() {
+    ShowSettingsWindow();
+    if (s_locationPage >= 0) SettingsOpenPage(s_locationPage);
 }
 
 static std::vector<int> s_extensionPages;              // each extension's own page (the gear)
@@ -918,6 +925,51 @@ void BuildPages() {
             Tr(L"Used by some web apps that work offline.", L"Нужны некоторым веб-приложениям для работы офлайн."),
             &g_prefs.databases, web));
         p.rows.push_back(RCustom(L"note", Tr(L"Changes apply to pages opened after them.", L"Изменения действуют для страниц, открытых после них.")));
+        g_pages.push_back(std::move(p));
+    }
+    {   // Location: what sites are told instead of the real place
+        SPage p; p.name = Tr(L"Location", L"Местоположение"); p.icon = L"\uE707"; p.group = 5;
+        const Place* shown = LocationShown();
+        const auto apply = [save]() { LocationApply(); save(); };
+        p.rows.push_back(RToggle(Tr(L"Another place for sites", L"Другое место для сайтов"),
+            Tr(L"Changes the coordinates and the time zone. Your IP address stays the same, and sites can tell the country by it.",
+               L"Меняет координаты и часовой пояс. IP-адрес остаётся прежним, и страну по нему всё равно видно."),
+            &g_prefs.otherPlace, [apply]() { apply(); SettingsRefresh(); }));
+        std::vector<std::wstring> titles;
+        for (const Place& place : Places()) titles.push_back(place.title);
+        p.rows.push_back(RChoice(Tr(L"City", L"Город"), L"", std::move(titles),
+            []() { return std::max(0, PlaceIndex(g_prefs.placeZone)); },
+            [apply](int i) {
+                if (i < 0 || i >= (int)Places().size()) return;
+                g_prefs.placeZone = Places()[(size_t)i].zone;
+                g_prefs.placeCoords.clear();             // they were of the city before
+                g_prefs.otherPlace = true;               // who picks a city wants it shown
+                apply();
+                SettingsRefresh();
+            }));
+        p.rows.push_back(RToggle(Tr(L"The language of that place", L"Язык этого места"),
+            Tr(L"Sites may open in the language of that country.", L"Сайты могут открыться на языке этой страны."),
+            &g_prefs.placeLanguage, apply));
+        if (shown) {
+            wchar_t usual[64];
+            swprintf(usual, 64, L"%.4f, %.4f", shown->latitude, shown->longitude);
+            p.rows.push_back(RHeader(Tr(L"Details", L"Подробнее")));
+            SRow coords = RText(Tr(L"Coordinates", L"Координаты"),
+                Tr(L"Latitude and longitude. Empty: the middle of the city.", L"Широта и долгота. Пусто: середина города."),
+                []() { return g_prefs.placeCoords; },
+                [apply](const std::wstring& text) {
+                    double a = 0, o = 0;
+                    g_prefs.placeCoords = LocationParse(text, a, o) ? text : std::wstring();
+                    apply();
+                    SettingsRefresh();
+                });
+            coords.right = usual;
+            p.rows.push_back(std::move(coords));
+            p.rows.push_back(RInfo(Tr(L"Time zone", L"Часовой пояс"), ToWide(shown->zone)));
+        }
+        p.rows.push_back(RCustom(L"note", Tr(L"Sites still ask before they get the location. Open pages may need a reload.",
+                                             L"Сайты по-прежнему спрашивают разрешение на местоположение. Открытые страницы, возможно, придётся обновить.")));
+        s_locationPage = (int)g_pages.size();
         g_pages.push_back(std::move(p));
     }
     {   // Security

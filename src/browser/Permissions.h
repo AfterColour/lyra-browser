@@ -51,6 +51,7 @@ void PermissionsTrayMessage(WPARAM wParam, LPARAM lParam);   // WM_APP_TRAY (mai
 // replaces it (`closed(false)`). A click calls `click`, then `closed(true)`; timing out `closed(false)`.
 void NotificationShow(const std::wstring& title, const std::wstring& body, std::function<void()> click, std::function<void(bool)> closed);
 void NotificationHide();                              // takes Lyra's own notification away (no callback)
+void PermissionsLocationChanged();                   // sites are given another place (browser/Location)
 void PermissionsGeolocationResult(LPARAM lParam);              // WM_APP_GEO (main window)
 void PermissionsReset();                              // Settings > Privacy: forget every answer
 // The remembered answers by site (Settings > Site permissions): kind -> allowed.

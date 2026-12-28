@@ -165,6 +165,7 @@
           background: var(--card); box-shadow: 0 0 0 .5px var(--line2), 0 18px 50px -12px rgba(0,0,0,.45);
           opacity: 0; transform: scale(.96) translateY(-4px); transform-origin: top; pointer-events: none;
           transition: opacity .16s var(--ease), transform .22s var(--spring); }
+  #menu .find { position: sticky; top: 0; z-index: 1; width: 100%; box-sizing: border-box; margin-bottom: 4px; background: var(--card); box-shadow: 0 0 0 .5px var(--line2); }
   #menu.open { opacity: 1; transform: none; pointer-events: auto; }
   #menu button { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 10px 0 6px; border-radius: 7px; text-align: left; white-space: nowrap; }
   #menu button .ck { width: 16px; font-size: 11px; color: var(--accent); }
@@ -341,11 +342,11 @@ const STR = {
   en: { search: "Search settings", results: "Search results", none: "Nothing matches", noneHint: "Try other words.", back: "Back", open: "Open",
         night: "Night sky", nebula: "Nebula", aurora: "Aurora", dusk: "Dusk", ocean: "Ocean", morning: "Morning", plain: "Plain", bing: "Picture of the day", file: "Your picture", theme: "Theme", lyraLook: "No theme", lyraLookD: "Lyra's own look", themeDetails: "What the theme changes",
         dim: "Darken", dimD: "Makes the wallpaper darker so the widgets stand out.", auto: "Automatic", free: "Free",
-        autoD: "Widgets line up by themselves and close the gaps.", freeD: "Widgets stay exactly where you put them.", details: "Details" },
+        autoD: "Widgets line up by themselves and close the gaps.", freeD: "Widgets stay exactly where you put them.", details: "Details", findCity: "Find a city" },
   ru: { search: "Поиск настроек", results: "Результаты поиска", none: "Ничего не найдено", noneHint: "Попробуйте другие слова.", back: "Назад", open: "Открыть",
         night: "Ночное небо", nebula: "Туманность", aurora: "Сияние", dusk: "Закат", ocean: "Океан", morning: "Утро", plain: "Однотонные", bing: "Картинка дня", file: "Своя картинка", theme: "Тема", lyraLook: "Без темы", lyraLookD: "Обычный вид Lyra", themeDetails: "Что меняет тема",
         dim: "Затемнение", dimD: "Делает обои темнее, чтобы виджеты были заметнее.", auto: "Автоматически", free: "Свободно",
-        autoD: "Виджеты выстраиваются сами и закрывают пустоты.", freeD: "Виджеты остаются ровно там, где вы их оставили.", details: "Подробнее" }
+        autoD: "Виджеты выстраиваются сами и закрывают пустоты.", freeD: "Виджеты остаются ровно там, где вы их оставили.", details: "Подробнее", findCity: "Найти город" }
 };
 let model = null, cur = -1, query = "", sig = "", sideSig = "", startCfg = null;
 // ---- Lyra's other languages ----------------------------------------------------------------------
@@ -1081,16 +1082,42 @@ function openMenu(anchor, options, current, onPick) {
     b.addEventListener("click", () => { closeMenu(); onPick(i); });
     m.appendChild(b);
   });
+  if (options.length > 40) {                           // cities: a field that narrows the list
+    const f = el("input", "txtin find");
+    f.placeholder = s().findCity; f.spellcheck = false;
+    f.addEventListener("input", () => {
+      const t = f.value.trim().toLocaleLowerCase();
+      let first = -1;
+      [...m.querySelectorAll("button")].forEach((b, i) => {
+        const yes = options[i].toLocaleLowerCase().includes(t);
+        b.style.display = yes ? "" : "none";
+        if (yes && first < 0) first = i;
+      });
+      menuKb = first;
+      markMenu();
+    });
+    m.prepend(f);
+    setTimeout(() => f.focus(), 0);
+  }
   menuPick = onPick; menuKb = current;
   const r = anchor.getBoundingClientRect();
   m.style.minWidth = Math.max(180, r.width) + "px";
   m.style.left = "0px"; m.style.top = "0px";
   m.classList.add("open");
   const mh = m.offsetHeight, mw = m.offsetWidth;
+  if (options.length > 40) { m.style.width = mw + "px"; markMenu(); } else m.style.width = "";
   let top = r.top - 5 - current * 30;                  // the current option sits over the button, as on a Mac
   top = Math.max(8, Math.min(innerHeight - mh - 8, top));
   m.style.top = top + "px";
   m.style.left = Math.max(8, Math.min(innerWidth - mw - 8, r.right - mw)) + "px";
+}
+function markMenu() {
+  const items = [...$("menu").querySelectorAll("button")];
+  items.forEach((b, i) => b.classList.toggle("kb", i === menuKb));
+  const at = items[menuKb], m = $("menu");
+  if (!at) return;
+  if (at.offsetTop - 44 < m.scrollTop) m.scrollTop = at.offsetTop - 44;
+  else if (at.offsetTop + at.offsetHeight > m.scrollTop + m.clientHeight - 5) m.scrollTop = at.offsetTop + at.offsetHeight - m.clientHeight + 5;
 }
 function closeMenu() { $("menu").classList.remove("open"); menuPick = null; }
 document.addEventListener("pointerdown", (e) => { if (menuPick && !$("menu").contains(e.target)) closeMenu(); }, true);
@@ -1170,11 +1197,14 @@ $("scroll").addEventListener("scroll", closePicker);
 document.addEventListener("keydown", (e) => {
   if (pickerFor && e.key === "Escape") { closePicker(); e.preventDefault(); return; }
   if (menuPick) {
-    const items = [...$("menu").children];
+    const items = [...$("menu").querySelectorAll("button")];
     if (e.key === "Escape") { closeMenu(); e.preventDefault(); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      menuKb = Math.max(0, Math.min(items.length - 1, menuKb + (e.key === "ArrowDown" ? 1 : -1)));
-      items.forEach((b, i) => b.classList.toggle("kb", i === menuKb)); e.preventDefault(); return;
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      let i = menuKb + step;
+      while (items[i] && items[i].style.display === "none") i += step;
+      if (items[i]) menuKb = i;
+      markMenu(); e.preventDefault(); return;
     }
     if (e.key === "Enter" && menuKb >= 0) { const f = menuPick; closeMenu(); f(menuKb); e.preventDefault(); }
     return;

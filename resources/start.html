@@ -1008,7 +1008,7 @@ function fillWeather(w, body) {
       const days = el("div", "days");
       for (let i = 1; i <= daysFit && i < j.daily.time.length; i++) {
         const d = el("div", "day", "<b></b>" + wxIcon(j.daily.weather_code[i]) + "<span><i class='max'></i><i class='min'></i></span>");
-        d.firstChild.textContent = t().days[new Date(j.daily.time[i] + "T12:00").getDay()];
+        d.firstChild.textContent = t().days[new Date(j.daily.time[i] + "T12:00Z").getUTCDay()];
         d.querySelector('.max').textContent = Math.round(j.daily.temperature_2m_max[i]) + '°';
         d.querySelector('.min').textContent = ' ' + Math.round(j.daily.temperature_2m_min[i]) + '°';
         days.appendChild(d);

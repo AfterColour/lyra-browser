@@ -23,6 +23,7 @@
 #include "browser/DangerousSites.h"
 #include "app/SafeMode.h"
 #include "browser/VideoSpeed.h"
+#include "browser/Location.h"
 #include "browser/MediaControls.h"
 #include "browser/Passwords.h"
 #include "browser/PageCleanup.h"
@@ -282,6 +283,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     WKPreferencesSetSuppressesIncrementalRendering(g_preferences, false);
     PermissionsInit();                                 // site permissions: notifications, location
     DangerousSitesInit();                              // the phishing list, kept up to date in the background
+    LocationInit();                                    // another place for sites
     AdBlockInit();                                     // compiled filter lists; updates them in the background
     ExtensionsInit();                                  // installed extensions: their content scripts
     MediaControlsInit();                               // media keys, Windows' media flyout

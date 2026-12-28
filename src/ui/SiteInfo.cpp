@@ -8,6 +8,7 @@
 #include "browser/Revocation.h"
 #include "browser/AdBlock.h"
 #include "browser/DarkPages.h"
+#include "browser/Location.h"
 #include "browser/PageCleanup.h"
 #include "browser/Passwords.h"
 #include "browser/Permissions.h"
@@ -44,7 +45,7 @@
 namespace {
 
 enum Item {
-    kNone, kConnection, kPermFirst, kPermLast = kPermFirst + 3, kAdBlock, kBlocked, kTracking, kDark, kLook, kZoomOut, kZoomValue, kZoomIn,
+    kNone, kConnection, kPermFirst, kPermLast = kPermFirst + 3, kAdBlock, kBlocked, kTracking, kPlace, kDark, kLook, kZoomOut, kZoomValue, kZoomIn,
     kHidden, kHide, kPasswords, kDataDelete, kSettings,
 };
 const char* const kPermKinds[4] = { "camera", "microphone", "geolocation", "notifications" };
@@ -228,6 +229,7 @@ void Build() {
     s_rows.push_back({ kBlocked, RectF(x, y, w, S(kBlockedH * (BlockedHere() ? 2 : 1) + 6)) });
     y += s_rows.back().r.Height;
     if (g_prefs.hideFromTrackers) { s_rows.push_back({ kTracking, RectF(x, y, w, S(kRowH)) }); y += S(kRowH); }
+    if (LocationShown()) { s_rows.push_back({ kPlace, RectF(x, y, w, S(kRowH)) }); y += S(kRowH); }
     if (t && DarkPagesCan(*t)) {
         s_rows.push_back({ kDark, RectF(x, y, w, S(kRowH)) });
         y += S(kRowH);
@@ -403,6 +405,14 @@ void Paint(HDC hdc) {
             label(r->r, L"\uE928", Tr(L"Fingerprinting protection", L"Защита от отпечатка"), T.icon);
             drawSwitch(r->r, TrackingProtectionOn(s_url));
         }
+        if (const Row* r = RowOf(kPlace)) {
+            hoverBg(kPlace, r->r);
+            const Place* place = LocationShown();
+            DrawGlyph(g, L"\uE707", RectF(r->r.X + S(8), r->r.Y, S(22), r->r.Height), T.icon, s_fGlyph.get());
+            if (place) g.DrawString(Fill(Tr(L"Shown to sites: {place}", L"Сайты видят: {place}"), L"{place}", place->title).c_str(), -1, s_fText.get(),
+                                    RectF(r->r.X + S(40), r->r.Y, r->r.Width - S(68), r->r.Height), &sf, &text);
+            chevron(r->r);
+        }
         if (const Row* r = RowOf(kDark)) {
             hoverBg(kDark, r->r);
             label(r->r, L"\uE708", Tr(L"Dark theme", L"Тёмная тема"), T.icon);
@@ -541,6 +551,7 @@ void Act(int id) {
         TrackingProtectionSet(s_url, !TrackingProtectionOn(s_url));
         if (t->page) WKPageReload(t->page);
         break;
+    case kPlace: SiteInfoClose(); OpenLocationSettings(); return;
     case kDark: DarkPagesToggle(*t); break;
     case kLook: SiteInfoClose(); LookPanelToggle(); return;
     case kZoomOut: SiteZoomStep(-1); break;

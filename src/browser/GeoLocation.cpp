@@ -6,7 +6,17 @@
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Devices.Geolocation.h>
+#include <winrt/Windows.Globalization.h>
 #pragma comment(lib, "windowsapp")
+
+std::string SystemTimeZone() {
+    try {
+        return winrt::to_string(winrt::Windows::Globalization::Calendar().GetTimeZone());
+    } catch (...) {
+        Log("geolocation: no time zone");
+        return std::string();
+    }
+}
 
 GeoFix GeoLocateNow(bool highAccuracy) {
     GeoFix fix;

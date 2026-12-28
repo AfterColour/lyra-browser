@@ -5,3 +5,5 @@ struct GeoFix { bool ok = false; double latitude = 0, longitude = 0, accuracy = 
 
 // Blocks for up to a few seconds (call it on a worker thread).
 GeoFix GeoLocateNow(bool highAccuracy);
+
+std::string SystemTimeZone();      // the time zone Windows is set to: "Europe/London"

@@ -30,6 +30,7 @@
 #include "browser/Downloads.h"
 #include "browser/Favicons.h"
 #include "browser/History.h"
+#include "browser/Location.h"
 #include "browser/SplitView.h"
 #include "browser/StartPage.h"
 #include "browser/Tab.h"
@@ -509,6 +510,13 @@ void EnsureInternalView(int item) {
     WKStringRef name = WKStringCreateWithUTF8CString("lyraSidebar");
     WKUserContentControllerAddScriptMessageHandler(s_controller, name, OnMessage, PageInfo());
     WKRelease(name);
+    {   // the time of this computer, whatever place sites are told
+        WKStringRef source = WKStringCreateWithUTF8CString(LocationOwnPagesScript().c_str());
+        WKUserScriptRef script = WKUserScriptCreateWithSource(source, kWKInjectAtDocumentStart, true);
+        WKUserContentControllerAddUserScript(s_controller, script);
+        WKRelease(script);
+        WKRelease(source);
+    }
     WKPageConfigurationSetUserContentController(conf, s_controller);
     EnsureHost();
     if (!s_host) { WKRelease(prefs); WKRelease(conf); return; }
@@ -1240,6 +1248,10 @@ void SidebarListPages(std::vector<std::pair<std::wstring, WKPageRef>>& out) {
 
 void SidebarRaise() {
     if (s_host && IsWindowVisible(s_host)) SetWindowPos(s_host, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+void SidebarRunInPages(const std::string& script) {
+    EachWindow([&script] { RunInPage(script); });
 }
 
 void SidebarInvalidate() {

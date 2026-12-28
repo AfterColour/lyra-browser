@@ -20,6 +20,7 @@ void SidebarShutdown();
 float SidebarComputeLayout(Layout& L, float left0, float top, float w, float h);
 void SidebarPaint(Graphics& g, bool transparent);          // the strip and the panel's header
 void SidebarPositionViews();         // LayoutWebViews: the panel's view in place, the rest hidden
+void SidebarRunInPages(const std::string& script);   // the built-in panels' page, in every window
 void SidebarInvalidate();            // the strip and the panel are drawn again (the panel's view is not)
 
 // Hit testing (client coordinates): what is under (x, y), or false.
