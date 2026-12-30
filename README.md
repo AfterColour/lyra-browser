@@ -52,6 +52,8 @@ the Chrome Web Store and Firefox Add-ons, and updates itself in the background.
   video speed, link preview, screenshots, a QR code for the page
 - Mouse and touchpad gestures; history import from the browser you used before
 - Smooth video with hardware decoding (Direct3D 11), WebRTC calls and screen sharing
+- Sites with protected video (DRM), Netflix for example: if you agree, Microsoft Edge WebView2 shows them
+  inside a Lyra tab, with a badge that says so
 
 ## Requirements
 
