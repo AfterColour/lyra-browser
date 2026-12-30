@@ -102,6 +102,12 @@ WINDOWPLACEMENT g_savedPlacement = { sizeof(WINDOWPLACEMENT) };
 
 UINT   g_dpi = 96;
 
+// LYRA_TEST_DPI=<96, 120...>: Lyra's own interface as at that scale (tests only).
+static UINT WindowDpi(HWND wnd) {
+    static const UINT forced = [] { wchar_t v[8] = {}; return GetEnvironmentVariableW(L"LYRA_TEST_DPI", v, 8) ? (UINT)_wtoi(v) : 0u; }();
+    return forced >= 96 && forced <= 480 ? forced : GetDpiForWindow(wnd);
+}
+
 int    g_clientW = 0;
 
 static int    g_tick = 0;
@@ -767,7 +773,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         g_hWnd = hWnd;
         WindowSetHandle(CurrentWindow(), hWnd);
         g_fullScreenMsg = RegisterWindowMessageW(L"WebKitFullScreen");
-        g_dpi = GetDpiForWindow(hWnd);
+        g_dpi = WindowDpi(hWnd);
         DragAcceptFiles(hWnd, TRUE);       // files dropped on the window open in Lyra (WM_DROPFILES)
         g_urlEdit = CreateOpaqueEdit(hWnd, ID_URL_EDIT, (HINSTANCE)GetWindowLongPtrW(hWnd, GWLP_HINSTANCE));
         g_oldEditProc = (WNDPROC)SetWindowLongPtrW(g_urlEdit, GWLP_WNDPROC, (LONG_PTR)InWindow<UrlEditProc>);
@@ -897,7 +903,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         return DefWindowProcW(hWnd, msg, wParam, -1);
 
     case WM_DPICHANGED: {
-        g_dpi = HIWORD(wParam);
+        g_dpi = WindowDpi(hWnd);
         RebuildResources();
         const RECT* r = (const RECT*)lParam;
         SetWindowPos(hWnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top,
@@ -969,6 +975,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
 
     case WM_COMMAND:
         if ((HWND)lParam == g_urlEdit && HIWORD(wParam) == EN_CHANGE) {
+            if (AddressFontFollow()) PositionEdit();
             if (!OverviewFilter()) SuggestUpdate();
             return 0;
         }
@@ -1078,11 +1085,14 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             const int hitIndex = h.index;
             h.index = SplitTabAt(h.index, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));   // a split view's half
             s_tabPressRect = PressedTabRect(hitIndex, h.index);
-            g_down = h;                                  // (opened on release: a press may become a drag)
+            g_down = h;
             if (h.index >= 0 && h.index < (int)g_tabs.size()) {
                 s_tabPressId = g_tabs[h.index]->id;
                 s_tabPressPt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
                 s_tabDragging = false;
+                // It opens at once, not a tenth of a second later when the button comes up; dragging goes on from
+                // there. (Compact layout: the tab would turn into the address field under the pointer, so on release.)
+                if (g_L.mode != kLayoutCompact) SelectTab(h.index);
             }
         }
         if (h.kind != Hit::None) SetCapture(hWnd);
@@ -1112,7 +1122,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         if (GetCapture() == hWnd) ReleaseCapture();
         // A click on a tab (released where it was pressed, not dragged) opens it.
         if (down.kind == Hit::TabBody && up.kind == Hit::TabBody &&
-            SplitTabAt(up.index, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)) == down.index)
+            SplitTabAt(up.index, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)) == down.index && down.index != g_active)
             SelectTab(down.index);
         if (up == down) {
             switch (up.kind) {
@@ -1397,8 +1407,21 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     case WM_ACTIVATE:
         if (LOWORD(wParam) != WA_INACTIVE) WindowActivated(CurrentWindow());
         if (LOWORD(wParam) == WA_INACTIVE) { SuggestHide(); TabHoverCardHide(); }
-        else { SyncWindowActivated(); if (!IsEditing() && !OverviewRefocus()) FocusWebView(); }
+        else {
+            SyncWindowActivated();
+            if (!IsEditing() && !OverviewRefocus()) FocusWebView();
+            return 0;                    // (DefWindowProc would move the focus to this window again)
+        }
         break;
+
+    // This window has no use for the keyboard: whatever gives it the focus (a hidden field, a tool that
+    // brings windows to the front), typing goes on in the page.
+    case WM_SETFOCUS:
+        if (!CustomizeActive() && !OverviewActive() && !g_closing) {
+            if (IsEditing()) SetFocus(g_urlEdit);
+            else FocusWebView();
+        }
+        return 0;
 
     case WM_APP_LINK_PREVIEW: {          // Alt+click on a link
         std::unique_ptr<std::wstring> url((std::wstring*)lParam);

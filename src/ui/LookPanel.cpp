@@ -129,7 +129,7 @@ void Build() {
         // As wide as their names need ("Hintergrund"), what is left over shared out.
         HDC dc = GetDC(nullptr);
         {
-            Graphics g(dc);
+            UiGraphics g(dc);
             float cw[3], left = w - gap * 2, cx = x;
             for (int i = 0; i < 3; ++i) {
                 RectF b;
@@ -222,7 +222,7 @@ Bitmap* SquareBitmap(int w, int h) {
 void Paint(HDC hdc) {
     RECT rc;
     GetClientRect(s_popup, &rc);
-    PaintBuffered(hdc, rc, true, [&](Graphics& g) {
+    PaintBuffered(hdc, rc, true, [&](UiGraphics& g) {
         const Theme& T = g_th;
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);

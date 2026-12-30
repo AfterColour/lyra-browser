@@ -85,7 +85,7 @@ void MakeFonts(Mini& m) {
     m.fGlyph = MakeIconFont(12 * m.scale);
     HDC dc = GetDC(m.wnd);
     {
-        Graphics g(dc);
+        UiGraphics g(dc);
         RectF box;
         g.MeasureString(AdoptText(), -1, m.fSite.get(), PointF(0, 0), StringFormat::GenericTypographic(), &box);
         m.adoptW = box.Width + 46 * m.scale;
@@ -141,7 +141,7 @@ void Paint(Mini& m, HDC hdc) {
     const int hh = HeaderH(m);
     if (!hh) return;
     const float k = m.scale;
-    PaintBuffered(hdc, { 0, 0, rc.right, hh }, true, [&](Graphics& g) {
+    PaintBuffered(hdc, { 0, 0, rc.right, hh }, true, [&](UiGraphics& g) {
         const Theme& T = g_th;
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);
@@ -566,7 +566,7 @@ bool MiniWindowOpenApp(const std::wstring& appId) {
         auto file = std::make_unique<Bitmap>(WebAppIconFile(appId).c_str());       // (its largest picture is taken)
         if (file->GetLastStatus() == Ok && file->GetWidth()) {
             auto copy = std::make_unique<Bitmap>(64, 64, PixelFormat32bppPARGB);   // (the file is not kept open)
-            Graphics g(copy.get());
+            UiGraphics g(copy.get());
             g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
             g.SetPixelOffsetMode(PixelOffsetModeHalf);
             g.DrawImage(file.get(), Rect(0, 0, 64, 64));

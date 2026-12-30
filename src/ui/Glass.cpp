@@ -418,7 +418,7 @@ void GlassPictureReady() {
     Changed();
 }
 
-void GlassFill(Graphics& g, const RectF& r, const Color& plain) {
+void GlassFill(UiGraphics& g, const RectF& r, const Color& plain) {
     RectF vis, part = r;
     if (g.GetVisibleClipBounds(&vis) == Ok && !RectF::Intersect(part, r, vis)) return;
     Bitmap* b = part.Width > 0 && part.Height > 0 ? Window(part) : nullptr;

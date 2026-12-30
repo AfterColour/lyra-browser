@@ -3370,7 +3370,7 @@ std::unique_ptr<Bitmap> ImageFromBytes(const std::string& data) {
         if (loaded && loaded->GetLastStatus() == Ok && loaded->GetWidth() > 0 && loaded->GetHeight() > 0) {
             const int w = (int)loaded->GetWidth(), h = (int)loaded->GetHeight();
             out = std::make_unique<Bitmap>(w, h, PixelFormat32bppPARGB);
-            Graphics g(out.get());
+            UiGraphics g(out.get());
             g.DrawImage(loaded.get(), 0, 0, w, h);
         }
     }

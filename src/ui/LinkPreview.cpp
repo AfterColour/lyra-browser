@@ -104,7 +104,7 @@ void Paint(HDC hdc) {
     RECT rc;
     GetClientRect(s_card, &rc);
     RECT head = { 0, 0, rc.right, HeaderH() };
-    PaintBuffered(hdc, head, true, [&](Graphics& g) {
+    PaintBuffered(hdc, head, true, [&](UiGraphics& g) {
         const Theme& T = g_th;
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);

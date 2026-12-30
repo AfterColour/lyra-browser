@@ -147,6 +147,10 @@ void ProfilesMenuAppend(HMENU menu, UINT base) {
     const Profile cur = ProfileCurrent();
     const std::wstring title = ProfilesCount() > 1 ? Tr(L"Profile: ", L"Профиль: ") + cur.name : std::wstring(Tr(L"Profiles", L"Профили"));
     AppendMenuW(menu, MF_POPUP, (UINT_PTR)sub, title.c_str());
+    MENUITEMINFOW mi = { sizeof(mi) };
+    mi.fMask = MIIM_DATA;
+    mi.dwItemData = (ULONG_PTR)L"\uE7EF";
+    SetMenuItemInfoW(menu, GetMenuItemCount(menu) - 1, TRUE, &mi);
 }
 
 bool ProfilesMenuCommand(int cmd, UINT base) {

@@ -87,8 +87,7 @@ static void MakeFonts() {
     s_fLabel = make(L"Segoe UI Variable Text", S(12), FontStyleRegular);
     s_fGlyph = MakeIconFont(S(10));
     if (s_editFont) DeleteObject(s_editFont);
-    s_editFont = CreateFontW(-(int)std::round(S(13)), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                             OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+    s_editFont = MakeEditFont(S(13));
     if (s_fieldBrush) DeleteObject(s_fieldBrush);
     s_fieldBrush = CreateSolidBrush(ToColorRef(FieldBg()));
 }
@@ -96,7 +95,7 @@ static void MakeFonts() {
 static void Paint(HDC hdc) {
     RECT rc;
     GetClientRect(s_popup, &rc);
-    PaintBuffered(hdc, rc, true, [&](Graphics& g) {
+    PaintBuffered(hdc, rc, true, [&](UiGraphics& g) {
         const Theme& T = g_th;
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);

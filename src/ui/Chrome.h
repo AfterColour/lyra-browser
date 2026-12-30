@@ -95,8 +95,8 @@ void SetTabInsertHint(int index);
 int TabInsertHint();
 struct Tab;
 // A tab as it looks when open (field colour, border, icon, title) in `r`: the dragged tab.
-void DrawTabFace(Graphics& g, const Tab& t, const RectF& r);
-void DrawTabIcon(Graphics& g, const Tab& t, const RectF& r);   // the site's icon or letter, at any size
+void DrawTabFace(UiGraphics& g, const Tab& t, const RectF& r);
+void DrawTabIcon(UiGraphics& g, const Tab& t, const RectF& r);   // the site's icon or letter, at any size
 // Use instead of assigning g_hover: starts the hover fade.
 void SetHover(const Hit& h);
 // Advances tab and hover animations; returns true while anything still moves.
@@ -127,6 +127,7 @@ extern std::unique_ptr<Font> g_fText, g_fTab, g_fTabBold, g_fIcon, g_fIconSm, g_
 
 // Fonts and the address field font; call after a DPI or toolbar size change.
 void RebuildResources();
+bool AddressFontFollow();   // the address field's font by its text; true when it changed (then PositionEdit)
 void ReleaseResources();
 // Paints the chrome and the empty page area inside `rc` (client coordinates).
 void PaintChrome(HDC hdc, const RECT& rc);

@@ -88,7 +88,7 @@ std::vector<BYTE> Rows(int px, uint32_t& side) {
 void Paint(HDC hdc) {
     RECT rc;
     GetClientRect(s_popup, &rc);
-    PaintBuffered(hdc, rc, true, [&](Graphics& g) {
+    PaintBuffered(hdc, rc, true, [&](UiGraphics& g) {
         const Theme& T = g_th;
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);

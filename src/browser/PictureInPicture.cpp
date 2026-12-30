@@ -341,7 +341,7 @@ void RenderOverlay() {
     if (!dib) { ReleaseDC(nullptr, screen); return; }
     {
         Bitmap canvas(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits);
-        Graphics g(&canvas);
+        UiGraphics g(&canvas);
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
         g.Clear(Color(0, 0, 0, 0));

@@ -52,9 +52,10 @@ int s_repaints = 0;                  // rendering updates still to wait for (see
 // When WebKit reports the page drawn its tiles are painted, but the compositor still fades new
 // tiles in (TextureMapperSparseBackingStore: 160 ms over the empty background). A tab coming
 // forward always gets new tiles - a "ready" (parked) view lies outside the window and keeps none
-// - so the cover waits for two full updates and then that fade-in before it dissolves. The cover
-// shows the same page, so the wait is not seen.
-constexpr DWORD kTileFadeInMs = 160, kSettleMs = kTileFadeInMs + 70;
+// - so the cover waits for two full updates and then that fade-in before it goes. The cover shows
+// the same page, so the wait is not seen - unless the page is used meanwhile (TransitionInput), or
+// the cover shows the tab being left: then it goes with the second update, a frame on the way.
+constexpr DWORD kTileFadeInMs = 160, kSettleMs = kTileFadeInMs + 70, kShortSettleMs = 20;
 DWORD s_timeoutMs = 2000, s_settleMs = kSettleMs;
 bool s_waitLoad = false;             // the cover waits for didFinish first (a new tab)
 
@@ -330,13 +331,13 @@ bool ShowCover(const Picture* pic) {
     return true;
 }
 
-// The cover (shown or kept) now waits for `to` to draw.
-void WaitFor(Tab* to) {
+// The cover (shown or kept) now waits for `to` to draw. `own`: it shows that tab already.
+void WaitFor(Tab* to, bool own) {
     const DWORD now = GetTickCount();
     s_shownAt = now;
     s_fadeAt = s_paintedAt = 0;
     // The first update may come while the page is still waking up: wait for a second one too.
-    s_settleMs = kSettleMs;
+    s_settleMs = own ? kSettleMs : kShortSettleMs;
     s_timeoutMs = 4000;                          // a page waking up may take a while: no empty area meanwhile
     s_repaints = 2;
     s_waitTab = to->id;
@@ -360,6 +361,7 @@ void TransitionBegin(Tab* from, Tab* to) {
     // and only failing those the tab being left.
     const Picture* pic = PictureOf(to->id);
     if (!pic && IsStartPageUrl(to->url)) pic = Fitting(&s_startPicture);
+    const bool own = pic != nullptr;
     if (!pic && OverviewActive()) {                 // (its card shows the tab meanwhile)
         if (CoverUp()) HideCover();
         return;
@@ -368,7 +370,7 @@ void TransitionBegin(Tab* from, Tab* to) {
     if (!to->page) { if (CoverUp()) HideCover(); return; }
     if (pic) { if (!ShowCover(pic)) return; }
     else if (!CoverUp()) return;                    // nothing to show: no cover (as before)
-    WaitFor(to);
+    WaitFor(to, own);
 }
 
 bool TransitionCoverFrom(Tab* from, bool startPage) {
@@ -438,6 +440,8 @@ void TransitionTick() {
     if (!ready && now - s_shownAt < s_timeoutMs) return;
     if (!ready)                                     // (an empty page area may show now: logged)
         Log("transition: tab#%llu has not drawn after %lu ms, cover taken away", s_waitTab, (unsigned long)(now - s_shownAt));
+    static const bool timed = GetEnvironmentVariableW(L"LYRA_PAGE_PERF", nullptr, 0) != 0;
+    if (timed) Log("transition: tab#%llu covered for %lu ms (%lu until it had drawn)", s_waitTab, (unsigned long)(now - s_shownAt), (unsigned long)(s_paintedAt ? s_paintedAt - s_shownAt : 0));
     HideCover();
     // What is on screen now is the tab itself, drawn: its picture for the next time (and the
     // start page's for new tabs). Not yet: painting waits while it is taken, and tabs still move.
@@ -485,6 +489,19 @@ HBITMAP TransitionPicture(unsigned long long tabId) {
     const Tab* t = p ? nullptr : FindTab(tabId).get();
     if (t && (IsStartPageUrl(t->url) || s_fresh.count(tabId))) p = Fitting(&s_startPicture);
     return p ? p->bmp : nullptr;
+}
+
+void TransitionInput(const MSG& msg) {
+    if (!s_waitTab || !CoverUp()) return;
+    switch (msg.message) {
+    case WM_MOUSEWHEEL: case WM_MOUSEHWHEEL: case WM_KEYDOWN: case WM_POINTERWHEEL: case WM_POINTERHWHEEL: break;
+    case WM_LBUTTONDOWN: case WM_RBUTTONDOWN:
+        if (msg.hwnd == g_hWnd) return;              // on the tabs or the toolbar
+        break;
+    default: return;
+    }
+    s_settleMs = 0;                                  // (what is drawn already shows now, the rest once it is)
+    if (s_paintedAt) TransitionTick();
 }
 
 bool TransitionCovering() { return CoverUp(); }

@@ -97,7 +97,7 @@ HICON BadgeIcon(const Profile& p) {
     const int px = GetSystemMetrics(SM_CXSMICON);
     Bitmap bmp(px, px, PixelFormat32bppARGB);
     {
-        Graphics g(&bmp);
+        UiGraphics g(&bmp);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
         g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
         g.Clear(Color(0, 0, 0, 0));

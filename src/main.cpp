@@ -16,6 +16,7 @@
 // ============================================================================
 #include <WebKit/WKTextChecker.h>
 #include "common/Platform.h"
+#include "ui/TabTransition.h"
 #include "ui/Windows.h"
 #include <tlhelp32.h>
 #include <shlwapi.h>
@@ -346,6 +347,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0)) {
         WindowsIdle(msg);                                // (the message's window is the current one)
+        TransitionInput(msg);
         if (LinkPreviewHandleKey(msg)) continue;
         if (MiniWindowHandleKey(msg)) continue;
         if (ShortcutsCapture(msg)) continue;             // Settings > Keyboard: new keys for a command

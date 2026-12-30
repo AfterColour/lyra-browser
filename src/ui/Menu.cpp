@@ -21,13 +21,16 @@ constexpr float kItemH = 32, kSepH = 9;
 constexpr float kIconX = 13, kIconW = 20, kTextGap = 10;
 constexpr float kRightPad = 14, kArrowW = 18, kKeysGap = 32;
 constexpr float kMinW = 210, kMaxW = 460;
-constexpr UINT kTimerPill = 1, kTimerSub = 2;
+constexpr UINT kTimerPill = 1, kTimerSub = 2, kTimerScroll = 3;
+constexpr float kMinItemH = 28;                // rows no lower than this: a longer menu scrolls
+constexpr float kStripH = 24;                  // the arrows at the ends of a menu that scrolls
 constexpr UINT kSubDelayMs = 230;
 constexpr float kSliderH = 50;                 // an item with a slider: text, then the track
 constexpr int kSliderStep = 5;
 
 struct Slider { HMENU menu; UINT id; int value, max; std::function<void(int)> changed; };
 std::vector<std::unique_ptr<Slider>> s_sliders;
+POINT s_movePt = { LONG_MIN, LONG_MIN };       // where the pointer was last seen
 int s_dragLevel = -1, s_dragItem = -1;         // the slider under the pressed button
 struct Side { HMENU menu; UINT id, sideId; const wchar_t* glyph; };
 std::vector<Side> s_sides;
@@ -56,6 +59,9 @@ struct Level {
     int hover = -1;
     bool iconCol = false, arrows = false, sides = false;
     int w = 0, h = 0;
+    float full = 0, scroll = 0;              // all the items, and how far they are scrolled (a menu taller than the screen)
+    bool Scrolls() const { return full > (float)h + 0.5f; }
+    float MaxScroll() const { return std::max(0.f, full - (float)h); }
     float pillY = 0, pillH = 0, pillA = 0;   // the highlight, as drawn
     bool pillMoving = false;                 // it glides or fades (PillTick)
     double lastStep = 0;
@@ -138,7 +144,7 @@ std::vector<Item> ReadMenu(HMENU m) {
 void Layout(Level& L, float itemH = kItemH) {
     HDC dc = GetDC(nullptr);
     {
-        Graphics g(dc);
+        UiGraphics g(dc);
         StringFormat sf(StringFormat::GenericTypographic());
         float textW = 0, keysW = 0;
         for (auto& it : L.items) {
@@ -166,10 +172,11 @@ void Layout(Level& L, float itemH = kItemH) {
         it.h = it.sep ? S(kSepH * itemH / kItemH) : S(it.slider ? kSliderH * itemH / kItemH : itemH);
         y += it.h;
     }
-    L.h = (int)std::ceil(y + S(kPad));
+    L.full = y + S(kPad);
+    L.h = (int)std::ceil(L.full);
 }
 
-RectF ItemRect(const Level& L, const Item& it) { return RectF(S(kPad), it.y, (float)L.w - S(kPad) * 2, it.h); }
+RectF ItemRect(const Level& L, const Item& it) { return RectF(S(kPad), it.y - L.scroll, (float)L.w - S(kPad) * 2, it.h); }
 
 RectF SideRect(const Level& L, const Item& it) {
     const RectF r = ItemRect(L, it);
@@ -212,16 +219,21 @@ int LevelOf(HWND h) {
 
 void Paint(Level& L, HDC hdc) {
     RECT rc = { 0, 0, L.w, L.h };
-    PaintBuffered(hdc, rc, true, [&](Graphics& g) {
+    PaintBuffered(hdc, rc, true, [&](UiGraphics& g) {
         const Theme& T = g_th;
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);
         g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
         SolidBrush bg(MenuBg());
         g.FillRectangle(&bg, 0, 0, L.w, L.h);
+        const GraphicsState whole = g.Save();
+        if (L.Scrolls()) {
+            const float top = L.scroll > 0.5f ? S(kStripH) : 0, bottom = L.scroll < L.MaxScroll() - 0.5f ? S(kStripH) : 0;
+            g.SetClip(RectF(0, top, (float)L.w, (float)L.h - top - bottom));
+        }
         if (L.pillA > 0.01f) {
             const bool pressed = s_downInside && (GetKeyState(VK_LBUTTON) & 0x8000) && L.hover >= 0;
-            FillRound(g, WithAlpha(pressed ? T.pressed : T.hover, L.pillA), RectF(S(kPad), L.pillY, (float)L.w - S(kPad) * 2, L.pillH), S(6));
+            FillRound(g, WithAlpha(pressed ? T.pressed : T.hover, L.pillA), RectF(S(kPad), L.pillY - L.scroll, (float)L.w - S(kPad) * 2, L.pillH), S(6));
         }
         StringFormat sf(StringFormat::GenericTypographic());
         sf.SetFormatFlags(sf.GetFormatFlags() | StringFormatFlagsNoWrap);
@@ -233,6 +245,7 @@ void Paint(Level& L, HDC hdc) {
         for (size_t i = 0; i < L.items.size(); ++i) {
             const Item& it = L.items[i];
             const RectF r = ItemRect(L, it);
+            if (r.GetBottom() < 0 || r.Y > (float)L.h) continue;
             if (it.sep) {
                 const float y = std::floor(r.Y + r.Height / 2) + 0.5f;
                 g.DrawLine(&sep, r.X + S(8), y, r.GetRight() - S(8), y);
@@ -294,6 +307,11 @@ void Paint(Level& L, HDC hdc) {
             }
             g.DrawString(it.text.c_str(), -1, s_fText.get(), RectF(x, r.Y, std::max(0.f, right - keysW - x), r.Height), &sf, &tb);
         }
+        g.Restore(whole);
+        if (L.Scrolls()) {
+            if (L.scroll > 0.5f) DrawGlyph(g, L"\uE70E", RectF(0, 0, (float)L.w, S(kStripH)), T.text2, s_fIconSm.get());
+            if (L.scroll < L.MaxScroll() - 0.5f) DrawGlyph(g, L"\uE70D", RectF(0, (float)L.h - S(kStripH), (float)L.w, S(kStripH)), T.text2, s_fIconSm.get());
+        }
     });
 }
 
@@ -346,6 +364,28 @@ bool PillTick() {
     return any;
 }
 
+// Which end of a scrolling menu the point (client coordinates) is on: -1 the arrow up, 1 the arrow down.
+int StripAt(const Level& L, float y) {
+    if (!L.Scrolls()) return 0;
+    if (L.scroll > 0.5f && y < S(kStripH)) return -1;
+    return L.scroll < L.MaxScroll() - 0.5f && y >= (float)L.h - S(kStripH) ? 1 : 0;
+}
+
+void ScrollBy(Level& L, float by) {
+    const float to = std::clamp(L.scroll + by, 0.f, L.MaxScroll());
+    if (to == L.scroll) return;
+    L.scroll = to;
+    InvalidateRect(L.wnd, nullptr, FALSE);
+}
+
+// The item reached with the keyboard comes into view.
+void ScrollTo(Level& L, const Item& it) {
+    if (!L.Scrolls()) return;
+    const float gap = S(kStripH) + S(4), y = it.y - L.scroll;
+    if (y < gap) ScrollBy(L, y - gap);
+    else if (y + it.h > (float)L.h - gap) ScrollBy(L, y + it.h - ((float)L.h - gap));
+}
+
 void SetHover(int li, int idx, bool jump = false) {
     if (li < 0 || li >= (int)s_levels.size()) return;
     Level& L = s_levels[li];
@@ -381,7 +421,8 @@ bool OpenLevel(HMENU menu, int x, int y, UINT flags, const RECT* parentItem) {
     MONITORINFO mi = { sizeof(mi) };
     GetMonitorInfoW(mon, &mi);
     const RECT wa = mi.rcWork;
-    for (float ih = kItemH - 2; L.h > wa.bottom - wa.top && ih >= 22; ih -= 2) Layout(L, ih);
+    for (float ih = kItemH - 2; L.h > wa.bottom - wa.top && ih >= kMinItemH; ih -= 2) Layout(L, ih);
+    L.h = std::min(L.h, (int)(wa.bottom - wa.top));      // (still too tall: it scrolls)
     int left, top;
     if (parentItem) {
         left = parentItem->right - (int)S(2);
@@ -442,6 +483,7 @@ void HitAt(POINT pt, int& li, int& idx) {
         li = i;
         const float cy = (float)(pt.y - wr.top), cx = (float)(pt.x - wr.left);
         const Level& L = s_levels[i];
+        if (StripAt(L, cy)) return;
         for (size_t k = 0; k < L.items.size(); ++k) {
             const RectF r = ItemRect(L, L.items[k]);
             if (cy >= r.Y && cy < r.GetBottom() && cx >= r.X && cx < r.GetRight()) { idx = (int)k; break; }
@@ -480,6 +522,11 @@ void OnMouseMove(POINT pt) {
         return;
     }
     const Level& L = s_levels[li];
+    {
+        POINT c = pt;
+        ScreenToClient(L.wnd, &c);
+        if (StripAt(L, (float)c.y)) SetTimer(L.wnd, kTimerScroll, 15, nullptr);     // (it stops by itself)
+    }
     if (idx >= 0 && !L.items[idx].enabled) idx = -1;
     bool side = false;
     if (idx >= 0 && L.items[idx].side) {
@@ -509,7 +556,7 @@ void MoveHover(int dir) {
     int i = L.hover;
     for (int step = 0; step < n; ++step) {
         i = (i < 0) ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n;
-        if (L.items[i].Selectable()) { SetHover((int)s_levels.size() - 1, i); return; }
+        if (L.items[i].Selectable()) { ScrollTo(L, L.items[i]); SetHover((int)s_levels.size() - 1, i); return; }
     }
 }
 
@@ -551,7 +598,7 @@ void HandleChar(wchar_t ch) {
         const Item& it = L.items[i];
         if (!it.Selectable()) continue;
         const wchar_t first = it.mnemonic ? it.mnemonic : (it.text.empty() ? 0 : (wchar_t)towlower(it.text[0]));
-        if (first == ch) { SetHover(last, (int)i); if (it.mnemonic) Activate(last, (int)i, true); return; }
+        if (first == ch) { ScrollTo(L, it); SetHover(last, (int)i); if (it.mnemonic) Activate(last, (int)i, true); return; }
     }
 }
 
@@ -560,7 +607,9 @@ bool Filter(MSG& m) {
     switch (m.message) {
     case WM_MOUSEMOVE: case WM_NCMOUSEMOVE:
         if (s_dragLevel >= 0) { SliderDrag(m.pt); return true; }
-        OnMouseMove(m.pt);
+        // Windows sends one also when only what lies under a resting pointer has changed (the menu
+        // scrolled with the keyboard): that must not take the highlight from the item reached.
+        if (m.pt.x != s_movePt.x || m.pt.y != s_movePt.y) { s_movePt = m.pt; OnMouseMove(m.pt); }
         return true;
     case WM_LBUTTONDOWN: case WM_RBUTTONDOWN: case WM_MBUTTONDOWN: case WM_XBUTTONDOWN:
     case WM_NCLBUTTONDOWN: case WM_NCRBUTTONDOWN: case WM_NCMBUTTONDOWN:
@@ -595,6 +644,11 @@ bool Filter(MSG& m) {
         HitAt(m.pt, li, idx);
         if (idx >= 0 && s_levels[li].items[idx].slider)
             SliderSet(li, idx, s_levels[li].items[idx].slider->value + (GET_WHEEL_DELTA_WPARAM(m.wParam) > 0 ? kSliderStep : -kSliderStep));
+        else if (li >= 0 && s_levels[li].Scrolls()) {
+            CloseLevelsFrom(li + 1);
+            ScrollBy(s_levels[li], -(float)GET_WHEEL_DELTA_WPARAM(m.wParam) / WHEEL_DELTA * S(kItemH) * 3);
+            OnMouseMove(m.pt);
+        }
         return true;
     }
     case WM_MBUTTONUP: case WM_XBUTTONUP: case WM_MOUSEHWHEEL:
@@ -628,6 +682,17 @@ LRESULT CALLBACK MenuProc(HWND h, UINT msg, WPARAM wParam, LPARAM lParam) {
         const int li = LevelOf(h);
         if (wParam == kTimerPill) {
             if (li < 0 || !PillStep(s_levels[li])) KillTimer(h, kTimerPill);
+            return 0;
+        }
+        if (wParam == kTimerScroll) {                    // the pointer rests on an arrow
+            POINT p;
+            GetCursorPos(&p);
+            RECT r;
+            GetWindowRect(h, &r);
+            const int way = li >= 0 && PtInRect(&r, p) ? StripAt(s_levels[li], (float)(p.y - r.top)) : 0;
+            if (!way) { KillTimer(h, kTimerScroll); return 0; }
+            CloseLevelsFrom(li + 1);
+            ScrollBy(s_levels[li], way * S(5));
             return 0;
         }
         if (wParam == kTimerSub) {
@@ -702,6 +767,7 @@ int MenuTrack(HMENU menu, UINT flags, int x, int y, HWND owner, HMENU* chosenMen
     s_resultPos = -1;
     s_subLevel = s_subItem = -1;
     s_dragLevel = s_dragItem = -1;
+    s_movePt = { LONG_MIN, LONG_MIN };
     s_openedAt = GetTickCount();
     GetCursorPos(&s_openPt);
     if (!OpenLevel(menu, x, y, flags, nullptr)) { s_active = false; return 0; }

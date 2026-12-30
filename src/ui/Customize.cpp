@@ -620,7 +620,7 @@ bool CustomizeSetCursor(int x, int y) {
     return true;
 }
 
-void CustomizePaint(Graphics& g) {
+void CustomizePaint(UiGraphics& g) {
     if (!s_active) return;
     const Theme& T = g_th;
     const Layout& L = g_L;

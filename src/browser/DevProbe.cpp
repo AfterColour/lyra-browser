@@ -34,6 +34,8 @@ static void OnProbeDone(WKTypeRef result, WKErrorRef error, void* ctx) {
     else if (error) s = "(error)";
     else s = "(no result)";
     Log("probe tab#%llu: %s", (unsigned long long)(uintptr_t)ctx, s.c_str());
+    // LYRA_PROBE_OUT=<file>: the whole result is added to it (a line of the log holds 700 characters).
+    if (wchar_t out[MAX_PATH] = {}; GetEnvironmentVariableW(L"LYRA_PROBE_OUT", out, MAX_PATH)) std::ofstream(out, std::ios::binary | std::ios::app) << s << "\n";
     if (GetEnvironmentVariableW(L"LYRA_PROBE_SNAPSHOT", nullptr, 0))
         if (TabHere t = FindTab((unsigned long long)(uintptr_t)ctx); t && t->page) WKPageTakeSnapshot(t->page, 1600, 1200, OnSnapshot, nullptr);
 }

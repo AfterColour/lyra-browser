@@ -78,7 +78,7 @@ static Color Lighter(const Color& c, int d) {
 static void Paint(HDC hdc) {
     RECT rc;
     GetClientRect(s_popup, &rc);
-    PaintBuffered(hdc, rc, true, [&](Graphics& g) {
+    PaintBuffered(hdc, rc, true, [&](UiGraphics& g) {
         const Theme& T = g_th;
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);

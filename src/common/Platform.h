@@ -63,3 +63,4 @@ using std::max;
 #pragma comment(lib, "uuid.lib")
 
 using namespace Gdiplus;
+#include "ui/Fonts.h"

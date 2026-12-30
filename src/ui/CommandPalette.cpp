@@ -434,7 +434,7 @@ void CloseSelectedTab() {
 void Paint(HDC hdc) {
     RECT rc;
     GetClientRect(s_wnd, &rc);
-    PaintBuffered(hdc, rc, true, [&](Graphics& g) {
+    PaintBuffered(hdc, rc, true, [&](UiGraphics& g) {
         const Theme& T = g_th;
         const float w = (float)rc.right;
         SolidBrush bg(Bg());
@@ -602,8 +602,7 @@ static void ShowPalette(bool tabs) {
     const BOOL dark = g_dark;
     DwmSetWindowAttribute(s_wnd, kDwmDarkMode, &dark, sizeof(dark));
     s_bgBrush = CreateSolidBrush(ToColorRef(Bg()));
-    s_editFont = CreateFontW(-(int)std::round(S(16)), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                             OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+    s_editFont = MakeEditFont(S(16));
     s_edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 0, 0, 10, 10, s_wnd,
                              (HMENU)(INT_PTR)kEditId, hi, nullptr);
     SetWindowTheme(s_edit, L"", L"");

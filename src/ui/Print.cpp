@@ -63,7 +63,7 @@ bool HeadersFit(const PaperGeo& p, const SheetGeo& s) {
     return s.top >= need && s.bottom >= need;
 }
 
-void DrawHeadersFooters(Graphics& g, const PaperGeo& p, const SheetGeo& s, float scale, float x0, float y0,
+void DrawHeadersFooters(UiGraphics& g, const PaperGeo& p, const SheetGeo& s, float scale, float x0, float y0,
                         const PrintTexts& texts, int number, int total) {
     if (!HeadersFit(p, s)) return;
     const float px = 8.f / 72.f * p.dpiY * scale;     // 8 pt
@@ -240,7 +240,7 @@ void OnPageImage(const void* pixels, uint32_t width, uint32_t height, uint32_t b
     StretchDIBits(job->dc, G.left - P.offX, G.top - P.offY, destW, destH, 0, 0, (int)width, (int)height,
                   pixels, &bmi, DIB_RGB_COLORS, SRCCOPY);
     if (job->settings.headers) {
-        Graphics g(job->dc);
+        UiGraphics g(job->dc);
         g.SetPageUnit(UnitPixel);
         DrawHeadersFooters(g, P, G, 1.f, (float)-P.offX, (float)-P.offY, job->texts,
                            (int)job->pages[job->next] + 1, (int)job->pageRects.size());

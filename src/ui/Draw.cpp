@@ -15,14 +15,14 @@ void AddRound(GraphicsPath& p, const RectF& r, float rad) {
     p.CloseFigure();
 }
 
-void FillRound(Graphics& g, const Color& c, const RectF& r, float rad) {
+void FillRound(UiGraphics& g, const Color& c, const RectF& r, float rad) {
     GraphicsPath p;
     AddRound(p, r, rad);
     SolidBrush b(c);
     g.FillPath(&b, &p);
 }
 
-void DrawGlyph(Graphics& g, const wchar_t* glyph, const RectF& r, const Color& c, Font* f) {
+void DrawGlyph(UiGraphics& g, const wchar_t* glyph, const RectF& r, const Color& c, Font* f) {
     StringFormat sf;
     sf.SetAlignment(StringAlignmentCenter);
     sf.SetLineAlignment(StringAlignmentCenter);
@@ -85,7 +85,7 @@ std::unique_ptr<Font> MakeIconFont(float px) {
     return std::make_unique<Font>(family, px, FontStyleRegular, UnitPixel);
 }
 
-std::wstring FitSite(Graphics& g, const std::wstring& site, const Font* f, float width) {
+std::wstring FitSite(UiGraphics& g, const std::wstring& site, const Font* f, float width) {
     StringFormat sf(StringFormat::GenericTypographic());
     sf.SetFormatFlags(sf.GetFormatFlags() | StringFormatFlagsNoWrap);
     auto fits = [&](const std::wstring& s) {
@@ -139,7 +139,7 @@ struct PaintBuffer {
 PaintBuffer s_kept;
 }
 
-void PaintBuffered(HDC hdc, const RECT& rc, bool opaque, const std::function<void(Graphics&)>& draw, bool fastBlend) {
+void PaintBuffered(HDC hdc, const RECT& rc, bool opaque, const std::function<void(UiGraphics&)>& draw, bool fastBlend) {
     const int w = rc.right - rc.left, h = rc.bottom - rc.top;
     if (w <= 0 || h <= 0) return;
     PaintBuffer own;
@@ -161,7 +161,7 @@ void PaintBuffered(HDC hdc, const RECT& rc, bool opaque, const std::function<voi
     for (int y = 0; y < h; ++y) memset(px + (size_t)y * stride, 0, (size_t)w * 4);   // (as a new bitmap)
     if (opaque) {
         {
-            Graphics g(buf->dc);
+            UiGraphics g(buf->dc);
             g.SetClip(Rect(0, 0, w, h));
             g.TranslateTransform(-(REAL)rc.left, -(REAL)rc.top);
             g.SetSmoothingMode(SmoothingModeHighQuality);
@@ -178,7 +178,7 @@ void PaintBuffered(HDC hdc, const RECT& rc, bool opaque, const std::function<voi
         }
     } else {
         Bitmap canvas(w, h, stride * 4, PixelFormat32bppPARGB, (BYTE*)px);
-        Graphics g(&canvas);
+        UiGraphics g(&canvas);
         g.TranslateTransform(-(REAL)rc.left, -(REAL)rc.top);
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);

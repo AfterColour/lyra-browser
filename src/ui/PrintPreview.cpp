@@ -364,7 +364,7 @@ RectF PartRect(const Item& it, int k) {
 RectF SwitchRect(const Item& it) { return RectF(it.r.GetRight() - S(40), it.r.Y + (it.r.Height - S(20)) / 2, S(40), S(20)); }
 bool IsSwitch(int id) { return id == kHeaders || id == kBackground; }
 
-void Text(Graphics& g, const std::wstring& s, Font* f, const RectF& r, const Color& c,
+void Text(UiGraphics& g, const std::wstring& s, Font* f, const RectF& r, const Color& c,
           StringAlignment h = StringAlignmentNear, StringAlignment v = StringAlignmentCenter) {
     StringFormat sf;
     sf.SetAlignment(h);
@@ -374,7 +374,7 @@ void Text(Graphics& g, const std::wstring& s, Font* f, const RectF& r, const Col
     SolidBrush b(c);
     g.DrawString(s.c_str(), -1, f, r, &sf, &b);
 }
-void Stroke(Graphics& g, const Color& c, const RectF& r, float rad) {
+void Stroke(UiGraphics& g, const Color& c, const RectF& r, float rad) {
     GraphicsPath p;
     AddRound(p, r, rad);
     Pen pen(c, 1.f);
@@ -394,7 +394,7 @@ void PositionEdit(const Geo& G) {
     if (IsWindowVisible(s_edit)) ShowWindow(s_edit, SW_HIDE);
 }
 
-void DrawSheets(Graphics& g, const Geo& G, const Pal& p) {
+void DrawSheets(UiGraphics& g, const Geo& G, const Pal& p) {
     SolidBrush bg(p.preview);
     g.FillRectangle(&bg, 0.f, 0.f, G.previewW, G.H);
     const int n = SheetCount();
@@ -457,7 +457,7 @@ void DrawSheets(Graphics& g, const Geo& G, const Pal& p) {
     }
 }
 
-void DrawPanel(Graphics& g, const Geo& G, const Pal& p) {
+void DrawPanel(UiGraphics& g, const Geo& G, const Pal& p) {
     SolidBrush bg(p.bg);
     g.FillRectangle(&bg, G.previewW, 0.f, G.panelW, G.H);
     Pen sep(p.border, 1.f);
@@ -563,7 +563,7 @@ void DrawPanel(Graphics& g, const Geo& G, const Pal& p) {
 void Paint(HDC hdc, const RECT& rc) {
     const Geo G = GetGeo();
     PositionEdit(G);
-    PaintBuffered(hdc, rc, true, [&](Graphics& g) {
+    PaintBuffered(hdc, rc, true, [&](UiGraphics& g) {
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
         const Pal p = P();
@@ -673,7 +673,7 @@ bool HitTest(float x, float y, int* id, int* part) {
         RectF r = IsSwitch(it.id) ? RectF(it.r.X - kLabelW(), it.r.Y, it.r.Width + kLabelW(), it.r.Height) : it.r;   // the whole row
         if (it.id == kSystem) {                         // just the text
             RectF box;
-            Graphics g(s_wnd);
+            UiGraphics g(s_wnd);
             g.MeasureString(it.label.c_str(), -1, s_fBody.get(), PointF(0, 0), &box);
             r.Width = box.Width;
         }
@@ -705,8 +705,7 @@ void MakeFonts() {
     s_fIcon = MakeIconFont(S(12));
     s_fCaption = MakeIconFont(S(10));
     if (s_editFont) DeleteObject(s_editFont);
-    s_editFont = CreateFontW(-(int)std::round(S(13)), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                             OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+    s_editFont = MakeEditFont(S(13));
     if (s_fieldBrush) DeleteObject(s_fieldBrush);
     s_fieldBrush = CreateSolidBrush(ToColorRef(P().field));
 }

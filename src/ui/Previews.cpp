@@ -46,7 +46,7 @@ bool Make(const std::wstring& picture, const std::wstring& preview) {
     const UINT h = std::max<UINT>(1, (UINT)((unsigned long long)src.GetHeight() * w / src.GetWidth()));
     Bitmap out(w, h, PixelFormat24bppRGB);
     {
-        Graphics g(&out);
+        UiGraphics g(&out);
         g.Clear(Color(255, 255, 255, 255));
         g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
         g.SetPixelOffsetMode(PixelOffsetModeHighQuality);

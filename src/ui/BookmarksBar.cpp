@@ -51,7 +51,7 @@ void Rebuild(const RectF& bar) {
     Font* font = g_fTab ? g_fTab.get() : g_fText.get();
     if (!font) return;
     Bitmap probe(1, 1, PixelFormat32bppPARGB);
-    Graphics pg(&probe);
+    UiGraphics pg(&probe);
     StringFormat sf(StringFormat::GenericTypographic());
     const float h = ItemH(bar), y = std::floor(bar.Y + (bar.Height - h) / 2);
     const float pad = S(8), icon = S(16), gap = S(6), maxText = S(150), between = S(2);
@@ -186,7 +186,7 @@ int BookmarksBarHitTest(const RectF& bar, float x, float y) {
     return -1;
 }
 
-void BookmarksBarPaint(Graphics& g, const RectF& bar, int hover, int pressed, float hoverAmount) {
+void BookmarksBarPaint(UiGraphics& g, const RectF& bar, int hover, int pressed, float hoverAmount) {
     if (bar.Width <= 0 || bar.Height <= 0) return;
     Rebuild(bar);
     const Theme& T = g_th;

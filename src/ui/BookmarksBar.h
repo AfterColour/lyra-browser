@@ -12,7 +12,7 @@ float BookmarksBarHeight();                // its height when shown (physical pi
 
 // Chrome.cpp: the items laid out in `bar` (cached), hit testing and drawing.
 int BookmarksBarHitTest(const RectF& bar, float x, float y);   // item index, -2 for "»", -1 none
-void BookmarksBarPaint(Graphics& g, const RectF& bar, int hover, int pressed, float hoverAmount);
+void BookmarksBarPaint(UiGraphics& g, const RectF& bar, int hover, int pressed, float hoverAmount);
 
 // MainWindow.cpp: what the mouse did on item `index` (-2: "»"; -1: the empty part of the bar).
 void BookmarksBarClick(int index, bool newTab);

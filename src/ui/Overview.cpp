@@ -175,10 +175,10 @@ void Raise(Layer& l) {                                     // over everything el
     s_scene->RemoveVisual(l.v.Get());
     s_scene->AddVisual(l.v.Get(), FALSE, nullptr);
 }
-Surface Paint(float w, float h, const std::function<void(Graphics&)>& draw) {
+Surface Paint(float w, float h, const std::function<void(UiGraphics&)>& draw) {
     Bitmap b(std::max(1, (int)std::ceil(w)), std::max(1, (int)std::ceil(h)), PixelFormat32bppPARGB);
     {
-        Graphics g(&b);
+        UiGraphics g(&b);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);
         g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
@@ -187,7 +187,7 @@ Surface Paint(float w, float h, const std::function<void(Graphics&)>& draw) {
     }
     return CompUpload(b);
 }
-void StrokeRound(Graphics& g, const Color& c, const RectF& r, float rad, float width) {
+void StrokeRound(UiGraphics& g, const Color& c, const RectF& r, float rad, float width) {
     GraphicsPath p;
     AddRound(p, r, rad);
     Pen pen(c, width);
@@ -214,7 +214,7 @@ void DrawCard(Card& c, const Tab& t) {
     const bool newLook = look != c.look;
     if (newLook) {
         c.look = look;
-        c.title.v->SetContent(Paint(s_cw, s_titleH, [&](Graphics& g) {
+        c.title.v->SetContent(Paint(s_cw, s_titleH, [&](UiGraphics& g) {
             const float ic = std::floor(S(16)), y = std::floor((s_titleH - ic) / 2);
             float x = S(2), right = s_cw - S(2);
             DrawTabIcon(g, t, RectF(x, y, ic, ic));
@@ -242,7 +242,7 @@ void DrawCard(Card& c, const Tab& t) {
         c.thumbAt = at;
     } else if (at == 1 && (newLook || c.thumbAt != 1)) {   // no picture: the site's icon
         c.pw = (int)s_cw; c.ph = (int)std::ceil(s_ch);
-        c.pic.v->SetContent(Paint(s_cw, s_ch, [&](Graphics& g) {
+        c.pic.v->SetContent(Paint(s_cw, s_ch, [&](UiGraphics& g) {
             g.Clear(With(g_th.page, 255));
             const float k = 2.5f, d = std::floor(S(16));
             g.TranslateTransform(std::floor((s_cw - d * k) / 2), std::floor((s_ch - d * k) / 2));
@@ -255,11 +255,11 @@ void DrawCard(Card& c, const Tab& t) {
 
 void SharedPictures() {
     const float m = S(5), rad = S(8);
-    s_edgePic = Paint(s_cw, s_ch, [&](Graphics& g) {
+    s_edgePic = Paint(s_cw, s_ch, [&](UiGraphics& g) {
         StrokeRound(g, g_dark ? Color(38, 255, 255, 255) : Color(34, 0, 0, 0), RectF(.5f, .5f, std::floor(s_cw) - 1, std::floor(s_ch) - 1), rad, 1);
     });
     auto ring = [&](const Color& c, float width) {
-        return Paint(s_cw + 2 * m, s_ch + 2 * m, [&](Graphics& g) {
+        return Paint(s_cw + 2 * m, s_ch + 2 * m, [&](UiGraphics& g) {
             StrokeRound(g, c, RectF(m - S(3), m - S(3), s_cw + S(6), s_ch + S(6)), rad + S(3), width);
         });
     };
@@ -267,7 +267,7 @@ void SharedPictures() {
     s_hoverPic = ring(With(g_th.text, 70), S(1.5f));
     const float d = std::floor(S(22));
     auto close = [&](bool hot) {
-        return Paint(d, d, [&](Graphics& g) {
+        return Paint(d, d, [&](UiGraphics& g) {
             FillRound(g, Back(), RectF(0, 0, d, d), S(6));
             if (hot) FillRound(g, g_th.hover, RectF(0, 0, d, d), S(6));
             DrawGlyph(g, L"\uE711", RectF(0, 0, d, d), hot ? g_th.text : g_th.icon, g_fCaption.get());
@@ -275,7 +275,7 @@ void SharedPictures() {
     };
     s_closePic = close(false);
     s_closeHotPic = close(true);
-    s_barPic = Paint(S(3), s_ch, [&](Graphics& g) { FillRound(g, g_th.accent, RectF(0, 0, S(3), s_ch), S(1.5f)); });
+    s_barPic = Paint(S(3), s_ch, [&](UiGraphics& g) { FillRound(g, g_th.accent, RectF(0, 0, S(3), s_ch), S(1.5f)); });
 }
 
 void Run();
@@ -388,7 +388,7 @@ void Arrange() {
         s_ring.v->SetContent(s_ringPic.Get());
         s_hoverRing.v->SetContent(s_hoverPic.Get());
         s_bar.v->SetContent(s_barPic.Get());
-        s_plus.v->SetContent(Paint(s_cw, s_ch, [&](Graphics& g) {
+        s_plus.v->SetContent(Paint(s_cw, s_ch, [&](UiGraphics& g) {
             GraphicsPath p;
             AddRound(p, RectF(.5f, .5f, std::floor(s_cw) - 1, std::floor(s_ch) - 1), S(8));
             SolidBrush b(With(g_th.text, g_dark ? 14 : 11));
@@ -475,7 +475,7 @@ void Arrange() {
         }
         if (look != n.look) {
             n.look = look;
-            n.l.v->SetContent(Paint(n.frame.Width, n.frame.Height, [&](Graphics& gr) {
+            n.l.v->SetContent(Paint(n.frame.Width, n.frame.Height, [&](UiGraphics& gr) {
                 const Color c = TabGroupColor(g.color);
                 const RectF r(.75f, .75f, std::floor(n.frame.Width) - 1.5f, std::floor(n.frame.Height) - 1.5f);
                 FillRound(gr, With(c, g_dark ? 22 : 16), r, S(12));
@@ -504,7 +504,7 @@ void Arrange() {
     }
     if (!matches && !s_filter.empty()) {
         const float w = std::min((float)s_w, S(560)), h = S(60);
-        s_note.v->SetContent(Paint(w, h, [&](Graphics& g) {
+        s_note.v->SetContent(Paint(w, h, [&](UiGraphics& g) {
             StringFormat f;
             f.SetAlignment(StringAlignmentCenter);
             SolidBrush b(g_th.text2);

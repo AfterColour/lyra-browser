@@ -28,6 +28,7 @@ void TransitionTick();                               // TIMER_TRANSITION
 // For the tab overview (ui/Overview): the whole page as a picture (a DIB section, kept here).
 HBITMAP TransitionPictureNow(const Tab& t);          // the open tab, as it is now
 HBITMAP TransitionPicture(unsigned long long tabId); // what is kept of a tab; null if nothing
+void TransitionInput(const MSG& msg);                 // the page is being used: no waiting for the last touches
 bool TransitionCovering();                           // a cover is up over the page area
 void TransitionCancel();                             // resize, move, fullscreen, closing
 void TransitionForget(unsigned long long tabId);     // the tab closed

@@ -101,7 +101,7 @@ void Render() {
     memset(s_bits, 0, (size_t)s_bmpSize.cx * s_bmpSize.cy * 4);
     {
         Bitmap canvas(s_bmpSize.cx, s_bmpSize.cy, s_bmpSize.cx * 4, PixelFormat32bppPARGB, (BYTE*)s_bits);
-        Graphics g(&canvas);
+        UiGraphics g(&canvas);
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);

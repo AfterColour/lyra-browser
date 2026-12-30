@@ -54,7 +54,7 @@ void MakeFonts() {
 float TextH(const std::wstring& text, const Font* f, float width) {
     if (text.empty()) return 0;
     static Bitmap bmp(1, 1, PixelFormat32bppPARGB);
-    Graphics g(&bmp);
+    UiGraphics g(&bmp);
     StringFormat sf(StringFormat::GenericTypographic());
     RectF box;
     g.MeasureString(text.c_str(), -1, f, RectF(0, 0, width, 2000), &sf, &box);
@@ -184,7 +184,7 @@ void Rebuild() {
 void Paint(HDC hdc) {
     RECT rc;
     GetClientRect(s_popup, &rc);
-    PaintBuffered(hdc, rc, true, [&](Graphics& g) {
+    PaintBuffered(hdc, rc, true, [&](UiGraphics& g) {
         const Theme& T = g_th;
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);

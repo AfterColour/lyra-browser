@@ -193,7 +193,7 @@ static std::unique_ptr<Bitmap> Normalize(Bitmap& src) {
     // A few KB can unpack to gigabytes: nothing larger than an icon is drawn.
     if (src.GetLastStatus() != Ok || src.GetWidth() == 0 || src.GetHeight() == 0 || src.GetWidth() > 2048 || src.GetHeight() > 2048) return nullptr;
     auto out = std::make_unique<Bitmap>(32, 32, PixelFormat32bppPARGB);
-    Graphics g(out.get());
+    UiGraphics g(out.get());
     g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
     g.SetPixelOffsetMode(PixelOffsetModeHalf);
     g.Clear(Color(0, 0, 0, 0));

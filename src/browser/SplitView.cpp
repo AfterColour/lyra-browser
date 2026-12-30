@@ -253,7 +253,7 @@ void RenderCover() {
     };
     half(nl, s_snapL, s_fillL);
     half(nr, s_snapR, s_fillR);
-    Graphics g(s_coverDC);
+    UiGraphics g(s_coverDC);
     g.SetSmoothingMode(SmoothingModeHighQuality);
     const Theme& T = g_th;
     const RECT& act = (ActiveTab() && ActiveTab()->id == s_left) ? nl : nr;
@@ -453,7 +453,7 @@ void SplitHidePartner() {
     if (Tab* p = SplitPartnerOf(*ActiveTab())) if (p->hwnd && IsWindowVisible(p->hwnd)) ShowWindow(p->hwnd, SW_HIDE);
 }
 
-void SplitPaint(Graphics& g) {
+void SplitPaint(UiGraphics& g) {
     if (!SplitShown() || g_fullScreenView || IsRectEmpty(&s_paneL)) return;
     const Theme& T = g_th;
     const RECT pa = PageArea();

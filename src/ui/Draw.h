@@ -4,12 +4,12 @@
 #include "common/Platform.h"
 
 void AddRound(GraphicsPath& p, const RectF& r, float rad);
-void FillRound(Graphics& g, const Color& c, const RectF& r, float rad);
-void DrawGlyph(Graphics& g, const wchar_t* glyph, const RectF& r, const Color& c, Font* f);
+void FillRound(UiGraphics& g, const Color& c, const RectF& r, float rad);
+void DrawGlyph(UiGraphics& g, const wchar_t* glyph, const RectF& r, const Color& c, Font* f);
 
 // A site's name that fits into `width`: a longer one loses its beginning, not its end, which says whose
 // site it is ("accounts.google.com.<long>.evil.example").
-std::wstring FitSite(Graphics& g, const std::wstring& site, const Font* f, float width);
+std::wstring FitSite(UiGraphics& g, const std::wstring& site, const Font* f, float width);
 
 // The icon font: Segoe Fluent Icons (Windows 11) or Segoe MDL2 Assets (Windows 10); if Windows has
 // neither (or a broken copy), Lyra's own resources\icons\LyraIcons.ttf with the same code points.
@@ -22,4 +22,4 @@ std::unique_ptr<Font> MakeIconFont(float px);
 //  - fastBlend (with !opaque): blending without gamma correction, about 20 times faster on a large
 //    window; text comes out a hair thinner. For frames of an animation; the still picture after it
 //    is painted without it.
-void PaintBuffered(HDC hdc, const RECT& rc, bool opaque, const std::function<void(Graphics&)>& draw, bool fastBlend = false);
+void PaintBuffered(HDC hdc, const RECT& rc, bool opaque, const std::function<void(UiGraphics&)>& draw, bool fastBlend = false);

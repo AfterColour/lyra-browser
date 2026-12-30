@@ -35,7 +35,7 @@ PrintTexts PrintTextsOf(const Tab& t);
 bool HeadersFit(const PaperGeo& p, const SheetGeo& s);
 // Draws them for page `number` of `total`. `scale` maps device pixels of the sheet to `g`'s units;
 // (x0, y0) is where the sheet's top left corner is in `g`.
-void DrawHeadersFooters(Graphics& g, const PaperGeo& p, const SheetGeo& s, float scale, float x0, float y0,
+void DrawHeadersFooters(UiGraphics& g, const PaperGeo& p, const SheetGeo& s, float scale, float x0, float y0,
                         const PrintTexts& texts, int number, int total);
 
 // Page ranges typed by the user: "1-3, 5, 8-" (1-based, inclusive; to = 0 means "to the end").

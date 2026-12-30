@@ -21,6 +21,7 @@ HWND   g_urlEdit = nullptr;
 WNDPROC g_oldEditProc = nullptr;
 
 HFONT  g_editFont = nullptr;
+bool   g_editCjk = false;
 
 HBRUSH g_editBrush = nullptr;
 
@@ -45,6 +46,7 @@ void ShowUrlEdit(const POINT* click) {
     Tab* t = ActiveTab();
     std::wstring text = (t && t->url != L"about:blank" && !IsInternalPageUrl(t->url)) ? t->url : L"";
     SetWindowTextW(g_urlEdit, text.c_str());
+    AddressFontFollow();
     PositionEdit();
     ShowWindow(g_urlEdit, SW_SHOW);
     SetFocus(g_urlEdit);
@@ -264,4 +266,4 @@ LRESULT CALLBACK UrlEditProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
 }
 
 // The state of one window (ui/Windows.h).
-LYRA_WINDOW_STATE(g_urlEdit, g_oldEditProc, g_editFont, g_editTextH);
+LYRA_WINDOW_STATE(g_urlEdit, g_oldEditProc, g_editFont, g_editCjk, g_editTextH);

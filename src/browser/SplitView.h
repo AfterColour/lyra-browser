@@ -43,7 +43,7 @@ void SplitRepaintTimer();
 void SplitCoverTimer();                              // TIMER_SPLIT_COVER                            // TIMER_SPLIT_REPAINT
 
 // DrawChrome, after the page area background: the gutter, the outline and the divider grip.
-void SplitPaint(Gdiplus::Graphics& g);
+void SplitPaint(UiGraphics& g);
 // The main window's mouse messages in the page area (divider drag, clicks on the gutter).
 // True if handled.
 bool SplitMouse(UINT msg, int x, int y);

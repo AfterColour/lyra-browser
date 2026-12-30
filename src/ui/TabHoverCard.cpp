@@ -93,7 +93,7 @@ std::wstring Site(const Tab& t) {
     return host.empty() ? DisplayUrl(url) : host;
 }
 
-float TextHeight(Graphics& g, const std::wstring& s, Font* f, float w, int maxLines, StringFormat& sf) {
+float TextHeight(UiGraphics& g, const std::wstring& s, Font* f, float w, int maxLines, StringFormat& sf) {
     RectF box;
     g.MeasureString(s.c_str(), -1, f, RectF(0, 0, w, 10000), &sf, &box);
     const float line = f->GetHeight(&g);
@@ -124,7 +124,7 @@ void Paint() {
     const int w = (int)std::round(S(264));
     const float pad = std::round(S(12)), innerW = (float)w - pad * 2;
     Bitmap probe(1, 1, PixelFormat32bppPARGB);
-    Graphics pg(&probe);
+    UiGraphics pg(&probe);
     StringFormat sfTitle(StringFormat::GenericTypographic());
     sfTitle.SetTrimming(StringTrimmingEllipsisWord);
     StringFormat sfLine(StringFormat::GenericTypographic());
@@ -165,7 +165,7 @@ void Paint() {
     HGDIOBJ old = SelectObject(mem, dib);
     {
         Bitmap canvas(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits);
-        Graphics g(&canvas);
+        UiGraphics g(&canvas);
         g.Clear(Color(0, 0, 0, 0));
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);

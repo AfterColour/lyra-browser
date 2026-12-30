@@ -108,7 +108,7 @@ static void Paint(HDC hdc) {
     HGDIOBJ old = SelectObject(mem, bmp);
     {
         const Theme& T = g_th;
-        Graphics g(mem);
+        UiGraphics g(mem);
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);
         g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);

@@ -54,7 +54,7 @@ void NoticeShow(const Tab& t, const RECT& screenRect) {
     RectF box;
     {
         Bitmap probe(1, 1, PixelFormat32bppPARGB);
-        Graphics pg(&probe);
+        UiGraphics pg(&probe);
         pg.MeasureString(text.c_str(), -1, font, PointF(0, 0), StringFormat::GenericTypographic(), &box);
     }
     const int h = (int)S(44);
@@ -72,7 +72,7 @@ void NoticeShow(const Tab& t, const RECT& screenRect) {
         HGDIOBJ old = SelectObject(mem, dib);
         {
             Bitmap canvas(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits);
-            Graphics g(&canvas);
+            UiGraphics g(&canvas);
             g.Clear(Color(0, 0, 0, 0));
             g.SetSmoothingMode(SmoothingModeHighQuality);
             g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);

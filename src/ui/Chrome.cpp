@@ -282,7 +282,7 @@ static std::wstring VpnLabel() {
 static float VpnWidth(float size) {
     if (CustomizeActive() || g_clientW < S(620) || !g_fTab) return size;
     static Bitmap bmp(1, 1, PixelFormat32bppPARGB);
-    Graphics mg(&bmp);
+    UiGraphics mg(&bmp);
     StringFormat sf(StringFormat::GenericTypographic());
     RectF box;
     mg.MeasureString(VpnLabel().c_str(), -1, g_fTab.get(), PointF(0, 0), &sf, &box);
@@ -330,7 +330,7 @@ static float UpdateWidth(float btn, bool* text) {
     if (!UpdaterReady() || CustomizeActive() || g_clientW < S(560)) return 0.f;
     if (g_clientW < S(860) || !g_fTab) return btn;
     static Bitmap bmp(1, 1, PixelFormat32bppPARGB);
-    Graphics mg(&bmp);
+    UiGraphics mg(&bmp);
     StringFormat sf(StringFormat::GenericTypographic());
     RectF box;
     mg.MeasureString(UpdateLabel(), -1, g_fTab.get(), PointF(0, 0), &sf, &box);
@@ -501,7 +501,7 @@ static float GroupLabelWidth(const TabGroup& g) {
     const std::wstring text = GroupLabelText(g);
     if (text.empty() || !g_fTab) return std::floor(S(22));
     static Bitmap bmp(1, 1, PixelFormat32bppPARGB);
-    Graphics mg(&bmp);
+    UiGraphics mg(&bmp);
     StringFormat sf(StringFormat::GenericTypographic());
     RectF box;
     mg.MeasureString(text.c_str(), -1, g_fTab.get(), PointF(0, 0), &sf, &box);
@@ -1040,7 +1040,7 @@ static Color Faded(const Color& c, float a) {
 // (not by the text line), centred on the button at whole pixels the way DWM does: one pixel
 // higher in a maximised window, one pixel to the right in a normal one (its 1-px border). Text drawing put it a pixel or two off and blurred its 1-px lines,
 // so the two glyphs showed double while the hover faded in or out.
-static void DrawSystemCaptionGlyph(Graphics& g, const wchar_t* glyph, const RectF& r, const Color& c, Font* f, bool zoomed) {
+static void DrawSystemCaptionGlyph(UiGraphics& g, const wchar_t* glyph, const RectF& r, const Color& c, Font* f, bool zoomed) {
     FontFamily family;
     if (!f || f->GetFamily(&family) != Ok) return;
     GraphicsPath path;
@@ -1355,7 +1355,7 @@ static RectF ZoomRect() {
     float w = S(42);
     if (g_fBadge) {
         static Bitmap bmp(1, 1, PixelFormat32bppPARGB);
-        Graphics mg(&bmp);
+        UiGraphics mg(&bmp);
         StringFormat sf(StringFormat::GenericTypographic());
         RectF box;
         const std::wstring text = ZoomText();
@@ -1500,23 +1500,17 @@ static std::unique_ptr<Font> MakeFont(const wchar_t* const* families, int count,
     return std::make_unique<Font>(L"Segoe UI", px, style, UnitPixel);
 }
 
-void RebuildResources() {
-    const std::wstring& family = UiActive().style.fontFamily;   // the layout's font, else Segoe UI
-    const wchar_t* ui[] = { family.c_str(), L"Segoe UI Variable Text", L"Segoe UI" };
-    const int uiFirst = family.empty() ? 1 : 0;
-    const ChromeDims d = CurrentDims();
-    g_fText    = MakeFont(ui + uiFirst, 3 - uiFirst, S(d.font + 1));
-    g_fTab     = MakeFont(ui + uiFirst, 3 - uiFirst, S(d.font));
-    g_fTabBold = MakeFont(ui + uiFirst, 3 - uiFirst, S(d.font), FontStyleBold);
-    g_fIcon    = MakeIconFont(S(d.icon));
-    g_fIconSm  = MakeIconFont(S(d.icon - 3));
-    g_fCaption = MakeIconFont(S(10));
-    g_fBadge   = MakeFont(ui + 1, 2, S(9), FontStyleBold);
+// The address field's font: another one for Chinese, Japanese and Korean text (ui/Fonts.h).
+static std::wstring AddressText() {
+    std::wstring text(g_urlEdit ? (size_t)GetWindowTextLengthW(g_urlEdit) : 0, L'\0');
+    if (!text.empty()) GetWindowTextW(g_urlEdit, &text[0], (int)text.size() + 1);
+    return text;
+}
 
+static void MakeAddressFont() {
+    const std::wstring& family = UiActive().style.fontFamily;
     HFONT old = g_editFont;
-    g_editFont = CreateFontW(-(int)std::round(S(d.font + 1)), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                             CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, family.empty() ? L"Segoe UI" : family.c_str());
+    g_editFont = MakeEditFont(S(CurrentDims().font + 1), family.empty() ? L"Segoe UI" : family.c_str(), AddressText(), &g_editCjk);
     if (g_urlEdit) {
         HDC dc = GetDC(g_urlEdit);
         HGDIOBJ prev = SelectObject(dc, g_editFont);
@@ -1530,6 +1524,29 @@ void RebuildResources() {
     if (old) DeleteObject(old);
 }
 
+bool AddressFontFollow() {
+    if (EditFontWantsCjk(AddressText()) == g_editCjk) return false;
+    const bool was = g_editCjk;
+    MakeAddressFont();
+    return g_editCjk != was;
+}
+
+void RebuildResources() {
+    const std::wstring& family = UiActive().style.fontFamily;   // the layout's font, else Segoe UI
+    const wchar_t* ui[] = { family.c_str(), L"Segoe UI Variable Text", L"Segoe UI" };
+    const int uiFirst = family.empty() ? 1 : 0;
+    const ChromeDims d = CurrentDims();
+    g_fText    = MakeFont(ui + uiFirst, 3 - uiFirst, S(d.font + 1));
+    g_fTab     = MakeFont(ui + uiFirst, 3 - uiFirst, S(d.font));
+    g_fTabBold = MakeFont(ui + uiFirst, 3 - uiFirst, S(d.font), FontStyleBold);
+    g_fIcon    = MakeIconFont(S(d.icon));
+    g_fIconSm  = MakeIconFont(S(d.icon - 3));
+    g_fCaption = MakeIconFont(S(10));
+    g_fBadge   = MakeFont(ui + 1, 2, S(9), FontStyleBold);
+
+    MakeAddressFont();
+}
+
 void ReleaseResources() {
     g_fText.reset(); g_fTab.reset(); g_fTabBold.reset(); g_fIcon.reset();
     g_fIconSm.reset(); g_fCaption.reset(); g_fBadge.reset();
@@ -1539,7 +1556,7 @@ void ReleaseResources() {
 //  Painting
 // ----------------------------------------------------------------------------
 // A small coloured square with the first letter of the site, standing in for a favicon.
-static void DrawSiteBadge(Graphics& g, const Tab& t, const RectF& r) {
+static void DrawSiteBadge(UiGraphics& g, const Tab& t, const RectF& r) {
     static const Color kPalette[] = {
         Color(110, 86, 207), Color(217, 63, 63), Color(91, 104, 120), Color(59, 138, 121),
         Color(47, 111, 214), Color(199, 104, 28), Color(138, 79, 191), Color(30, 136, 168),
@@ -1566,12 +1583,12 @@ static void DrawSiteBadge(Graphics& g, const Tab& t, const RectF& r) {
 
 // A private tab: an eye crossed out on purple, instead of the site icon.
 static const Color kPrivateTint(255, 138, 79, 191);
-static void DrawPrivateBadge(Graphics& g, const RectF& r) {
+static void DrawPrivateBadge(UiGraphics& g, const RectF& r) {
     FillRound(g, kPrivateTint, r, S(4));
     DrawGlyph(g, L"\uED1A", r, Color(255, 255, 255, 255), g_fCaption.get());
 }
 
-void DrawTabIcon(Graphics& g, const Tab& t, const RectF& r) {
+void DrawTabIcon(UiGraphics& g, const Tab& t, const RectF& r) {
     if (!t.privateTab && r.Width > S(20)) {
         if (Bitmap* icon = FaviconFor(t.url)) { g.DrawImage(icon, r); return; }
     }
@@ -1599,7 +1616,7 @@ void ChromeHideContents(bool hide) {
     if (g_hWnd) InvalidateRect(g_hWnd, nullptr, FALSE);
 }
 
-static void DrawChrome(Graphics& g, int w, int h) {
+static void DrawChrome(UiGraphics& g, int w, int h) {
     const Theme& T = g_th;
     const Layout& L = g_L;
     const float fw = (float)w, fh = (float)h;
@@ -2102,7 +2119,7 @@ static void DrawChrome(Graphics& g, int w, int h) {
             const int pw = (int)std::ceil(badge.Width) + 2, ph = (int)std::ceil(badge.Height) + 2;
             Bitmap icon(pw, ph, PixelFormat32bppPARGB);
             {
-                Graphics ig(&icon);
+                UiGraphics ig(&icon);
                 ig.SetSmoothingMode(SmoothingModeHighQuality);
                 ig.SetTextRenderingHint(TextRenderingHintAntiAlias);
                 DrawSiteBadge(ig, tab, RectF(1, 1, badge.Width, badge.Height));
@@ -2460,7 +2477,7 @@ void PaintChrome(HDC hdc, const RECT& rc) {
     s_paintClip = RectF((REAL)rc.left, (REAL)rc.top, (REAL)(rc.right - rc.left), (REAL)(rc.bottom - rc.top));
     const bool fast = AnimRunning();
     static double s_drawMs = 0;
-    PaintBuffered(hdc, rc, !s_paintTransparent, [&](Graphics& g) {
+    PaintBuffered(hdc, rc, !s_paintTransparent, [&](UiGraphics& g) {
         LARGE_INTEGER d0, d1, df;
         QueryPerformanceCounter(&d0);
         g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
@@ -2508,7 +2525,7 @@ int SplitTabAt(int index, int x, int y) {
     return (float)x >= std::floor(r.X + r.Width / 2) ? ri : li;
 }
 
-void DrawTabFace(Graphics& g, const Tab& t, const RectF& r) {
+void DrawTabFace(UiGraphics& g, const Tab& t, const RectF& r) {
     const Theme& T = g_th;
     const UiStyle& st = UiActive().style;
     const float rad = S(st.tabRadius);
@@ -2552,7 +2569,7 @@ bool ChromeShotTake(ChromeShot& out) {
     out.pic = std::make_unique<Bitmap>(out.w, out.h, PixelFormat32bppPARGB);
     if (out.pic->GetLastStatus() != Ok) return false;
     {
-        Graphics g(out.pic.get());
+        UiGraphics g(out.pic.get());
         g.SetSmoothingMode(SmoothingModeHighQuality);
         g.SetPixelOffsetMode(PixelOffsetModeHalf);
         g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);

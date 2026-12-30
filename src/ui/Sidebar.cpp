@@ -773,7 +773,7 @@ SideHit HitAll(float x, float y, int& index) {
 }
 
 // The strip: icons, the open one's highlight, the line on its page side.
-void PaintStrip(Graphics& g, bool fill, int hKind, int hIdx, int dKind, int dIdx) {
+void PaintStrip(UiGraphics& g, bool fill, int hKind, int hIdx, int dKind, int dIdx) {
     const Theme& T = g_th;
     if (fill) {
         GlassFill(g, s_strip, MicaActive() ? PageColor() : T.frame);
@@ -808,7 +808,7 @@ void PaintStrip(Graphics& g, bool fill, int hKind, int hIdx, int dKind, int dIdx
 }
 
 // The panel: the page's color, the header (title, buttons) and the line on its page side.
-void PaintPanel(Graphics& g, int hKind, int hIdx, int dKind, int dIdx) {
+void PaintPanel(UiGraphics& g, int hKind, int hIdx, int dKind, int dIdx) {
     const Theme& T = g_th;
     SolidBrush page(PageColor());
     g.FillRectangle(&page, s_panel);
@@ -837,7 +837,7 @@ void PaintPanel(Graphics& g, int hKind, int hIdx, int dKind, int dIdx) {
     }
 }
 
-void PaintHost(Graphics& g) {
+void PaintHost(UiGraphics& g) {
     g.TranslateTransform(-s_hostRect.X, -s_hostRect.Y);
     if (s_panel.Width > 0 && s_open >= 0) {
         const GraphicsState st = g.Save();
@@ -914,10 +914,10 @@ LRESULT CALLBACK HostProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         const bool panelSlide = !current && !s_hostPicDirty && s_picWhole &&
                                 memcmp(key, s_picKey, 2 * sizeof(float)) == 0 && memcmp(key + 4, s_picKey + 4, 8 * sizeof(float)) == 0;
         if (panelSlide) {
-            for (const RECT& r : pieces) PaintBuffered(dc, r, true, [](Graphics& g) { PaintHost(g); });
+            for (const RECT& r : pieces) PaintBuffered(dc, r, true, [](UiGraphics& g) { PaintHost(g); });
         } else {
             if (!current) {
-                PaintBuffered(s_picDC, cr, true, [](Graphics& g) { PaintHost(g); });
+                PaintBuffered(s_picDC, cr, true, [](UiGraphics& g) { PaintHost(g); });
                 memcpy(s_picKey, key, sizeof key);
                 s_hostPicDirty = false;
                 s_picWhole = true;
@@ -1365,7 +1365,7 @@ SideHit SidebarHitTest(float x, float y, int& index) {      // the main window: 
     return HitAll(x, y, index);
 }
 
-void SidebarPaint(Graphics& g, bool transparent) {
+void SidebarPaint(UiGraphics& g, bool transparent) {
     if (s_strip.Width <= 0) return;
     RectF vis;                                             // (a piece of the window elsewhere: nothing here)
     if (g.GetVisibleClipBounds(&vis) == Ok && !vis.IntersectsWith(s_strip) && !(s_panel.Width > 0 && vis.IntersectsWith(s_panel))) return;

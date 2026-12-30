@@ -16,7 +16,7 @@ bool GlassActive();                       // chosen, and Windows is not in a hig
 void GlassRefresh();
 void GlassPictureReady();                 // WM_APP_GLASS (main window)
 // Fills `r` (main window client coordinates) with the backdrop, or `plain` when there is none.
-void GlassFill(Graphics& g, const RectF& r, const Color& plain);
+void GlassFill(UiGraphics& g, const RectF& r, const Color& plain);
 // The backdrop of the whole window (LayoutMorph); null when there is none.
 std::unique_ptr<Bitmap> GlassPicture();
 

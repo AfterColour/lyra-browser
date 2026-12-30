@@ -223,7 +223,7 @@ std::shared_ptr<Bitmap> Decode(const std::string& bytes) {
         if (d.GetLastStatus() == Ok && w > 0 && h > 0 && w <= 4096 && h <= 4096) {
             const int side = std::min(512, std::max(w, h));      // square, not larger than needed
             out = std::make_shared<Bitmap>(side, side, PixelFormat32bppPARGB);
-            Graphics g(out.get());
+            UiGraphics g(out.get());
             g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
             g.SetPixelOffsetMode(PixelOffsetModeHalf);
             const float k = (float)side / (float)std::max(w, h);
@@ -410,7 +410,7 @@ void WebAppSetupWindow(HWND hwnd, const WebApp& app) {
 
 std::unique_ptr<Bitmap> WebAppPicture(Bitmap* source, const std::wstring& name, int px) {
     auto out = std::make_unique<Bitmap>(px, px, PixelFormat32bppARGB);
-    Graphics g(out.get());
+    UiGraphics g(out.get());
     g.SetSmoothingMode(SmoothingModeHighQuality);
     g.SetPixelOffsetMode(PixelOffsetModeHalf);
     g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
@@ -434,7 +434,7 @@ std::unique_ptr<Bitmap> WebAppPicture(Bitmap* source, const std::wstring& name, 
         }
         Bitmap scaled(px, px, PixelFormat32bppPARGB);
         {
-            Graphics gs(&scaled);
+            UiGraphics gs(&scaled);
             gs.SetInterpolationMode(InterpolationModeHighQualityBicubic);
             gs.SetPixelOffsetMode(PixelOffsetModeHalf);
             gs.DrawImage(source, all, 0, 0, (float)w, (float)w, UnitPixel, &edge);

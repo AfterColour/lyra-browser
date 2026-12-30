@@ -6,6 +6,7 @@
 extern HWND g_urlEdit;
 extern WNDPROC g_oldEditProc;
 extern HFONT g_editFont;
+extern bool g_editCjk;               // g_editFont is the one for Chinese, Japanese or Korean text
 extern HBRUSH g_editBrush;
 extern int g_editTextH;
 
