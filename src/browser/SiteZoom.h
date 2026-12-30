@@ -14,4 +14,5 @@ bool   SiteZoomIsCustom(const Tab& t);               // its site has its own zoo
 void   SiteZoomApply(Tab& t);                        // the page committed: its site's zoom
 void   SiteZoomStep(int direction, Tab* t = nullptr);   // +1 / -1: the site of `t` (none: the open tab)
 void   SiteZoomReset(Tab* t = nullptr);              // ...back to the default
+void   SiteZoomTo(Tab& t, double zoom);                 // changed on the page itself (browser/EdgeTabs)
 void   SiteZoomDefaultChanged();                     // g_zoom changed: tabs without their own follow

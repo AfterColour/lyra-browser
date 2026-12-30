@@ -101,6 +101,7 @@ void LoadInfoPage(Tab& t, const std::wstring& heading, const std::wstring& text,
     WKRelease(body);
 }
 
+#include "browser/EdgeTabs.h"
 #include "browser/Touchpad.h"
 #include "ui/SwipeNav.h"
 #include "ui/Windows.h"
@@ -140,6 +141,7 @@ static void OnDidCommit(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
         if (WKStringRef s = WKURLCopyString(u)) { t->pageUrl = WKStr(s); WKRelease(s); }
         WKRelease(u);
     }
+    EdgeTabCommitted(*t);                // another page than the Edge engine's: that engine goes
     SyncTab(*t);
     SiteZoomApply(*t);                   // the new page's site keeps its own zoom
     SiteMuteApply(*t);                   // a muted site stays silent
@@ -160,6 +162,7 @@ static void OnDidFinish(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
     TabHere t = ResolveTab(ci, "didFinish");
     if (!t) return;
     Log("tab#%llu didFinish +%lums", t->id, t->navStart ? GetTickCount() - t->navStart : 0UL);
+    if (EdgeTabState(*t)) { TransitionLoaded(t->id); return; }   // (Lyra's empty page under the Edge engine)
     FindBarPageLoaded(t->id);
     t->loading = false;
     t->progress = std::max(t->progress, 0.9f);
@@ -329,6 +332,7 @@ static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action
         return;
     }
     // Deceptive sites and HTTPS-only mode, for the page of the tab.
+    bool ownPage = false;
     if (TabCtx* c = (TabCtx*)ci; c && c->tab) {
         bool mainFrame = false;
         if (WKFrameInfoRef fi = WKNavigationActionCopyTargetFrameInfo(action)) {
@@ -343,6 +347,7 @@ static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action
             PostMessageW(g_hWnd, WM_APP_OPEN_URL, 4, (LPARAM)new std::wstring(url));
             return;
         }
+        ownPage = !c->tab->skipPolicyUrl.empty() && c->tab->skipPolicyUrl == url;
         if (mainFrame && SiteWarningsDecide(*c->tab, url, method)) {
             WKFramePolicyListenerIgnore(listener);
             return;
@@ -367,6 +372,18 @@ static void OnDecidePolicyForAction(WKPageRef page, WKNavigationActionRef action
                 WKFramePolicyListenerIgnore(listener);
                 return;
             }
+        }
+    }
+    // Sites with protected video: the Edge engine shows them, or Lyra asks (browser/EdgeTabs.cpp).
+    if (TabCtx* c = (TabCtx*)ci; c && c->tab && !ownPage) {
+        bool mainFrame = false;
+        if (WKFrameInfoRef fi = WKNavigationActionCopyTargetFrameInfo(action)) {
+            mainFrame = WKFrameInfoGetIsMainFrame(fi);
+            WKRelease(fi);
+        }
+        if (mainFrame && EdgeTabDecide(*c->tab, url, method, WKNavigationActionGetNavigationType(action) == kWKFrameNavigationTypeBackForward)) {
+            WKFramePolicyListenerIgnore(listener);
+            return;
         }
     }
     // Sites the user turned ad blocking off for: the page loads without the content blockers.
@@ -619,7 +636,7 @@ void SetPageClients(WKPageRef page, TabCtx* ctx) {
     ui.isPlayingAudioDidChange = [](WKPageRef page, const void* ci) {
         TabHere t = ResolveTab(ci, "audio");
         if (!t) return;
-        t->audible = WKPageIsPlayingAudio(page);
+        t->audible = !t->edge && WKPageIsPlayingAudio(page);
         Log("tab#%llu audio %s", t->id, t->audible ? "on" : "off");
         // (also called when camera, microphone or screen capture starts or stops)
         const unsigned capture = MediaCaptureOf(page);

@@ -13,6 +13,7 @@
 #include "ui/SwipeNav.h"
 #include "ui/Windows.h"
 #include "app/Log.h"
+#include "browser/EdgeTabs.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "core/Constants.h"
@@ -399,7 +400,8 @@ void SwipeNavRelease() {
     Log("swipe: released at %.0f%% (%.0f px/s) -> %s", progress * 100, v, s_commit ? (s_back ? "back" : "forward") : "stay");
     if (s_commit) {
         if (TabHere t = FindTab(s_tab)) {
-            if (s_back) WKPageGoBack(t->page);       // loading starts while the picture slides
+            if (s_back ? EdgeTabGoBack(*t) : EdgeTabGoForward(*t)) {}
+            else if (s_back) WKPageGoBack(t->page);       // loading starts while the picture slides
             else WKPageGoForward(t->page);
         }
     }

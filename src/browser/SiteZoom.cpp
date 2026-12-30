@@ -3,6 +3,7 @@
 // zoom.tsv (UTF-8): one "<site>\t<factor>" line per site with its own zoom.
 #include "browser/SiteZoom.h"
 #include "app/Log.h"
+#include "browser/EdgeTabs.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "core/Settings.h"
@@ -79,21 +80,26 @@ bool Lookup(const Tab& t, double* z) {
     return true;
 }
 
+void Zoom(Tab& t, double z) {
+    WKPageSetPageZoomFactor(t.page, z);
+    EdgeTabZoom(t, z);
+}
+
 // Every tab of the site gets its zoom (private ones only from private changes, and the other way).
 void ApplyToSite(const std::wstring& site, bool privateTabs) {
     for (Tab* t : AllTabs()) {
         if (!t->page || t->privateTab != privateTabs || SiteOf(*t) != site) continue;
-        WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
+        Zoom(*t, SiteZoomFor(*t));
     }
     for (Tab* t : FloatingTabs())
-        if (t->page && t->privateTab == privateTabs && SiteOf(*t) == site) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
+        if (t->page && t->privateTab == privateTabs && SiteOf(*t) == site) Zoom(*t, SiteZoomFor(*t));
     InvalidateChromeAll();
     GlassInsetsSync();
 }
 
 void Set(Tab& t, double z) {
     const std::wstring site = SiteOf(t);
-    if (site.empty()) { WKPageSetPageZoomFactor(t.page, z); InvalidateChrome(); GlassInsetsSync(); return; }
+    if (site.empty()) { Zoom(t, z); InvalidateChrome(); GlassInsetsSync(); return; }
     auto& map = t.privateTab ? s_private : s_zoom;
     if (std::fabs(z - g_zoom) < 0.005) map.erase(site);      // the default again: not its own any more
     else map[site] = z;
@@ -118,7 +124,7 @@ bool SiteZoomIsCustom(const Tab& t) {
 void SiteZoomApply(Tab& t) {
     if (!t.page) return;
     const double z = SiteZoomFor(t);
-    if (std::fabs(WKPageGetPageZoomFactor(t.page) - z) >= 0.001) WKPageSetPageZoomFactor(t.page, z);
+    if (t.edge || std::fabs(WKPageGetPageZoomFactor(t.page) - z) >= 0.001) Zoom(t, z);
 }
 
 void SiteZoomStep(int direction, Tab* t) {
@@ -148,9 +154,11 @@ void SiteZoomReset(Tab* t) {
     }
 }
 
+void SiteZoomTo(Tab& t, double zoom) { if (t.page) Set(t, zoom); }
+
 void SiteZoomDefaultChanged() {
-    for (Tab* t : AllTabs()) if (t->page) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
-    for (Tab* t : FloatingTabs()) if (t->page) WKPageSetPageZoomFactor(t->page, SiteZoomFor(*t));
+    for (Tab* t : AllTabs()) if (t->page) Zoom(*t, SiteZoomFor(*t));
+    for (Tab* t : FloatingTabs()) if (t->page) Zoom(*t, SiteZoomFor(*t));
     InvalidateChromeAll();
     GlassInsetsSync();
 }

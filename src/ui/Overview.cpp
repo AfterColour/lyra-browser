@@ -286,7 +286,7 @@ void AskNext() {
         const unsigned long long id = s_ask.front();
         s_ask.erase(s_ask.begin());
         TabHere t = FindTab(id);
-        if (!t || !t->page || !t->hwnd || t->state != TabState::Live || t->lazyPending || t->sleeping || t == ActiveTab()) continue;
+        if (!t || !t->page || t->edge || !t->hwnd || t->state != TabState::Live || t->lazyPending || t->sleeping || t == ActiveTab()) continue;
         if (t->url.empty() || t->url == L"about:blank") continue;
         s_asking = true;
         const int w = OverviewThumbWidth();

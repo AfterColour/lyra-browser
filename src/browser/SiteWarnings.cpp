@@ -18,12 +18,13 @@
 
 namespace {
 
-enum Kind { kNone, kHttps, kDanger, kRevoked, kVpn };
+enum Kind { kNone, kHttps, kDanger, kRevoked, kVpn, kAsk };
 
 std::set<std::wstring> s_allowed;          // hosts allowed over HTTP (saved)
 std::set<std::wstring> s_allowedPrivate;   // ... from private tabs (this session only)
 std::set<std::wstring> s_dangerOpened;     // deceptive sites opened anyway (this session only)
 std::set<std::wstring> s_revoked;          // hosts with a revoked certificate (this session only)
+std::map<unsigned long long, std::function<void(Tab&, bool, bool)>> s_then;   // kAsk: what the buttons do
 bool s_loaded = false;
 
 std::wstring File() { return g_settingsDir + L"\\https-exceptions.txt"; }
@@ -104,12 +105,8 @@ void GoBackPast(Tab& t, const std::wstring& host) {
     else LoadInPage(t, StartPageUrl());
 }
 
-struct Notice {
-    std::wstring accent, mark, heading, text, note, details, primary, other;   // the last two: the buttons
-};
-
 // A page of Lyra's own in place of `url` (the address field keeps showing it).
-void ShowNotice(Tab& t, int kind, const std::wstring& url, const std::wstring& continueUrl, const Notice& n) {
+void ShowNotice(Tab& t, int kind, const std::wstring& url, const std::wstring& continueUrl, const SiteNotice& n) {
     if (!t.page) return;
     t.warnKind = kind;
     t.warnCommitPending = true;
@@ -132,15 +129,18 @@ void ShowNotice(Tab& t, int kind, const std::wstring& url, const std::wstring& c
         L"button{font:inherit;padding:7px 20px;border-radius:7px;cursor:pointer}"
         L".main{border:0;background:#0a64d8;color:#fff}"
         L".other{border:1px solid #8886;background:transparent;color:inherit}"
+        L"label{display:flex;gap:8px;align-items:center;font-size:13px}input{margin:0;width:16px;height:16px;accent-color:#0a64d8}"
         L"</style></head><body><main><div class='mark'>" + n.mark + L"</div>"
         L"<h1>" + HtmlEscape(n.heading) + L"</h1>"
         L"<p>" + HtmlEscape(n.text) + L"</p>"
         L"<p class='note'>" + HtmlEscape(n.note) + L"</p>";
+    if (!n.check.empty()) html += L"<label><input type='checkbox' id='c' checked>" + HtmlEscape(n.check) + L"</label>";
     if (!n.details.empty()) html += L"<p><code>" + HtmlEscape(n.details) + L"</code></p>";
+    const std::wstring box = n.check.empty() ? L"" : L"+(document.getElementById(\"c\").checked?\"&c=1\":\"\")";
     html += L"<div class='row'>"
-            L"<button class='main' onclick='location.href=" + HtmlEscape(JsString(cmd + L"back?t=" + t.warnToken)) + L"'>" +
+            L"<button class='main' onclick='location.href=" + HtmlEscape(JsString(cmd + L"back?t=" + t.warnToken) + box) + L"'>" +
             HtmlEscape(n.primary) + L"</button>"
-            L"<button class='other' onclick='location.href=" + HtmlEscape(JsString(cmd + L"continue?t=" + t.warnToken)) + L"'>" +
+            L"<button class='other' onclick='location.href=" + HtmlEscape(JsString(cmd + L"continue?t=" + t.warnToken) + box) + L"'>" +
             HtmlEscape(n.other) + L"</button></div></main></body></html>";
 
     t.skipPolicyUrl = url;
@@ -244,12 +244,22 @@ bool SiteWarningsDecide(Tab& t, const std::wstring& url, const std::wstring& met
 
 void SiteWarningsCommand(Tab& t, const std::wstring& url, bool userGesture) {
     const size_t q = url.find(L"?t=");
-    const std::wstring token = q == std::wstring::npos ? std::wstring() : url.substr(q + 3);
+    const size_t amp = url.find(L"&c=1");
+    const std::wstring token = q == std::wstring::npos ? std::wstring() : url.substr(q + 3, amp == std::wstring::npos ? amp : amp - q - 3);
     if (!userGesture || t.warnToken.empty() || token != t.warnToken) {
         Log("tab#%llu warning command refused (%s)", t.id, userGesture ? "token" : "no click");
         return;
     }
     t.warnToken.clear();
+    if (t.warnKind == kAsk) {
+        const auto it = s_then.find(t.id);
+        if (it == s_then.end()) return;
+        const auto then = std::move(it->second);
+        s_then.erase(it);
+        t.warnKind = kNone;
+        then(t, url.compare(0, 20, L"lyra://warning-back?") == 0, amp != std::wstring::npos);
+        return;
+    }
     if (url.compare(0, 20, L"lyra://warning-back?") == 0) {
         if (t.warnKind == kVpn) {                         // "Connect again"; the page follows by itself
             VpnReconnect();
@@ -281,9 +291,9 @@ void SiteWarningsCommand(Tab& t, const std::wstring& url, bool userGesture) {
 }
 
 void SiteWarningsCommitted(Tab& t, const std::wstring& url) {
-    if (url != t.skipPolicyUrl) t.skipPolicyUrl.clear();
+    t.skipPolicyUrl.clear();              // for the page of Lyra's own only: the next load of that address is checked
     if (t.warnCommitPending) t.warnCommitPending = false;    // the warning page itself
-    else t.warnKind = kNone;                                  // another page: the warning is gone
+    else { t.warnKind = kNone; s_then.erase(t.id); }          // another page: the warning is gone
     if (_wcsnicmp(url.c_str(), L"https:", 6) == 0 && UrlHost(url) == t.httpsHost) t.httpsCount = 0;
 }
 
@@ -323,6 +333,15 @@ void SiteWarningsVpnBack() {
             LoadInPage(*t, t->warnUrl);
         }
 }
+
+void SiteNoticeShow(Tab& t, const std::wstring& url, const SiteNotice& notice, std::function<void(Tab&, bool, bool)> then) {
+    ShowNotice(t, kAsk, url, url, notice);
+    s_then[t.id] = std::move(then);
+}
+
+void SiteNoticeGoBack(Tab& t) { GoBackPast(t, UrlHost(t.warnUrl)); }
+
+bool SiteWarned(const Tab& t) { return t.warnKind != kNone && t.warnKind != kAsk; }
 
 size_t HttpsExceptionCount() { Load(); return s_allowed.size(); }
 

@@ -2,6 +2,7 @@
 #include "browser/ClearData.h"
 #include "app/Log.h"
 #include "browser/Downloads.h"
+#include "browser/EdgeTabs.h"
 #include "browser/History.h"
 #include "browser/Passwords.h"
 #include "browser/Permissions.h"
@@ -53,6 +54,7 @@ void ClearBrowsingData(const ClearDataChoice& c, std::function<void()> done) {
     WKWebsiteDataKinds kinds = 0;
     if (c.cookies) kinds |= kWKWebsiteDataCookiesAndSiteData;
     if (c.cache) kinds |= kWKWebsiteDataCaches;
+    EdgeTabsClearData(c.cookies, c.cache, sinceMs / 1000.0);   // (what the Edge engine keeps)
     if (!kinds || !g_dataStore) {
         if (done) done();
         return;

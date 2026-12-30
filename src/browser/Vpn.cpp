@@ -1,6 +1,7 @@
 // Lyra — VPN только для браузера: серверы WireGuard, запуск wireproxy.exe и слежение за связью.
 #include "browser/Vpn.h"
 #include "app/Log.h"
+#include "browser/EdgeTabs.h"
 #include "browser/Favicons.h"
 #include "browser/Location.h"
 #include "browser/SiteWarnings.h"
@@ -442,6 +443,7 @@ void Refresh() {
     RefreshLayoutAll(true);                              // the button is as wide as its text
     InvalidateChromeAll();
     VpnPanelChanged();
+    EdgeTabsVpnChanged();                                // (they connect without it)
     SettingsRefresh();
 }
 

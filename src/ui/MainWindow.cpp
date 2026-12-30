@@ -9,7 +9,9 @@
 #include "ui/TabHoverCard.h"
 #include "ui/BookmarksBar.h"
 #include "app/SandboxCheck.h"
+#include "browser/EdgeTabs.h"
 #include "browser/Revocation.h"
+#include "ui/EdgePanel.h"
 #include "browser/Translate.h"
 #include "browser/Reader.h"
 #include "browser/AdBlock.h"
@@ -636,7 +638,7 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
     if (!t) return;
     if (cmd == kReload) {                            // (a restored or sleeping one loads in place)
         if (t->lazyPending) { SessionLoadLazyTab(*t); InvalidateChrome(); }
-        else if (t->page) WKPageReload(t->page);
+        else if (t->page && !EdgeTabReload(*t)) WKPageReload(t->page);
     }
     else if (cmd == kDuplicate) DuplicateTab(index);
     else if (SyncSendMenuChosen((UINT)cmd, kSend, t->lazyPending ? t->lazyUrl : t->pageUrl, t->title)) {}
@@ -687,6 +689,7 @@ static void MainWindowGoAway(HWND hWnd) {
     BookmarkPopupClose();
     SiteInfoClose();
     VpnPanelClose();
+    EdgePanelClose();
     FindBarClose();
     LinkPreviewClose();
     KillTimer(hWnd, TIMER_SPARE_TAB);
@@ -802,6 +805,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         TransitionCancel();
         if (wParam == SIZE_MINIMIZED) OverviewHide();
         PagesSeeMinimized(wParam == SIZE_MINIMIZED);
+        EdgeTabsMinimized(wParam == SIZE_MINIMIZED);
         if (wParam != SIZE_MINIMIZED) RefreshLayout();
         WindowPlaceSizeChanged(wParam);
         FindBarReposition();
@@ -819,6 +823,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         BookmarkPopupClose();
         DownloadsPopupClose();
         TransitionCancel();
+        EdgeTabsMoved();
         OverviewAreaChanged();
         FindBarReposition();
         CustomizeReposition();
@@ -1164,6 +1169,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             case Hit::Reader:   ReaderToggle(); break;
             case Hit::Translate: TranslateToggle(); break;
             case Hit::Zoom:     SiteZoomReset(); break;
+            case Hit::Edge:     EdgePanelToggle(); break;
             case Hit::Look:     LookPanelToggle(); break;
             case Hit::SiteInfo: SiteInfoToggle(); break;
             case Hit::VpnBtn: VpnPanelToggle(); break;
@@ -1292,7 +1298,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         case APPCOMMAND_BROWSER_BACKWARD: GoBack(); return TRUE;
         case APPCOMMAND_BROWSER_FORWARD:  GoForward(); return TRUE;
         case APPCOMMAND_BROWSER_REFRESH:  ReloadActive(false); return TRUE;
-        case APPCOMMAND_BROWSER_STOP:     if (Tab* t = ActiveTab()) if (t->loading && t->page) WKPageStopLoading(t->page); return TRUE;
+        case APPCOMMAND_BROWSER_STOP:     if (Tab* t = ActiveTab()) if (t->loading && t->page && !EdgeTabReload(*t, true)) WKPageStopLoading(t->page); return TRUE;
         default: break;
         }
         break;
@@ -1375,7 +1381,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 continue;
             }
             if (t.loading && t.page) {
-                float target = std::max(0.08f, (float)WKPageGetEstimatedProgress(t.page));
+                float target = std::max(0.08f, (float)EdgeTabProgress(t));
                 target = std::min(target, 0.92f);
                 if (t.progress < target) { t.progress += (target - t.progress) * 0.25f; if (&t == act) dirty = true; }
             } else if (t.fade > 0.f) {

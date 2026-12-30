@@ -1,5 +1,6 @@
 // Lyra — список вкладок: создание, закрытие, переключение, навигация, восстановление.
 #include "browser/TabManager.h"
+#include "browser/EdgeTabs.h"
 #include "ui/FullWindows.h"
 #include "ui/Windows.h"
 #include "browser/TrackingProtection.h"
@@ -135,13 +136,16 @@ bool SyncTab(Tab& t) {
     if (!t.page || t.lazyPending) return false;   // a restored tab not loaded yet keeps its saved address
     bool changed = false, titleChanged = false;
 
+    const EdgeState* edge = EdgeTabState(t);      // the Edge engine shows the page: its address, title and list
     std::wstring url = TabAddress(t);
+    if (edge && t.askedUrl.empty()) url = edge->url;
     if (url.empty() && !t.crashedUrl.empty()) url = t.crashedUrl;   // the page process died: keep its address
     const bool urlChanged = url != t.url;
     if (urlChanged) { t.url = url; changed = true; }
 
     std::wstring title;
-    if (WKStringRef ts = WKPageCopyTitle(t.page)) { title = WKStr(ts); WKRelease(ts); }
+    if (edge) title = edge->title;
+    else if (WKStringRef ts = WKPageCopyTitle(t.page)) { title = WKStr(ts); WKRelease(ts); }
     // History: a new address is a visit; a page title arriving later names it.
     // (At the moment the address changes the title can still be the previous page's.)
     if (t.privateTab) { }                         // private tabs leave no history
@@ -153,7 +157,7 @@ bool SyncTab(Tab& t) {
     }
     if (title != t.title) { t.title = title; changed = titleChanged = true; }
 
-    bool b = WKPageCanGoBack(t.page), f = WKPageCanGoForward(t.page);
+    bool b = edge ? EdgeTabCanGo(t, true) : WKPageCanGoBack(t.page), f = edge ? EdgeTabCanGo(t, false) : WKPageCanGoForward(t.page);
     if (b != t.canBack) { t.canBack = b; changed = true; }
     if (f != t.canFwd)  { t.canFwd = f;  changed = true; }
 
@@ -492,6 +496,7 @@ bool UnloadTab(Tab& t, const std::string& state) {
     TouchpadAttach(hwnd);
     ShowWindow(hwnd, SW_HIDE);
 
+    EdgeTabClose(t);
     // The old page: no more callbacks, then closed with its view (as in DestroyTab).
     WKViewRef oldView = t.view;
     WKPageRef oldPage = t.page;
@@ -541,6 +546,7 @@ void TabsApplyAppearance() {
         if (s_spare && s_spare->view) WKViewSetUseDarkAppearance(s_spare->view, g_dark);
     });
     MiniWindowsThemeChanged();
+    EdgeTabsAppearance();
     SidebarThemeChanged();
     DarkPagesRefresh();                  // "with Lyra's dark theme" follows it
 }
@@ -742,6 +748,7 @@ static void DetachTab(Tab& t) {
 //   3. WKRelease(view) - drop the reference WKViewCreate returned (create rule).
 static void DestroyTab(Tab& t) {
     PipDetach(t);                        // the view must be back in the main window first
+    EdgeTabClose(t);                     // its window lies in the tab's
     const unsigned long long id = t.id;
     WKViewRef view = t.view;
     WKPageRef page = t.page;
@@ -778,7 +785,7 @@ bool ClosedTabOf(const Tab& t, int index, ClosedTab* out) {
     if (const TabGroup* g = FindTabGroup(t.group)) { c.groupName = g->name; c.groupColor = g->color; }
     c.pinned = t.pinned;
     if (t.lazyPending) c.state = t.lazyState;            // (not loaded: the saved one)
-    else if (t.page && !IsInternalPageUrl(t.url)) c.state = SessionPageState(t.page);
+    else if (t.page && !t.edge && !IsInternalPageUrl(t.url)) c.state = SessionPageState(t.page);
     *out = std::move(c);
     return true;
 }
@@ -873,7 +880,7 @@ void DuplicateTab(int index) {
     }
     // Like a restored tab: it loads the source's back/forward list when it is shown (right away).
     const std::string state = src.lazyPending ? src.lazyState
-                            : (src.page && !IsInternalPageUrl(src.url) ? SessionPageState(src.page) : std::string());
+                            : (src.page && !src.edge && !IsInternalPageUrl(src.url) ? SessionPageState(src.page) : std::string());
     const std::wstring title = src.title;
     const unsigned group = src.group;
     WKPageConfigurationRef conf = CreatePageConfigurationForTab();

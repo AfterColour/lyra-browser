@@ -15,6 +15,7 @@
 #include "browser/SiteLook.h"
 #include "browser/SiteZoom.h"
 #include "browser/Tab.h"
+#include "ui/EdgePanel.h"
 #include "browser/TabManager.h"
 #include "browser/TrackingProtection.h"
 #include "core/Localization.h"
@@ -683,6 +684,7 @@ void SiteInfoToggle() {
     if (GetTickCount() - s_closedAt < 300) return;       // ...or already did, when the click took the focus
     if (!SiteInfoAvailable() || !g_hWnd) return;
     Tab* t = ActiveTab();
+    if (t->edge) { EdgePanelToggle(); return; }              // (nothing here is about that engine)
     s_tabId = t->id;
     s_url = t->url;
     s_host = HostOf(t->url);

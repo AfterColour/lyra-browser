@@ -30,6 +30,14 @@ file with its key is kept encrypted on your computer. While the VPN is on, pages
 table above go through it; only addresses of your own computer and home network are opened directly.
 Windows itself and other programs do not use it.
 
+**Sites with protected video.** Lyra's engine has no DRM. When a site such as Netflix needs it, Lyra
+offers to open that site in Microsoft Edge WebView2, a part of Windows, and does so only if you agree.
+Microsoft's engine then loads the site: Lyra's ad blocker, tracking protection, VPN and location
+override do not work there, and the DRM modules may contact Microsoft and Google for licenses and
+updates, as they do in Edge. Its cookies are kept apart, in the `Edge` folder beside Lyra's data, and can
+be deleted from the "Edge engine" badge in the address bar or with the rest of the browsing data. Lyra
+turns off the engine's check of addresses at Microsoft (SmartScreen) and the sending of its crash reports.
+
 **Crashes and problem reports.** Crash dumps are saved only on your computer. "Report a problem"
 saves a text file on your computer and opens a new GitHub issue; nothing is sent unless you attach
 the file yourself. The file lists Lyra's version, Windows, the graphics card, your settings,
@@ -69,6 +77,15 @@ Questions: [Issues](https://github.com/AfterColour/lyra-browser/issues).
 хранится на вашем компьютере в зашифрованном виде. Пока VPN включён, через него идут и страницы, и
 всё, что перечислено в таблице; напрямую открываются только адреса вашего компьютера и домашней сети.
 Сама Windows и другие программы им не пользуются.
+
+**Сайты с защищённым видео.** В движке Lyra нет DRM. Если он нужен сайту, например Netflix, Lyra
+предлагает открыть этот сайт в Microsoft Edge WebView2, компоненте Windows, и делает это только с
+вашего согласия. Тогда сайт загружает движок Microsoft: блокировщик рекламы, защита от слежки, VPN и
+подмена локации Lyra там не действуют, а модули DRM могут обращаться к Microsoft и Google за лицензиями
+и обновлениями, как и в самом Edge. Его cookie хранятся отдельно, в папке `Edge` рядом с данными Lyra;
+удалить их можно через значок «Движок Edge» в адресной строке или вместе с остальными данными
+просмотра. Проверку адресов в Microsoft (SmartScreen) и отправку отчётов о сбоях этого движка Lyra
+отключает.
 
 **Сбои и отчёты о проблемах.** Дампы сбоев сохраняются только на вашем компьютере. «Сообщить
 о проблеме» сохраняет текстовый файл на вашем компьютере и открывает новое обращение на GitHub;

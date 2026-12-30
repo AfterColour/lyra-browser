@@ -8,6 +8,7 @@
 struct ShortcutGroup { const wchar_t *en, *ru; std::vector<const char*> ids; };
 const std::vector<ShortcutGroup>& ShortcutGroups();      // Settings > Keyboard, in order
 
+bool ShortcutsKnow(bool ctrl, bool alt, bool shift, WPARAM key);    // ShortcutsRun would do something
 bool ShortcutsRun(bool ctrl, bool alt, bool shift, WPARAM key);
 std::wstring ShortcutText(const char* id);               // "Ctrl+Shift+N", "Ctrl+R  /  F5"; empty: none
 std::wstring Keyed(const char* id, const wchar_t* label);      // a menu label: the keys after its tab are the real ones

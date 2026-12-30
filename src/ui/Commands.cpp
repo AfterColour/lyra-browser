@@ -1,4 +1,5 @@
 // Lyra — команды браузера, горячие клавиши и меню «Ещё».
+#include "browser/EdgeTabs.h"
 #include "browser/SiteZoom.h"
 #include "ui/FullWindows.h"
 #include "ui/Overview.h"
@@ -52,6 +53,7 @@ static void ShowWebInspector();
 static void ShowWebInspector() {
     Tab* t = ActiveTab();
     if (!t || !t->page) return;
+    if (g_prefs.devExtras && EdgeTabInspect()) return;
     if (!g_prefs.devExtras) {
         MessageDialog(g_hWnd, Tr(L"Developer tools are turned off. Turn them on in Settings \x2192 Webpages.", L"Инструменты разработчика выключены. Включите их в «Настройки \x2192 Веб-страницы»."),
                     kAppName, MB_OK | MB_ICONINFORMATION);
@@ -67,13 +69,13 @@ void SetZoom(double z) {
     SaveSettings();
 }
 
-void GoBack()    { if (Tab* t = ActiveTab()) if (WKPageCanGoBack(t->page))    WKPageGoBack(t->page); }
+void GoBack()    { if (Tab* t = ActiveTab()) if (!EdgeTabGoBack(*t) && WKPageCanGoBack(t->page))    WKPageGoBack(t->page); }
 
-void GoForward() { if (Tab* t = ActiveTab()) if (WKPageCanGoForward(t->page)) WKPageGoForward(t->page); }
+void GoForward() { if (Tab* t = ActiveTab()) if (!EdgeTabGoForward(*t) && WKPageCanGoForward(t->page)) WKPageGoForward(t->page); }
 
 void ReloadActive(bool stopIfLoading) {
     Tab* t = ActiveTab();
-    if (!t) return;
+    if (!t || EdgeTabReload(*t, stopIfLoading && t->loading)) return;
     if (stopIfLoading && t->loading) WKPageStopLoading(t->page);
     else WKPageReload(t->page);
 }
@@ -123,6 +125,13 @@ static void BookmarkAllTabs() {
 }
 
 void RunCommand(int cmd) {
+    switch (cmd) {                                       // (what works on WebKit's pages only)
+    case CMD_PIP: case CMD_READER: case CMD_TRANSLATE: case CMD_SCREENSHOT: case CMD_SITELOOK: case CMD_DARKSITE: case CMD_ADBLOCK_SITE:
+        if (EdgeTabUnable()) return;
+        break;
+    case CMD_FIND:  if (EdgeTabFind()) return; break;
+    case CMD_PRINT: if (EdgeTabPrint()) return; break;
+    }
     switch (cmd) {
     case CMD_NEWTAB:
         if (PrivateWindow()) {
@@ -361,6 +370,14 @@ bool HandleShortcut(const MSG& m) {
     if (!ctrl && !alt && !shift && k == VK_ESCAPE && g_fullScreenView) { ExitFullScreenForTabSwitch(); return true; }
     if (!ctrl && !alt && !shift && k == VK_ESCAPE && CustomizeActive()) { CustomizeEnd(); return true; }
 
+    return RunLyraKey(ctrl, alt, shift, k);
+}
+
+bool LyraKeyIs(bool ctrl, bool alt, bool shift, WPARAM k) {
+    return (ctrl && !(alt && shift) && k >= '1' && k <= '9') || ShortcutsKnow(ctrl, alt, shift, k);
+}
+
+bool RunLyraKey(bool ctrl, bool alt, bool shift, WPARAM k) {
     const bool altGr = alt && (GetKeyState(VK_RMENU) & 0x8000);      // (it types a character: "{" on a German keyboard)
     if (ctrl && alt && !shift && !altGr && k >= '1' && k <= '9') { WorkspaceSwitchByIndex((int)(k - '1')); return true; }
     if (ctrl && !alt && k >= '1' && k <= '9') {

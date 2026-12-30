@@ -2,6 +2,7 @@
 #include "ui/PermissionPrompt.h"
 #include "ui/Windows.h"
 #include "app/Log.h"
+#include "browser/EdgeTabs.h"
 #include "browser/Passwords.h"
 #include "browser/Permissions.h"
 #include "browser/Tab.h"
@@ -19,7 +20,7 @@ static HWND s_popup = nullptr;
 static unsigned long long s_seq = 0;          // the question shown
 static HWND s_host = nullptr;                // the window it belongs to: the main one, or a page's own
 static unsigned long long s_tabId = 0;        // whose question
-static int s_source = 0;                      // 0 a site permission, 1 a password
+static int s_source = 0;                      // 0 a site permission, 1 a password, 2 protected video
 static std::wstring s_title, s_site, s_what, s_no, s_yes;      // s_site: its name inside s_title
 static const wchar_t* s_icon = L"";
 // Camera / microphone asks: a device field per kind under the question (a menu when there are several).
@@ -176,7 +177,8 @@ static void Answer(int answer) {
     const unsigned long long seq = s_seq;
     const int source = s_source;
     PermissionPromptClose();
-    if (source == 1) PasswordsAnswer(seq, answer);    // shows the next question, if any
+    if (source == 2) { EdgeAskAnswer(seq, answer); PermissionPromptUpdate(); }
+    else if (source == 1) PasswordsAnswer(seq, answer);    // shows the next question, if any
     else PermissionsAnswer(seq, answer);
 }
 
@@ -316,7 +318,7 @@ static void Open(const PromptView& v) {
 void PermissionPromptUpdate() {
     if (!g_hWnd) return;
     // Whose question: the page in its own window the user is at, the open tab, any other such page.
-    auto asks = [](const Tab* t) { return t && (PermissionsPendingForTab(t->id) || PasswordsPendingForTab(t->id)); };
+    auto asks = [](const Tab* t) { return t && (PermissionsPendingForTab(t->id) || PasswordsPendingForTab(t->id) || EdgeAskForTab(t->id)); };
     const Tab* t = nullptr;
     HWND host = g_hWnd;
     if (!g_closing) {
@@ -374,6 +376,15 @@ void PermissionPromptUpdate() {
             v.what = pw->username.empty() ? std::wstring(Tr(L"No username", L"Без имени пользователя")) : pw->username;
             v.no = pw->update ? Tr(L"Not now", L"Не сейчас") : Tr(L"Never", L"Никогда");
             v.yes = pw->update ? Tr(L"Update", L"Обновить") : Tr(L"Save", L"Сохранить");
+        } else if (const EdgeAsk* edge = EdgeAskForTab(t->id)) {
+            v.seq = edge->seq;
+            v.source = 2;
+            v.site = edge->site;
+            v.title = Fill(Tr(L"Protected video on {site}", L"Защищённое видео на {site}"), L"{site}", edge->site);
+            v.icon = L"\uE714";
+            v.what = Tr(L"Open in the Edge engine, which can play it", L"Открыть в движке Edge: он его проиграет");
+            v.no = Tr(L"No", L"Нет");
+            v.yes = Tr(L"Open", L"Открыть");
         }
     }
     if (!v.seq) {

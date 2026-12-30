@@ -103,7 +103,17 @@ set_target_properties(Lyra PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${LYRA_RUN_DIR}$<0:>"   # $<0:> = no per-config subfolder
 )
 
+# Microsoft's WebView2: sites with protected video in a Lyra tab (src/browser/EdgeTabs.cpp). Only the
+# loader is linked in; the engine itself is a part of Windows.
+set(LYRA_WEBVIEW2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/webview2")
+if (NOT EXISTS "${LYRA_WEBVIEW2_DIR}/WebView2LoaderStatic.lib")
+    message(FATAL_ERROR "third_party/webview2 is missing. Run python tools/get-webview2.py")
+endif ()
+target_include_directories(Lyra SYSTEM PRIVATE "${LYRA_WEBVIEW2_DIR}")
+
 target_link_libraries(Lyra PRIVATE
+    "${LYRA_WEBVIEW2_DIR}/WebView2LoaderStatic.lib"
+    version                     # (for it)
     "${WEBKIT_LIB_DIR}/WebKit2.lib"
     "${WEBKIT_LIB_DIR}/JavaScriptCore.lib"
     user32 gdi32 gdiplus dwmapi

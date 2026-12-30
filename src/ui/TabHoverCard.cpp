@@ -72,7 +72,7 @@ void OnSnapshot(const void* pixels, uint32_t w, uint32_t h, uint32_t stride, voi
 }
 
 bool WantsPicture(const Tab& t) {
-    return t.state == TabState::Live && t.page && t.hwnd && !t.lazyPending && !t.sleeping && &t != ActiveTab() &&
+    return t.state == TabState::Live && t.page && !t.edge && t.hwnd && !t.lazyPending && !t.sleeping && &t != ActiveTab() &&
            !t.url.empty() && t.url != L"about:blank";
 }
 

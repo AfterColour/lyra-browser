@@ -221,22 +221,28 @@ const std::vector<ShortcutGroup>& ShortcutGroups() {
     return groups;
 }
 
-bool ShortcutsRun(bool ctrl, bool alt, bool shift, WPARAM key) {
-    if (ctrl && alt && Down(VK_RMENU)) return false;     // AltGr types a character
+static const CommandDef* CommandOf(bool ctrl, bool alt, bool shift, WPARAM key) {
+    if (ctrl && alt && Down(VK_RMENU)) return nullptr;     // AltGr types a character
     const Combo c = { (ctrl ? kCtrl : 0u) | (alt ? kAlt : 0u) | (shift ? kShift : 0u), SameKey(key) };
     const CommandDef* d = Owner(c);
     if (!d) {                                            // Ctrl+Shift+R reloads as Ctrl+R does, Ctrl+F5 as F5
         Combo plain = c;
         if (ctrl && shift && !alt) plain.mods = kCtrl;
         else if (c.key == VK_F5 || c.key == VK_F12) plain.mods = 0;
-        if (plain == c) return false;
+        if (plain == c) return nullptr;
         for (const auto& e : Defaults())                 // (keys taken away from a command do nothing)
-            for (const Combo& k : ParseCombos(e.second)) if (k == c) return false;
+            for (const Combo& k : ParseCombos(e.second)) if (k == c) return nullptr;
         d = Owner(plain);
     }
-    if (!d || (d->shown && !d->keysAlways && !d->shown())) return false;
-    d->run();
-    return true;
+    return d && d->shown && !d->keysAlways && !d->shown() ? nullptr : d;
+}
+
+bool ShortcutsKnow(bool ctrl, bool alt, bool shift, WPARAM key) { return CommandOf(ctrl, alt, shift, key) != nullptr; }
+
+bool ShortcutsRun(bool ctrl, bool alt, bool shift, WPARAM key) {
+    const CommandDef* d = CommandOf(ctrl, alt, shift, key);
+    if (d) d->run();
+    return d != nullptr;
 }
 
 std::wstring ShortcutText(const char* id) {

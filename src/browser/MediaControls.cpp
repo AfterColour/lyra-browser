@@ -4,6 +4,7 @@
 #include "browser/AdBlock.h"
 #include "browser/SystemMedia.h"
 #include "browser/SiteMute.h"
+#include "browser/EdgeTabs.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "core/StringUtils.h"
@@ -194,6 +195,7 @@ void MediaToggleMute(int index) {
     t.siteMuted = false;
     t.muted = !t.muted;
     WKPageSetMuted(t.page, t.muted ? kWKMediaAudioMuted : kWKMediaNoneMuted);
+    EdgeTabMute(t, t.muted);
     InvalidateChrome();
 }
 
@@ -201,6 +203,7 @@ void MediaToggleMute(int index) {
 void MediaSetVolume(Tab& t, int percent) {
     t.volume = std::clamp(percent, 0, kMaxTabVolume);
     if (t.page) WKPageSetMediaVolume(t.page, (float)t.volume / 100.f);
+    EdgeTabVolume(t);
 }
 
 unsigned MediaCaptureOf(WKPageRef page) {

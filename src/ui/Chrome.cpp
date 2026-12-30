@@ -12,7 +12,10 @@
 #include "ui/LookPanel.h"
 #include "ui/SiteInfo.h"
 #include "ui/VpnPanel.h"
+#include "browser/EdgeTabs.h"
 #include "browser/Location.h"
+#include "browser/SiteWarnings.h"
+#include "ui/EdgePanel.h"
 #include "browser/Vpn.h"
 #include "ui/TabTransition.h"
 #include "ui/TabHoverCard.h"
@@ -1136,7 +1139,7 @@ bool ChromeAnimStep(float dt) {
     if (g_prefs.animations && !g_tabOp) if (Tab* t = ActiveTab()) {
         const float p0 = t->progress, f0 = t->fade;
         if (t->loading && t->page) {
-            const float target = std::min(0.92f, std::max(0.08f, (float)WKPageGetEstimatedProgress(t->page)));
+            const float target = std::min(0.92f, std::max(0.08f, (float)EdgeTabProgress(*t)));
             if (t->progress < target - 0.001f) { t->progress += (target - t->progress) * (1.f - std::pow(0.75f, dt / 0.03f)); moving = true; }
         } else if (t->fade > 0.f) {
             t->progress += (1.f - t->progress) * (1.f - std::pow(0.6f, dt / 0.03f));
@@ -1270,7 +1273,7 @@ static RectF AudioRect(int i);
 static bool KeyShown() {
     if (IsEditing() || !g_prefs.savePasswords || g_L.star.Width <= 0) return false;
     const Tab* t = ActiveTab();
-    return t && PasswordsCountForUrl(t->pageUrl) > 0;
+    return t && !t->edge && PasswordsCountForUrl(t->pageUrl) > 0;
 }
 
 static RectF KeyRect() {
@@ -1325,7 +1328,7 @@ static bool ZoomShown() {
 static bool LookShown() {
     if (IsEditing() || g_L.star.Width <= 0) return false;
     const Tab* t = ActiveTab();
-    return t && t->page && (SiteLookIsCustom(*t) || LookPanelVisible());
+    return t && t->page && !t->edge && (SiteLookIsCustom(*t) || LookPanelVisible());
 }
 
 static std::wstring ZoomText() {
@@ -1365,6 +1368,40 @@ static RectF ZoomRect() {
     const float c = S(22);
     return RectF(right - w, pill.Y + (pill.Height - c) / 2, w, c);
 }
+
+// The badge of a tab shown by the engine of Microsoft Edge (browser/EdgeTabs), with a question mark: a
+// click tells what that means. On a site that could be opened that way: a small camera.
+static bool EdgeShown() {
+    if (IsEditing() || g_L.star.Width <= 0) return false;
+    const Tab* t = ActiveTab();
+    return t && t->page && EdgeTabOffers(*t);
+}
+
+static const wchar_t* EdgeText() { return Tr(L"Edge engine", L"Движок Edge"); }
+static bool EdgeLong() { const Tab* t = ActiveTab(); return t && t->edge && g_L.pill.Width >= S(380); }
+
+static RectF EdgeRect() {
+    const RectF& pill = g_L.pill;
+    float right = StarShown() ? g_L.star.X - S(2) : FieldEdge(S(1), S(6));
+    if (IsCompactActive(g_active) && AudioShown(g_active)) right = AudioRect(g_active).X - S(2);
+    if (KeyShown()) right = KeyRect().X - S(2);
+    if (ReaderShown()) right = ReaderRect().X - S(2);
+    if (TranslateShown()) right = TranslateRect().X - S(2);
+    if (LookShown()) right = LookRect().X - S(2);
+    if (ZoomShown()) right = ZoomRect().X - S(2);
+    const float c = S(22);
+    float w = c;
+    if (EdgeLong() && g_fCaption) {
+        static Bitmap bmp(1, 1, PixelFormat32bppPARGB);
+        UiGraphics mg(&bmp);
+        RectF box;
+        mg.MeasureString(EdgeText(), -1, g_fText.get(), PointF(0, 0), StringFormat::GenericTypographic(), &box);
+        w = std::ceil(box.Width + S(34));
+    }
+    return RectF(right - w, pill.Y + (pill.Height - c) / 2, w, c);
+}
+
+RectF EdgeAnchor() { return EdgeShown() ? EdgeRect() : g_L.pill; }
 
 static RectF AudioRect(int i) {
     const float c = S(22);
@@ -1419,6 +1456,7 @@ Hit HitTest(int px, int py) {
         if (TranslateShown() && TranslateRect().Contains(x, y)) return MakeHit(Hit::Translate);
         if (LookShown() && LookRect().Contains(x, y)) return MakeHit(Hit::Look);
         if (ZoomShown() && ZoomRect().Contains(x, y)) return MakeHit(Hit::Zoom);
+        if (EdgeShown() && EdgeRect().Contains(x, y)) return MakeHit(Hit::Edge);
         if (SiteShown() && s_siteRect.Contains(x, y)) return MakeHit(Hit::SiteInfo);
     }
     const int n = (int)std::min(L.tabs.size(), g_tabs.size());
@@ -1466,7 +1504,7 @@ static bool HitDirtyRect(const Hit& h, RectF* out) {
     case Hit::Reload:    *out = L.reloadInPill ? L.pill : L.reload; return true;
     // The address field brightens as a whole while any of its parts is hovered, and the compact
     // layout's active tab shows its close button in it.
-    case Hit::Pill: case Hit::Star: case Hit::Key: case Hit::Reader: case Hit::Translate: case Hit::Zoom: case Hit::Look: case Hit::SiteInfo:
+    case Hit::Pill: case Hit::Star: case Hit::Key: case Hit::Reader: case Hit::Translate: case Hit::Zoom: case Hit::Look: case Hit::SiteInfo: case Hit::Edge:
         *out = L.pill; return true;
     case Hit::TabBody: case Hit::TabClose: case Hit::TabAudio:
         if (h.index < 0 || h.index >= n) return false;
@@ -2219,6 +2257,7 @@ static void DrawChrome(UiGraphics& g, int w, int h) {
         pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::Zoom, -1)));
         pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::Look, -1)));
         pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::SiteInfo, -1)));
+        pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::Edge, -1)));
         if (IsCompactActive(g_active)) pillHover = std::max(pillHover, HoverAmount(MakeHit(Hit::TabClose, g_active)));
         FillRound(g, editing ? T.pillFocus : Mix(T.pill, T.pillHover, pillHover), pill, rad);
 
@@ -2307,7 +2346,7 @@ static void DrawChrome(UiGraphics& g, int w, int h) {
                 ? Tr(L"Private tab \x2014 search or enter address", L"Приватная вкладка \x2014 поиск или адрес")
                 : Tr(L"Search or enter address", L"Поиск или адрес сайта");
             // A warning page (no HTTPS, a deceptive site) never gets the lock.
-            const bool warned = cur && cur->warnKind != 0;
+            const bool warned = cur && SiteWarned(*cur);
             const bool secure = cur && !warned && shownUrl.compare(0, 8, L"https://") == 0;
             // http: a warning sign in the lock's place; both open the site panel (ui/SiteInfo).
             const bool insecure = cur && !placeholder && (warned || shownUrl.compare(0, 7, L"http://") == 0);
@@ -2329,6 +2368,8 @@ static void DrawChrome(UiGraphics& g, int w, int h) {
             if (lookHere) textR = std::min(textR, LookRect().X - S(2));
             const bool zoomHere = ZoomShown();
             if (zoomHere) textR = std::min(textR, ZoomRect().X - S(2));
+            const bool edgeHere = EdgeShown();
+            if (edgeHere) textR = std::min(textR, EdgeRect().X - S(4));
             const float maxText = std::max(0.f, textR - textL);
             const float lockW = siteMark ? S(13) : 0.f, lockGap = siteMark ? S(5) : 0.f;
 
@@ -2411,6 +2452,29 @@ static void DrawChrome(UiGraphics& g, int w, int h) {
                 const RectF kr = LookRect();
                 hoverFill(kr, MakeHit(Hit::Look, -1), dwn(Hit::Look, -1), S(6));
                 DrawGlyph(g, L"\uE790", kr, T.accent, g_fCaption.get());
+            }
+            if (edgeHere && InPaint(EdgeRect())) {
+                const RectF er = EdgeRect();
+                const bool open = EdgePanelVisible();
+                if (!cur->edge) {
+                    hoverFill(er, MakeHit(Hit::Edge, -1), dwn(Hit::Edge, -1) || open, S(6));
+                    DrawGlyph(g, L"\uE714", er, T.icon, g_fIconSm.get());
+                } else {
+                    if (EdgeLong()) FillRound(g, Color(g_dark ? 56 : 30, T.accent.GetR(), T.accent.GetG(), T.accent.GetB()), er, er.Height / 2);
+                    hoverFill(er, MakeHit(Hit::Edge, -1), dwn(Hit::Edge, -1) || open, er.Height / 2);
+                    StringFormat ef(StringFormat::GenericTypographic());
+                    ef.SetFormatFlags(ef.GetFormatFlags() | StringFormatFlagsNoWrap);
+                    ef.SetLineAlignment(StringAlignmentCenter);
+                    SolidBrush ink(T.text);
+                    if (EdgeLong()) g.DrawString(EdgeText(), -1, g_fText.get(), RectF(er.X + S(10), er.Y, er.Width - S(30), er.Height), &ef, &ink);
+                    const float d = S(14);               // the question mark in a ring
+                    const RectF q(er.GetRight() - d - S(4), er.Y + (er.Height - d) / 2, d, d);
+                    Pen ring(T.icon, S(1));
+                    g.DrawEllipse(&ring, q);
+                    ef.SetAlignment(StringAlignmentCenter);
+                    SolidBrush qb(T.icon);
+                    g.DrawString(L"?", -1, g_fBadge.get(), q, &ef, &qb);
+                }
             }
             if (zoomHere && InPaint(ZoomRect())) {       // "125%": a click goes back to the default
                 const RectF zr = ZoomRect();

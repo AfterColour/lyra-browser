@@ -42,7 +42,7 @@ bool LowMemory() {
 }
 
 void Unload(Tab& t, const char* why) {
-    const std::string state = SessionPageState(t.page);
+    const std::string state = t.edge ? std::string() : SessionPageState(t.page);
     const std::wstring url = t.url;
     if (UnloadTab(t, state)) {
         Log("tab#%llu put to sleep (%s): %s", t.id, why, ToUtf8(HostOf(url)).c_str());

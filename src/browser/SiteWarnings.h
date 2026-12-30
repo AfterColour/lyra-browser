@@ -35,6 +35,15 @@ void SiteWarningsRevoked(const std::wstring& host);
 void SiteWarningsVpnHold();
 void SiteWarningsVpnBack();
 
+// A page of the same kind for another part of Lyra (browser/EdgeTabs): `then` is called once, after a
+// click on one of the buttons; `checked` is the box under the text, if there is one.
+struct SiteNotice {
+    std::wstring accent, mark, heading, text, note, details, primary, other, check;
+};
+void SiteNoticeShow(Tab& t, const std::wstring& url, const SiteNotice& notice, std::function<void(Tab& t, bool primary, bool checked)> then);
+void SiteNoticeGoBack(Tab& t);                  // to the page before, past this site
+bool SiteWarned(const Tab& t);                  // a warning is on screen (not a mere question)
+
 // Sites allowed over HTTP (Settings > Security).
 size_t HttpsExceptionCount();
 void HttpsExceptionsClear();

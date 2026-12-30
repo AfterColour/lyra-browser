@@ -1,6 +1,7 @@
 // Lyra — полноэкранный режим для видео и элементов страницы.
 #include "ui/FullScreen.h"
 #include "ui/Windows.h"
+#include "browser/EdgeTabs.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "ui/AddressBar.h"
@@ -35,7 +36,8 @@ void NoticeHide() {
 }
 
 void NoticeShow(const Tab& t, const RECT& screenRect) {
-    std::wstring site = HostOf(t.pageUrl);
+    const EdgeState* edge = EdgeTabState(t);
+    std::wstring site = HostOf(edge ? edge->url : t.pageUrl);
     if (site.empty()) site = L"Lyra";
     if (site.size() > 60) site = L"\u2026" + site.substr(site.size() - 60);      // the end of a host says whose it is
     const std::wstring text = Fill(Tr(L"{site} is in full screen. Press Esc to leave it", L"{site} во весь экран. Нажмите Esc, чтобы выйти"), L"{site}", site);
@@ -151,7 +153,8 @@ void ExitFullScreenForTabSwitch() {
     if (!g_fullScreenView) return;
     for (auto& tp : g_tabs) {
         if (tp->hwnd == g_fullScreenView && tp->page) {
-            WKPageRequestExitFullScreen(tp->page);   // WebKit answers with the exit message
+            if (tp->edge) EdgeTabExitFullScreen(*tp);
+            else WKPageRequestExitFullScreen(tp->page);   // WebKit answers with the exit message
             break;
         }
     }

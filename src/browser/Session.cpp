@@ -136,7 +136,7 @@ void WriteTabs(bool front, std::ostringstream& out, std::ostringstream& sig) {
         std::string state;
         // A tab not loaded (restored, or asleep) keeps the raw state: encoded like the others.
         if (t.lazyPending) state = t.lazyState.empty() ? std::string() : Base64((const unsigned char*)t.lazyState.data(), t.lazyState.size());
-        else if (t.page && !IsInternalPageUrl(t.url) && !t.url.empty()) state = PageState(t.page);
+        else if (t.page && !t.edge && !IsInternalPageUrl(t.url) && !t.url.empty()) state = PageState(t.page);
         out << "tab\nurl " << OneLine(url) << "\ntitle " << OneLine(t.title) << "\n";
         if (t.pinned) out << "pinned 1\n";
         if (t.group) out << "group " << t.group << "\n";

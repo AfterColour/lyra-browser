@@ -1,6 +1,7 @@
 // Lyra - muting a whole site (see SiteMute.h).
 #include "browser/SiteMute.h"
 #include "app/Log.h"
+#include "browser/EdgeTabs.h"
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "core/Settings.h"
@@ -65,6 +66,7 @@ bool Muted(const std::wstring& site, bool privateTab) {
 void SetMuted(Tab& t, bool muted) {
     t.muted = muted;
     if (t.page) WKPageSetMuted(t.page, muted ? kWKMediaAudioMuted : kWKMediaNoneMuted);
+    EdgeTabMute(t, muted);
 }
 
 } // namespace

@@ -6,7 +6,7 @@
 /run-old/
 # Packages made by tools/package.py
 /dist/
-# The VPN program, fetched by tools/get-wireproxy.py
+# The VPN program and the WebView2 loader, fetched by tools/get-wireproxy.py and get-webview2.py
 /third_party/
 # Test pages, debug scripts, old notes (not part of the project)
 /dev/

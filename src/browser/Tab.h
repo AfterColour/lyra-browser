@@ -6,6 +6,7 @@
 
 enum class TabState { Live, Closing, Closed };
 struct TabCtx;
+struct EdgeView;
 
 struct Tab {
     unsigned long long id = 0;      // for logging / identification only; never given to WebKit
@@ -71,6 +72,7 @@ struct Tab {
     int warnKind = 0;               // 0 while no warning page is on screen
     bool warnCommitPending = false; // the warning page has not committed yet
     std::wstring warnUrl, warnToken;
+    std::shared_ptr<EdgeView> edge;  // the Edge engine shows the page (browser/EdgeTabs.cpp); null: WebKit does
     std::wstring skipPolicyUrl;     // loaded by Lyra itself (a warning page): passes the checks once
 };
 

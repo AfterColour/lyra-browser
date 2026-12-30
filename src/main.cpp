@@ -69,6 +69,7 @@
 #include "ui/Commands.h"
 #include "ui/Shortcuts.h"
 #include "ui/MainWindow.h"
+#include "browser/EdgeTabs.h"
 #include "browser/TabSleep.h"
 #include "ui/Theme.h"
 #include "ui/WindowFrame.h"
@@ -298,6 +299,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
     DarkPagesInit();                                   // dark theme for sites
     WebAuthnInit();                                   // passkeys and security keys (Windows WebAuthn)                                   // saved passwords: offer to save, fill in
     PipInit();                                         // picture-in-picture
+    EdgeTabsInit();                                    // sites with protected video: the Edge engine
     TabSleepInit();                                    // sleeping tabs (typed-text check)
     WKTextCheckerSetContinuousSpellCheckingEnabled(g_prefs.spellCheck);   // spelling (Windows dictionaries)
     ReaderInit();                                      // reader view
@@ -381,6 +383,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
 
     StallWatchStop();
     SettingsFlush();
+    EdgeTabsShutdown(g_prefs.clearExitCookies, g_prefs.clearExitCache);
     ExtensionsShutdown();                // background pages before the WebKit context goes
     Log("message loop ended; releasing WebKit preferences/context");
     MediaControlsShutdown();
