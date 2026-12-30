@@ -90,8 +90,10 @@ const Font* FontForText(const WCHAR* text, INT length, const Font* font) {
     if (known != covers.end() ? known->second : (covers[{ name, script }] = FamilyCovers(name, script))) return font;
     const wchar_t* family = FamilyFor(script);
     // (per thread: GDI+ refuses an object that another thread is using)
-    auto& other = fonts[{ family, font->GetSize(), font->GetStyle(), (INT)font->GetUnit(), GetCurrentThreadId() }];
-    if (!other) other = std::make_unique<Font>(family, font->GetSize(), font->GetStyle(), font->GetUnit());
+    // Not in bold when small: the strokes of a character run together (the title of the open tab at 100 %).
+    const INT style = font->GetUnit() == UnitPixel && font->GetSize() < 17 ? font->GetStyle() & ~FontStyleBold : font->GetStyle();
+    auto& other = fonts[{ family, font->GetSize(), style, (INT)font->GetUnit(), GetCurrentThreadId() }];
+    if (!other) other = std::make_unique<Font>(family, font->GetSize(), style, font->GetUnit());
     return other->IsAvailable() ? other.get() : font;
 }
 

@@ -21,6 +21,7 @@ class UiGraphics : public Gdiplus::Graphics {
 public:
     using Gdiplus::Graphics::Graphics;
     template <class... Rest> Status DrawString(const WCHAR* text, INT length, const Font* font, Rest&&... rest) {
+        const WholePixels whole(*this);
         if (EmojiIn(text, length)) return DrawWithEmoji(EmojiSplit(text, length), font, std::forward<Rest>(rest)...);
         return Gdiplus::Graphics::DrawString(text, length, FontForText(text, length, font), std::forward<Rest>(rest)...);
     }
@@ -34,6 +35,17 @@ public:
     }
 
 private:
+    // Shapes are drawn with PixelOffsetModeHalf, which puts their edges between pixels. Letters fitted to the
+    // pixels came out half a pixel off with it: every line of theirs smeared over two (AntiAliasGridFit).
+    class WholePixels {
+    public:
+        explicit WholePixels(Gdiplus::Graphics& g) : m_g(g), m_was(g.GetPixelOffsetMode()) { m_g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeNone); }
+        ~WholePixels() { m_g.SetPixelOffsetMode(m_was); }
+        WholePixels(const WholePixels&) = delete;
+    private:
+        Gdiplus::Graphics& m_g;
+        const Gdiplus::PixelOffsetMode m_was;
+    };
     Status DrawWithEmoji(const EmojiText& t, const Font* font, const Gdiplus::RectF& box, const Gdiplus::StringFormat* format, const Gdiplus::Brush* brush) {
         const Font* own = FontForText(t.text.c_str(), (INT)t.text.size(), font);
         const Status s = Gdiplus::Graphics::DrawString(t.text.c_str(), (INT)t.text.size(), own, box, format, brush);
