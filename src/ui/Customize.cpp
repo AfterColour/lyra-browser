@@ -19,6 +19,7 @@
 #include "ui/Customize.h"
 #include "ui/Windows.h"
 #include "app/Log.h"
+#include "browser/TabManager.h"
 #include "browser/WebContext.h"
 #include "core/Localization.h"
 #include "core/Settings.h"
@@ -530,6 +531,7 @@ void CustomizeEnd() {
     if (GetCapture() == g_hWnd) ReleaseCapture();
     if (s_panel) DestroyWindow(s_panel);
     RefreshLayout();
+    if (!g_closing && GetFocus() == g_hWnd) FocusWebView();
     InvalidateRect(g_hWnd, nullptr, FALSE);
     Log("customize: end (%ls)", UiActive().id.c_str());
 }
