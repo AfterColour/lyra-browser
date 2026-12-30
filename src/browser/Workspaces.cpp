@@ -112,11 +112,12 @@ static std::wstring FreeWindowName() {                   // "Window 2", the firs
     }
 }
 
-unsigned WorkspaceAddUnnamed() {
+unsigned WorkspaceAddUnnamed(bool privateOnly) {
     Workspace w;
     w.id = s_nextId++;
     w.unnamed = true;
-    w.name = FreeWindowName();
+    w.privateOnly = privateOnly;
+    w.name = privateOnly ? std::wstring(Tr(L"Private window", L"Приватное окно")) : FreeWindowName();
     g_workspaces.push_back(w);
     return w.id;
 }
@@ -179,6 +180,7 @@ int WorkspaceActivateFor(int tabIndex) {
 void WorkspaceSwitch(unsigned id) {
     if (!FindWorkspace(id) || id == g_workspace || g_tabOp) return;
     if (LyraWindow* w = WorkspaceWindow(id)) { FullWindowShow(w); return; }
+    if (PrivateWindow()) { FullWindowOpenWorkspace(id); return; }        // (it stays what it is)
     Log("workspace %u -> %u", g_workspace, id);
     TabsGather(id);
     SetActive(id);
@@ -271,7 +273,7 @@ void WorkspaceDelete(unsigned id) {
 void WorkspaceMoveTab(int tabIndex, unsigned id) {
     if (tabIndex < 0 || tabIndex >= (int)g_tabs.size() || !FindWorkspace(id)) return;
     Tab* t = g_tabs[tabIndex].get();
-    if (t->workspace == id) return;
+    if (t->workspace == id || t->privateTab) return;
     const unsigned long long tid = t->id;
     LyraWindow* there = WorkspaceWindow(id);
     if (SplitHas(*t)) SplitClose();
@@ -326,7 +328,7 @@ void WorkspaceMenu(POINT screen) {
     AppendMenuW(m, MF_STRING, kNew, Tr(L"New workspace\x2026", L"Новое пространство\x2026"));
     MenuSetIcon(m, kNew, L"");
     const Workspace& cur = ActiveWorkspace();
-    AppendMenuW(m, MF_STRING, kRename, cur.unnamed ? Tr(L"Keep as a workspace\x2026", L"Сохранить как пространство\x2026")
+    if (!cur.privateOnly) AppendMenuW(m, MF_STRING, kRename, cur.unnamed ? Tr(L"Keep as a workspace\x2026", L"Сохранить как пространство\x2026")
                                                        : Tr(L"Rename\x2026", L"Переименовать\x2026"));
     MenuSetIcon(m, kRename, L"");
     HMENU icons = CreatePopupMenu();

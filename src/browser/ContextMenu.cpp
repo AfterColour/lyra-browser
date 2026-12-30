@@ -185,7 +185,7 @@ WKArrayRef BuildMenu(WKArrayRef proposed, const Tab& t, Builder& b) {
         if (!mini && _wcsnicmp(c.link.c_str(), L"http", 4) == 0)
             b.Lyra(kPreviewLink, Tr(L"Preview link", L"Предпросмотр ссылки"));
         if (!t.pinned && !mini) b.Lyra(kOpenLinkInSplit, Tr(L"Open link in split view", L"Открыть ссылку в разделённом экране"));
-        b.Lyra(kOpenLinkInPrivateTab, Tr(L"Open link in private tab", L"Открыть ссылку в приватной вкладке"));
+        b.Lyra(kOpenLinkInPrivateTab, Tr(L"Open link in private window", L"Открыть ссылку в приватном окне"));
         b.Engine(kWKContextMenuItemTagDownloadLinkToDisk, Tr(L"Save link as\x2026", L"Сохранить ссылку как\x2026"));
         b.Lyra(kCopyLinkAddress, Tr(L"Copy link address", L"Копировать адрес ссылки"));
         if (!c.linkLabel.empty() && c.image.empty()) b.Lyra(kCopyLinkText, Tr(L"Copy link text", L"Копировать текст ссылки"));
@@ -515,7 +515,7 @@ void ContextMenuCommand(WPARAM tag) {
     Log("context menu: item %u", (unsigned)(tag - kWKContextMenuItemBaseApplicationTag));
     switch ((WKContextMenuItemTag)tag) {
     case kOpenLinkInNewTab:     OpenInNewTab(c.link, true, t->privateTab); break;
-    case kOpenLinkInPrivateTab: OpenInNewTab(c.link, false, true); if (t->window) MainWindowForward(); break;
+    case kOpenLinkInPrivateTab: OpenInNewTab(c.link, false, true); break;
     case kOpenLinkInSplit:      SplitOpenLink(t->id, c.link, t->privateTab); break;
     case kPreviewLink:          PostMessageW(g_hWnd, WM_APP_LINK_PREVIEW, 0, (LPARAM)new std::wstring(c.link)); break;
     case kCopyLinkText:         CopyText(c.linkLabel); break;

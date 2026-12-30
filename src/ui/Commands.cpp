@@ -45,6 +45,7 @@
 #include "ui/settings/SettingsWindow.h"
 #include "app/Updater.h"
 #include "ui/ProfilesUi.h"
+#include "ui/Windows.h"
 
 static void ShowWebInspector();
 
@@ -124,13 +125,17 @@ static void BookmarkAllTabs() {
 void RunCommand(int cmd) {
     switch (cmd) {
     case CMD_NEWTAB:
+        if (PrivateWindow()) {
+            CreatePrivateTab();
+            if (g_prefs.newTabFocus) ShowUrlEdit();
+            break;
+        }
         CreateTab(g_prefs.newTabMode == 1 ? std::wstring(L"about:blank")
                   : g_prefs.newTabMode == 2 ? g_homePage : std::wstring(kStartAlias));
         if (g_prefs.newTabFocus && g_prefs.newTabMode != 2) ShowUrlEdit();   // type right away
         break;
     case CMD_NEWPRIVATE:
-        CreatePrivateTab();
-        if (g_prefs.newTabFocus) ShowUrlEdit();
+        FullWindowNewPrivate();
         break;
     case CMD_PIP:       PipToggleActive(); break;
     case CMD_READER:    ReaderToggle(); break;
@@ -198,7 +203,7 @@ void ShowMoreMenu() {
     }
     AppendMenuW(m, MF_STRING, CMD_NEWTAB,    Keyed("new-tab", Tr(L"New Tab\tCtrl+T", L"Новая вкладка\tCtrl+T")).c_str());
     AppendMenuW(m, MF_STRING, CMD_NEWWINDOW, Keyed("new-window", Tr(L"New Window\tCtrl+N", L"Новое окно\tCtrl+N")).c_str());
-    AppendMenuW(m, MF_STRING, CMD_NEWPRIVATE, Keyed("private-tab", Tr(L"New Private Tab\tCtrl+Shift+N", L"Новая приватная вкладка\tCtrl+Shift+N")).c_str());
+    AppendMenuW(m, MF_STRING, CMD_NEWPRIVATE, Keyed("private-tab", Tr(L"New Private Window\tCtrl+Shift+N", L"Новое приватное окно\tCtrl+Shift+N")).c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
 
     HMENU tabs = CreatePopupMenu();

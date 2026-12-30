@@ -1,6 +1,8 @@
 // Lyra - several full windows: opening, closing, bringing back, tabs from one to another.
 //
 // Each window has a workspace open (browser/Workspaces.h), and a workspace is open in one window only.
+// A private window (Ctrl+Shift+N) is one whose tabs are all private, and private tabs are only in such
+// windows. Nothing of it is kept: not its tabs, not the window.
 // A window opened with Ctrl+N, or by a tab pulled out, gets a workspace of its own without a name
 // (Workspace::unnamed): it lives as long as the window and is in no list. Closing a window loses
 // nothing: a workspace's tabs stay in the workspace, the others come back with Ctrl+Shift+T.
@@ -18,9 +20,15 @@ std::wstring FullWindowName(LyraWindow* w);              // for menus
 // A window with the workspace open (0: a new one without a name), shown, still without tabs of its own.
 // `place` null: like the current window, a little lower and to the right. `under`: its tab list comes
 // under this point of the screen. Null: it could not be opened.
-LyraWindow* FullWindowOpen(unsigned workspace, const WindowPlaceData* place, const POINT* under, bool activate);
+LyraWindow* FullWindowOpen(unsigned workspace, const WindowPlaceData* place, const POINT* under, bool activate, bool privateOnly = false);
 void FullWindowShow(LyraWindow* w);                      // to the front
 void FullWindowNew();                                    // Ctrl+N
+void FullWindowNewPrivate();                             // Ctrl+Shift+N
+bool PrivateWindow();                                    // the current one is private
+bool WindowIsPrivate(LyraWindow* w);
+// Where a tab that is private, or is not, belongs: the current window, else the one of the kind used last,
+// else a new one, which is still without tabs then. Null: it could not be opened.
+LyraWindow* FullWindowFor(bool privateTab);
 void FullWindowOpenWorkspace(unsigned workspace, const WindowPlaceData* place = nullptr);   // or to the front, if it is open
 void FullWindowFill();                                   // the current window's workspace: its tabs come, the last one opens (or a new tab)
 

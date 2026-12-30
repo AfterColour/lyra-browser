@@ -19,6 +19,7 @@
 #include "sync/SyncCrypto.h"
 #include "sync/WebDav.h"
 #include "ui/Chrome.h"
+#include "ui/FullWindows.h"
 #include "ui/MainWindow.h"
 #include "ui/Menu.h"
 #include "ui/Screenshot.h"
@@ -398,6 +399,7 @@ void Round() {
         for (const SyncSent& page : std::exchange(s_core.received, {})) {
             const std::wstring url = ToWide(page.url);
             if (!Web(url)) continue;            // another device, but still: web pages only
+            WindowScope scope(FullWindowFor(false));
             OpenInNewTab(url, true, false);
             ShowToast(Fill(Fill(Tr(L"From {device}: {page}", L"С устройства «{device}»: {page}"), L"{device}", ToWide(page.from)), L"{page}", ToWide(page.title.empty() ? page.url : page.title)));
         }
@@ -458,6 +460,7 @@ void Look() {
 
 void OpenSignIn() {
     s_signIn = GoogleDrive::BeginSignIn();
+    WindowScope scope(FullWindowFor(false));
     if (Tab* t = OpenInNewTab(ToWide(s_signIn.url), false, false)) s_signInTab = t->id;
     if (g_hWnd) SetForegroundWindow(g_hWnd);
 }

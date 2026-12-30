@@ -286,7 +286,7 @@ static void TabDragMove(int x, int y) {
     ClientToScreen(g_hWnd, &screen);
     LyraWindow* other = canLeave ? OtherWindowAt(screen) : nullptr;
     int there = -1;
-    if (other) { WindowScope scope(other); there = TabStripDropIndex(screen); }
+    if (other && WindowIsPrivate(other) == PrivateWindow()) { WindowScope scope(other); there = TabStripDropIndex(screen); }
     DropInto(there >= 0 ? other : nullptr, there);
     TabDragAway(g_prefs.tabTearOff && canLeave && there < 0 && (other || FarFromTabs(x, y)));
     if (other) {                                         // (covered by that window, this one's list is not meant)
@@ -549,7 +549,7 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
     AppendMenuW(m, MF_STRING | (canLeave && WsTabEnd() > 1 ? 0 : MF_GRAYED), kDetach, Tr(L"Move to new window", L"Вкладку в новое окно"));
     std::vector<int> windows;
     for (LyraWindow* w : OpenWindows()) {
-        if (w == CurrentWindow() || windows.size() >= 20) continue;
+        if (w == CurrentWindow() || WindowIsPrivate(w) != PrivateWindow() || windows.size() >= 20) continue;
         std::wstring text = Fill(Tr(L"To window \x201C{name}\x201D", L"В окно \x00AB{name}\x00BB"), L"{name}", FullWindowName(w));
         for (auto& ch : text) if (ch == L'&') ch = L'+'; else if (ch == L'\t') ch = L' ';
         AppendMenuW(m, MF_STRING | (canLeave ? 0 : MF_GRAYED), kWindows + (UINT)windows.size(), text.c_str());
@@ -1576,7 +1576,10 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             return 0;
         }
         if (wParam == 1 && MiniWindowOpen(*url)) return 0;
-        if (wParam || MainWindowAway()) {
+        // (a link from another program does not become a private one)
+        const bool leaves = PrivateWindow();
+        WindowScope normal(leaves ? FullWindowFor(false) : nullptr);
+        if (wParam || leaves || MainWindowAway()) {
             MainWindowComeBack(false);
             MainWindowForward();
         }

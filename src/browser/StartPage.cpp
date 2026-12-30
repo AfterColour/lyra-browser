@@ -21,7 +21,9 @@
 #include "ui/Sidebar.h"
 #include "ui/Theme.h"
 #include "ui/Dialogs.h"
+#include "ui/FullWindows.h"
 #include "ui/UiLayout.h"
+#include "ui/Windows.h"
 #include "ui/settings/SettingsPages.h"     // kEngines
 #include "ui/settings/SettingsWindow.h"
 
@@ -237,7 +239,19 @@ static void RefreshBookmarksPages(unsigned long long skip = 0, const std::wstrin
     }
 }
 
+// These pages are not for a private window: another one shows them.
+static bool InOrdinaryWindow(void (*open)()) {
+    if (!PrivateWindow()) return false;
+    LyraWindow* w = FullWindowFor(false);
+    if (!w) { MessageBeep(MB_ICONWARNING); return true; }
+    WindowScope scope(w);
+    MainWindowForward();
+    open();
+    return true;
+}
+
 void OpenBookmarks() {
+    if (InOrdinaryWindow(OpenBookmarks)) return;
     for (int i = 0; i < (int)g_tabs.size(); ++i) {
         if (g_tabs[i]->state == TabState::Live && IsBookmarksPageUrl(g_tabs[i]->url)) {
             SelectTab(i);
@@ -283,6 +297,7 @@ void PushDownloadsToPages() {
 }
 
 void OpenDownloads() {
+    if (InOrdinaryWindow(OpenDownloads)) return;
     for (int i = 0; i < (int)g_tabs.size(); ++i) {
         if (g_tabs[i]->state == TabState::Live && IsDownloadsPageUrl(g_tabs[i]->url)) {
             SelectTab(i);
@@ -294,6 +309,7 @@ void OpenDownloads() {
 }
 
 void OpenHistory() {
+    if (InOrdinaryWindow(OpenHistory)) return;
     for (int i = 0; i < (int)g_tabs.size(); ++i) {
         if (g_tabs[i]->state == TabState::Live && IsHistoryPageUrl(g_tabs[i]->url)) {
             SelectTab(i);

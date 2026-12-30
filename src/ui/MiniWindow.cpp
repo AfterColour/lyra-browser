@@ -26,10 +26,12 @@
 #include "ui/Commands.h"
 #include "ui/Dialogs.h"
 #include "ui/Draw.h"
+#include "ui/FullWindows.h"
 #include "ui/MainWindow.h"
 #include "ui/Menu.h"
 #include "ui/Theme.h"
 #include "ui/WindowFrame.h"
+#include "ui/Windows.h"
 
 namespace {
 
@@ -297,7 +299,9 @@ void Adopt(HWND h) {
     if (!m || !m->tab) return;
     KillTimer(h, kPollTimer);
     Log("mini window: opened as a tab");
-    WindowScope scope(FrontWindow());
+    LyraWindow* to = nullptr;
+    { WindowScope front(FrontWindow()); to = FullWindowFor(m->tab->privateTab); }
+    WindowScope scope(to ? to : FrontWindow());
     MainWindowComeBack(false);
     MainWindowForward();
     Tab* t = AdoptPreviewTab(std::move(m->tab));

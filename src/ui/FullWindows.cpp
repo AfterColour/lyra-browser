@@ -144,15 +144,25 @@ LyraWindow* WorkspaceWindow(unsigned workspace) {
     return nullptr;
 }
 
+bool PrivateWindow() {
+    const Workspace* ws = FindWorkspace(g_workspace);
+    return ws && ws->privateOnly;
+}
+
+bool WindowIsPrivate(LyraWindow* w) {
+    const Workspace* ws = w ? FindWorkspace(ValueIn(w, g_workspace)) : nullptr;
+    return ws && ws->privateOnly;
+}
+
 std::wstring FullWindowName(LyraWindow* w) {
     WindowScope scope(w);
     const Workspace& ws = ActiveWorkspace();
-    if (!ws.unnamed) return ws.name;
+    if (!ws.unnamed || ws.privateOnly) return ws.name;
     const Tab* t = ActiveTab();
     return t && !t->title.empty() ? Shortened(t->title, 32) : ws.name;
 }
 
-LyraWindow* FullWindowOpen(unsigned workspace, const WindowPlaceData* place, const POINT* under, bool activate) {
+LyraWindow* FullWindowOpen(unsigned workspace, const WindowPlaceData* place, const POINT* under, bool activate, bool privateOnly) {
     if (g_closing || g_tabOp || !g_appWnd || AllWindows().size() > kMaxWindows) return nullptr;
     const WindowPlaceData p = place ? *place : NextPlace(under);
     const HWND before = GetForegroundWindow();
@@ -160,7 +170,7 @@ LyraWindow* FullWindowOpen(unsigned workspace, const WindowPlaceData* place, con
     // The first window, closed by the user, is only hidden: it is the next one opened.
     const bool reuse = WindowIsAway(host);
     LyraWindow* w = reuse ? host : WindowAdd();
-    const unsigned own = workspace ? 0 : WorkspaceAddUnnamed();
+    const unsigned own = workspace ? 0 : WorkspaceAddUnnamed(privateOnly);
     WindowScope scope(w);
     g_workspace = workspace ? workspace : own;
     if (reuse) {
@@ -192,6 +202,27 @@ void FullWindowNew() {
     if (!w) { MessageBeep(MB_ICONWARNING); return; }
     WindowScope scope(w);
     RunCommand(CMD_NEWTAB);
+}
+
+void FullWindowNewPrivate() {
+    LyraWindow* w = FullWindowOpen(0, nullptr, nullptr, true, true);
+    if (!w) { MessageBeep(MB_ICONWARNING); return; }
+    WindowScope scope(w);
+    RunCommand(CMD_NEWTAB);
+}
+
+LyraWindow* FullWindowFor(bool privateTab) {
+    if (PrivateWindow() == privateTab && !MainWindowAway()) return CurrentWindow();
+    for (LyraWindow* w : OpenWindows()) if (WindowIsPrivate(w) == privateTab) return w;
+    if (privateTab) return FullWindowOpen(0, nullptr, nullptr, true, true);
+    // Only private ones are open: a workspace's window comes back, with its tabs.
+    const std::vector<unsigned> named = NamedWorkspaces();
+    LyraWindow* w = FullWindowOpen(named.empty() ? 0 : named.front(), nullptr, nullptr, true);
+    if (w && !named.empty()) {
+        WindowScope scope(w);
+        TabsGather(g_workspace);
+    }
+    return w;
 }
 
 void FullWindowFill() {
@@ -235,7 +266,7 @@ bool TabToNewWindow(unsigned long long tabId, const POINT* under) {
         WindowPlaceSave();
         return true;
     }
-    LyraWindow* to = FullWindowOpen(0, nullptr, under, true);
+    LyraWindow* to = FullWindowOpen(0, nullptr, under, true, t->privateTab);
     if (!to) { MessageBeep(MB_ICONWARNING); return false; }
     TabToWindow(tabId, to);
     return true;
@@ -245,6 +276,7 @@ void TabToWindow(unsigned long long tabId, LyraWindow* to, int insertAt) {
     int index = -1;
     TabHere t = FindTab(tabId, &index);
     if (!t || !to || to == CurrentWindow()) return;
+    if (t->privateTab != WindowIsPrivate(to)) { MessageBeep(MB_ICONWARNING); return; }
     const bool last = WsTabEnd() == 1;
     const HWND from = g_hWnd;
     std::unique_ptr<Tab> tab = TabTakeOut(index, WindowHandle(to));
@@ -263,7 +295,7 @@ void TabToWindow(unsigned long long tabId, LyraWindow* to, int insertAt) {
 void FullWindowClose(bool lastTab) {
     LyraWindow* self = CurrentWindow();
     LyraWindow* other = nullptr;
-    for (LyraWindow* w : OpenWindows()) if (w != self) { other = w; break; }
+    for (LyraWindow* w : OpenWindows()) if (w != self && (!other || (WindowIsPrivate(other) && !WindowIsPrivate(w)))) other = w;
     if (!other) return;
     const HWND wnd = g_hWnd;
     const unsigned workspace = g_workspace;

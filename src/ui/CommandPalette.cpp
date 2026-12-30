@@ -50,7 +50,7 @@ const std::vector<CommandDef>& Commands() {
     static std::vector<CommandDef> list = {
         { L"New tab", L"Новая вкладка", L"open create", "new-tab", [] { RunCommand(CMD_NEWTAB); }, L"\uE710" },
         { L"New window", L"Новое окно", L"open create", "new-window", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_NEWWINDOW, 0); }, L"\uE8A7" },
-        { L"New private tab", L"Новая приватная вкладка", L"incognito private инкогнито", "private-tab", [] { RunCommand(CMD_NEWPRIVATE); }, L"\uE72E" },
+        { L"New private window", L"Новое приватное окно", L"incognito private инкогнито", "private-tab", [] { RunCommand(CMD_NEWPRIVATE); }, L"\uE72E" },
         { L"Reopen closed tab", L"Вернуть закрытую вкладку", L"restore undo восстановить", "reopen-tab", [] { RunCommand(CMD_REOPENTAB); }, L"\uE7A7" },
         { L"Search tabs", L"Поиск по вкладкам", L"tabs list find вкладки список найти", "search-tabs", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_TABSEARCH, 0); }, L"\uE773" },
         { L"Tab overview", L"Обзор вкладок", L"grid thumbnails expose сетка миниатюры", "overview", [] { PostMessageW(g_hWnd, WM_COMMAND, CMD_OVERVIEW, 0); }, L"\uE7C4" },

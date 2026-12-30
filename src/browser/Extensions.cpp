@@ -2721,7 +2721,9 @@ void HandleMessage(const HandlerCtx& ctx, WKScriptMessageRef message, WKCompleti
         const JsonValue* props = msg.get("props");
         const std::wstring url = ResolveExtensionUrl(*e, props ? props->str("url") : "");
         const bool active = !props || props->flag("active", true);
-        WindowScope scope(props ? WindowByArg(props->get("windowId")) : FrontWindow());
+        LyraWindow* in = props ? WindowByArg(props->get("windowId")) : FrontWindow();
+        if (WindowIsPrivate(in)) in = FullWindowFor(false);
+        WindowScope scope(in);
         Tab* t = OpenInNewTab(url.empty() ? L"lyra://start" : url, !active, false);
         answer = t ? "{\"value\":" + TabJson(*t) + "}" : "{\"error\":\"the tab could not be opened\"}";
         return;

@@ -14,6 +14,7 @@ struct Workspace {
     unsigned long long lastTab = 0;          // the tab that was open when it was left
     // Of a window that has no workspace open (ui/FullWindows.h): in no list, gone with the window.
     bool         unnamed = false;
+    bool         privateOnly = false;        // a private window's (unnamed too): its tabs are all private
 };
 extern std::vector<Workspace> g_workspaces;
 extern unsigned g_workspace;                 // the active one's id; each window has another one
@@ -24,7 +25,7 @@ Workspace* FindWorkspace(unsigned id);
 Workspace& ActiveWorkspace();
 int  WorkspaceIndex(unsigned id);            // its place in g_workspaces, -1: none
 std::vector<unsigned> NamedWorkspaces();     // what the lists show, in order
-unsigned WorkspaceAddUnnamed();
+unsigned WorkspaceAddUnnamed(bool privateOnly = false);
 void WorkspaceForget(unsigned id);           // without a word; its tabs are gone already
 
 int  WsTabEnd();                             // how many tabs the active workspace has (they come first)

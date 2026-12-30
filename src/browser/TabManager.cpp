@@ -93,6 +93,7 @@ void UpdateWindowTitle() {
     if (!g_hWnd) return;
     Tab* t = ActiveTab();
     std::wstring title = (t && !t->title.empty()) ? t->title : std::wstring(kAppName);
+    if (PrivateWindow() && t && !IsStartPageUrl(t->url)) title += std::wstring(L" (") + Tr(L"private", L"приватно") + L")";
     title += ProfileTitleSuffix();                     // " (Work)": which profile's window this is
     SetWindowTextW(g_hWnd, title.c_str());
 }
@@ -391,7 +392,9 @@ static bool s_makingLazy = false;        // tabs brought back: the limit on new 
 Tab* CreateTabWithConfiguration(WKPageConfigurationRef conf, bool openedByPage, bool select) {
     if (g_closing) return nullptr;
     if (MainWindowAway() && !OpenWindows().empty()) {    // (this window was closed, others are open)
-        WindowScope scope(FrontWindow());
+        LyraWindow* to = FullWindowFor(PrivateWindow());
+        if (!to) return nullptr;
+        WindowScope scope(to);
         return CreateTabWithConfiguration(conf, openedByPage, select);
     }
     if (MainWindowAway()) MainWindowComeBack(false);     // (an app window's link: the tab needs its window)
@@ -446,6 +449,7 @@ Tab* CreateTabWithConfiguration(WKPageConfigurationRef conf, bool openedByPage, 
 
     g_ctxs.push_back(std::move(ctx));
     raw->workspace = ActiveWorkspace().id;
+    raw->privateTab = PrivateWindow() && !s_makingLazy;
     {   // after the active workspace's tabs (the open tab keeps being the open one)
         const unsigned long long activeId = ActiveTab() ? ActiveTab()->id : 0;
         tab->home = CurrentWindow();
@@ -542,7 +546,7 @@ void TabsApplyAppearance() {
 }
 
 void PrepareSpareTab() {
-    if (!g_prefs.spareTab || MainWindowAway() || s_spare || g_closing || g_tabOp || !g_hWnd || !g_context) return;
+    if (!g_prefs.spareTab || MainWindowAway() || PrivateWindow() || s_spare || g_closing || g_tabOp || !g_hWnd || !g_context) return;
     TabOpGuard guard;
     RECT cr;
     GetClientRect(g_hWnd, &cr);
@@ -638,6 +642,16 @@ static bool IsLyraPageInput(const std::wstring& input) {
 }
 
 void CreateTab(const std::wstring& input) {
+    if (PrivateWindow()) {
+        if (IsStartInput(input)) { CreatePrivateTab(); return; }
+        if (!IsLyraPageInput(input)) { OpenInNewTab(input, false, true); return; }
+        LyraWindow* w = FullWindowFor(false);            // (history, bookmarks, settings of the start page...)
+        if (!w) { MessageBeep(MB_ICONWARNING); return; }
+        WindowScope scope(w);
+        MainWindowForward();
+        CreateTab(input);
+        return;
+    }
     if (IsStartInput(input) && AdoptSpareTab()) return;
     const bool covered = IsLyraPageInput(input) && TransitionCoverFrom(ActiveTab(), IsStartInput(input));
     WKPageConfigurationRef conf = CreatePageConfiguration();
@@ -673,6 +687,14 @@ void CreatePrivateTab() {
 }
 
 Tab* OpenInNewTab(const std::wstring& input, bool background, bool privateTab) {
+    if (PrivateWindow()) privateTab = true;
+    else if (privateTab) {
+        LyraWindow* w = FullWindowFor(true);
+        if (!w) { MessageBeep(MB_ICONWARNING); return nullptr; }
+        WindowScope scope(w);
+        MainWindowForward();
+        return OpenInNewTab(input, background && ActiveTab(), true);
+    }
     if (privateTab && !s_privateStore) CreatePrivateStore();
     if (privateTab) SystemProxyApply(s_privateStore);
     WKPageConfigurationRef conf = CreatePageConfiguration();
@@ -786,6 +808,14 @@ Tab* CreateLazyTab(const ClosedTab& c) {
 
 void ReopenClosedTab(int which) {
     if (g_closedTabs.empty()) return;
+    if (PrivateWindow()) {                               // (what is closed there is not kept: these are the others')
+        LyraWindow* w = FullWindowFor(false);
+        if (!w) { MessageBeep(MB_ICONWARNING); return; }
+        WindowScope scope(w);
+        MainWindowForward();
+        ReopenClosedTab(which);
+        return;
+    }
     if (which < 0 || which >= (int)g_closedTabs.size()) which = (int)g_closedTabs.size() - 1;
     const ClosedTab c = g_closedTabs[which];
     g_closedTabs.erase(g_closedTabs.begin() + which);

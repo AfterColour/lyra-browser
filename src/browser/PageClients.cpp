@@ -38,6 +38,7 @@
 #include "ui/TabTransition.h"
 #include "ui/Chrome.h"
 #include "ui/Dialogs.h"
+#include "ui/FullWindows.h"
 #include "ui/Glass.h"
 #include "ui/MainWindow.h"
 #include "ui/LinkPreview.h"
@@ -102,6 +103,7 @@ void LoadInfoPage(Tab& t, const std::wstring& heading, const std::wstring& text,
 
 #include "browser/Touchpad.h"
 #include "ui/SwipeNav.h"
+#include "ui/Windows.h"
 
 // --- navigation client --------------------------------------------------------
 static void OnDidStart(WKPageRef, WKNavigationRef, WKTypeRef, const void* ci) {
@@ -441,6 +443,8 @@ static WKPageRef OnCreateNewPage(WKPageRef, WKPageConfigurationRef conf, WKNavig
     TabHere opener = ResolveTab(ci, "createNewPage");
     if (!opener) return LinkPreviewNewPage(ci, conf);   // target=_blank in a previewed page: a normal tab
     const bool priv = opener->privateTab;     // the configuration carries the opener's data store
+    // (a mini window belongs to whichever window was in front)
+    WindowScope scope(opener->window && PrivateWindow() != priv ? FullWindowFor(priv) : nullptr);
     Tab* t = CreateTabWithConfiguration(conf, true);
     if (!t) return nullptr;
     t->privateTab = priv;

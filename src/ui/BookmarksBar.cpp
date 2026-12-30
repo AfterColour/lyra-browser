@@ -250,7 +250,7 @@ void BookmarksBarContextMenu(int index, POINT screenPt) {
     if (it && !folder) {
         AppendMenuW(m, MF_STRING, kOpen, Tr(L"Open", L"Открыть"));
         AppendMenuW(m, MF_STRING, kOpenNew, Tr(L"Open in new tab", L"Открыть в новой вкладке"));
-        AppendMenuW(m, MF_STRING, kOpenPrivate, Tr(L"Open in private tab", L"Открыть в приватной вкладке"));
+        AppendMenuW(m, MF_STRING, kOpenPrivate, Tr(L"Open in private window", L"Открыть в приватном окне"));
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(m, MF_STRING, kRename, Tr(L"Rename\x2026", L"Переименовать\x2026"));
         AppendMenuW(m, MF_STRING, kAddress, Tr(L"Change address\x2026", L"Изменить адрес\x2026"));
