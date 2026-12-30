@@ -90,6 +90,13 @@ void ApplyWebPrefs() {
     WKPreferencesSetCanvasUsesAcceleratedDrawing(g_preferences, wantGpuCanvas && !cpuRaster);
 
     ScrollSmoothly(g_preferences);
+    // navigator.storage (how much a site keeps, how much it may): in Safari and Chrome, off by default in the
+    // Windows port. Editors and offline apps ask before they save.
+    for (const char* name : { "StorageAPIEnabled", "StorageAPIEstimateEnabled" }) {
+        WKStringRef key = WKStringCreateWithUTF8CString(name);
+        WKPreferencesSetBoolValueForKeyForTesting(g_preferences, true, key);
+        WKRelease(key);
+    }
     // For comparing engine settings: LYRA_ENGINE_PREFS="+SomeFeatureEnabled,-OtherFeatureEnabled".
     char extra[512] = {};
     if (DWORD n = GetEnvironmentVariableA("LYRA_ENGINE_PREFS", extra, sizeof(extra)); n && n < sizeof(extra)) {

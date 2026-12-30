@@ -1,6 +1,7 @@
 // Lyra — шрифты интерфейса: для китайского, японского и корейского текста свой шрифт.
 #pragma once
 // (included by common/Platform.h, after GDI+)
+#include "ui/Emoji.h"
 
 // Segoe UI has no Chinese, Japanese or Korean characters. GDI+ then takes each character from the first
 // font of a list that has it: some from a Japanese bitmap font, some from another, so that one word came
@@ -14,14 +15,35 @@ const Font* FontForText(const WCHAR* text, INT length, const Font* font);
 HFONT MakeEditFont(float px, const wchar_t* family = L"Segoe UI", const std::wstring& text = {}, bool* cjk = nullptr);
 bool EditFontWantsCjk(const std::wstring& text);
 
-// Graphics whose text is drawn that way. Everything in Lyra that draws text uses it.
+// Graphics whose text is drawn that way, with its emoji in colour (ui/Emoji). Everything in Lyra that draws
+// text uses it.
 class UiGraphics : public Gdiplus::Graphics {
 public:
     using Gdiplus::Graphics::Graphics;
     template <class... Rest> Status DrawString(const WCHAR* text, INT length, const Font* font, Rest&&... rest) {
+        if (EmojiIn(text, length)) return DrawWithEmoji(EmojiSplit(text, length), font, std::forward<Rest>(rest)...);
         return Gdiplus::Graphics::DrawString(text, length, FontForText(text, length, font), std::forward<Rest>(rest)...);
     }
     template <class... Rest> Status MeasureString(const WCHAR* text, INT length, const Font* font, Rest&&... rest) const {
+        if (EmojiIn(text, length)) {
+            const EmojiText t = EmojiSplit(text, length);
+            return Gdiplus::Graphics::MeasureString(t.text.c_str(), (INT)t.text.size(), FontForText(t.text.c_str(), (INT)t.text.size(), font),
+                                                    std::forward<Rest>(rest)...);
+        }
         return Gdiplus::Graphics::MeasureString(text, length, FontForText(text, length, font), std::forward<Rest>(rest)...);
+    }
+
+private:
+    Status DrawWithEmoji(const EmojiText& t, const Font* font, const Gdiplus::RectF& box, const Gdiplus::StringFormat* format, const Gdiplus::Brush* brush) {
+        const Font* own = FontForText(t.text.c_str(), (INT)t.text.size(), font);
+        const Status s = Gdiplus::Graphics::DrawString(t.text.c_str(), (INT)t.text.size(), own, box, format, brush);
+        EmojiDraw(*this, t, own, box, format, brush);
+        return s;
+    }
+    Status DrawWithEmoji(const EmojiText& t, const Font* font, const Gdiplus::PointF& at, const Gdiplus::StringFormat* format, const Gdiplus::Brush* brush) {
+        return DrawWithEmoji(t, font, Gdiplus::RectF(at.X, at.Y, 0, 0), format, brush);      // (a box without a size: no limits)
+    }
+    Status DrawWithEmoji(const EmojiText& t, const Font* font, const Gdiplus::PointF& at, const Gdiplus::Brush* brush) {
+        return DrawWithEmoji(t, font, at, nullptr, brush);
     }
 };
