@@ -83,6 +83,7 @@ come with the terms in [CONTRIBUTING.md](CONTRIBUTING.md). What Lyra sends where
 Lyra builds against the engine in `C:\WebKit\WebKit` (`build-webkit-gst.bat`), then:
 
 ```
+python tools\get-webview2.py       once: the WebView2 loader, for sites with protected video
 build.bat                         Lyra into run\
 python tools\make-installer.py    dist\LyraSetup.exe
 release.bat                       publish a version on GitHub
