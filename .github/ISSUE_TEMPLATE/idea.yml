@@ -1,0 +1,15 @@
+name: Idea · Идея
+description: Something Lyra could do, or do better · Чего в Lyra не хватает или что сделать лучше
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do · Что вы хотите сделать
+      description: The task itself, and what gets in the way now. Сама задача и что сейчас мешает.
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work · Как это могло бы работать
+      description: Sketches and examples from other programs are welcome. Подойдут наброски и примеры из других программ.

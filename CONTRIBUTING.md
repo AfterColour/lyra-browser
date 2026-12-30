@@ -2,9 +2,11 @@
 
 Bug reports and ideas are welcome in [Issues](https://github.com/AfterColour/lyra-browser/issues).
 Before a large pull request, open an issue first so we can agree on the approach.
+Vulnerabilities are reported privately: [SECURITY.md](SECURITY.md). Please keep to the [code of conduct](CODE_OF_CONDUCT.md).
 
 Сообщения об ошибках и идеи пишите в [Issues](https://github.com/AfterColour/lyra-browser/issues).
 Перед большим pull request сначала откройте обращение, чтобы договориться о подходе.
+Об уязвимостях сообщайте закрыто: [SECURITY.md](SECURITY.md). Соблюдайте [правила общения](CODE_OF_CONDUCT.md).
 
 ## Terms for contributions
 

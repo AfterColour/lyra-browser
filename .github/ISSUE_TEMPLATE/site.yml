@@ -1,0 +1,40 @@
+name: Problem with a site · Проблема с сайтом
+description: A site does not load, looks wrong or plays nothing · Сайт не открывается, выглядит неправильно или не играет
+labels: [bug]
+body:
+  - type: input
+    id: address
+    attributes:
+      label: Address of the page · Адрес страницы
+      placeholder: https://
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong · Что не так
+      description: A screenshot helps, best with the same page in another browser. Поможет снимок экрана, лучше вместе с той же страницей в другом браузере.
+    validations: { required: true }
+  - type: dropdown
+    id: blocker
+    attributes:
+      label: Does it work with the ad blocker off for this site? · Работает ли сайт с выключенной для него блокировкой рекламы?
+      options:
+        - Did not try · Не пробовал(а)
+        - Yes · Да
+        - No, the same · Нет, то же самое
+    validations: { required: true }
+  - type: checkboxes
+    id: more
+    attributes:
+      label: Also · Также
+      options:
+        - label: One has to sign in to see it · Чтобы это увидеть, нужно войти на сайт
+        - label: The VPN in Lyra was on · В Lyra был включён VPN
+        - label: Extensions are installed · Установлены расширения
+  - type: input
+    id: version
+    attributes:
+      label: Lyra and Windows version · Версия Lyra и Windows
+      description: Settings → About. «Настройки» → «О программе».
+      placeholder: Lyra 0.9.11, Windows 11
+    validations: { required: true }

@@ -1,0 +1,38 @@
+name: Bug report · Сообщение об ошибке
+description: Something in Lyra does not work · Что-то в Lyra не работает
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened · Что произошло
+      description: What you saw and what you expected. Screenshots help. Что вы увидели и чего ждали. Снимки экрана помогают.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to repeat it · Как это повторить
+      placeholder: |
+        1.
+        2.
+  - type: input
+    id: version
+    attributes:
+      label: Lyra version · Версия Lyra
+      description: Settings → About. «Настройки» → «О программе».
+    validations: { required: true }
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and display scaling · Версия Windows и масштаб экрана
+      placeholder: Windows 11 25H2, 150 %
+    validations: { required: true }
+  - type: textarea
+    id: report
+    attributes:
+      label: Report file · Файл отчёта
+      description: >-
+        For crashes, freezes and wrong drawing: Settings → About → Report a problem saves a file, drag it here. It names the sites
+        that were open, so look through it first.
+        При сбоях, зависаниях и ошибках отрисовки: «Настройки» → «О программе» → «Сообщить о проблеме» сохранит файл, перетащите его сюда.
+        В нём есть названия открытых сайтов, сначала просмотрите его.

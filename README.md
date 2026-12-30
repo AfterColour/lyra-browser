@@ -62,7 +62,8 @@ Polish, Turkish, Japanese and Chinese; spell checking uses the dictionaries inst
 ## Support
 
 If you like Lyra, you can support it on [GitHub Sponsors](https://github.com/sponsors/AfterColour) (other ways: [SUPPORT.md](SUPPORT.md)).
-Bugs and ideas: [Issues](https://github.com/AfterColour/lyra-browser/issues).
+Bugs and ideas: [Issues](https://github.com/AfterColour/lyra-browser/issues). Vulnerabilities: [SECURITY.md](SECURITY.md).
+How we talk to each other: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## Source and license
 

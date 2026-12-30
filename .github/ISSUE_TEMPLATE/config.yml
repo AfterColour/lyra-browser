@@ -1,0 +1,12 @@
+# (blank issues stay on: "Report a problem" in Lyra opens one with the text filled in)
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem · Уязвимость
+    url: https://github.com/AfterColour/lyra-browser/security/advisories/new
+    about: Reported privately, not as an issue. Сообщается закрыто, не в обращениях.
+  - name: Question · Вопрос
+    url: https://github.com/AfterColour/lyra-browser/discussions/categories/q-a
+    about: How something works in Lyra. Как что-то устроено в Lyra.
+  - name: Lyra for Android · Lyra для Android
+    url: https://github.com/AfterColour/lyra-browser-android/issues
+    about: Problems and ideas for the phone version. Ошибки и идеи для версии на телефоне.
