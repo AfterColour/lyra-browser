@@ -16,7 +16,7 @@ static std::wstring s_address, s_user, s_password;       // typed for the server
 static void Wipe(std::wstring& s) { if (!s.empty()) SecureZeroMemory(s.data(), s.size() * sizeof(wchar_t)); s.clear(); }
 
 static bool Ask(const wchar_t* text, UINT icon = MB_ICONQUESTION) {
-    return MessageBoxW(g_setHwnd, text, Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_DEFBUTTON2 | icon) == IDYES;
+    return MessageDialog(g_setHwnd, text, Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_DEFBUTTON2 | icon) == IDYES;
 }
 
 // With passwords in it, whoever gets the key gets them: the code, a new device and the switch ask for the user first.
@@ -45,7 +45,7 @@ static void TurnOff() {
     if (!Ask(Tr(L"Turn off sync on this computer?\n\nBookmarks and tabs stay here; they just stop changing with the other devices.",
                 L"Выключить синхронизацию на этом компьютере?\n\nЗакладки и вкладки останутся, но перестанут обновляться вместе с другими устройствами."))) return;
     const bool alone = SyncNow().devices.empty();
-    const int all = MessageBoxW(g_setHwnd,
+    const int all = MessageDialog(g_setHwnd,
         alone ? Tr(L"Also delete the encrypted data in the storage?\n\nIf you keep it, the recovery code brings it back later.",
                    L"Удалить и зашифрованные данные в хранилище?\n\nЕсли оставить, их можно будет вернуть по коду восстановления.")
               : Tr(L"Also delete the encrypted data in the storage?\n\nThe other devices will put theirs there again while sync is on on them.",
@@ -256,6 +256,6 @@ void SyncPageCommand(const std::wstring& what) {
         DWORD n = 0;
         const bool ok = f != INVALID_HANDLE_VALUE && WriteFile(f, text.data(), (DWORD)text.size(), &n, nullptr);
         if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
-        if (!ok) MessageBoxW(g_setHwnd, Tr(L"The file could not be saved.", L"Не удалось сохранить файл."), Tr(L"Lyra Settings", L"Настройки Lyra"), MB_OK | MB_ICONWARNING);
+        if (!ok) MessageDialog(g_setHwnd, Tr(L"The file could not be saved.", L"Не удалось сохранить файл."), Tr(L"Lyra Settings", L"Настройки Lyra"), MB_OK | MB_ICONWARNING);
     }
 }

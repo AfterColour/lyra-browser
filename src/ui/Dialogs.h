@@ -1,4 +1,4 @@
-// Lyra — модальные диалоги (ввод текста для prompt()).
+// Lyra — модальные окна: сообщения, вопросы, ввод текста, выбор файлов.
 #pragma once
 
 #include "common/Platform.h"
@@ -10,7 +10,11 @@ struct ModalScope {
     ~ModalScope() { --g_modalDepth; }
 };
 
-// Minimal modal text-input dialog built from an in-memory template (no .rc needed).
+// A message or a question in Lyra's own window (ui/MessageDialog.cpp): the parameters and the answer of
+// MessageBoxW, which stays for what can happen before Lyra has a window. The owner waits for the answer.
+int MessageDialog(HWND owner, const wchar_t* text, const wchar_t* title, UINT flags);
+
+// The same with a field to type into.
 struct PromptState { std::wstring message, value; bool ok = false; };
 
 bool PromptDialog(HWND owner, const std::wstring& title, PromptState& st);

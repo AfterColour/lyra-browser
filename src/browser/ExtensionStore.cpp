@@ -159,7 +159,7 @@ HWND Owner() { return g_setHwnd && IsWindowVisible(g_setHwnd) && GetForegroundWi
 void Error(const std::wstring& err) {
     ModalScope modal;
     const std::wstring msg = std::wstring(Tr(L"The extension could not be installed: ", L"Не удалось установить расширение: ")) + err;
-    MessageBoxW(Owner(), msg.c_str(), kAppName, MB_OK | MB_ICONWARNING);
+    MessageDialog(Owner(), msg.c_str(), kAppName, MB_OK | MB_ICONWARNING);
 }
 
 std::wstring TempFile(const wchar_t* ext) {
@@ -287,7 +287,7 @@ bool Ask(const ExtensionInfo& e, const std::wstring& from) {
     if (!from.empty()) q += L"\n" + from;
     q += L"\n\n" + Describe(e);
     ModalScope modal;
-    return MessageBoxW(Owner(), q.c_str(), Tr(L"Add an extension", L"Установка расширения"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
+    return MessageDialog(Owner(), q.c_str(), Tr(L"Add an extension", L"Установка расширения"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
 }
 
 // The password manager in use: Lyra's own saving, Bitwarden, Proton Pass or none. An extension
@@ -337,7 +337,7 @@ void InstallAsking(const std::wstring& path, const std::wstring& from) {
         ModalScope modal;
         const std::wstring msg = L"«" + name + L"» " +
             Tr(L"is added. It is in Settings → Extensions.", L"установлено. Оно в Настройках → Расширения.");
-        MessageBoxW(Owner(), msg.c_str(), kAppName, MB_OK | MB_ICONINFORMATION);
+        MessageDialog(Owner(), msg.c_str(), kAppName, MB_OK | MB_ICONINFORMATION);
     } else if ((!asked || yes) && !err.empty()) {
         Error(err);
     }

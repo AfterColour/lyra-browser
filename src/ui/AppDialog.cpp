@@ -364,7 +364,7 @@ void WebAppAskRemove(HWND owner, const std::wstring& appId) {
     std::wstring msg = std::wstring(Tr(L"Remove the app “", L"Удалить приложение «")) + a->name +
         Tr(L"”?\n\nIts window and shortcuts go. The site’s sign-in and data stay in Lyra.", L"»?\n\nЕго окно и ярлыки исчезнут. Вход на сайт и его данные останутся в Lyra.");
     int r;
-    { ModalScope modal; r = MessageBoxW(owner, msg.c_str(), kAppName, MB_YESNO | MB_ICONQUESTION); }
+    { ModalScope modal; r = MessageDialog(owner, msg.c_str(), kAppName, MB_YESNO | MB_ICONQUESTION); }
     if (r == IDYES) WebAppRemove(appId);
 }
 

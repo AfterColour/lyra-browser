@@ -52,7 +52,7 @@ static void ShowWebInspector() {
     Tab* t = ActiveTab();
     if (!t || !t->page) return;
     if (!g_prefs.devExtras) {
-        MessageBoxW(g_hWnd, Tr(L"Developer tools are turned off. Turn them on in Settings \x2192 Webpages.", L"Инструменты разработчика выключены. Включите их в «Настройки \x2192 Веб-страницы»."),
+        MessageDialog(g_hWnd, Tr(L"Developer tools are turned off. Turn them on in Settings \x2192 Webpages.", L"Инструменты разработчика выключены. Включите их в «Настройки \x2192 Веб-страницы»."),
                     kAppName, MB_OK | MB_ICONINFORMATION);
         return;
     }

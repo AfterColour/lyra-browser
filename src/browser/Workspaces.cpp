@@ -240,7 +240,7 @@ void WorkspaceDelete(unsigned id) {
         const std::wstring msg = Fill(Fill(Tr(L"Delete the workspace \x201C{name}\x201D and close its tabs ({n})?",
                                               L"Удалить пространство \x00AB{name}\x00BB и закрыть его вкладки ({n})?"),
                                            L"{name}", w->name), L"{n}", std::to_wstring(ids.size()));
-        if (MessageBoxW(g_hWnd, msg.c_str(), kAppName, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
+        if (MessageDialog(g_hWnd, msg.c_str(), kAppName, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
     }
     if (id == g_workspace) {                             // to the one before it (or after it)
         const int at = (int)(std::find(named.begin(), named.end(), id) - named.begin()), n = (int)named.size();

@@ -402,7 +402,7 @@ void UpdaterRestartAndInstall() {
     }
     if (!ask.empty()) {
         ModalScope modal;
-        if (MessageBoxW(g_hWnd, ask.c_str(), kAppName, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
+        if (MessageDialog(g_hWnd, ask.c_str(), kAppName, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
     }
     if (!TestMode().empty()) { Log("update: test - would restart now"); return; }
     if (g_closing || s_restarting.exchange(true)) return;

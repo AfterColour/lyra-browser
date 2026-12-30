@@ -13,6 +13,7 @@
 #include "ui/Chrome.h"
 #include "ui/FullScreen.h"
 #include "ui/MainWindow.h"
+#include "ui/Dialogs.h"
 
 namespace {
 
@@ -65,7 +66,7 @@ void OnTypedAnswer(WKTypeRef result, WKErrorRef, void* ctx) {
         }
         std::wstring q = Tr(L"Text typed into this tab will be lost. Put it to sleep anyway?",
                             L"Введённый на этой вкладке текст пропадёт. Всё равно усыпить её?");
-        if (MessageBoxW(g_hWnd, q.c_str(), L"Lyra", MB_YESNO | MB_ICONQUESTION) != IDYES) return;
+        if (MessageDialog(g_hWnd, q.c_str(), L"Lyra", MB_YESNO | MB_ICONQUESTION) != IDYES) return;
         if (!FindTab(c->tabId) || !TabSleepBlocker(*t).empty()) return;
     }
     Unload(*t, c->manual ? "from the menu" : "not used for a while");

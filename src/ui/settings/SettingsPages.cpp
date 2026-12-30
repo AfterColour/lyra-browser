@@ -95,7 +95,7 @@ static void ClearChosenData() {
     const ClearDataChoice& c = s_clearChoice;
     if (s_clearing) return;
     if (!c.history && !c.cookies && !c.cache && !c.downloads && !c.permissions && !c.passwords) {
-        MessageBoxW(g_setHwnd, Tr(L"Choose what to clear first.", L"Сначала выберите, что удалить."),
+        MessageDialog(g_setHwnd, Tr(L"Choose what to clear first.", L"Сначала выберите, что удалить."),
                     Tr(L"Lyra Settings", L"Настройки Lyra"), MB_OK | MB_ICONINFORMATION);
         return;
     }
@@ -104,7 +104,7 @@ static void ClearChosenData() {
     if (c.cookies) q += Tr(L"\n\nYou will be signed out of most sites.", L"\n\nВы выйдете из большинства сайтов.");
     if (c.passwords) q += Tr(L"\n\nSaved passwords cannot be restored.", L"\n\nСохранённые пароли не вернуть.");
     if (c.passwords && PasswordsEverywhere()) q += Tr(L"\n\nThey will disappear on all your devices.", L"\n\nОни исчезнут на всех ваших устройствах.");
-    if (MessageBoxW(g_setHwnd, q.c_str(), Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONQUESTION) != IDYES)
+    if (MessageDialog(g_setHwnd, q.c_str(), Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONQUESTION) != IDYES)
         return;
     s_clearing = true;
     s_clearStatus = Tr(L"Clearing\x2026", L"Удаление\x2026");
@@ -178,7 +178,7 @@ static void PasswordActions(const std::string& origin, const std::wstring& usern
     else if (cmd == 3) {
         std::wstring q = Tr(L"Delete the saved password for ", L"Удалить сохранённый пароль для ") + PasswordsSiteName(origin) + L"?";
         if (PasswordsEverywhere()) q += Tr(L"\n\nIt will disappear on all your devices.", L"\n\nОн исчезнет на всех ваших устройствах.");
-        if (MessageBoxW(g_setHwnd, q.c_str(), Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONQUESTION) == IDYES) {
+        if (MessageDialog(g_setHwnd, q.c_str(), Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONQUESTION) == IDYES) {
             PasswordsDelete(origin, username);
             SettingsLanguageChanged();                   // rebuilds the list
         }
@@ -190,7 +190,7 @@ static void ImportHistoryMenu() {
     const auto list = HistoryImporters();
     const wchar_t* title = Tr(L"Import history", L"Импорт истории");
     if (list.empty()) {
-        MessageBoxW(g_setHwnd, Tr(L"No other browser with a history was found on this PC: Chrome, Edge, Yandex Browser, Brave, Opera, Vivaldi, Firefox.",
+        MessageDialog(g_setHwnd, Tr(L"No other browser with a history was found on this PC: Chrome, Edge, Yandex Browser, Brave, Opera, Vivaldi, Firefox.",
                                   L"На этом компьютере не найден другой браузер с историей: Chrome, Edge, Яндекс Браузер, Brave, Opera, Vivaldi, Firefox."),
                     title, MB_OK | MB_ICONINFORMATION);
         return;
@@ -215,7 +215,7 @@ static void ImportHistoryMenu() {
         msg = Tr(L"New addresses from ", L"Новых адресов из ") + name + L": " + std::to_wstring(n) +
               Tr(L"\n\nVisits older than half a year are left out, as in Lyra's own history.",
                  L"\n\nПосещения старше полугода не переносятся, как и в собственной истории Lyra.");
-    MessageBoxW(g_setHwnd, msg.c_str(), title, MB_OK | (n < 0 ? MB_ICONWARNING : MB_ICONINFORMATION));
+    MessageDialog(g_setHwnd, msg.c_str(), title, MB_OK | (n < 0 ? MB_ICONWARNING : MB_ICONINFORMATION));
     SettingsRebuild();
 }
 
@@ -242,7 +242,7 @@ static void ImportPasswordsCsv() {
         msg += Tr(L"\n\nThe CSV file keeps the passwords unencrypted: delete it when you no longer need it.",
                   L"\n\nВ CSV-файле пароли не зашифрованы: удалите его, когда он больше не нужен.");
     }
-    MessageBoxW(g_setHwnd, msg.c_str(), Tr(L"Import passwords", L"Импорт паролей"), MB_OK | icon);
+    MessageDialog(g_setHwnd, msg.c_str(), Tr(L"Import passwords", L"Импорт паролей"), MB_OK | icon);
     SettingsLanguageChanged();
 }
 
@@ -319,7 +319,7 @@ void BuildPages() {
                L"Все параметры вернутся к значениям по умолчанию. Закладки, история, пароли, темы и ваши раскладки останутся."),
             Tr(L"Reset…", L"Сбросить…"),
             []() {
-                if (MessageBoxW(g_setHwnd, Tr(L"Reset all settings to their defaults?", L"Сбросить все настройки?"),
+                if (MessageDialog(g_setHwnd, Tr(L"Reset all settings to their defaults?", L"Сбросить все настройки?"),
                                 Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONQUESTION) == IDYES)
                     ResetAllSettings();
             }));
@@ -872,7 +872,7 @@ void BuildPages() {
             }
             p.rows.push_back(RButton(Tr(L"Reset all", L"Сбросить все"),
                 Tr(L"Every site will ask again.", L"Все сайты спросят снова."), Tr(L"Reset", L"Сбросить"), []() {
-                    if (MessageBoxW(g_setHwnd, Tr(L"Forget every site's answer? Sites will ask again.",
+                    if (MessageDialog(g_setHwnd, Tr(L"Forget every site's answer? Sites will ask again.",
                                                   L"Забыть ответы для всех сайтов? Сайты спросят снова."),
                                     Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONQUESTION) == IDYES) {
                         PermissionsReset();
@@ -942,7 +942,7 @@ void BuildPages() {
             p.rows.push_back(RButton(title.c_str(), title == server.name ? L"" : server.name.c_str(), Tr(L"Delete", L"Удалить"), [id, title] {
                 const std::wstring q = Fill(Tr(L"Delete the server \x201C{name}\x201D?\n\nIts key is deleted with it. The file can be downloaded again from the VPN service.",
                                                L"Удалить сервер «{name}»?\n\nВместе с ним удалится его ключ. Файл можно снова скачать у VPN-сервиса."), L"{name}", title);
-                if (MessageBoxW(g_setHwnd, q.c_str(), Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES) VpnRemove(id);
+                if (MessageDialog(g_setHwnd, q.c_str(), Tr(L"Lyra Settings", L"Настройки Lyra"), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES) VpnRemove(id);
             }));
         }
         std::vector<std::wstring> titles;
@@ -1320,7 +1320,7 @@ void BuildPages() {
         p.rows.push_back(RButton(Tr(L"Remove extension", L"Удалить расширение"),
             Tr(L"Its settings are deleted too.", L"Его настройки тоже удалятся."), Tr(L"Remove\x2026", L"Удалить\x2026"),
             [id, extensionsPage]() {
-                if (MessageBoxW(g_setHwnd, Tr(L"Remove this extension?", L"Удалить это расширение?"), Tr(L"Lyra Settings", L"Настройки Lyra"),
+                if (MessageDialog(g_setHwnd, Tr(L"Remove this extension?", L"Удалить это расширение?"), Tr(L"Lyra Settings", L"Настройки Lyra"),
                                 MB_YESNO | MB_ICONQUESTION) != IDYES) return;
                 ExtensionRemove(id);
                 SettingsOpenPage(extensionsPage);
@@ -1399,7 +1399,7 @@ void BuildPages() {
             Tr(L"Its picture also leaves the wallpapers.", L"Её картинка тоже пропадёт из обоев."),
             Tr(L"Delete\x2026", L"Удалить\x2026"),
             [id, themesPage]() {
-                if (MessageBoxW(g_setHwnd, Tr(L"Delete this theme?", L"Удалить эту тему?"), Tr(L"Lyra Settings", L"Настройки Lyra"),
+                if (MessageDialog(g_setHwnd, Tr(L"Delete this theme?", L"Удалить эту тему?"), Tr(L"Lyra Settings", L"Настройки Lyra"),
                                 MB_YESNO | MB_ICONQUESTION) != IDYES) return;
                 CustomThemeDelete(id);
                 SettingsOpenPage(themesPage);

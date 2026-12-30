@@ -61,7 +61,7 @@ static void OnDecidePolicyForAction(WKPageRef, WKNavigationActionRef action, WKF
 static void OnStateChanged(const void* ci);
 static WKPageRef OnCreateNewPage(WKPageRef, WKPageConfigurationRef conf, WKNavigationActionRef, WKWindowFeaturesRef, const void* ci);
 static void OnPageClose(WKPageRef, const void* ci);
-static std::wstring OriginTitle(WKSecurityOriginRef origin);
+static std::wstring OriginTitle(WKSecurityOriginRef origin, const Tab& t);
 static void OnJsAlert(WKPageRef, WKStringRef text, WKFrameRef, WKSecurityOriginRef origin, WKPageRunJavaScriptAlertResultListenerRef listener, const void* ci);
 static void OnJsConfirm(WKPageRef, WKStringRef text, WKFrameRef, WKSecurityOriginRef origin, WKPageRunJavaScriptConfirmResultListenerRef listener, const void* ci);
 static void OnJsPrompt(WKPageRef, WKStringRef text, WKStringRef defaultValue, WKFrameRef, WKSecurityOriginRef origin, WKPageRunJavaScriptPromptResultListenerRef listener, const void* ci);
@@ -457,11 +457,17 @@ static void OnPageClose(WKPageRef, const void* ci) {   // window.close()
     if (t) PostMessageW(g_hWnd, WM_APP_CLOSE_TAB, (WPARAM)t->id, 0);
 }
 
-static std::wstring OriginTitle(WKSecurityOriginRef origin) {
+// Whose dialog it is. Lyra's name only for its own pages: any site can open a page without an origin.
+static std::wstring OriginTitle(WKSecurityOriginRef origin, const Tab& t) {
+    if (IsInternalPageUrl(t.url)) return kAppName;
     std::wstring s;
     if (origin) if (WKStringRef o = WKSecurityOriginCopyToString(origin)) { s = WKStr(o); WKRelease(o); }
-    if (s.size() > 70) s = L"\x2026" + s.substr(s.size() - 69);      // the end says whose site it is
-    return s.empty() || s == L"null" ? std::wstring(kAppName) : s + L" says";
+    if (s.compare(0, 8, L"https://") == 0) s = s.substr(8);
+    if (s.size() > 60) s = L"\x2026" + s.substr(s.size() - 59);      // the end says whose site it is
+    if (s.empty() || s == L"null" || s.compare(0, 7, L"file://") == 0) return Tr(L"This page says", L"Сообщение страницы");
+    std::wstring says = Tr(L"{site} says", L"Сообщение с {site}");
+    if (const size_t at = says.find(L"{site}"); at != std::wstring::npos) says.replace(at, 6, s);
+    return says;
 }
 
 // The window a page's dialogs belong to.
@@ -471,7 +477,7 @@ static void OnJsAlert(WKPageRef, WKStringRef text, WKFrameRef, WKSecurityOriginR
                       WKPageRunJavaScriptAlertResultListenerRef listener, const void* ci) {
     if (TabHere t = ResolveTab(ci, "alert")) {
         ModalScope modal;
-        MessageBoxW(OwnerOf(t), WKStr(text).c_str(), OriginTitle(origin).c_str(), MB_OK);
+        MessageDialog(OwnerOf(t), WKStr(text).c_str(), OriginTitle(origin, *t).c_str(), MB_OK);
     }
     WKPageRunJavaScriptAlertResultListenerCall(listener);
 }
@@ -481,7 +487,7 @@ static void OnJsConfirm(WKPageRef, WKStringRef text, WKFrameRef, WKSecurityOrigi
     bool ok = false;
     if (TabHere t = ResolveTab(ci, "confirm")) {
         ModalScope modal;
-        ok = MessageBoxW(OwnerOf(t), WKStr(text).c_str(), OriginTitle(origin).c_str(), MB_OKCANCEL) == IDOK;
+        ok = MessageDialog(OwnerOf(t), WKStr(text).c_str(), OriginTitle(origin, *t).c_str(), MB_OKCANCEL) == IDOK;
     }
     WKPageRunJavaScriptConfirmResultListenerCall(listener, ok);
 }
@@ -494,7 +500,7 @@ static void OnJsPrompt(WKPageRef, WKStringRef text, WKStringRef defaultValue, WK
     bool ok = false;
     if (TabHere t = ResolveTab(ci, "prompt")) {
         ModalScope modal;
-        ok = PromptDialog(OwnerOf(t), OriginTitle(origin), st);
+        ok = PromptDialog(OwnerOf(t), OriginTitle(origin, *t), st);
     }
     if (ok) {
         WKStringRef r = WKStringCreateWithUTF8CString(ToUtf8(st.value).c_str());

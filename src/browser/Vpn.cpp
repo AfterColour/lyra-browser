@@ -639,7 +639,7 @@ void VpnPickFile(HWND owner) {
     { ModalScope modal; path = PickOpenFile(owner, Tr(L"A WireGuard file", L"Файл WireGuard"), L"WireGuard", L"*.conf"); }
     if (path.empty() || VpnAddFile(path, &error)) return;
     ModalScope modal;
-    MessageBoxW(owner, error.c_str(), L"Lyra", MB_OK | MB_ICONWARNING);
+    MessageDialog(owner, error.c_str(), L"Lyra", MB_OK | MB_ICONWARNING);
 }
 
 bool VpnHolds(const std::wstring& url) {

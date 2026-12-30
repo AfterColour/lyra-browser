@@ -24,6 +24,7 @@
 #include "ui/Theme.h"
 #include "ui/settings/SettingsPages.h"
 #include "ui/settings/SettingsWindow.h"
+#include "ui/Dialogs.h"
 #include <WebKit/WKPageFullScreenClient.h>      // WKCompletionListenerComplete
 #include <WebKit/WKUserContentControllerRef.h>
 #include <WebKit/WKUserScriptRef.h>
@@ -3826,7 +3827,7 @@ static bool InstallPicked(bool folder) {
     std::wstring err;
     if (ExtensionInstall(path, err)) return true;
     const std::wstring msg = std::wstring(Tr(L"The extension could not be installed: ", L"Не удалось установить расширение: ")) + err;
-    MessageBoxW(g_setHwnd ? g_setHwnd : g_hWnd, msg.c_str(), kAppName, MB_OK | MB_ICONWARNING);
+    MessageDialog(g_setHwnd ? g_setHwnd : g_hWnd, msg.c_str(), kAppName, MB_OK | MB_ICONWARNING);
     return false;
 }
 
@@ -3977,7 +3978,7 @@ void ExtensionButtonMenu(int index) {
             if (s_infos[k].id == id) SettingsOpenPage(SettingsExtensionPage(k));
         break;
     case kRemove:
-        if (MessageBoxW(g_hWnd, (std::wstring(Tr(L"Remove the extension \x201C", L"Удалить расширение \x00AB")) + e->info.name +
+        if (MessageDialog(g_hWnd, (std::wstring(Tr(L"Remove the extension \x201C", L"Удалить расширение \x00AB")) + e->info.name +
                                  Tr(L"\x201D? Its settings are deleted too.", L"\x00BB? Его настройки тоже удалятся.")).c_str(),
                         kAppName, MB_YESNO | MB_ICONQUESTION) == IDYES)
             ExtensionRemove(id);

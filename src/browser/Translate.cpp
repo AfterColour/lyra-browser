@@ -498,7 +498,7 @@ void TranslateResult(LPARAM lParam) {
             InvalidateChrome();
             std::wstring msg = Tr(L"The page could not be translated.\n\n", L"Не удалось перевести страницу.\n\n") + r->error;
             ModalScope modal;
-            MessageBoxW(g_hWnd, msg.c_str(), kAppName, MB_OK | MB_ICONWARNING);
+            MessageDialog(g_hWnd, msg.c_str(), kAppName, MB_OK | MB_ICONWARNING);
         }
         return;
     }

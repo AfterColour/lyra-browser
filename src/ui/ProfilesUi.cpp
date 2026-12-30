@@ -96,7 +96,7 @@ void ProfileAddAsk() {
     if (name.size() > 40) name.resize(40);
     const std::wstring id = ProfileCreate(name);
     if (id.empty()) {
-        MessageBoxW(g_hWnd, Tr(L"The profile could not be made.", L"Не удалось создать профиль."), kAppName, MB_ICONWARNING);
+        MessageDialog(g_hWnd, Tr(L"The profile could not be made.", L"Не удалось создать профиль."), kAppName, MB_ICONWARNING);
         return;
     }
     ProfilesChangedHere();
@@ -125,14 +125,14 @@ void ProfileActionsMenu(const std::wstring& id) {
     if (cmd == kOpen) ProfileOpen(id);
     else if (cmd == kShortcut) {
         if (!ProfileCreateShortcut(id))
-            MessageBoxW(owner, Tr(L"The shortcut could not be made.", L"Не удалось создать ярлык."), kAppName, MB_ICONWARNING);
+            MessageDialog(owner, Tr(L"The shortcut could not be made.", L"Не удалось создать ярлык."), kAppName, MB_ICONWARNING);
     } else if (cmd == kDelete) {
         const std::wstring q = Tr(L"Delete the profile \x201C", L"Удалить профиль «") + p.name +
             Tr(L"\x201D?\n\nIts cookies, history, bookmarks, passwords, extensions and settings are deleted for good.",
                L"»?\n\nЕго cookies, история, закладки, пароли, расширения и настройки будут удалены безвозвратно.");
-        if (MessageBoxW(owner, q.c_str(), Tr(L"Delete profile", L"Удаление профиля"), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
+        if (MessageDialog(owner, q.c_str(), Tr(L"Delete profile", L"Удаление профиля"), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
         if (!ProfileDelete(id)) {
-            MessageBoxW(owner, Tr(L"The profile could not be deleted. Close its window and try again.",
+            MessageDialog(owner, Tr(L"The profile could not be deleted. Close its window and try again.",
                                   L"Не удалось удалить профиль. Закройте его окно и попробуйте снова."), kAppName, MB_ICONWARNING);
             return;
         }

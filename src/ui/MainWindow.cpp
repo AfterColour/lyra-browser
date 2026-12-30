@@ -1619,7 +1619,7 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             std::wstring msg = std::wstring(Tr(L"Downloads in progress: ", L"Идут загрузки: ")) + std::to_wstring(running) +
                                Tr(L".\n\nClose Lyra and stop them?", L".\n\nЗакрыть Lyra и прервать их?");
             int r;
-            { ModalScope modal; r = MessageBoxW(hWnd, msg.c_str(), kAppName, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2); }
+            { ModalScope modal; r = MessageDialog(hWnd, msg.c_str(), kAppName, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2); }
             if (r != IDYES) {
                 g_closeRequested = false;
                 if (OpenWindows().empty() && !MiniWindowsOpen()) MainWindowForward();   // (Lyra must not stay without any window)

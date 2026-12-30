@@ -7,6 +7,7 @@
 #include "core/Localization.h"
 #include "core/StringUtils.h"
 #include "ui/MainWindow.h"
+#include "ui/Dialogs.h"
 
 #include <tlhelp32.h>
 #include <fstream>
@@ -175,5 +176,5 @@ void LaunchWatchTimer() {
                     L"your organization blocks it.\n\nAsk the PC's administrator to allow Lyra (folder " + dir + L").";
     if (text.empty()) return;
     s_explained = true;
-    MessageBoxW(g_hWnd, text.c_str(), Tr(L"Lyra cannot open pages", L"Lyra не может открывать страницы"), MB_OK | MB_ICONWARNING);
+    MessageDialog(g_hWnd, text.c_str(), Tr(L"Lyra cannot open pages", L"Lyra не может открывать страницы"), MB_OK | MB_ICONWARNING);
 }

@@ -12,6 +12,7 @@
 #include "core/StringUtils.h"
 #include "ui/MainWindow.h"
 #include "LyraVersion.h"
+#include "ui/Dialogs.h"
 
 #include <dxgi.h>
 #include <shlobj.h>
@@ -220,7 +221,7 @@ std::wstring BugReportText() {
 }
 
 void ReportProblem(HWND owner) {
-    const int answer = MessageBoxW(owner,
+    const int answer = MessageDialog(owner,
         Tr(L"Lyra will save a text file with what helps to find the problem: Lyra's version, Windows, the graphics card and "
            L"displays, your settings, extensions, the last crashes and Lyra's log. The log names the sites that were open.\n\n"
            L"Nothing is sent. The file opens in Explorer and a new issue on GitHub opens in a tab: describe what happened "
@@ -242,7 +243,7 @@ void ReportProblem(HWND owner) {
         std::ofstream f(path, std::ios::binary);
         f.write(utf8.data(), (std::streamsize)utf8.size());
         if (!f) {
-            MessageBoxW(owner, (Tr(L"The report could not be saved: ", L"Не удалось сохранить отчёт: ") + path).c_str(),
+            MessageDialog(owner, (Tr(L"The report could not be saved: ", L"Не удалось сохранить отчёт: ") + path).c_str(),
                         Tr(L"Report a problem", L"Сообщить о проблеме"), MB_OK | MB_ICONWARNING);
             return;
         }

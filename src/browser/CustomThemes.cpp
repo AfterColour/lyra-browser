@@ -243,7 +243,7 @@ bool Install(const std::wstring& zip, std::wstring& err) {
 
 void ShowError(const std::wstring& err) {
     const std::wstring msg = std::wstring(Tr(L"The theme could not be installed: ", L"Не удалось установить тему: ")) + err;
-    MessageBoxW(g_setHwnd ? g_setHwnd : g_hWnd, msg.c_str(), kAppName, MB_OK | MB_ICONWARNING);
+    MessageDialog(g_setHwnd ? g_setHwnd : g_hWnd, msg.c_str(), kAppName, MB_OK | MB_ICONWARNING);
 }
 }  // namespace
 
