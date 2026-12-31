@@ -10,10 +10,10 @@
   The springs run only while something moves; a page at rest costs nothing.
 -->
 <title>Lyra — a calm browser for Windows</title>
-<meta name="description" content="Lyra is a web browser for Windows on its own WebKit engine, with a built-in ad blocker, a sidebar and Chrome and Firefox extensions.">
+<meta name="description" content="Lyra is a web browser for Windows on its own WebKit engine, with an ad blocker, a VPN, encrypted sync and Chrome and Firefox extensions.">
 <meta property="og:title" content="Lyra">
-<meta property="og:description" content="A web browser for Windows on its own WebKit engine, with a built-in ad blocker, a sidebar and Chrome and Firefox extensions.">
-<meta property="og:image" content="https://aftercolour.github.io/lyra-browser/shots/dark-compact-open.webp">
+<meta property="og:description" content="A web browser for Windows on its own WebKit engine, with an ad blocker, a VPN, encrypted sync and Chrome and Firefox extensions.">
+<meta property="og:image" content="https://aftercolour.github.io/lyra-browser/shots/win-dark.webp">
 <link rel="icon" href="icon.png?2">
 <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script>
@@ -111,7 +111,7 @@
   h2 em { font-weight: 380; }
   .eyebrow { font: italic 18px var(--serif); color: var(--link); margin-bottom: 8px; }
   .head { max-width: 640px; margin: 0 auto 26px; text-align: center; }
-  .head p { margin: 0 auto; color: var(--ink2); font-size: 17px; }
+  .head p { margin: 0 auto; color: var(--ink2); font-size: 17px; text-wrap: balance; }
   section { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 90px 28px 30px; }
   .controls { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 0 0 22px; }
 
@@ -426,6 +426,67 @@
   .all a { color: var(--ink2); font-size: 14px; text-underline-offset: 3px; }
   .all a:hover { color: var(--ink); }
 
+  /* ---- what a site learns: a visitor's card and three switches that rewrite it ---- */
+  .vis { max-width: 940px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1.35fr; border-radius: 20px; overflow: hidden; background: var(--raised);
+         box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+  .vis .sw { background: var(--sunk); padding: 14px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+  .vis .sw button { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; align-items: center; text-align: left; padding: 16px 14px; border: 0; border-radius: 14px;
+                    background: none; cursor: pointer; transition: background-color .25s, opacity .35s; }
+  .vis .sw button:hover { background: color-mix(in srgb, var(--raised) 70%, transparent); }
+  .vis .sw button:disabled { opacity: .45; cursor: default; background: none; }
+  .vis .sw b { font-size: 15.5px; font-weight: 600; letter-spacing: -.015em; }
+  .vis .sw small { grid-column: 1; font-size: 13.5px; line-height: 1.45; color: var(--ink2); }
+  .vis .sw i { grid-area: 1 / 2 / 3 / 3; position: relative; width: 44px; height: 26px; border-radius: 13px; background: color-mix(in srgb, var(--ink) 20%, transparent); transition: background-color .3s; }
+  .vis .sw i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3);
+                      transition: transform .45s cubic-bezier(.3, 1.5, .5, 1); }
+  .vis .sw [aria-checked="true"] i { background: var(--accent); }
+  .vis .sw [aria-checked="true"] i::after { transform: translateX(18px); }
+  .vis .card2 { padding: 26px 32px 24px; min-width: 0; }
+  .vis h4 { margin: 0 0 10px; font: italic 17px var(--serif); color: var(--ink2); }
+  .vis dl { margin: 0; }
+  .vis dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: center; min-height: 58px; border-top: 1px solid var(--line); }
+  .vis dl > div:first-child { border: 0; }
+  .vis dt { color: var(--ink2); font-size: 14px; line-height: 1.35; }
+  .vis dd { margin: 0; font-size: 15.5px; font-weight: 500; line-height: 1.35; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+  .vis dd small { display: block; font-size: 12.5px; font-weight: 400; color: var(--warn); max-height: 0; opacity: 0; overflow: hidden; transition: max-height .4s var(--ease), opacity .3s; }
+  .vis dd small.on { max-height: 36px; opacity: 1; }
+  .vis dd span { transition: color .4s; }
+  .vis dd.safe span { color: var(--link); }
+  .vis .prints { display: flex; gap: 8px; margin-bottom: 4px; }
+  .vis .prints svg { width: 26px; height: 26px; fill: currentColor; border-radius: 6px; background: var(--sunk); padding: 4px; }
+  .vis .prints rect { transition: opacity .5s var(--ease); }
+  .vis dl > div.fpr { min-height: 78px; }
+  #privacy .hint2, #sync .hint2 { max-width: 640px; margin-inline: auto; margin-top: 20px; }
+  :root { --warn: #A6421F; } html[data-theme="dark"] { --warn: #F0A07E; }
+
+  /* ---- sync: things leave one device, turn to noise on the way, and are themselves again on the other ---- */
+  .way { position: relative; max-width: 940px; margin: 26px auto 0; display: grid; grid-template-columns: 1fr 250px 1fr; gap: 56px; align-items: center; }
+  .way .dev { justify-self: center; background: var(--raised); box-shadow: 0 0 0 1px var(--line), var(--shadow); padding: 18px; width: 100%; border-radius: 16px; transition: max-width .7s var(--ease), border-radius .7s var(--ease); }
+  .way .dev.phone { max-width: 200px; border-radius: 30px; padding: 26px 14px 30px; }
+  .way .dev h4, .way .safe2 h4 { margin: 0 0 12px; font: italic 17px/1.3 var(--serif); color: var(--ink2); text-align: center; }
+  .way ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+  .way li, .way .fly { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-radius: 10px; background: var(--sunk); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+  .way li svg, .way .fly svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: var(--link); }
+  .way li span { overflow: hidden; text-overflow: ellipsis; }
+  .way #yto li { transition: opacity .5s var(--ease), transform .6s var(--ease); }
+  .way #yto li.off { opacity: .28; }
+  .way #yto li.hit { animation: hit .6s var(--ease); }
+  @keyframes hit { 40% { transform: scale(1.05); } }
+  .way .safe2 { text-align: center; }
+  .way .safe2 > svg { width: 58px; height: 58px; fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 8px; }
+  .way .safe2 > svg * { stroke-dasharray: 1; animation: draw 1s cubic-bezier(.5, .1, .25, 1) both; }
+  .way .safe2 ol { margin: 0; padding: 0; list-style: none; font: 13px/1.9 Consolas, "Cascadia Mono", monospace; color: var(--ink2); }
+  .way .safe2 li { height: 25px; padding: 0; background: none; justify-content: center; font: inherit; transition: opacity .4s; }
+  .way .safe2 p { margin: 10px 0 0; font-size: 13px; color: var(--ink2); }
+  .way .fly { position: absolute; left: 0; top: 0; z-index: 3; background: var(--accent); color: var(--on-accent); box-shadow: 0 12px 24px -12px rgba(0,0,0,.5); pointer-events: none; will-change: transform; }
+  .way .fly svg { color: inherit; }
+  .way .fly.enc { font: 13px Consolas, "Cascadia Mono", monospace; }
+  @media (max-width: 860px) {
+    .vis { grid-template-columns: 1fr; } .vis .card2 { padding: 22px 22px 18px; }
+    .way { grid-template-columns: 1fr; gap: 26px; max-width: 340px; }
+    #sync .seg { max-width: 100%; } #sync .seg button { padding: 0 11px; white-space: normal; line-height: 1.15; }
+  }
+
   /* ---- Lyra on the phone ---- */
   #android { display: grid; grid-template-columns: 1fr 1.15fr; gap: 40px; align-items: center; }
   #android p { margin: 0; color: var(--ink2); font-size: 17px; max-width: 430px; }
@@ -560,6 +621,7 @@
 <nav id="nav"><div class="in">
   <a class="brand" href="#"><img src="icon.png?2" alt=""><span>Lyra</span></a>
   <a class="link" href="#more" data-t="navFeatures"></a>
+  <a class="link" href="#privacy" data-t="vEyebrow"></a>
   <a class="link" href="#android">Android</a>
   <a class="link" href="#news" data-t="navNews"></a>
   <a class="link" href="https://github.com/AfterColour/lyra-browser" data-t="source"></a>
@@ -681,6 +743,24 @@
   <div class="racefoot" id="efoot"><span class="hint2" style="margin:0" data-t="eHint"></span></div>
 </section>
 
+<!-- 7. what a site learns about the visitor, and what is left of it -->
+<section id="privacy">
+  <div class="head snap"><div class="eyebrow" data-t="vEyebrow"></div><h2 data-t="vTitle"></h2><p data-t="vText"></p></div>
+  <div class="vis" id="vis"><div class="sw" id="vsw"></div><div class="card2"><h4 data-t="vHead"></h4><dl id="vdl" aria-live="polite"></dl></div></div>
+  <div class="hint2" data-t="vFoot"></div>
+</section>
+
+<!-- 8. sync: from one device through the visitor's own storage to another -->
+<section id="sync">
+  <div class="head snap"><div class="eyebrow" data-t="yEyebrow"></div><h2 data-t="yTitle"></h2><p data-t="yText"></p></div>
+  <div class="controls"><div class="seg" id="yseg"><button data-c="0"></button><button data-c="1"></button><button data-c="2"></button></div></div>
+  <div class="way" id="way">
+    <div class="dev"><h4 id="yhere"></h4><ul id="yfrom"></ul></div>
+    <div class="safe2"><svg id="yicon" viewBox="0 0 48 48" aria-hidden="true"></svg><h4 id="yname"></h4><ol id="ystore" aria-hidden="true"></ol><p id="ymid"></p></div>
+    <div class="dev" id="ydev"><h4 id="ythere"></h4><ul id="yto"></ul></div>
+  </div>
+</section>
+
 <svg class="divider drawn reveal" viewBox="0 0 120 24" aria-hidden="true"><g filter="url(#rough-s)"><path pathLength="1" d="M4 13 Q30 9 52 12"/><path pathLength="1" d="M68 12 Q92 15 116 11"/><path class="dot" d="M60 5 Q61 11 67 12 Q61 13 60 19 Q59 13 53 12 Q59 11 60 5Z"/></g></svg>
 
 <!-- what the demonstrations leave out -->
@@ -746,30 +826,34 @@ const T = {
     meta: (v, mb) => "Version " + v + " · Windows 10 and 11, 64-bit · " + mb + " MB · updates itself", metaNone: "Windows 10 and 11, 64-bit · updates itself",
     newsLink: (v) => v ? "What's new in " + v : "What's new",
     navFeatures: "Features", navNews: "What's new", source: "Source", releases: "Releases", feedback: "Feedback",
-    moreTitle: "That's <em>not all…</em>", moreText: "The rest of Lyra, the smaller things that make a day with it easier.",
+    moreTitle: "That's <em>not all…</em>", moreText: "The smaller things that make a day with it easier. History, bookmarks and passwords move in from your old browser.",
     features: [
       ["look", "A look for every site", "Change the colours, font and text size of any site, or add your own CSS."],
-      ["keys", "Your own shortcuts", "Every command can have the keys you choose."],
       ["overview", "All tabs at a glance", "The page shrinks into a grid of tabs you can search, move and group."],
-      ["detach", "A window for a tab", "Pull a tab out into its own window and drag it back when you are done."],
-      ["profiles", "Profiles", "Separate windows for work and home, each with its own history, passwords and logins."],
-      ["import", "Easy move", "Bring your history, bookmarks and passwords over from the browser you used before."],
-      ["sleep", "Sleeping tabs", "Tabs you haven't opened for a while fall asleep and give their memory back."],
+      ["detach", "Several windows", "Pull a tab out into its own window, or keep a few full windows and drag tabs between them."],
       ["split", "Split view", "Two pages side by side: drop one tab onto another."],
-      ["palette", "Command palette", "Ctrl+K finds any tab, bookmark or command."],
-      ["theme", "Themes", "Draw your own or take one of thousands from themes.vivaldi.net. Themes can follow the time of day."],
-      ["key", "Passwords and passkeys", "Kept encrypted on this computer or in Bitwarden or Proton Pass. Sign in with Windows Hello."],
+      ["profiles", "Profiles", "Separate windows for work and home, each with its own history, passwords and logins."],
+      ["palette", "Commands and shortcuts", "Ctrl+K finds any tab, bookmark or command, and every command can have the keys you choose."],
       ["sidebar", "Web panels", "Any site, Telegram for example, in the sidebar beside the page."],
-      ["gesture", "Touchpad gestures", "Swipe back and forward with two fingers, pinch to zoom."],
-      ["read", "Read, translate, watch", "Reader view, page translation, PDFs right in the tab and picture-in-picture."],
-      ["video", "Smooth video", "Hardware decoding for YouTube and every other site."],
-      ["quiet", "Private tabs", "History, cookies and logins from them are gone once you close them."],
+      ["read", "Read and translate", "Reader view that can read aloud, page translation and PDFs right in the tab."],
+      ["video", "Video and sound", "Hardware decoding, picture-in-picture, and volume up to 300% when a video is too quiet."],
+      ["drm", "Protected video", "Sites like Netflix can open in the Microsoft Edge engine, inside a Lyra tab, if you allow it."],
+      ["app", "Sites as apps", "Give a site its own window and its own icon, without tabs and toolbars."],
+      ["key", "Passwords and passkeys", "Kept encrypted, or in Bitwarden or Proton Pass. Sign in with Windows Hello."],
     ],
+    vEyebrow: "Privacy", vTitle: "What a site<br><em>learns about you</em>",
+    vText: "Any page you open can read these five things. Flip the switches and watch what changes.", vHead: "What the site sees", vFoot: "If the VPN connection drops, nothing goes around it.",
+    vp: { sw: [["VPN", "a WireGuard server from the service you choose"], ["Location as the VPN's", "place and time zone match the server"], ["Protection from tracking", "on from the first start"]], rows: ["IP address", "City", "Time zone", "Cookies on other sites", "Graphics fingerprint"],
+          city: ["Lisbon", "Amsterdam"], odd: "does not match the address", cookie: ["ad networks recognise you", "not given to other sites"], fp: ["the same on every site", "different on every site"] },
+    yEyebrow: "Sync", yTitle: "On all your devices,<br><em>through your own cloud</em>",
+    yText: "There is no Lyra account and no Lyra server. Files are encrypted before they leave, and the key stays with you.",
+    yy: { seg: ["Google Drive", "WebDAV server", "Cloud folder"], here: "Your computer", phone: "Your phone", pc: "Your other computer", mid: "the storage sees only this",
+          items: ["Bookmarks", "Open tabs", "History", "Settings", "Passwords"] },
     newsTitle: "What's <em>new</em>", newsText: "The notes of every version, the same as on GitHub.",
     latest: "latest", allReleases: "All releases on GitHub →", notesFail: "The notes could not be loaded here. They are on GitHub.",
     pEyebrow: "On your phone", pTitle: "Now on <em>Android</em>",
-    pText: "The same WebKit engine and the same night sky, in a browser made for one hand: the address bar floats at the bottom, tabs change with a swipe, ads and trackers are blocked.",
-    pGet: "Download the APK", pMeta: "An early version: it takes themes and extensions, though some extensions do not work yet. Android 12 or newer, 64-bit ARM; in English and Russian.",
+    pText: "The same WebKit engine and the same night sky, in a browser made for one hand: the address bar floats at the bottom and tabs change with a swipe. The ad blocker, VPN, sync and extensions are there too.",
+    pGet: "Download the APK", pMeta: "Android 12 or newer, 64-bit ARM, in the same 12 languages. Some extensions do not work yet.",
     openTitle: "Source <em>code</em>", openText: "The engine is open source. Lyra's own code is public to read, so you can see what runs on your computer.",
     privacy: "Privacy", chipLyra: "Lyra on GitHub", chipEngine: "The WebKit engine", chipLicense: "License",
     date: (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
@@ -816,30 +900,34 @@ const T = {
     meta: (v, mb) => "Версия " + v + " · Windows 10 и 11, 64-бит · " + mb + " МБ · обновляется сама", metaNone: "Windows 10 и 11, 64-бит · обновляется сама",
     newsLink: (v) => v ? "Что нового в " + v : "Что нового",
     navFeatures: "Возможности", navNews: "Что нового", source: "Исходники", releases: "Версии", feedback: "Обратная связь",
-    moreTitle: "Это ещё <em>не всё…</em>", moreText: "Остальное в Lyra: мелочи, с которыми день за компьютером проходит проще.",
+    moreTitle: "Это ещё <em>не всё…</em>", moreText: "Мелочи, с которыми день за компьютером проходит проще. История, закладки и пароли переедут из прежнего браузера.",
     features: [
       ["look", "Свой вид для сайта", "Поменяйте любому сайту цвета, шрифт и размер текста или добавьте свой CSS."],
-      ["keys", "Свои горячие клавиши", "Любой команде можно назначить те клавиши, которые удобны вам."],
       ["overview", "Все вкладки сразу", "Страница уменьшается в сетку вкладок: ищите, переставляйте, собирайте в группы."],
-      ["detach", "Вкладка в своём окне", "Вытащите вкладку в отдельное окно, а потом верните обратно."],
-      ["profiles", "Профили", "Отдельные окна для работы и дома, у каждого своя история, пароли и входы на сайты."],
-      ["import", "Лёгкий переезд", "Историю, закладки и пароли можно перенести из браузера, которым вы пользовались раньше."],
-      ["sleep", "Спящие вкладки", "Вкладки, которые давно не открывали, засыпают и отдают память."],
+      ["detach", "Несколько окон", "Вытащите вкладку в отдельное окно или держите несколько полных окон и перетаскивайте вкладки между ними."],
       ["split", "Разделённый экран", "Две страницы рядом: перетащите вкладку на вкладку."],
-      ["palette", "Палитра команд", "Ctrl+K находит любую вкладку, закладку или команду."],
-      ["theme", "Темы", "Соберите свою или возьмите одну из тысяч на themes.vivaldi.net. Темы могут меняться по времени суток."],
-      ["key", "Пароли и ключи доступа", "Хранятся зашифрованными на компьютере или в Bitwarden и Proton Pass. Вход через Windows Hello."],
+      ["profiles", "Профили", "Отдельные окна для работы и дома, у каждого своя история, пароли и входы на сайты."],
+      ["palette", "Команды и клавиши", "Ctrl+K находит любую вкладку, закладку или команду, и каждой команде можно назначить свои клавиши."],
       ["sidebar", "Веб-панели", "Любой сайт, например Telegram, в боковой панели рядом со страницей."],
-      ["gesture", "Жесты тачпада", "Двумя пальцами назад и вперёд, щипком масштаб."],
-      ["read", "Читать, переводить, смотреть", "Режим чтения, перевод страниц, PDF прямо во вкладке и «картинка в картинке»."],
-      ["video", "Плавное видео", "Аппаратное декодирование для YouTube и любых других сайтов."],
-      ["quiet", "Приватные вкладки", "История, cookies и входы из них исчезают, как только вы их закрываете."],
+      ["read", "Читать и переводить", "Режим чтения, который умеет читать вслух, перевод страниц и PDF прямо во вкладке."],
+      ["video", "Видео и звук", "Аппаратное декодирование, «картинка в картинке» и громкость до 300 %, если видео слишком тихое."],
+      ["drm", "Защищённое видео", "Сайты вроде Netflix могут открываться на движке Microsoft Edge прямо во вкладке Lyra, если вы разрешите."],
+      ["app", "Сайты как приложения", "У сайта может быть своё окно и свой значок, без вкладок и панелей."],
+      ["key", "Пароли и ключи доступа", "Хранятся зашифрованными или в Bitwarden и Proton Pass. Вход через Windows Hello."],
     ],
+    vEyebrow: "Приватность", vTitle: "Что сайт<br><em>узнаёт о вас</em>",
+    vText: "Эти пять вещей может прочитать любая открытая страница. Переключайте и смотрите, что меняется.", vHead: "Что видит сайт", vFoot: "Если соединение с VPN пропадёт, в обход него ничего не пойдёт.",
+    vp: { sw: [["VPN", "сервер WireGuard того сервиса, который выбрали вы"], ["Местоположение как у VPN", "место и часовой пояс совпадают с сервером"], ["Защита от слежки", "включена с первого запуска"]], rows: ["IP-адрес", "Город", "Часовой пояс", "Cookies на других сайтах", "Отпечаток графики"],
+          city: ["Лиссабон", "Амстердам"], odd: "не совпадает с адресом", cookie: ["рекламные сети вас узнают", "другим сайтам не отдаются"], fp: ["одинаковый на всех сайтах", "на каждом сайте другой"] },
+    yEyebrow: "Синхронизация", yTitle: "На всех устройствах,<br><em>через ваше же облако</em>",
+    yText: "Нет ни аккаунта Lyra, ни сервера Lyra. Файлы шифруются ещё на устройстве, а ключ остаётся у вас.",
+    yy: { seg: ["Google Диск", "Сервер WebDAV", "Папка облака"], here: "Ваш компьютер", phone: "Ваш телефон", pc: "Другой компьютер", mid: "хранилище видит только это",
+          items: ["Закладки", "Открытые вкладки", "История", "Настройки", "Пароли"] },
     newsTitle: "Что <em>нового</em>", newsText: "Заметки к каждой версии, те же, что на GitHub.",
     latest: "последняя", allReleases: "Все версии на GitHub →", notesFail: "Заметки не загрузились. Они есть на GitHub.",
     pEyebrow: "На телефоне", pTitle: "Теперь и на <em>Android</em>",
-    pText: "Тот же движок WebKit и то же ночное небо в браузере, которым удобно пользоваться одной рукой: адресная строка парит внизу, вкладки переключаются свайпом, реклама и трекеры заблокированы.",
-    pGet: "Скачать APK", pMeta: "Ранняя версия: темы и расширения уже есть, но часть расширений пока не работает. Android 12 и новее, 64-разрядный ARM; на русском и английском.",
+    pText: "Тот же движок WebKit и то же ночное небо в браузере, которым удобно пользоваться одной рукой: адресная строка парит внизу, вкладки переключаются свайпом. Блокировщик рекламы, VPN, синхронизация и расширения тоже на месте.",
+    pGet: "Скачать APK", pMeta: "Android 12 и новее, 64-разрядный ARM, те же 12 языков. Часть расширений пока не работает.",
     openTitle: "Исходный <em>код</em>", openText: "У движка открытый исходный код. Код самой Lyra открыт для чтения: видно, что работает на вашем компьютере.",
     privacy: "Конфиденциальность", chipLyra: "Lyra на GitHub", chipEngine: "Движок WebKit", chipLicense: "Лицензия",
     date: (d) => d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }),
@@ -886,30 +974,34 @@ const T = {
     meta: (v, mb) => "Версія " + v + " · Windows 10 і 11, 64-біт · " + mb + " МБ · оновлюється сама", metaNone: "Windows 10 і 11, 64-біт · оновлюється сама",
     newsLink: (v) => v ? "Що нового у " + v : "Що нового",
     navFeatures: "Можливості", navNews: "Що нового", source: "Код", releases: "Версії", feedback: "Відгуки",
-    moreTitle: "Це ще <em>не все…</em>", moreText: "Решта Lyra: дрібниці, з якими день минає простіше.",
+    moreTitle: "Це ще <em>не все…</em>", moreText: "Дрібниці, з якими день минає простіше. Історія, закладки й паролі переїдуть із попереднього браузера.",
     features: [
       ["look", "Свій вигляд для сайту", "Змініть будь-якому сайту кольори, шрифт і розмір тексту або додайте свій CSS."],
-      ["keys", "Свої гарячі клавіші", "Будь-якій команді можна призначити клавіші, зручні саме вам."],
       ["overview", "Усі вкладки одразу", "Сторінка зменшується в сітку вкладок: шукайте, переставляйте, збирайте в групи."],
-      ["detach", "Вкладка у своєму вікні", "Витягніть вкладку в окреме вікно, а потім поверніть назад."],
-      ["profiles", "Профілі", "Окремі вікна для роботи й дому, у кожного своя історія, паролі та входи на сайти."],
-      ["import", "Легкий переїзд", "Перенесіть історію, закладки й паролі з браузера, яким користувалися раніше."],
-      ["sleep", "Сплячі вкладки", "Вкладки, які давно не відкривали, засинають і віддають пам'ять."],
+      ["detach", "Кілька вікон", "Витягніть вкладку в окреме вікно або тримайте кілька повних вікон і перетягуйте вкладки між ними."],
       ["split", "Розділений екран", "Дві сторінки поруч: перетягніть вкладку на вкладку."],
-      ["palette", "Палітра команд", "Ctrl+K знаходить будь-яку вкладку, закладку чи команду."],
-      ["theme", "Теми", "Створіть свою або візьміть одну з тисяч на themes.vivaldi.net. Теми можуть змінюватися за часом доби."],
-      ["key", "Паролі та ключі доступу", "Зберігаються зашифрованими на комп'ютері або в Bitwarden і Proton Pass. Вхід через Windows Hello."],
+      ["profiles", "Профілі", "Окремі вікна для роботи й дому, у кожного своя історія, паролі та входи на сайти."],
+      ["palette", "Команди й клавіші", "Ctrl+K знаходить будь-яку вкладку, закладку чи команду, і кожній команді можна призначити свої клавіші."],
       ["sidebar", "Вебпанелі", "Будь-який сайт, наприклад Telegram, у бічній панелі поруч зі сторінкою."],
-      ["gesture", "Жести тачпада", "Двома пальцями назад і вперед, щипком масштаб."],
-      ["read", "Читати, перекладати, дивитися", "Режим читання, переклад сторінок, PDF просто у вкладці та «картинка в картинці»."],
-      ["video", "Плавне відео", "Апаратне декодування для YouTube і будь-яких інших сайтів."],
-      ["quiet", "Приватні вкладки", "Історія, cookies і входи з них зникають, щойно ви їх закриваєте."],
+      ["read", "Читати й перекладати", "Режим читання, який уміє читати вголос, переклад сторінок і PDF просто у вкладці."],
+      ["video", "Відео та звук", "Апаратне декодування, «картинка в картинці» та гучність до 300 %, якщо відео надто тихе."],
+      ["drm", "Захищене відео", "Сайти на зразок Netflix можуть відкриватися на рушії Microsoft Edge просто у вкладці Lyra, якщо ви дозволите."],
+      ["app", "Сайти як застосунки", "Сайт може мати власне вікно та власний значок, без вкладок і панелей."],
+      ["key", "Паролі та ключі доступу", "Зберігаються зашифрованими або в Bitwarden і Proton Pass. Вхід через Windows Hello."],
     ],
+    vEyebrow: "Приватність", vTitle: "Що сайт<br><em>дізнається про вас</em>",
+    vText: "Ці п'ять речей може прочитати будь-яка відкрита сторінка. Перемикайте й дивіться, що змінюється.", vHead: "Що бачить сайт", vFoot: "Якщо з'єднання з VPN зникне, в обхід нього нічого не піде.",
+    vp: { sw: [["VPN", "сервер WireGuard того сервісу, який обрали ви"], ["Місцезнаходження як у VPN", "місце й часовий пояс збігаються із сервером"], ["Захист від стеження", "увімкнено з першого запуску"]], rows: ["IP-адреса", "Місто", "Часовий пояс", "Cookies на інших сайтах", "Відбиток графіки"],
+          city: ["Лісабон", "Амстердам"], odd: "не збігається з адресою", cookie: ["рекламні мережі вас упізнають", "іншим сайтам не віддаються"], fp: ["однаковий на всіх сайтах", "на кожному сайті інший"] },
+    yEyebrow: "Синхронізація", yTitle: "На всіх пристроях,<br><em>через вашу ж хмару</em>",
+    yText: "Немає ні облікового запису Lyra, ні сервера Lyra. Файли шифруються ще на пристрої, а ключ лишається у вас.",
+    yy: { seg: ["Google Диск", "Сервер WebDAV", "Папка хмари"], here: "Ваш комп'ютер", phone: "Ваш телефон", pc: "Інший комп'ютер", mid: "сховище бачить лише це",
+          items: ["Закладки", "Відкриті вкладки", "Історія", "Налаштування", "Паролі"] },
     newsTitle: "Що <em>нового</em>", newsText: "Нотатки до кожної версії, ті самі, що на GitHub.",
     latest: "остання", allReleases: "Усі версії на GitHub →", notesFail: "Нотатки не завантажилися. Вони є на GitHub.",
     pEyebrow: "На телефоні", pTitle: "Тепер і на <em>Android</em>",
-    pText: "Той самий рушій WebKit і те саме нічне небо в браузері, яким зручно користуватися однією рукою: адресний рядок ширяє внизу, вкладки перемикаються свайпом, рекламу й трекери заблоковано.",
-    pGet: "Завантажити APK", pMeta: "Рання версія: теми й розширення вже є, але частина розширень поки не працює. Android 12 і новіший, 64-розрядний ARM; англійською та російською.",
+    pText: "Той самий рушій WebKit і те саме нічне небо в браузері, яким зручно користуватися однією рукою: адресний рядок ширяє внизу, вкладки перемикаються свайпом. Блокувальник реклами, VPN, синхронізація та розширення теж на місці.",
+    pGet: "Завантажити APK", pMeta: "Android 12 і новіший, 64-розрядний ARM, ті самі 12 мов. Частина розширень поки не працює.",
     openTitle: "Вихідний <em>код</em>", openText: "Рушій має відкритий код. Код самої Lyra відкритий для читання: видно, що працює на вашому комп'ютері.",
     privacy: "Конфіденційність", chipLyra: "Lyra на GitHub", chipEngine: "Рушій WebKit", chipLicense: "Ліцензія",
     date: (d) => d.toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric" }),
@@ -956,30 +1048,34 @@ const T = {
     meta: (v, mb) => "Version " + v + " · Windows 10 und 11, 64 Bit · " + mb + " MB · aktualisiert sich selbst", metaNone: "Windows 10 und 11, 64 Bit · aktualisiert sich selbst",
     newsLink: (v) => v ? "Neu in " + v : "Neuigkeiten",
     navFeatures: "Funktionen", navNews: "Neuigkeiten", source: "Quellcode", releases: "Versionen", feedback: "Feedback",
-    moreTitle: "Und das ist <em>noch nicht alles…</em>", moreText: "Der Rest von Lyra: die kleinen Dinge, die den Tag leichter machen.",
+    moreTitle: "Und das ist <em>noch nicht alles…</em>", moreText: "Die kleinen Dinge, die den Tag leichter machen. Verlauf, Lesezeichen und Passwörter ziehen aus Ihrem alten Browser mit um.",
     features: [
       ["look", "Jede Website, wie Sie wollen", "Ändern Sie Farben, Schrift und Textgröße jeder Website oder fügen Sie eigenes CSS hinzu."],
-      ["keys", "Eigene Tastenkürzel", "Jeder Befehl bekommt die Tasten, die Sie wählen."],
       ["overview", "Alle Tabs auf einen Blick", "Die Seite schrumpft zu einem Raster aller Tabs: suchen, verschieben, gruppieren."],
-      ["detach", "Ein Fenster für einen Tab", "Ziehen Sie einen Tab in ein eigenes Fenster und später wieder zurück."],
-      ["profiles", "Profile", "Getrennte Fenster für Arbeit und Zuhause, jedes mit eigenem Verlauf, eigenen Passwörtern und Anmeldungen."],
-      ["import", "Einfacher Umzug", "Nehmen Sie Verlauf, Lesezeichen und Passwörter aus dem bisherigen Browser mit."],
-      ["sleep", "Schlafende Tabs", "Tabs, die Sie länger nicht geöffnet haben, schlafen ein und geben ihren Speicher frei."],
+      ["detach", "Mehrere Fenster", "Ziehen Sie einen Tab in ein eigenes Fenster, oder öffnen Sie mehrere volle Fenster und ziehen Sie Tabs hin und her."],
       ["split", "Geteilte Ansicht", "Zwei Seiten nebeneinander: einfach einen Tab auf einen anderen ziehen."],
-      ["palette", "Befehlspalette", "Strg+K findet jeden Tab, jedes Lesezeichen und jeden Befehl."],
-      ["theme", "Designs", "Gestalten Sie ein eigenes oder nehmen Sie eines von Tausenden auf themes.vivaldi.net. Designs können der Tageszeit folgen."],
-      ["key", "Passwörter und Passkeys", "Verschlüsselt auf diesem Computer oder in Bitwarden und Proton Pass. Anmeldung mit Windows Hello."],
+      ["profiles", "Profile", "Getrennte Fenster für Arbeit und Zuhause, jedes mit eigenem Verlauf, eigenen Passwörtern und Anmeldungen."],
+      ["palette", "Befehle und Tasten", "Strg+K findet jeden Tab, jedes Lesezeichen und jeden Befehl. Jeder Befehl kann eigene Tasten bekommen."],
       ["sidebar", "Web-Panels", "Jede Website, zum Beispiel Telegram, in der Seitenleiste neben der Seite."],
-      ["gesture", "Touchpad-Gesten", "Mit zwei Fingern vor und zurück wischen, mit zwei Fingern zoomen."],
-      ["read", "Lesen, übersetzen, schauen", "Leseansicht, Seitenübersetzung, PDFs direkt im Tab und Bild-im-Bild."],
-      ["video", "Flüssige Videos", "Hardware-Dekodierung für YouTube und alle anderen Websites."],
-      ["quiet", "Private Tabs", "Verlauf, Cookies und Anmeldungen daraus sind weg, sobald Sie sie schließen."],
+      ["read", "Lesen und übersetzen", "Leseansicht, die auch vorliest, Seitenübersetzung und PDFs direkt im Tab."],
+      ["video", "Video und Ton", "Hardware-Dekodierung, Bild-im-Bild und bis zu 300 % Lautstärke, wenn ein Video zu leise ist."],
+      ["drm", "Geschützte Videos", "Websites wie Netflix können mit der Engine von Microsoft Edge in einem Lyra-Tab laufen, wenn Sie es erlauben."],
+      ["app", "Websites als Apps", "Eine Website bekommt ein eigenes Fenster und ein eigenes Symbol, ohne Tabs und Leisten."],
+      ["key", "Passwörter und Passkeys", "Verschlüsselt gespeichert oder in Bitwarden und Proton Pass. Anmeldung mit Windows Hello."],
     ],
+    vEyebrow: "Privatsphäre", vTitle: "Was eine Website<br><em>über Sie erfährt</em>",
+    vText: "Diese fünf Dinge kann jede geöffnete Seite auslesen. Schalten Sie um und sehen Sie, was sich ändert.", vHead: "Was die Website sieht", vFoot: "Bricht die VPN-Verbindung ab, geht nichts an ihr vorbei.",
+    vp: { sw: [["VPN", "ein WireGuard-Server des Dienstes, den Sie wählen"], ["Standort wie beim VPN", "Ort und Zeitzone passen zum Server"], ["Schutz vor Tracking", "ab dem ersten Start aktiv"]], rows: ["IP-Adresse", "Stadt", "Zeitzone", "Cookies auf anderen Websites", "Grafik-Fingerabdruck"],
+          city: ["Lissabon", "Amsterdam"], odd: "passt nicht zur Adresse", cookie: ["Werbenetzwerke erkennen Sie", "nicht für andere Websites"], fp: ["auf jeder Website gleich", "auf jeder Website anders"] },
+    yEyebrow: "Synchronisierung", yTitle: "Auf allen Geräten,<br><em>über Ihre eigene Cloud</em>",
+    yText: "Es gibt kein Lyra-Konto und keinen Lyra-Server. Dateien werden schon auf dem Gerät verschlüsselt, der Schlüssel bleibt bei Ihnen.",
+    yy: { seg: ["Google Drive", "WebDAV-Server", "Cloud-Ordner"], here: "Ihr Computer", phone: "Ihr Smartphone", pc: "Ihr anderer Computer", mid: "nur das sieht der Speicher",
+          items: ["Lesezeichen", "Offene Tabs", "Verlauf", "Einstellungen", "Passwörter"] },
     newsTitle: "Was ist <em>neu</em>", newsText: "Die Notizen zu jeder Version, dieselben wie auf GitHub.",
     latest: "neueste", allReleases: "Alle Versionen auf GitHub →", notesFail: "Die Notizen konnten hier nicht geladen werden. Sie stehen auf GitHub.",
     pEyebrow: "Auf dem Smartphone", pTitle: "Jetzt auch für <em>Android</em>",
-    pText: "Dieselbe WebKit-Engine und derselbe Nachthimmel, in einem Browser für eine Hand: Die Adressleiste schwebt unten, Tabs wechseln Sie mit einem Wisch, Werbung und Tracker sind blockiert.",
-    pGet: "APK herunterladen", pMeta: "Eine frühe Version: Designs und Erweiterungen gibt es schon, aber manche Erweiterungen laufen noch nicht. Android 12 oder neuer, 64-Bit-ARM; auf Englisch und Russisch.",
+    pText: "Dieselbe WebKit-Engine und derselbe Nachthimmel, in einem Browser für eine Hand: Die Adressleiste schwebt unten, Tabs wechseln Sie mit einem Wisch. Werbeblocker, VPN, Synchronisierung und Erweiterungen sind auch dabei.",
+    pGet: "APK herunterladen", pMeta: "Android 12 oder neuer, 64-Bit-ARM, in denselben 12 Sprachen. Manche Erweiterungen laufen noch nicht.",
     openTitle: "Quell<em>code</em>", openText: "Die Engine ist Open Source. Lyras eigener Code ist öffentlich lesbar, Sie sehen also, was auf Ihrem Computer läuft.",
     privacy: "Datenschutz", chipLyra: "Lyra auf GitHub", chipEngine: "Die WebKit-Engine", chipLicense: "Lizenz",
     date: (d) => d.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" }),
@@ -1025,30 +1121,34 @@ const T = {
     meta: (v, mb) => "Version " + v + " · Windows 10 et 11, 64 bits · " + mb + " Mo · se met à jour tout seul", metaNone: "Windows 10 et 11, 64 bits · se met à jour tout seul",
     newsLink: (v) => v ? "Nouveautés de la " + v : "Nouveautés",
     navFeatures: "Fonctionnalités", navNews: "Nouveautés", source: "Code source", releases: "Versions", feedback: "Avis",
-    moreTitle: "Et ce n’est <em>pas tout…</em>", moreText: "Le reste de Lyra : les petites choses qui simplifient la journée.",
+    moreTitle: "Et ce n’est <em>pas tout…</em>", moreText: "Les petites choses qui simplifient la journée. Historique, favoris et mots de passe vous suivent depuis votre ancien navigateur.",
     features: [
       ["look", "Chaque site à votre goût", "Changez les couleurs, la police et la taille du texte de n’importe quel site, ou ajoutez votre CSS."],
-      ["keys", "Vos propres raccourcis", "Chaque commande peut avoir les touches de votre choix."],
       ["overview", "Tous les onglets d’un coup d’œil", "La page rétrécit en une grille d’onglets à chercher, déplacer et regrouper."],
-      ["detach", "Une fenêtre pour un onglet", "Détachez un onglet dans sa propre fenêtre, puis ramenez-le quand vous avez fini."],
-      ["profiles", "Profils", "Des fenêtres séparées pour le travail et la maison, chacune avec son historique, ses mots de passe et ses connexions."],
-      ["import", "Déménagement facile", "Récupérez l’historique, les favoris et les mots de passe du navigateur que vous utilisiez avant."],
-      ["sleep", "Onglets en veille", "Les onglets que vous n’avez pas ouverts depuis un moment s’endorment et rendent leur mémoire."],
+      ["detach", "Plusieurs fenêtres", "Détachez un onglet dans sa propre fenêtre, ou gardez plusieurs fenêtres complètes et glissez les onglets de l’une à l’autre."],
       ["split", "Écran partagé", "Deux pages côte à côte : déposez un onglet sur un autre."],
-      ["palette", "Palette de commandes", "Ctrl+K trouve n’importe quel onglet, favori ou commande."],
-      ["theme", "Thèmes", "Créez le vôtre ou prenez-en un parmi des milliers sur themes.vivaldi.net. Les thèmes peuvent suivre l’heure de la journée."],
-      ["key", "Mots de passe et clés d’accès", "Chiffrés sur cet ordinateur ou dans Bitwarden et Proton Pass. Connexion avec Windows Hello."],
+      ["profiles", "Profils", "Des fenêtres séparées pour le travail et la maison, chacune avec son historique, ses mots de passe et ses connexions."],
+      ["palette", "Commandes et raccourcis", "Ctrl+K trouve n’importe quel onglet, favori ou commande, et chaque commande peut avoir les touches de votre choix."],
       ["sidebar", "Panneaux web", "N’importe quel site, Telegram par exemple, dans la barre latérale à côté de la page."],
-      ["gesture", "Gestes du pavé tactile", "Deux doigts pour revenir ou avancer, pincer pour zoomer."],
-      ["read", "Lire, traduire, regarder", "Mode lecture, traduction des pages, PDF directement dans l’onglet et image dans l’image."],
-      ["video", "Vidéo fluide", "Décodage matériel pour YouTube et tous les autres sites."],
-      ["quiet", "Onglets privés", "Historique, cookies et connexions disparaissent dès que vous les fermez."],
+      ["read", "Lire et traduire", "Un mode lecture qui sait lire à voix haute, la traduction des pages et les PDF directement dans l’onglet."],
+      ["video", "Vidéo et son", "Décodage matériel, image dans l’image et volume jusqu’à 300 % quand une vidéo est trop faible."],
+      ["drm", "Vidéo protégée", "Des sites comme Netflix peuvent s’ouvrir avec le moteur de Microsoft Edge, dans un onglet de Lyra, si vous l’autorisez."],
+      ["app", "Des sites en applications", "Un site peut avoir sa propre fenêtre et sa propre icône, sans onglets ni barres."],
+      ["key", "Mots de passe et clés d’accès", "Conservés chiffrés, ou dans Bitwarden et Proton Pass. Connexion avec Windows Hello."],
     ],
+    vEyebrow: "Vie privée", vTitle: "Ce qu’un site<br><em>apprend sur vous</em>",
+    vText: "Toute page ouverte peut lire ces cinq choses. Basculez les interrupteurs et regardez ce qui change.", vHead: "Ce que voit le site", vFoot: "Si la connexion au VPN est perdue, rien ne passe à côté.",
+    vp: { sw: [["VPN", "un serveur WireGuard du service de votre choix"], ["Position comme celle du VPN", "le lieu et le fuseau horaire suivent le serveur"], ["Protection contre le pistage", "active dès le premier lancement"]], rows: ["Adresse IP", "Ville", "Fuseau horaire", "Cookies sur d’autres sites", "Empreinte graphique"],
+          city: ["Lisbonne", "Amsterdam"], odd: "ne correspond pas à l’adresse", cookie: ["les régies pub vous reconnaissent", "pas transmis aux autres sites"], fp: ["la même sur chaque site", "différente sur chaque site"] },
+    yEyebrow: "Synchronisation", yTitle: "Sur tous vos appareils,<br><em>par votre propre cloud</em>",
+    yText: "Il n’y a ni compte Lyra ni serveur Lyra. Les fichiers sont chiffrés avant de partir et la clé reste chez vous.",
+    yy: { seg: ["Google Drive", "Serveur WebDAV", "Dossier cloud"], here: "Votre ordinateur", phone: "Votre téléphone", pc: "Votre autre ordinateur", mid: "le stockage ne voit que ceci",
+          items: ["Favoris", "Onglets ouverts", "Historique", "Paramètres", "Mots de passe"] },
     newsTitle: "Quoi de <em>neuf</em>", newsText: "Les notes de chaque version, les mêmes que sur GitHub.",
     latest: "dernière", allReleases: "Toutes les versions sur GitHub →", notesFail: "Les notes n’ont pas pu être chargées ici. Elles sont sur GitHub.",
     pEyebrow: "Sur votre téléphone", pTitle: "Désormais sur <em>Android</em>",
-    pText: "Le même moteur WebKit et le même ciel nocturne, dans un navigateur pensé pour une seule main : la barre d’adresse flotte en bas, les onglets changent d’un glissement, les pubs et les traqueurs sont bloqués.",
-    pGet: "Télécharger l’APK", pMeta: "Une première version : les thèmes et les extensions sont là, mais certaines extensions ne fonctionnent pas encore. Android 12 ou plus récent, ARM 64 bits ; en anglais et en russe.",
+    pText: "Le même moteur WebKit et le même ciel nocturne, dans un navigateur pensé pour une seule main : la barre d’adresse flotte en bas, les onglets changent d’un glissement. Le bloqueur de pubs, le VPN, la synchronisation et les extensions sont là aussi.",
+    pGet: "Télécharger l’APK", pMeta: "Android 12 ou plus récent, ARM 64 bits, dans les mêmes 12 langues. Certaines extensions ne fonctionnent pas encore.",
     openTitle: "Code <em>source</em>", openText: "Le moteur est open source. Le code de Lyra est public et lisible : vous voyez ce qui tourne sur votre ordinateur.",
     privacy: "Confidentialité", chipLyra: "Lyra sur GitHub", chipEngine: "Le moteur WebKit", chipLicense: "Licence",
     date: (d) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }),
@@ -1095,30 +1195,34 @@ const T = {
     meta: (v, mb) => "Versión " + v + " · Windows 10 y 11, 64 bits · " + mb + " MB · se actualiza sola", metaNone: "Windows 10 y 11, 64 bits · se actualiza sola",
     newsLink: (v) => v ? "Novedades de la " + v : "Novedades",
     navFeatures: "Funciones", navNews: "Novedades", source: "Código", releases: "Versiones", feedback: "Comentarios",
-    moreTitle: "Y eso <em>no es todo…</em>", moreText: "El resto de Lyra: los pequeños detalles que hacen el día más fácil.",
+    moreTitle: "Y eso <em>no es todo…</em>", moreText: "Los pequeños detalles que hacen el día más fácil. El historial, los marcadores y las contraseñas llegan desde tu navegador anterior.",
     features: [
       ["look", "Cada sitio a tu manera", "Cambia los colores, la fuente y el tamaño del texto de cualquier sitio, o añade tu propio CSS."],
-      ["keys", "Tus propios atajos", "Cada comando puede tener las teclas que elijas."],
       ["overview", "Todas las pestañas de un vistazo", "La página se encoge en una cuadrícula de pestañas para buscar, mover y agrupar."],
-      ["detach", "Una ventana para una pestaña", "Saca una pestaña a su propia ventana y devuélvela cuando termines."],
-      ["profiles", "Perfiles", "Ventanas separadas para el trabajo y la casa, cada una con su historial, sus contraseñas y sus sesiones."],
-      ["import", "Mudanza fácil", "Trae tu historial, tus marcadores y tus contraseñas desde el navegador que usabas antes."],
-      ["sleep", "Pestañas dormidas", "Las pestañas que no abres desde hace un rato se duermen y devuelven su memoria."],
+      ["detach", "Varias ventanas", "Saca una pestaña a su propia ventana, o ten varias ventanas completas y arrastra pestañas entre ellas."],
       ["split", "Vista dividida", "Dos páginas lado a lado: suelta una pestaña sobre otra."],
-      ["palette", "Paleta de comandos", "Ctrl+K encuentra cualquier pestaña, marcador o comando."],
-      ["theme", "Temas", "Crea el tuyo o elige entre miles en themes.vivaldi.net. Los temas pueden seguir la hora del día."],
-      ["key", "Contraseñas y llaves de acceso", "Cifradas en este equipo o en Bitwarden y Proton Pass. Inicio de sesión con Windows Hello."],
+      ["profiles", "Perfiles", "Ventanas separadas para el trabajo y la casa, cada una con su historial, sus contraseñas y sus sesiones."],
+      ["palette", "Comandos y atajos", "Ctrl+K encuentra cualquier pestaña, marcador o comando, y cada comando puede tener las teclas que elijas."],
       ["sidebar", "Paneles web", "Cualquier sitio, Telegram por ejemplo, en la barra lateral junto a la página."],
-      ["gesture", "Gestos del panel táctil", "Desliza con dos dedos para ir atrás y adelante, pellizca para hacer zoom."],
-      ["read", "Leer, traducir, ver", "Modo lectura, traducción de páginas, PDF en la propia pestaña e imagen en imagen."],
-      ["video", "Vídeo fluido", "Decodificación por hardware para YouTube y cualquier otro sitio."],
-      ["quiet", "Pestañas privadas", "El historial, las cookies y las sesiones desaparecen en cuanto las cierras."],
+      ["read", "Leer y traducir", "Un modo lectura que también lee en voz alta, traducción de páginas y PDF en la propia pestaña."],
+      ["video", "Vídeo y sonido", "Decodificación por hardware, imagen en imagen y volumen hasta el 300 % si un vídeo suena muy bajo."],
+      ["drm", "Vídeo protegido", "Sitios como Netflix pueden abrirse con el motor de Microsoft Edge, en una pestaña de Lyra, si lo permites."],
+      ["app", "Sitios como aplicaciones", "Un sitio puede tener su propia ventana y su propio icono, sin pestañas ni barras."],
+      ["key", "Contraseñas y llaves de acceso", "Guardadas con cifrado, o en Bitwarden y Proton Pass. Inicio de sesión con Windows Hello."],
     ],
+    vEyebrow: "Privacidad", vTitle: "Lo que un sitio<br><em>descubre de ti</em>",
+    vText: "Cualquier página abierta puede leer estas cinco cosas. Mueve los interruptores y mira qué cambia.", vHead: "Lo que ve el sitio", vFoot: "Si se corta la conexión con la VPN, nada sale por fuera de ella.",
+    vp: { sw: [["VPN", "un servidor WireGuard del servicio que elijas"], ["Ubicación como la de la VPN", "el lugar y la zona horaria coinciden con el servidor"], ["Protección contra el rastreo", "activa desde el primer inicio"]], rows: ["Dirección IP", "Ciudad", "Zona horaria", "Cookies en otros sitios", "Huella gráfica"],
+          city: ["Lisboa", "Ámsterdam"], odd: "no coincide con la dirección", cookie: ["las redes de anuncios te reconocen", "no se dan a otros sitios"], fp: ["la misma en todos los sitios", "distinta en cada sitio"] },
+    yEyebrow: "Sincronización", yTitle: "En todos tus dispositivos,<br><em>a través de tu propia nube</em>",
+    yText: "No hay cuenta de Lyra ni servidor de Lyra. Los archivos se cifran antes de salir y la clave se queda contigo.",
+    yy: { seg: ["Google Drive", "Servidor WebDAV", "Carpeta en la nube"], here: "Tu ordenador", phone: "Tu teléfono", pc: "Tu otro ordenador", mid: "el almacenamiento solo ve esto",
+          items: ["Marcadores", "Pestañas abiertas", "Historial", "Configuración", "Contraseñas"] },
     newsTitle: "Qué hay de <em>nuevo</em>", newsText: "Las notas de cada versión, las mismas que en GitHub.",
     latest: "última", allReleases: "Todas las versiones en GitHub →", notesFail: "Las notas no se pudieron cargar aquí. Están en GitHub.",
     pEyebrow: "En tu teléfono", pTitle: "Ahora en <em>Android</em>",
-    pText: "El mismo motor WebKit y el mismo cielo nocturno, en un navegador pensado para una sola mano: la barra de direcciones flota abajo, las pestañas cambian con un gesto y los anuncios y rastreadores están bloqueados.",
-    pGet: "Descargar el APK", pMeta: "Una versión temprana: ya admite temas y extensiones, aunque algunas extensiones aún no funcionan. Android 12 o posterior, ARM de 64 bits; en inglés y ruso.",
+    pText: "El mismo motor WebKit y el mismo cielo nocturno, en un navegador pensado para una sola mano: la barra de direcciones flota abajo y las pestañas cambian con un gesto. También están el bloqueador de anuncios, la VPN, la sincronización y las extensiones.",
+    pGet: "Descargar el APK", pMeta: "Android 12 o posterior, ARM de 64 bits, en los mismos 12 idiomas. Algunas extensiones aún no funcionan.",
     openTitle: "Código <em>fuente</em>", openText: "El motor es de código abierto. El código de Lyra es público y se puede leer: ves qué se ejecuta en tu equipo.",
     privacy: "Privacidad", chipLyra: "Lyra en GitHub", chipEngine: "El motor WebKit", chipLicense: "Licencia",
     date: (d) => d.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" }),
@@ -1164,30 +1268,34 @@ const T = {
     meta: (v, mb) => "Versão " + v + " · Windows 10 e 11, 64 bits · " + mb + " MB · atualiza sozinho", metaNone: "Windows 10 e 11, 64 bits · atualiza sozinho",
     newsLink: (v) => v ? "Novidades da " + v : "Novidades",
     navFeatures: "Recursos", navNews: "Novidades", source: "Código", releases: "Versões", feedback: "Feedback",
-    moreTitle: "E isso <em>não é tudo…</em>", moreText: "O resto do Lyra: as pequenas coisas que deixam o dia mais fácil.",
+    moreTitle: "E isso <em>não é tudo…</em>", moreText: "As pequenas coisas que deixam o dia mais fácil. Histórico, favoritos e senhas vêm junto do seu navegador antigo.",
     features: [
       ["look", "Cada site do seu jeito", "Mude as cores, a fonte e o tamanho do texto de qualquer site ou adicione o seu CSS."],
-      ["keys", "Seus próprios atalhos", "Cada comando pode ter as teclas que você escolher."],
       ["overview", "Todas as abas de uma vez", "A página encolhe em uma grade de abas para buscar, mover e agrupar."],
-      ["detach", "Uma janela para uma aba", "Puxe uma aba para uma janela própria e traga-a de volta quando terminar."],
-      ["profiles", "Perfis", "Janelas separadas para o trabalho e para casa, cada uma com seu histórico, suas senhas e seus logins."],
-      ["import", "Mudança fácil", "Traga histórico, favoritos e senhas do navegador que você usava antes."],
-      ["sleep", "Abas em repouso", "Abas que você não abre há um tempo adormecem e devolvem a memória."],
+      ["detach", "Várias janelas", "Puxe uma aba para uma janela própria ou mantenha várias janelas completas e arraste abas entre elas."],
       ["split", "Tela dividida", "Duas páginas lado a lado: solte uma aba sobre a outra."],
-      ["palette", "Paleta de comandos", "Ctrl+K encontra qualquer aba, favorito ou comando."],
-      ["theme", "Temas", "Crie o seu ou escolha entre milhares em themes.vivaldi.net. Os temas podem seguir a hora do dia."],
-      ["key", "Senhas e chaves de acesso", "Guardadas com criptografia neste computador ou no Bitwarden e no Proton Pass. Login com o Windows Hello."],
+      ["profiles", "Perfis", "Janelas separadas para o trabalho e para casa, cada uma com seu histórico, suas senhas e seus logins."],
+      ["palette", "Comandos e atalhos", "Ctrl+K encontra qualquer aba, favorito ou comando, e cada comando pode ter as teclas que você escolher."],
       ["sidebar", "Painéis web", "Qualquer site, o Telegram por exemplo, na barra lateral ao lado da página."],
-      ["gesture", "Gestos no touchpad", "Deslize com dois dedos para voltar e avançar, faça pinça para dar zoom."],
-      ["read", "Ler, traduzir, assistir", "Modo de leitura, tradução de páginas, PDFs na própria aba e picture-in-picture."],
-      ["video", "Vídeo fluido", "Decodificação por hardware no YouTube e em qualquer outro site."],
-      ["quiet", "Abas privadas", "Histórico, cookies e logins delas somem assim que você as fecha."],
+      ["read", "Ler e traduzir", "Modo de leitura que também lê em voz alta, tradução de páginas e PDFs na própria aba."],
+      ["video", "Vídeo e som", "Decodificação por hardware, picture-in-picture e volume de até 300% quando o vídeo está baixo demais."],
+      ["drm", "Vídeo protegido", "Sites como a Netflix podem abrir com o motor do Microsoft Edge, dentro de uma aba do Lyra, se você permitir."],
+      ["app", "Sites como aplicativos", "Um site pode ter janela e ícone próprios, sem abas nem barras."],
+      ["key", "Senhas e chaves de acesso", "Guardadas com criptografia, ou no Bitwarden e no Proton Pass. Login com o Windows Hello."],
     ],
+    vEyebrow: "Privacidade", vTitle: "O que um site<br><em>descobre sobre você</em>",
+    vText: "Qualquer página aberta pode ler estas cinco coisas. Mexa nos botões e veja o que muda.", vHead: "O que o site vê", vFoot: "Se a conexão com a VPN cair, nada passa por fora dela.",
+    vp: { sw: [["VPN", "um servidor WireGuard do serviço que você escolher"], ["Localização igual à da VPN", "o lugar e o fuso horário combinam com o servidor"], ["Proteção contra rastreamento", "ativa desde o primeiro uso"]], rows: ["Endereço IP", "Cidade", "Fuso horário", "Cookies em outros sites", "Impressão digital gráfica"],
+          city: ["Lisboa", "Amsterdã"], odd: "não combina com o endereço", cookie: ["redes de anúncios reconhecem você", "não vão para outros sites"], fp: ["a mesma em todos os sites", "diferente em cada site"] },
+    yEyebrow: "Sincronização", yTitle: "Em todos os seus aparelhos,<br><em>pela sua própria nuvem</em>",
+    yText: "Não há conta do Lyra nem servidor do Lyra. Os arquivos são criptografados antes de sair, e a chave fica com você.",
+    yy: { seg: ["Google Drive", "Servidor WebDAV", "Pasta na nuvem"], here: "Seu computador", phone: "Seu celular", pc: "Seu outro computador", mid: "o armazenamento só vê isto",
+          items: ["Favoritos", "Abas abertas", "Histórico", "Configurações", "Senhas"] },
     newsTitle: "O que há de <em>novo</em>", newsText: "As notas de cada versão, as mesmas do GitHub.",
     latest: "mais recente", allReleases: "Todas as versões no GitHub →", notesFail: "Não foi possível carregar as notas aqui. Elas estão no GitHub.",
     pEyebrow: "No seu celular", pTitle: "Agora no <em>Android</em>",
-    pText: "O mesmo motor WebKit e o mesmo céu noturno, em um navegador feito para uma mão só: a barra de endereço flutua embaixo, as abas mudam com um deslize e anúncios e rastreadores são bloqueados.",
-    pGet: "Baixar o APK", pMeta: "Uma versão inicial: já aceita temas e extensões, mas algumas extensões ainda não funcionam. Android 12 ou mais recente, ARM de 64 bits; em inglês e russo.",
+    pText: "O mesmo motor WebKit e o mesmo céu noturno, em um navegador feito para uma mão só: a barra de endereço flutua embaixo e as abas mudam com um deslize. O bloqueador de anúncios, a VPN, a sincronização e as extensões também estão lá.",
+    pGet: "Baixar o APK", pMeta: "Android 12 ou mais recente, ARM de 64 bits, nos mesmos 12 idiomas. Algumas extensões ainda não funcionam.",
     openTitle: "Código-<em>fonte</em>", openText: "O motor é de código aberto. O código do Lyra é público para leitura, então você vê o que roda no seu computador.",
     privacy: "Privacidade", chipLyra: "Lyra no GitHub", chipEngine: "O motor WebKit", chipLicense: "Licença",
     date: (d) => d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }),
@@ -1234,30 +1342,34 @@ const T = {
     meta: (v, mb) => "Versione " + v + " · Windows 10 e 11, 64 bit · " + mb + " MB · si aggiorna da solo", metaNone: "Windows 10 e 11, 64 bit · si aggiorna da solo",
     newsLink: (v) => v ? "Novità della " + v : "Novità",
     navFeatures: "Funzioni", navNews: "Novità", source: "Codice", releases: "Versioni", feedback: "Feedback",
-    moreTitle: "E non è <em>tutto…</em>", moreText: "Il resto di Lyra: le piccole cose che rendono la giornata più semplice.",
+    moreTitle: "E non è <em>tutto…</em>", moreText: "Le piccole cose che rendono la giornata più semplice. Cronologia, segnalibri e password arrivano dal browser che usavi prima.",
     features: [
       ["look", "Ogni sito a modo tuo", "Cambia colori, carattere e dimensione del testo di qualsiasi sito, o aggiungi il tuo CSS."],
-      ["keys", "Le tue scorciatoie", "Ogni comando può avere i tasti che scegli tu."],
       ["overview", "Tutte le schede a colpo d'occhio", "La pagina si riduce in una griglia di schede da cercare, spostare e raggruppare."],
-      ["detach", "Una finestra per una scheda", "Trascina una scheda in una finestra separata e riportala indietro quando hai finito."],
-      ["profiles", "Profili", "Finestre separate per il lavoro e per casa, ognuna con la sua cronologia, le sue password e i suoi accessi."],
-      ["import", "Trasloco facile", "Porta con te cronologia, segnalibri e password del browser che usavi prima."],
-      ["sleep", "Schede dormienti", "Le schede che non apri da un po' si addormentano e restituiscono la memoria."],
+      ["detach", "Più finestre", "Trascina una scheda in una finestra separata, oppure tieni più finestre complete e sposta le schede dall'una all'altra."],
       ["split", "Schermo diviso", "Due pagine affiancate: trascina una scheda sull'altra."],
-      ["palette", "Tavolozza dei comandi", "Ctrl+K trova qualsiasi scheda, segnalibro o comando."],
-      ["theme", "Temi", "Creane uno tuo o scegli tra migliaia su themes.vivaldi.net. I temi possono seguire l'ora del giorno."],
-      ["key", "Password e passkey", "Cifrate su questo computer o in Bitwarden e Proton Pass. Accesso con Windows Hello."],
+      ["profiles", "Profili", "Finestre separate per il lavoro e per casa, ognuna con la sua cronologia, le sue password e i suoi accessi."],
+      ["palette", "Comandi e scorciatoie", "Ctrl+K trova qualsiasi scheda, segnalibro o comando, e ogni comando può avere i tasti che scegli tu."],
       ["sidebar", "Pannelli web", "Qualsiasi sito, Telegram per esempio, nella barra laterale accanto alla pagina."],
-      ["gesture", "Gesti del touchpad", "Scorri con due dita per andare avanti e indietro, pizzica per lo zoom."],
-      ["read", "Leggere, tradurre, guardare", "Modalità lettura, traduzione delle pagine, PDF direttamente nella scheda e picture-in-picture."],
-      ["video", "Video fluidi", "Decodifica hardware per YouTube e per ogni altro sito."],
-      ["quiet", "Schede private", "Cronologia, cookie e accessi spariscono appena le chiudi."],
+      ["read", "Leggere e tradurre", "Una modalità lettura che sa leggere ad alta voce, la traduzione delle pagine e i PDF direttamente nella scheda."],
+      ["video", "Video e audio", "Decodifica hardware, picture-in-picture e volume fino al 300% quando un video è troppo basso."],
+      ["drm", "Video protetti", "Siti come Netflix possono aprirsi con il motore di Microsoft Edge, dentro una scheda di Lyra, se lo permetti."],
+      ["app", "Siti come app", "Un sito può avere una finestra e un'icona tutte sue, senza schede né barre."],
+      ["key", "Password e passkey", "Conservate cifrate, oppure in Bitwarden e Proton Pass. Accesso con Windows Hello."],
     ],
+    vEyebrow: "Privacy", vTitle: "Che cosa scopre<br><em>un sito di te</em>",
+    vText: "Ogni pagina aperta può leggere queste cinque cose. Sposta gli interruttori e guarda che cosa cambia.", vHead: "Che cosa vede il sito", vFoot: "Se la connessione alla VPN cade, niente passa al di fuori.",
+    vp: { sw: [["VPN", "un server WireGuard del servizio che scegli tu"], ["Posizione come la VPN", "luogo e fuso orario corrispondono al server"], ["Protezione dal tracciamento", "attiva dal primo avvio"]], rows: ["Indirizzo IP", "Città", "Fuso orario", "Cookie su altri siti", "Impronta grafica"],
+          city: ["Lisbona", "Amsterdam"], odd: "non corrisponde all'indirizzo", cookie: ["le reti pubblicitarie ti riconoscono", "non dati ad altri siti"], fp: ["la stessa su ogni sito", "diversa su ogni sito"] },
+    yEyebrow: "Sincronizzazione", yTitle: "Su tutti i tuoi dispositivi,<br><em>con il tuo cloud</em>",
+    yText: "Non esistono né un account Lyra né un server Lyra. I file vengono cifrati prima di partire e la chiave resta a te.",
+    yy: { seg: ["Google Drive", "Server WebDAV", "Cartella cloud"], here: "Il tuo computer", phone: "Il tuo telefono", pc: "L'altro computer", mid: "lo spazio online vede solo questo",
+          items: ["Segnalibri", "Schede aperte", "Cronologia", "Impostazioni", "Password"] },
     newsTitle: "Le <em>novità</em>", newsText: "Le note di ogni versione, le stesse di GitHub.",
     latest: "ultima", allReleases: "Tutte le versioni su GitHub →", notesFail: "Non è stato possibile caricare le note qui. Si trovano su GitHub.",
     pEyebrow: "Sul telefono", pTitle: "Ora su <em>Android</em>",
-    pText: "Lo stesso motore WebKit e lo stesso cielo notturno, in un browser pensato per una mano sola: la barra degli indirizzi fluttua in basso, le schede cambiano con uno scorrimento, pubblicità e tracker sono bloccati.",
-    pGet: "Scarica l’APK", pMeta: "Una prima versione: temi ed estensioni ci sono già, ma alcune estensioni non funzionano ancora. Android 12 o successivo, ARM a 64 bit; in inglese e russo.",
+    pText: "Lo stesso motore WebKit e lo stesso cielo notturno, in un browser pensato per una mano sola: la barra degli indirizzi fluttua in basso e le schede cambiano con uno scorrimento. Ci sono anche il blocco della pubblicità, la VPN, la sincronizzazione e le estensioni.",
+    pGet: "Scarica l’APK", pMeta: "Android 12 o successivo, ARM a 64 bit, nelle stesse 12 lingue. Alcune estensioni non funzionano ancora.",
     openTitle: "Codice <em>sorgente</em>", openText: "Il motore è open source. Il codice di Lyra è pubblico e leggibile: vedi cosa gira sul tuo computer.",
     privacy: "Privacy", chipLyra: "Lyra su GitHub", chipEngine: "Il motore WebKit", chipLicense: "Licenza",
     date: (d) => d.toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }),
@@ -1303,30 +1415,34 @@ const T = {
     meta: (v, mb) => "Wersja " + v + " · Windows 10 i 11, 64-bit · " + mb + " MB · aktualizuje się sama", metaNone: "Windows 10 i 11, 64-bit · aktualizuje się sama",
     newsLink: (v) => v ? "Co nowego w " + v : "Co nowego",
     navFeatures: "Funkcje", navNews: "Co nowego", source: "Kod", releases: "Wersje", feedback: "Opinie",
-    moreTitle: "To jeszcze <em>nie wszystko…</em>", moreText: "Reszta Lyry: drobiazgi, dzięki którym dzień jest prostszy.",
+    moreTitle: "To jeszcze <em>nie wszystko…</em>", moreText: "Drobiazgi, dzięki którym dzień jest prostszy. Historia, zakładki i hasła przeniosą się z poprzedniej przeglądarki.",
     features: [
       ["look", "Każda strona po twojemu", "Zmień kolory, czcionkę i rozmiar tekstu dowolnej strony albo dodaj własny CSS."],
-      ["keys", "Własne skróty", "Każde polecenie może mieć klawisze, które wybierzesz."],
       ["overview", "Wszystkie karty naraz", "Strona zmniejsza się do siatki kart, które można przeszukiwać, przenosić i grupować."],
-      ["detach", "Okno dla karty", "Wyciągnij kartę do osobnego okna, a potem przeciągnij ją z powrotem."],
-      ["profiles", "Profile", "Osobne okna do pracy i do domu, każde z własną historią, hasłami i logowaniami."],
-      ["import", "Łatwa przeprowadzka", "Przenieś historię, zakładki i hasła z poprzedniej przeglądarki."],
-      ["sleep", "Uśpione karty", "Karty, których dawno nie otwierałeś, zasypiają i oddają pamięć."],
+      ["detach", "Kilka okien", "Wyciągnij kartę do osobnego okna albo miej kilka pełnych okien i przeciągaj karty między nimi."],
       ["split", "Podzielony widok", "Dwie strony obok siebie: upuść kartę na inną kartę."],
-      ["palette", "Paleta poleceń", "Ctrl+K znajdzie każdą kartę, zakładkę i polecenie."],
-      ["theme", "Motywy", "Stwórz własny albo wybierz jeden z tysięcy na themes.vivaldi.net. Motywy mogą zmieniać się wraz z porą dnia."],
-      ["key", "Hasła i klucze dostępu", "Zaszyfrowane na tym komputerze albo w Bitwarden i Proton Pass. Logowanie przez Windows Hello."],
+      ["profiles", "Profile", "Osobne okna do pracy i do domu, każde z własną historią, hasłami i logowaniami."],
+      ["palette", "Polecenia i skróty", "Ctrl+K znajdzie każdą kartę, zakładkę i polecenie, a każdemu poleceniu możesz przypisać własne klawisze."],
       ["sidebar", "Panele internetowe", "Dowolna strona, na przykład Telegram, w panelu bocznym obok strony."],
-      ["gesture", "Gesty touchpada", "Dwoma palcami wstecz i dalej, uszczypnięciem powiększenie."],
-      ["read", "Czytaj, tłumacz, oglądaj", "Tryb czytania, tłumaczenie stron, PDF-y prosto w karcie i obraz w obrazie."],
-      ["video", "Płynne wideo", "Sprzętowe dekodowanie na YouTube i na każdej innej stronie."],
-      ["quiet", "Karty prywatne", "Historia, ciasteczka i logowania z nich znikają, gdy tylko je zamkniesz."],
+      ["read", "Czytaj i tłumacz", "Tryb czytania, który potrafi czytać na głos, tłumaczenie stron i PDF-y prosto w karcie."],
+      ["video", "Wideo i dźwięk", "Sprzętowe dekodowanie, obraz w obrazie i głośność do 300%, gdy film jest za cichy."],
+      ["drm", "Chronione wideo", "Strony takie jak Netflix mogą otwierać się na silniku Microsoft Edge w karcie Lyry, jeśli na to pozwolisz."],
+      ["app", "Strony jako aplikacje", "Strona może mieć własne okno i własną ikonę, bez kart i pasków."],
+      ["key", "Hasła i klucze dostępu", "Przechowywane w postaci zaszyfrowanej albo w Bitwarden i Proton Pass. Logowanie przez Windows Hello."],
     ],
+    vEyebrow: "Prywatność", vTitle: "Czego strona<br><em>dowiaduje się o tobie</em>",
+    vText: "Te pięć rzeczy może odczytać każda otwarta strona. Przełączaj i patrz, co się zmienia.", vHead: "Co widzi strona", vFoot: "Gdy połączenie z VPN zniknie, nic go nie ominie.",
+    vp: { sw: [["VPN", "serwer WireGuard usługi, którą wybierzesz"], ["Lokalizacja taka jak VPN", "miejsce i strefa czasowa zgodne z serwerem"], ["Ochrona przed śledzeniem", "włączona od pierwszego uruchomienia"]], rows: ["Adres IP", "Miasto", "Strefa czasowa", "Ciasteczka na innych stronach", "Odcisk grafiki"],
+          city: ["Lizbona", "Amsterdam"], odd: "nie zgadza się z adresem", cookie: ["sieci reklamowe cię rozpoznają", "nie trafiają do innych stron"], fp: ["taki sam na każdej stronie", "inny na każdej stronie"] },
+    yEyebrow: "Synchronizacja", yTitle: "Na wszystkich urządzeniach,<br><em>przez twoją własną chmurę</em>",
+    yText: "Nie ma konta Lyra ani serwera Lyra. Pliki są szyfrowane jeszcze na urządzeniu, a klucz zostaje u ciebie.",
+    yy: { seg: ["Dysk Google", "Serwer WebDAV", "Folder w chmurze"], here: "Twój komputer", phone: "Twój telefon", pc: "Twój drugi komputer", mid: "magazyn widzi tylko to",
+          items: ["Zakładki", "Otwarte karty", "Historia", "Ustawienia", "Hasła"] },
     newsTitle: "Co <em>nowego</em>", newsText: "Informacje o każdej wersji, te same co na GitHubie.",
     latest: "najnowsza", allReleases: "Wszystkie wersje na GitHubie →", notesFail: "Nie udało się tu wczytać informacji. Są na GitHubie.",
     pEyebrow: "Na telefonie", pTitle: "Teraz także na <em>Androidzie</em>",
-    pText: "Ten sam silnik WebKit i to samo nocne niebo w przeglądarce wygodnej do obsługi jedną ręką: pasek adresu unosi się na dole, karty zmieniasz przesunięciem, a reklamy i elementy śledzące są blokowane.",
-    pGet: "Pobierz APK", pMeta: "Wczesna wersja: motywy i rozszerzenia już są, ale część rozszerzeń jeszcze nie działa. Android 12 lub nowszy, 64-bitowy ARM; po angielsku i rosyjsku.",
+    pText: "Ten sam silnik WebKit i to samo nocne niebo w przeglądarce wygodnej do obsługi jedną ręką: pasek adresu unosi się na dole, a karty zmieniasz przesunięciem. Blokada reklam, VPN, synchronizacja i rozszerzenia też tu są.",
+    pGet: "Pobierz APK", pMeta: "Android 12 lub nowszy, 64-bitowy ARM, w tych samych 12 językach. Część rozszerzeń jeszcze nie działa.",
     openTitle: "Kod <em>źródłowy</em>", openText: "Silnik jest open source. Kod samej Lyry jest publiczny do wglądu, więc widać, co działa na twoim komputerze.",
     privacy: "Prywatność", chipLyra: "Lyra na GitHubie", chipEngine: "Silnik WebKit", chipLicense: "Licencja",
     date: (d) => d.toLocaleDateString("pl-PL", { day: "numeric", month: "long", year: "numeric" }),
@@ -1372,30 +1488,34 @@ const T = {
     meta: (v, mb) => "Sürüm " + v + " · Windows 10 ve 11, 64 bit · " + mb + " MB · kendini günceller", metaNone: "Windows 10 ve 11, 64 bit · kendini günceller",
     newsLink: (v) => v ? v + " sürümündeki yenilikler" : "Yenilikler",
     navFeatures: "Özellikler", navNews: "Yenilikler", source: "Kaynak kod", releases: "Sürümler", feedback: "Geri bildirim",
-    moreTitle: "Hepsi <em>bu kadar değil…</em>", moreText: "Lyra'nın geri kalanı: günü kolaylaştıran küçük şeyler.",
+    moreTitle: "Hepsi <em>bu kadar değil…</em>", moreText: "Günü kolaylaştıran küçük şeyler. Geçmiş, yer imleri ve şifreler eski tarayıcınızdan buraya taşınır.",
     features: [
       ["look", "Her siteye kendi görünümü", "Herhangi bir sitenin renklerini, yazı tipini ve metin boyutunu değiştirin ya da kendi CSS'inizi ekleyin."],
-      ["keys", "Kendi kısayollarınız", "Her komuta istediğiniz tuşları verebilirsiniz."],
       ["overview", "Tüm sekmeler bir bakışta", "Sayfa küçülür ve arayabileceğiniz, taşıyabileceğiniz, gruplayabileceğiniz bir sekme ızgarasına dönüşür."],
-      ["detach", "Sekmeye ayrı pencere", "Bir sekmeyi kendi penceresine çekin, işiniz bitince geri sürükleyin."],
-      ["profiles", "Profiller", "İş ve ev için ayrı pencereler; her birinin kendi geçmişi, şifreleri ve oturumları var."],
-      ["import", "Kolay taşınma", "Daha önce kullandığınız tarayıcının geçmişini, yer imlerini ve şifrelerini getirin."],
-      ["sleep", "Uyuyan sekmeler", "Bir süredir açmadığınız sekmeler uykuya dalar ve belleği geri verir."],
+      ["detach", "Birden çok pencere", "Bir sekmeyi kendi penceresine çekin ya da birkaç tam pencere açıp sekmeleri aralarında sürükleyin."],
       ["split", "Bölünmüş görünüm", "İki sayfa yan yana: bir sekmeyi diğerinin üzerine bırakın."],
-      ["palette", "Komut paleti", "Ctrl+K her sekmeyi, yer imini ve komutu bulur."],
-      ["theme", "Temalar", "Kendinizinkini yapın ya da themes.vivaldi.net'teki binlerce temadan birini alın. Temalar günün saatine göre değişebilir."],
-      ["key", "Şifreler ve geçiş anahtarları", "Bu bilgisayarda ya da Bitwarden ve Proton Pass'te şifreli saklanır. Windows Hello ile giriş."],
+      ["profiles", "Profiller", "İş ve ev için ayrı pencereler; her birinin kendi geçmişi, şifreleri ve oturumları var."],
+      ["palette", "Komutlar ve kısayollar", "Ctrl+K her sekmeyi, yer imini ve komutu bulur. Her komuta istediğiniz tuşları verebilirsiniz."],
       ["sidebar", "Web panelleri", "Herhangi bir site, örneğin Telegram, sayfanın yanındaki kenar çubuğunda."],
-      ["gesture", "Dokunmatik yüzey hareketleri", "İki parmakla geri ve ileri kaydırın, yakınlaştırmak için kıstırın."],
-      ["read", "Oku, çevir, izle", "Okuma görünümü, sayfa çevirisi, sekmenin içinde PDF ve resim içinde resim."],
-      ["video", "Akıcı video", "YouTube ve diğer tüm siteler için donanımsal çözme."],
-      ["quiet", "Gizli sekmeler", "Onların geçmişi, çerezleri ve oturumları kapattığınız anda silinir."],
+      ["read", "Oku ve çevir", "Sesli de okuyabilen okuma görünümü, sayfa çevirisi ve sekmenin içinde PDF."],
+      ["video", "Video ve ses", "Donanımsal çözme, resim içinde resim ve sesi kısık videolar için %300'e kadar ses."],
+      ["drm", "Korumalı video", "Netflix gibi siteler, izin verirseniz, bir Lyra sekmesinde Microsoft Edge motoruyla açılabilir."],
+      ["app", "Uygulama gibi siteler", "Bir sitenin kendi penceresi ve kendi simgesi olabilir, sekmeler ve çubuklar olmadan."],
+      ["key", "Şifreler ve geçiş anahtarları", "Şifrelenmiş olarak ya da Bitwarden ve Proton Pass'te saklanır. Windows Hello ile giriş."],
     ],
+    vEyebrow: "Gizlilik", vTitle: "Bir site<br><em>hakkınızda ne öğrenir</em>",
+    vText: "Açtığınız her sayfa bu beş şeyi okuyabilir. Düğmeleri çevirin ve neyin değiştiğine bakın.", vHead: "Sitenin gördüğü", vFoot: "VPN bağlantısı koparsa hiçbir şey onun dışından geçmez.",
+    vp: { sw: [["VPN", "seçtiğiniz hizmetin WireGuard sunucusu"], ["Konum VPN'inki gibi", "yer ve saat dilimi sunucuyla uyuşur"], ["İzlemeye karşı koruma", "ilk açılıştan itibaren etkin"]], rows: ["IP adresi", "Şehir", "Saat dilimi", "Diğer sitelerdeki çerezler", "Grafik parmak izi"],
+          city: ["Lizbon", "Amsterdam"], odd: "adresle uyuşmuyor", cookie: ["reklam ağları sizi tanır", "diğer sitelere verilmez"], fp: ["her sitede aynı", "her sitede farklı"] },
+    yEyebrow: "Eşitleme", yTitle: "Tüm cihazlarınızda,<br><em>kendi bulutunuzla</em>",
+    yText: "Lyra hesabı da Lyra sunucusu da yok. Dosyalar cihazdan çıkmadan şifrelenir, anahtar sizde kalır.",
+    yy: { seg: ["Google Drive", "WebDAV sunucusu", "Bulut klasörü"], here: "Bilgisayarınız", phone: "Telefonunuz", pc: "Diğer bilgisayarınız", mid: "depolama yalnızca bunu görür",
+          items: ["Yer imleri", "Açık sekmeler", "Geçmiş", "Ayarlar", "Parolalar"] },
     newsTitle: "Neler <em>yeni</em>", newsText: "Her sürümün notları, GitHub'dakilerin aynısı.",
     latest: "en yeni", allReleases: "GitHub'daki tüm sürümler →", notesFail: "Notlar burada yüklenemedi. GitHub'da bulabilirsiniz.",
     pEyebrow: "Telefonunuzda", pTitle: "Artık <em>Android'de</em>",
-    pText: "Aynı WebKit motoru ve aynı gece gökyüzü, tek elle kullanılacak bir tarayıcıda: adres çubuğu altta durur, sekmeler kaydırarak değişir, reklamlar ve izleyiciler engellenir.",
-    pGet: "APK'yı indir", pMeta: "Erken bir sürüm: temalar ve uzantılar var, ama bazı uzantılar henüz çalışmıyor. Android 12 veya üstü, 64 bit ARM; İngilizce ve Rusça.",
+    pText: "Aynı WebKit motoru ve aynı gece gökyüzü, tek elle kullanılacak bir tarayıcıda: adres çubuğu altta durur, sekmeler kaydırarak değişir. Reklam engelleyici, VPN, eşitleme ve uzantılar da burada.",
+    pGet: "APK'yı indir", pMeta: "Android 12 veya üstü, 64 bit ARM, aynı 12 dilde. Bazı uzantılar henüz çalışmıyor.",
     openTitle: "Kaynak <em>kod</em>", openText: "Motor açık kaynaklı. Lyra'nın kendi kodu herkesin okumasına açık; bilgisayarınızda ne çalıştığını görebilirsiniz.",
     privacy: "Gizlilik", chipLyra: "GitHub'da Lyra", chipEngine: "WebKit motoru", chipLicense: "Lisans",
     date: (d) => d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }),
@@ -1442,30 +1562,34 @@ const T = {
     meta: (v, mb) => "バージョン " + v + " · Windows 10 / 11、64 ビット · " + mb + " MB · 自動更新", metaNone: "Windows 10 / 11、64 ビット · 自動更新",
     newsLink: (v) => v ? v + " の新機能" : "新着情報",
     navFeatures: "機能", navNews: "新着情報", source: "ソース", releases: "リリース", feedback: "フィードバック",
-    moreTitle: "まだ<em>あります…</em>", moreText: "Lyra のその他の機能。毎日を少し楽にする小さなことです。",
+    moreTitle: "まだ<em>あります…</em>", moreText: "毎日を少し楽にする小さなことです。履歴、ブックマーク、パスワードは、これまでのブラウザーから引き継げます。",
     features: [
       ["look", "サイトごとの見た目", "どのサイトでも色、フォント、文字サイズを変えられます。自分の CSS も追加できます。"],
-      ["keys", "自分だけのショートカット", "すべてのコマンドに好きなキーを割り当てられます。"],
       ["overview", "すべてのタブを一目で", "ページが縮んでタブの一覧に。検索、並べ替え、グループ化ができます。"],
-      ["detach", "タブを別ウィンドウに", "タブを引き出して専用のウィンドウに。終わったらドラッグで戻せます。"],
-      ["profiles", "プロファイル", "仕事用と家庭用に別々のウィンドウ。履歴、パスワード、ログインもそれぞれ別です。"],
-      ["import", "かんたん移行", "これまで使っていたブラウザーから、履歴・ブックマーク・パスワードを引き継げます。"],
-      ["sleep", "スリープタブ", "しばらく開いていないタブは眠り、メモリを返します。"],
+      ["detach", "複数のウィンドウ", "タブを引き出して専用のウィンドウに。複数のウィンドウを開き、その間でタブをドラッグすることもできます。"],
       ["split", "分割ビュー", "2 つのページを並べて表示。タブを別のタブにドロップするだけです。"],
-      ["palette", "コマンドパレット", "Ctrl+K でタブ、ブックマーク、コマンドを何でも検索。"],
-      ["theme", "テーマ", "自分で作ることも、themes.vivaldi.net の数千から選ぶこともできます。時間帯に合わせて切り替えることも。"],
-      ["key", "パスワードとパスキー", "このコンピューター、または Bitwarden や Proton Pass に暗号化して保存。Windows Hello でサインイン。"],
+      ["profiles", "プロファイル", "仕事用と家庭用に別々のウィンドウ。履歴、パスワード、ログインもそれぞれ別です。"],
+      ["palette", "コマンドとショートカット", "Ctrl+K でタブ、ブックマーク、コマンドを何でも検索。どのコマンドにも好きなキーを割り当てられます。"],
       ["sidebar", "ウェブパネル", "Telegram など、どんなサイトでもページ横のサイドバーに。"],
-      ["gesture", "タッチパッド操作", "2 本指のスワイプで戻る・進む、ピンチでズーム。"],
-      ["read", "読む、訳す、観る", "リーダー表示、ページ翻訳、タブ内の PDF、ピクチャー・イン・ピクチャー。"],
-      ["video", "なめらかな動画", "YouTube をはじめ、あらゆるサイトでハードウェアデコード。"],
-      ["quiet", "プライベートタブ", "閉じた瞬間に、履歴も Cookie もログインも消えます。"],
+      ["read", "読む、訳す", "音声で読み上げもできるリーダー表示、ページ翻訳、タブ内の PDF。"],
+      ["video", "動画と音", "ハードウェアデコード、ピクチャー・イン・ピクチャー。音が小さい動画は音量を 300% まで上げられます。"],
+      ["drm", "保護された動画", "Netflix などのサイトは、許可すれば Lyra のタブの中で Microsoft Edge のエンジンを使って開けます。"],
+      ["app", "サイトをアプリに", "サイトに専用のウィンドウとアイコンを。タブもツールバーもありません。"],
+      ["key", "パスワードとパスキー", "暗号化して保存、または Bitwarden や Proton Pass に保管。Windows Hello でサインイン。"],
     ],
+    vEyebrow: "プライバシー", vTitle: "サイトが知る<br><em>あなたのこと</em>",
+    vText: "開いたページは、この 5 つを読み取れます。スイッチを切り替えて、何が変わるか見てみてください。", vHead: "サイトから見えるもの", vFoot: "VPN の接続が切れても、VPN の外を通る通信はありません。",
+    vp: { sw: [["VPN", "自分で選んだサービスの WireGuard サーバー"], ["位置情報を VPN に合わせる", "場所とタイムゾーンがサーバーと一致"], ["トラッキング防止", "最初の起動からオン"]], rows: ["IP アドレス", "都市", "タイムゾーン", "他サイトでの Cookie", "グラフィックの指紋"],
+          city: ["リスボン", "アムステルダム"], odd: "アドレスと一致しない", cookie: ["広告ネットワークに識別される", "他のサイトには渡さない"], fp: ["どのサイトでも同じ", "サイトごとに異なる"] },
+    yEyebrow: "同期", yTitle: "すべての端末で、<br><em>自分のクラウドを通して</em>",
+    yText: "Lyra のアカウントもサーバーもありません。ファイルは端末の中で暗号化され、鍵は手元に残ります。",
+    yy: { seg: ["Google ドライブ", "WebDAV サーバー", "クラウドのフォルダー"], here: "パソコン", phone: "スマートフォン", pc: "もう 1 台のパソコン", mid: "保存先から見えるのはこれだけ",
+          items: ["ブックマーク", "開いているタブ", "履歴", "設定", "パスワード"] },
     newsTitle: "<em>新着</em>情報", newsText: "各バージョンのリリースノート。GitHub と同じ内容です。",
     latest: "最新", allReleases: "GitHub のすべてのリリース →", notesFail: "ここではノートを読み込めませんでした。GitHub でご覧ください。",
     pEyebrow: "スマートフォンで", pTitle: "<em>Android</em> にも登場",
-    pText: "同じ WebKit エンジンと同じ夜空を、片手で使いやすいブラウザーに。アドレスバーは画面の下に浮かび、タブはスワイプで切り替わり、広告とトラッカーはブロックされます。",
-    pGet: "APK をダウンロード", pMeta: "初期バージョンです。テーマと拡張機能に対応していますが、まだ動かない拡張機能もあります。Android 12 以降、64 ビット ARM。英語とロシア語に対応。",
+    pText: "同じ WebKit エンジンと同じ夜空を、片手で使いやすいブラウザーに。アドレスバーは画面の下に浮かび、タブはスワイプで切り替わります。広告ブロック、VPN、同期、拡張機能も使えます。",
+    pGet: "APK をダウンロード", pMeta: "Android 12 以降、64 ビット ARM。Windows 版と同じ 12 言語に対応。まだ動かない拡張機能もあります。",
     openTitle: "ソース<em>コード</em>", openText: "エンジンはオープンソース。Lyra 自体のコードも公開されていて、あなたのコンピューターで何が動いているかを確認できます。",
     privacy: "プライバシー", chipLyra: "GitHub の Lyra", chipEngine: "WebKit エンジン", chipLicense: "ライセンス",
     date: (d) => d.toLocaleDateString("ja-JP", { day: "numeric", month: "long", year: "numeric" }),
@@ -1511,30 +1635,34 @@ const T = {
     meta: (v, mb) => "版本 " + v + " · Windows 10 和 11，64 位 · " + mb + " MB · 自动更新", metaNone: "Windows 10 和 11，64 位 · 自动更新",
     newsLink: (v) => v ? v + " 的新功能" : "更新内容",
     navFeatures: "功能", navNews: "更新内容", source: "源代码", releases: "版本", feedback: "反馈",
-    moreTitle: "还<em>不止这些…</em>", moreText: "Lyra 的其余部分：让每天更轻松的小细节。",
+    moreTitle: "还<em>不止这些…</em>", moreText: "让每天更轻松的小细节。历史记录、书签和密码可以从原来的浏览器搬过来。",
     features: [
       ["look", "每个网站，各有外观", "更改任意网站的颜色、字体和文字大小，或添加自己的 CSS。"],
-      ["keys", "自定义快捷键", "每个命令都可以使用你选择的按键。"],
       ["overview", "所有标签页一目了然", "页面缩小为标签页网格，可以搜索、移动和分组。"],
-      ["detach", "标签页独立成窗", "把标签页拖出为独立窗口，用完再拖回来。"],
-      ["profiles", "个人资料", "工作和家庭使用不同的窗口，各自拥有独立的历史记录、密码和登录状态。"],
-      ["import", "轻松迁移", "把以前所用浏览器的历史记录、书签和密码带过来。"],
-      ["sleep", "休眠标签页", "一段时间没打开的标签页会进入休眠，释放内存。"],
+      ["detach", "多个窗口", "把标签页拖出为独立窗口，或同时打开几个完整窗口，在它们之间拖动标签页。"],
       ["split", "分屏", "两个页面并排显示：把一个标签页拖到另一个上即可。"],
-      ["palette", "命令面板", "Ctrl+K 可找到任何标签页、书签或命令。"],
-      ["theme", "主题", "可以自己制作，也可以从 themes.vivaldi.net 的数千款中挑选。主题还能随一天中的时间切换。"],
-      ["key", "密码和通行密钥", "加密保存在本机，或保存在 Bitwarden 和 Proton Pass 中。可用 Windows Hello 登录。"],
+      ["profiles", "个人资料", "工作和家庭使用不同的窗口，各自拥有独立的历史记录、密码和登录状态。"],
+      ["palette", "命令和快捷键", "Ctrl+K 可找到任何标签页、书签或命令，每个命令都能设置你喜欢的按键。"],
       ["sidebar", "网页面板", "任何网站（例如 Telegram）都能放在页面旁的侧边栏里。"],
-      ["gesture", "触控板手势", "双指滑动前进和后退，双指捏合缩放。"],
-      ["read", "阅读、翻译、观看", "阅读模式、网页翻译、在标签页中直接查看 PDF，以及画中画。"],
-      ["video", "流畅视频", "在 YouTube 和其他所有网站上使用硬件解码。"],
-      ["quiet", "隐私标签页", "关闭后，其中的历史记录、Cookie 和登录状态都会消失。"],
+      ["read", "阅读和翻译", "能朗读的阅读模式、网页翻译，以及在标签页中直接查看 PDF。"],
+      ["video", "视频和声音", "硬件解码、画中画；视频声音太小时，音量最高可调到 300%。"],
+      ["drm", "受保护的视频", "经你允许后，Netflix 等网站可以在 Lyra 的标签页里用 Microsoft Edge 引擎打开。"],
+      ["app", "网站变应用", "让网站拥有自己的窗口和图标，没有标签页和工具栏。"],
+      ["key", "密码和通行密钥", "加密保存，或保存在 Bitwarden 和 Proton Pass 中。可用 Windows Hello 登录。"],
     ],
+    vEyebrow: "隐私", vTitle: "网站会知道<br><em>你的哪些信息</em>",
+    vText: "你打开的任何网页都能读到这五项。拨动开关，看看有什么变化。", vHead: "网站看到的内容", vFoot: "VPN 连接中断时，不会有任何流量绕过它。",
+    vp: { sw: [["VPN", "你所选服务的 WireGuard 服务器"], ["位置与 VPN 一致", "地点和时区与服务器相符"], ["防跟踪保护", "首次启动即开启"]], rows: ["IP 地址", "城市", "时区", "其他网站上的 Cookie", "图形指纹"],
+          city: ["里斯本", "阿姆斯特丹"], odd: "与地址不符", cookie: ["广告网络能认出你", "不提供给其他网站"], fp: ["在每个网站都相同", "在每个网站都不同"] },
+    yEyebrow: "同步", yTitle: "在你的所有设备上，<br><em>通过你自己的云</em>",
+    yText: "没有 Lyra 账号，也没有 Lyra 服务器。文件在设备上就已加密，密钥只在你手里。",
+    yy: { seg: ["Google 云端硬盘", "WebDAV 服务器", "云盘文件夹"], here: "你的电脑", phone: "你的手机", pc: "你的另一台电脑", mid: "存储空间只能看到这些",
+          items: ["书签", "打开的标签页", "历史记录", "设置", "密码"] },
     newsTitle: "更新<em>内容</em>", newsText: "每个版本的发布说明，与 GitHub 上的相同。",
     latest: "最新", allReleases: "GitHub 上的所有版本 →", notesFail: "无法在此加载发布说明，请前往 GitHub 查看。",
     pEyebrow: "在手机上", pTitle: "现已登陆 <em>Android</em>",
-    pText: "同样的 WebKit 引擎，同样的夜空，一款适合单手使用的浏览器：地址栏浮在屏幕底部，滑动即可切换标签页，广告和跟踪器均被拦截。",
-    pGet: "下载 APK", pMeta: "早期版本：已支持主题和扩展，但部分扩展还不能使用。需要 Android 12 或更高版本、64 位 ARM；提供英文和俄文界面。",
+    pText: "同样的 WebKit 引擎，同样的夜空，一款适合单手使用的浏览器：地址栏浮在屏幕底部，滑动即可切换标签页。广告拦截、VPN、同步和扩展也都有。",
+    pGet: "下载 APK", pMeta: "需要 Android 12 或更高版本、64 位 ARM，支持同样的 12 种语言。部分扩展还不能使用。",
     openTitle: "源<em>代码</em>", openText: "引擎是开源的。Lyra 自身的代码公开可读，你能看到电脑上运行的究竟是什么。",
     privacy: "隐私", chipLyra: "GitHub 上的 Lyra", chipEngine: "WebKit 引擎", chipLicense: "许可证",
     date: (d) => d.toLocaleDateString("zh-CN", { day: "numeric", month: "long", year: "numeric" }),
@@ -2445,6 +2573,91 @@ function buildCustom() {
   setTimeout(next, 600);
 }
 
+// ---- 7. what a site learns ------------------------------------------------------------------
+const vis = { vpn: false, place: true, trk: true };
+function buildPrivacy() {
+  const p = t().vp, sw = $("vsw"), dl = $("vdl"), keys = ["vpn", "place", "trk"];
+  sw.innerHTML = p.sw.map((x, i) => '<button role="switch" data-k="' + keys[i] + '"><b>' + x[0] + "</b><small>" + x[1] + "</small><i></i></button>").join("");
+  // a print of 5 x 5 marks, mirrored like a face, from a number
+  const print = (seed) => { let r = seed, m = ""; const on = []; for (let i = 0; i < 15; i++) { r = (r * 1103515245 + 12345) % 2147483648; on.push(r / 2147483648 > .45); }
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) m += '<rect x="' + x + '" y="' + y + '" width="1.03" height="1.03" opacity="' + (on[y * 3 + (x > 2 ? 4 - x : x)] ? 1 : 0) + '"/>'; return m; };
+  dl.innerHTML = p.rows.map((r, i) => '<div class="' + (i === 4 ? "fpr" : "") + '"><dt>' + r + "</dt><dd>" + (i === 4 ? '<div class="prints" aria-hidden="true">' + [7, 7, 7].map((n) => '<svg viewBox="0 0 5 5">' + print(n) + "</svg>").join("") + "</div>" : "") +
+    "<span></span>" + (i === 2 ? "<small>" + p.odd + "</small>" : "") + "</dd></div>").join("");
+  const dd = [...dl.querySelectorAll("dd")], spans = dd.map((d) => d.querySelector("span")), timers = [];
+  // a value changes letter by letter, from the left
+  const say = (i, text, safe, now) => {
+    const el = spans[i]; dd[i].classList.toggle("safe", safe);
+    if (el.dataset.v === text) return; const from = el.dataset.v || ""; el.dataset.v = text; clearInterval(timers[i]);
+    if (now || still) { el.textContent = text; return; }
+    let n = 0; const len = Math.max(from.length, text.length), step = Math.max(1, len / 16);
+    timers[i] = setInterval(() => { n += step; el.textContent = n >= len ? text : text.slice(0, n) + from.slice(n); if (n >= len) clearInterval(timers[i]); }, 26);
+  };
+  const show = (now) => {
+    const far = vis.vpn, moved = far && vis.place;
+    sw.querySelectorAll("button").forEach((b) => { const k = b.dataset.k, off = k === "place" && !far; b.disabled = off; b.setAttribute("aria-checked", String(vis[k] && !off)); });
+    say(0, far ? "198.51.100.7" : "203.0.113.24", far, now); say(1, p.city[far ? 1 : 0], far, now);
+    say(2, moved ? "Europe/Amsterdam" : "Europe/Lisbon", moved, now); dd[2].querySelector("small").classList.toggle("on", far && !moved);
+    say(3, p.cookie[vis.trk ? 1 : 0], vis.trk, now); say(4, p.fp[vis.trk ? 1 : 0], vis.trk, now);
+    dl.querySelectorAll(".prints svg").forEach((g, i) => { const to = document.createElement("div"); to.innerHTML = "<svg>" + print(vis.trk ? [7, 90, 4021][i] : 7) + "</svg>";
+      const want = to.querySelectorAll("rect"); g.querySelectorAll("rect").forEach((r, k) => r.setAttribute("opacity", want[k].getAttribute("opacity"))); });
+  };
+  sw.onclick = (e) => { const b = e.target.closest("button"); if (!b || b.disabled) return; vis[b.dataset.k] = !vis[b.dataset.k]; show(); };
+  show(true);
+}
+
+// ---- 8. sync ----------------------------------------------------------------------------------
+let cloud = 0, syncRun = 0;
+function buildSync() {
+  const y = t().yy, run = ++syncRun, way = $("way"), G = [
+    '<path d="M7 4h10v16l-5-4-5 4z"/>', '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M6 4h12"/>', '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    '<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.4"/><circle cx="8.5" cy="17" r="2.4"/>', '<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M15 8l3 3"/>'].map((d) => '<svg viewBox="0 0 24 24">' + d + "</svg>");
+  const HEX = "0123456789abcdef", noise = () => { let r = ""; for (let i = 0; i < 14; i++) r += (i && i % 5 === 4) ? " " : HEX[Math.random() * 16 | 0]; return r; };
+  const PIC = ['<path d="M14 36h21a8.5 8.5 0 0 0 1-17 12 12 0 0 0-23-1.5A9.5 9.5 0 0 0 14 36z"/>',
+    '<rect x="9" y="9" width="30" height="13" rx="3"/><rect x="9" y="26" width="30" height="13" rx="3"/><path d="M15 15.5h.1M15 32.5h.1M22 15.5h11M22 32.5h11"/>',
+    '<path d="M7 36V13a3 3 0 0 1 3-3h9l4 5h15a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z"/><path d="M7 21h34"/>'];
+  const rows = y.items.map((n, i) => "<li>" + G[i] + "<span>" + n + "</span></li>").join("");
+  $("yhere").textContent = y.here; $("ymid").textContent = y.mid; $("yfrom").innerHTML = rows; $("yto").innerHTML = rows;
+  $("ystore").innerHTML = y.items.map(() => "<li>" + noise() + "</li>").join("");
+  const to = [...$("yto").children], from = [...$("yfrom").children], kept = [...$("ystore").children];
+  const seg = [...document.querySelectorAll("#yseg button")];
+  way.querySelectorAll(".fly").forEach((f) => f.remove());
+  const pick = (n) => {
+    cloud = n; seg.forEach((b, i) => { b.textContent = y.seg[i]; b.setAttribute("aria-pressed", String(i === n)); });
+    $("yname").textContent = y.seg[n]; $("yicon").innerHTML = PIC[n]; $("yicon").querySelectorAll("*").forEach((e) => e.setAttribute("pathLength", "1"));
+    // a folder of a cloud's own program works between computers
+    $("ydev").classList.toggle("phone", n !== 2); $("ythere").textContent = n === 2 ? y.pc : y.phone;
+  };
+  seg.forEach((b, i) => b.onclick = () => pick(i));
+  pick(cloud);
+  if (still) return;
+  to.forEach((l) => l.classList.add("off")); kept.forEach((l) => l.style.opacity = .15);
+  let seen = false, i = 0, timer = 0;
+  const at = (el) => { const a = el.getBoundingClientRect(), b = way.getBoundingClientRect(); return [a.left - b.left, a.top - b.top, a.width]; };
+  const go = (f, a, b, ms) => f.animate([{ transform: "translate(" + a[0] + "px," + a[1] + "px)" }, { transform: "translate(" + b[0] + "px," + b[1] + "px)" }], { duration: ms, easing: "cubic-bezier(.55,.05,.2,1)", fill: "forwards" }).finished;
+  const next = async () => {
+    timer = 0; if (run !== syncRun || !seen || document.hidden) return;
+    const k = i++ % to.length, f = document.createElement("div"); f.className = "fly";
+    if (k === 0) { to.forEach((l) => l.classList.add("off")); kept.forEach((l) => l.style.opacity = .15); }
+    try {
+      const a = at(from[k]), m = at(kept[k]), code = kept[k].textContent;
+      f.classList.add("enc"); f.textContent = code; way.appendChild(f);
+      const mid = [m[0] + (m[2] - f.offsetWidth) / 2, m[1] - 6];   // over its own line of the storage
+      f.classList.remove("enc"); f.innerHTML = G[k] + "<span>" + y.items[k] + "</span>";
+      const half = go(f, a, mid, 900);
+      setTimeout(() => { f.classList.add("enc"); f.textContent = code; }, 330);
+      await half; kept[k].style.opacity = 1;
+      const z = at(to[k]);
+      const rest = go(f, mid, z, 900);
+      setTimeout(() => { f.classList.remove("enc"); f.innerHTML = G[k] + "<span>" + y.items[k] + "</span>"; }, 640);
+      await rest; to[k].classList.remove("off"); to[k].classList.add("hit"); setTimeout(() => to[k].classList.remove("hit"), 700);
+    } finally { f.remove(); }
+    if (run === syncRun && seen && !timer) timer = setTimeout(next, k === to.length - 1 ? 2600 : 260);
+  };
+  if (buildSync.io) buildSync.io.disconnect();
+  buildSync.io = new IntersectionObserver((en) => { seen = en[0].isIntersecting; if (seen && !timer && !way.querySelector(".fly")) timer = setTimeout(next, 350); }, { threshold: .35 });
+  buildSync.io.observe(way);
+}
+
 // ---- the old site's parts: the sky, the hero, everything else, release notes ----------------------
 const reduced = still, siteTheme = () => document.documentElement.dataset.theme;
 const ICON = {
@@ -2463,6 +2676,8 @@ const ICON = {
   video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>',
   sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/><path d="M18 8h0M18 12h0M18 16h0"/>',
   gesture: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5V10a1.5 1.5 0 0 1 3 0v2"/><path d="M14 11a1.5 1.5 0 0 1 3 0v3a6 6 0 0 1-6 6h-1a5 5 0 0 1-4-2l-2.5-3.3a1.5 1.5 0 0 1 2.3-1.9L8 15"/><path d="M3 5h3M3 5l1.5-1.5M3 5l1.5 1.5"/>',
+  drm: '<rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21h8"/><path d="m10.5 8 4 2.5-4 2.5z"/>',
+  app: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 8.5h18"/><path d="m12 11 .9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/>',
   leaf: '<path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15"/><path d="M5 19 13 11"/>',
   profiles: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4"/><path d="M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
   sleep: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/><path d="M15 4h4l-4 5h4"/>',
@@ -2690,7 +2905,7 @@ function heroMeta() {
     if (calm) snapshot(); else sky.draw(performance.now()); // catch up with the scroll
     document.body.classList.toggle("calm", calm);
   }, { rootMargin: "-30% 0px -30% 0px" });
-  ["xcam", "tfit", "wfit", "afit", "race", "efit", "cfit"].forEach((id) => ob.observe(id === "xcam" ? $("x") : $(id)));
+  ["xcam", "tfit", "wfit", "afit", "race", "efit", "cfit", "vis", "way"].forEach((id) => ob.observe(id === "xcam" ? $("x") : $(id)));
 })();
 new IntersectionObserver((es) => $("top").classList.toggle("away", !es[0].isIntersecting)).observe($("top"));
 // scroll: the nav's paper strip, the constellation drifting up, the sky's layers
@@ -2736,7 +2951,7 @@ function texts() {
   document.querySelectorAll("#tpanel button").forEach((b) => b.textContent = s.panels[b.dataset.p]);
   langMenu();
 }
-function build() { texts(); heroMeta(); renderGrid(); renderReleases(); buildX(); buildTabs(); buildWidgets(); buildAds(); buildExt(); buildCustom(); fitAll(); observe(); }
+function build() { texts(); heroMeta(); renderGrid(); renderReleases(); buildX(); buildTabs(); buildWidgets(); buildAds(); buildExt(); buildCustom(); buildPrivacy(); buildSync(); fitAll(); observe(); }
 $("themeBtn").onclick = () => {
   const n = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = n; try { localStorage.setItem("lyra.theme", n); } catch (e) {}
