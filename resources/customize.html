@@ -14,6 +14,7 @@
 // Lyra's other languages: resources/lang/<code>.js defines window.LYRA_L10N (see l10n() below).
 (function () {
   const q = new URLSearchParams(location.search), dir = q.get("langdir") || "", code = q.get("ui") || "";
+  document.documentElement.lang = code || "en";   // decides the font of the characters Chinese and Japanese share
   if (/^[a-z]{2}$/.test(code) && code !== "en" && code !== "ru" && dir.indexOf("file:///") === 0)
     document.write('<script src="' + dir.replace(/"/g, "%22") + code + '.js"><\/script>');
 })();

@@ -114,7 +114,7 @@ void ShowNotice(Tab& t, int kind, const std::wstring& url, const std::wstring& c
     t.warnToken = NewToken();
     const std::wstring cmd = L"lyra://warning-";
     std::wstring html =
-        L"<!doctype html><html><head><meta charset='utf-8'>"
+        L"<!doctype html><html lang='" + ToWide(UiLangCode()) + L"'><head><meta charset='utf-8'>"
         L"<meta name='color-scheme' content='light dark'><title>" + HtmlEscape(n.heading) + L"</title>"
         L"<style>"
         L"body{font:15px/1.5 'Segoe UI',system-ui,sans-serif;margin:0;display:flex;min-height:100vh;"

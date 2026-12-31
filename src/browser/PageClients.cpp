@@ -74,7 +74,7 @@ void LoadInfoPage(Tab& t, const std::wstring& heading, const std::wstring& text,
                          const std::wstring& details, const std::wstring& failedUrl) {
     if (!t.page) return;
     std::wstring html =
-        L"<!doctype html><html><head><meta charset='utf-8'>"
+        L"<!doctype html><html lang='" + ToWide(UiLangCode()) + L"'><head><meta charset='utf-8'>"
         L"<meta name='color-scheme' content='light dark'><title>" + HtmlEscape(heading) + L"</title>"
         L"<style>"
         L"body{font:15px/1.5 'Segoe UI',system-ui,sans-serif;margin:0;display:flex;min-height:100vh;"

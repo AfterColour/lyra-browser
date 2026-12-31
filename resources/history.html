@@ -13,6 +13,7 @@
 // Lyra's other languages: resources/lang/<code>.js defines window.LYRA_L10N (see l10n() below).
 (function () {
   const q = new URLSearchParams(location.search), dir = q.get("langdir") || "", code = q.get("ui") || "";
+  document.documentElement.lang = code || "en";   // decides the font of the characters Chinese and Japanese share
   if (/^[a-z]{2}$/.test(code) && code !== "en" && code !== "ru" && dir.indexOf("file:///") === 0)
     document.write('<script src="' + dir.replace(/"/g, "%22") + code + '.js"><\/script>');
 })();
@@ -128,7 +129,6 @@ const l10nPlural = (code, n, key, fallback) => {
 };
 const dark = theme === 2 || (theme === 0 && q.get("sysdark") === "1");
 document.documentElement.dataset.theme = dark ? "dark" : "light";
-document.documentElement.lang = ru ? "ru" : "en";
 if (/^[0-9a-fA-F]{6}$/.test(q.get("accent") || "")) document.documentElement.style.setProperty("--accent", "#" + q.get("accent"));
 
 const S_ru = {

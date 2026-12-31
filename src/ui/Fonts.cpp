@@ -7,6 +7,8 @@
 
 namespace {
 
+constexpr REAL kBoldFrom = 17;     // the smallest size, in pixels, at which a Chinese character is drawn in bold
+
 enum class Script { None, Han, Kana, Hangul };
 
 Script ScriptOf(const WCHAR* s, INT length) {
@@ -39,6 +41,8 @@ const wchar_t* FamilyOf(LANGID lang) {
 // What the user reads or types: Windows' language, its regional settings, the keyboards. Null: none of these languages.
 const wchar_t* UserFamily() {
     static const wchar_t* family = [] {
+        wchar_t test[8] = {};                                        // LYRA_TEST_CJK=0804: as on a Windows in Chinese (tests only)
+        if (GetEnvironmentVariableW(L"LYRA_TEST_CJK", test, 8)) return FamilyOf((LANGID)wcstoul(test, nullptr, 16));
         if (const wchar_t* f = FamilyOf(GetUserDefaultUILanguage())) return f;
         if (const wchar_t* f = FamilyOf(GetUserDefaultLangID())) return f;
         HKL list[32] = {};
@@ -51,7 +55,9 @@ const wchar_t* UserFamily() {
 
 // Characters that Chinese and Japanese share are drawn as the user knows them.
 const wchar_t* FamilyFor(Script script) {
-    if (script == Script::Kana) return L"Yu Gothic UI";
+    // The fonts for Chinese have kana, those for Japanese lack many Chinese characters: a title with both came
+    // out in two fonts, pale and with a katakana ro as narrow as the box of a missing character.
+    if (script == Script::Kana) return UserFamily() && wcscmp(UserFamily(), L"Malgun Gothic") != 0 ? UserFamily() : L"Yu Gothic UI";
     if (script == Script::Hangul) return L"Malgun Gothic";
     return UserFamily() ? UserFamily() : L"Microsoft YaHei UI";
 }
@@ -71,12 +77,8 @@ bool FamilyCovers(const WCHAR* family, Script script) {
     return covers;
 }
 
-}  // namespace
-
-const Font* FontForText(const WCHAR* text, INT length, const Font* font) {
-    if (!text || !font) return font;
-    const Script script = ScriptOf(text, length);
-    if (script == Script::None) return font;
+// `font`, or the same in the family that shows `script`.
+const Font* FontForScript(Script script, const Font* font) {
     FontFamily own;
     WCHAR name[LF_FACESIZE] = {};
     if (font->GetFamily(&own) != Ok || own.GetFamilyName(name) != Ok) return font;
@@ -91,11 +93,23 @@ const Font* FontForText(const WCHAR* text, INT length, const Font* font) {
     const wchar_t* family = FamilyFor(script);
     // (per thread: GDI+ refuses an object that another thread is using)
     // Not in bold when small: the strokes of a character run together (the title of the open tab at 100 %).
-    const INT style = font->GetUnit() == UnitPixel && font->GetSize() < 17 ? font->GetStyle() & ~FontStyleBold : font->GetStyle();
+    const INT style = font->GetUnit() == UnitPixel && font->GetSize() < kBoldFrom ? font->GetStyle() & ~FontStyleBold : font->GetStyle();
     auto& other = fonts[{ family, font->GetSize(), style, (INT)font->GetUnit(), GetCurrentThreadId() }];
     if (!other) other = std::make_unique<Font>(family, font->GetSize(), style, font->GetUnit());
     return other->IsAvailable() ? other.get() : font;
 }
+
+}  // namespace
+
+const Font* FontForText(const WCHAR* text, INT length, const Font* font) {
+    if (!text || !font) return font;
+    const Script script = ScriptOf(text, length);
+    return script == Script::None ? font : FontForScript(script, font);
+}
+
+const Font* FontAsInFields(const Font* font) { return font && UserFamily() ? FontForScript(Script::Han, font) : font; }
+
+bool SmallBoldIsPlain(float px) { return px < kBoldFrom && UserFamily(); }
 
 bool EditFontWantsCjk(const std::wstring& text) { return UserFamily() || ScriptOf(text.c_str(), (INT)text.size()) != Script::None; }
 

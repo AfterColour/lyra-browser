@@ -1576,7 +1576,7 @@ void RebuildResources() {
     const ChromeDims d = CurrentDims();
     g_fText    = MakeFont(ui + uiFirst, 3 - uiFirst, S(d.font + 1));
     g_fTab     = MakeFont(ui + uiFirst, 3 - uiFirst, S(d.font));
-    g_fTabBold = MakeFont(ui + uiFirst, 3 - uiFirst, S(d.font), FontStyleBold);
+    g_fTabBold = MakeFont(ui + uiFirst, 3 - uiFirst, S(d.font), SmallBoldIsPlain(S(d.font)) ? FontStyleRegular : FontStyleBold);
     g_fIcon    = MakeIconFont(S(d.icon));
     g_fIconSm  = MakeIconFont(S(d.icon - 3));
     g_fCaption = MakeIconFont(S(10));
@@ -2380,13 +2380,15 @@ static void DrawChrome(UiGraphics& g, int w, int h) {
             fmt.SetTrimming(StringTrimmingEllipsisCharacter);
             fmt.SetLineAlignment(StringAlignmentCenter);
 
+            const Font* addressFont = FontAsInFields(g_fText.get());
+
             // Too long: the end of the site's name stays, or a deceptive one could show only its beginning.
             if (!placeholder && shownUrl.compare(0, 4, L"http") == 0) {
                 const std::wstring site = label.substr(0, label.find_first_of(L"/?#"));
-                if (std::wstring fit = FitSite(g, site, g_fText.get(), maxText - lockW - lockGap); fit != site) label = std::move(fit);
+                if (std::wstring fit = FitSite(g, site, addressFont, maxText - lockW - lockGap); fit != site) label = std::move(fit);
             }
             RectF m;
-            g.MeasureString(label.c_str(), -1, g_fText.get(), RectF(0, 0, 10000, 1000), &fmt, &m);
+            g.MeasureString(label.c_str(), -1, addressFont, RectF(0, 0, 10000, 1000), &fmt, &m);
             const float tw = std::max(0.f, std::min(m.Width, maxText - lockW - lockGap));
             const float total = lockW + lockGap + tw;
             float x0 = pill.X + pill.Width / 2 - total / 2;
@@ -2402,19 +2404,19 @@ static void DrawChrome(UiGraphics& g, int w, int h) {
             const RectF lr(x0 + lockW + lockGap, pill.Y, tw + 1.f, pill.Height);
             const size_t host = g_prefs.showFullUrl && g_prefs.fieldDomain && !placeholder ? label.find_first_of(L"/?#") : std::wstring::npos;
             if (host == std::wstring::npos || host == 0) {
-                g.DrawString(label.c_str(), -1, g_fText.get(), lr, &fmt, &tb);
+                g.DrawString(label.c_str(), -1, addressFont, lr, &fmt, &tb);
             } else {                                     // the site's name, then the rest, paler
                 RectF hm;
-                g.MeasureString(label.c_str(), (INT)host, g_fText.get(), RectF(0, 0, 10000, 1000), &fmt, &hm);
+                g.MeasureString(label.c_str(), (INT)host, addressFont, RectF(0, 0, 10000, 1000), &fmt, &hm);
                 SolidBrush rest(T.text2);
                 const float cut = std::min(lr.X + hm.Width, lr.GetRight());
                 const GraphicsState st = g.Save();
                 g.SetClip(RectF(lr.X - S(2), lr.Y, cut - lr.X + S(2), lr.Height), CombineModeIntersect);
-                g.DrawString(label.c_str(), -1, g_fText.get(), lr, &fmt, &tb);
+                g.DrawString(label.c_str(), -1, addressFont, lr, &fmt, &tb);
                 g.Restore(st);
                 const GraphicsState st2 = g.Save();
                 g.SetClip(RectF(cut, lr.Y, lr.GetRight() - cut + S(2), lr.Height), CombineModeIntersect);
-                g.DrawString(label.c_str(), -1, g_fText.get(), lr, &fmt, &rest);
+                g.DrawString(label.c_str(), -1, addressFont, lr, &fmt, &rest);
                 g.Restore(st2);
             }
             }

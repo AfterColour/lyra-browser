@@ -153,7 +153,7 @@ function save() {
 }
 
 document.title = A.title || A.site || "";
-document.documentElement.lang = A.lang || (ru ? "ru" : "en");
+document.documentElement.lang = A.lang || UI;
 if (A.dir) document.documentElement.dir = A.dir;
 $("title").textContent = A.title || "";
 $("site").textContent = A.site || (A.url ? new URL(A.url).hostname.replace(/^www\./, "") : "");
@@ -224,7 +224,7 @@ function speakFrom(i, next) {
   markBlock(i);
   updateListen();
   const u = new SpeechSynthesisUtterance(say.blocks[i].textContent.replace(/\s+/g, " ").trim());
-  u.lang = A.lang || (ru ? "ru" : "en");
+  u.lang = A.lang || UI;
   const v = voiceFor(u.lang);
   if (v) u.voice = v;
   u.rate = say.rate;

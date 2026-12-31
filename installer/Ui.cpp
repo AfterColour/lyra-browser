@@ -78,6 +78,7 @@ Color Alpha(const Color& c, float a) { return Color((BYTE)(Clamp01(a) * c.GetA()
 Color White(float a) { return Color((BYTE)(Clamp01(a) * 255), 255, 255, 255); }
 
 // ---- fonts ------------------------------------------------------------------------
+// (kept for good: as statics they were freed after GDI+ had been shut down, and LyraSetup crashed on closing)
 const wchar_t* Family(std::initializer_list<const wchar_t*> names) {
     for (const wchar_t* n : names) {
         FontFamily f(n);
@@ -85,11 +86,11 @@ const wchar_t* Family(std::initializer_list<const wchar_t*> names) {
     }
     return L"Segoe UI";
 }
-Font& TitleFont()  { static Font f(Family({ L"Segoe UI Variable Display Light", L"Segoe UI Light" }), 34, FontStyleRegular, UnitPixel); return f; }
-Font& BodyFont()   { static Font f(Family({ L"Segoe UI Variable Text", L"Segoe UI" }), 14, FontStyleRegular, UnitPixel); return f; }
-Font& SmallFont()  { static Font f(Family({ L"Segoe UI Variable Text", L"Segoe UI" }), 12.5f, FontStyleRegular, UnitPixel); return f; }
-Font& ButtonFont() { static Font f(Family({ L"Segoe UI Variable Text Semibold", L"Segoe UI Semibold" }), 15, FontStyleRegular, UnitPixel); return f; }
-Font& GlyphFont()  { static Font f(Family({ L"Segoe Fluent Icons", L"Segoe MDL2 Assets" }), 10, FontStyleRegular, UnitPixel); return f; }
+Font& TitleFont()  { static Font& f = *new Font(Family({ L"Segoe UI Variable Display Light", L"Segoe UI Light" }), 34, FontStyleRegular, UnitPixel); return f; }
+Font& BodyFont()   { static Font& f = *new Font(Family({ L"Segoe UI Variable Text", L"Segoe UI" }), 14, FontStyleRegular, UnitPixel); return f; }
+Font& SmallFont()  { static Font& f = *new Font(Family({ L"Segoe UI Variable Text", L"Segoe UI" }), 12.5f, FontStyleRegular, UnitPixel); return f; }
+Font& ButtonFont() { static Font& f = *new Font(Family({ L"Segoe UI Variable Text Semibold", L"Segoe UI Semibold" }), 15, FontStyleRegular, UnitPixel); return f; }
+Font& GlyphFont()  { static Font& f = *new Font(Family({ L"Segoe Fluent Icons", L"Segoe MDL2 Assets" }), 10, FontStyleRegular, UnitPixel); return f; }
 
 void Text(Graphics& g, const std::wstring& s, Font& f, const Color& c, const RectF& r,
           StringAlignment h = StringAlignmentCenter, bool ellipsisPath = false, bool wrap = false) {

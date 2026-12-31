@@ -8,6 +8,13 @@
 // out half dark and half pale. Such text is drawn whole with the interface font Windows has for the
 // language instead (Microsoft YaHei UI and its like), as Windows itself does.
 const Font* FontForText(const WCHAR* text, INT length, const Font* font);
+// Characters of these languages are not drawn in bold when small. For someone who reads them no title is
+// then, whatever its language: the open tab changed its weight with each page.
+bool SmallBoldIsPlain(float px);
+
+// For text that a click turns into an edit field (the address): the font MakeEditFont gives the field for this
+// user, so that the text does not change its look with the click.
+const Font* FontAsInFields(const Font* font);
 
 // The font of an edit field, `px` high. GDI fills in the missing characters too, but larger than the rest:
 // the fields of someone who types one of these languages use its font from the start. `text`: also when
