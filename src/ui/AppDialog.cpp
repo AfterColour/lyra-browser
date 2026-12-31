@@ -304,7 +304,7 @@ void AppDialogShow(unsigned long long tabId) {
     s_start = true;
     s_desktop = false;
     s_focus = kName;
-    if (Bitmap* icon = FaviconFor(s_url)) s_source = std::shared_ptr<Bitmap>(icon->Clone(0, 0, (INT)icon->GetWidth(), (INT)icon->GetHeight(), PixelFormat32bppPARGB));
+    if (Bitmap* icon = FaviconFor(s_url, true)) s_source = std::shared_ptr<Bitmap>(icon->Clone(0, 0, (INT)icon->GetWidth(), (INT)icon->GetHeight(), PixelFormat32bppPARGB));
     MakePicture();
 
     RECT cr;

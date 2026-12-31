@@ -35,6 +35,8 @@
     --page: #FAFBFC; --card: #FFFFFF; --border: #E2E5EA; --text: #1B1D21; --text2: #59606B;
     --hover: rgba(0,0,0,.045); --field: #FFFFFF; --accent: #0067C0;
   }
+  /* a black sign without a background (GitHub's; browser/Favicons.cpp marks its file by the height) */
+  :root[data-theme="dark"] img.sign { filter: grayscale(1) invert(1); }
   :root[data-theme="dark"] {
     --page: #18191C; --card: #25272C; --border: #34373E; --text: #ECEDEF; --text2: #A6ABB4;
     --hover: rgba(255,255,255,.06); --field: #2E3036;
@@ -162,7 +164,7 @@ function attachIcon(badgeEl, url, attempt) {
   img.onload = () => {
     badgeEl.textContent = ""; badgeEl.style.background = "transparent";
     img.style.width = "100%"; img.style.height = "100%"; img.style.borderRadius = "4px"; img.alt = "";
-    badgeEl.appendChild(img);
+    if (img.naturalHeight === 33) img.className = "sign"; badgeEl.appendChild(img);
   };
   img.onerror = () => {
     // Not cached yet: ask Lyra to fetch it, then look again a little later.

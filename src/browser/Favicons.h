@@ -6,7 +6,8 @@
 // The icon of the site of `pageUrl` (32x32), or nullptr while it is unknown. Asking starts a
 // download of https://<site>/favicon.ico in the background; when it arrives the main window
 // gets WM_APP_FAVICON and repaints.
-Bitmap* FaviconFor(const std::wstring& pageUrl);
+// A black sign without a background (GitHub's) comes light in the dark theme; `own`: as the site has it.
+Bitmap* FaviconFor(const std::wstring& pageUrl, bool own = false);
 
 // Folder with the cached icons as file:/// URL (<host>.png), for Lyra's own pages.
 std::wstring FaviconFolderUrl();

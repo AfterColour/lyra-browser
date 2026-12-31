@@ -51,6 +51,8 @@
   :root { --p-bg: rgba(244,244,246,.97); --p-text: #1D1D1F; --p-text2: #6E6E73; --p-text3: #9A9AA1; --p-line: rgba(0,0,0,.08);
           --p-fill: rgba(0,0,0,.05); --p-fill2: rgba(0,0,0,.08); --p-pill: #FFFFFF; --p-pill-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.05);
           --p-shadow: -1px 0 0 rgba(0,0,0,.08), -20px 0 60px -24px rgba(0,0,0,.35); }
+  /* a black sign without a background (GitHub's; browser/Favicons.cpp marks its file by the height) */
+  :root[data-theme="dark"] img.sign { filter: grayscale(1) invert(1); }
   :root[data-theme="dark"] { --p-bg: rgba(28,28,31,.96); --p-text: #F2F2F5; --p-text2: rgba(235,235,245,.6); --p-text3: rgba(235,235,245,.4);
           --p-line: rgba(255,255,255,.08); --p-fill: rgba(255,255,255,.06); --p-fill2: rgba(255,255,255,.1); --p-pill: rgba(255,255,255,.14);
           --p-pill-shadow: none; --p-shadow: -1px 0 0 rgba(255,255,255,.08), -20px 0 60px -20px rgba(0,0,0,.6); }
@@ -1085,7 +1087,7 @@ function attachIcon(badge, url, attempt) {
   const key = ICONS && iconKey(url);
   if (!key) return;
   const img = new Image();
-  img.onload = () => { badge.textContent = ""; badge.style.background = "transparent"; img.style.cssText = "width:100%;height:100%;border-radius:4px"; badge.appendChild(img); };
+  img.onload = () => { badge.textContent = ""; badge.style.background = "transparent"; img.style.cssText = "width:100%;height:100%;border-radius:4px"; if (img.naturalHeight === 33) img.className = "sign"; badge.appendChild(img); };
   img.onerror = () => {
     if (attempt === 0) {
       iconRequests.push(url);

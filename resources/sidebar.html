@@ -33,6 +33,8 @@
     --page: #F7F8FA; --card: #FFFFFF; --border: #E2E5EA; --text: #1B1D21; --text2: #636A75;
     --hover: rgba(0,0,0,.05); --press: rgba(0,0,0,.08); --field: #FFFFFF; --accent: #0067C0; --danger: #C42B1C;
   }
+  /* a black sign without a background (GitHub's; browser/Favicons.cpp marks its file by the height) */
+  :root[data-theme="dark"] img.sign { filter: grayscale(1) invert(1); }
   :root[data-theme="dark"] {
     --page: #1F2024; --card: #2A2C31; --border: #383B42; --text: #ECEDEF; --text2: #A6ABB4;
     --hover: rgba(255,255,255,.06); --press: rgba(255,255,255,.1); --field: #2A2C31; --danger: #FF8A80;
@@ -202,11 +204,11 @@ function icon(url) {
   try { key = new URL(url).host.replace(/^www\./, "").toLowerCase().replace(/[^a-z0-9.-]/g, "_"); } catch (e) {}
   if (ICONS && key) {
     const img = new Image();
-    img.onload = () => { box.textContent = ""; box.style.background = "transparent"; box.appendChild(img); };
+    img.onload = () => { box.textContent = ""; box.style.background = "transparent"; if (img.naturalHeight === 33) img.className = "sign"; box.appendChild(img); };
     img.onerror = () => {
       iconAsk.push(url); clearTimeout(iconTimer);
       iconTimer = setTimeout(() => { lyra({ op: "favicons", urls: iconAsk.splice(0, 60) }); }, 200);
-      setTimeout(() => { const again = new Image(); again.onload = () => { box.textContent = ""; box.style.background = "transparent"; box.appendChild(again); }; again.src = ICONS + key + ".png?r=1"; }, 3000);
+      setTimeout(() => { const again = new Image(); again.onload = () => { box.textContent = ""; box.style.background = "transparent"; if (again.naturalHeight === 33) again.className = "sign"; box.appendChild(again); }; again.src = ICONS + key + ".png?r=1"; }, 3000);
     };
     img.src = ICONS + key + ".png";
   }

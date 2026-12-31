@@ -12,6 +12,7 @@
 #include "core/StringUtils.h"
 #include "core/Url.h"
 #include "ui/MainWindow.h"
+#include "ui/Theme.h"
 
 #include <condition_variable>
 #include <deque>
@@ -26,6 +27,7 @@ struct FetchJob { std::wstring key, scheme, host; INTERNET_PORT port = 0; };
 struct FetchResult { std::wstring key; std::string bytes; };
 
 static std::unordered_map<std::wstring, std::unique_ptr<Bitmap>> s_icons;
+static std::unordered_map<std::wstring, std::unique_ptr<Bitmap>> s_light;   // black signs, light for the dark theme
 static std::set<std::wstring> s_failed, s_pending;
 // Shared with the worker thread. Deliberately never destroyed: the worker may still be waiting
 // for a slow server while the program exits, and must not find these gone.
@@ -197,7 +199,8 @@ static std::unique_ptr<Bitmap> Normalize(Bitmap& src) {
     g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
     g.SetPixelOffsetMode(PixelOffsetModeHalf);
     g.Clear(Color(0, 0, 0, 0));
-    g.DrawImage(&src, Rect(0, 0, 32, 32));
+    const bool marked = src.GetWidth() == 32 && src.GetHeight() == 33;   // (SaveCached: without the empty row)
+    g.DrawImage(&src, Rect(0, 0, 32, 32), 0, 0, (INT)src.GetWidth(), marked ? 32 : (INT)src.GetHeight(), UnitPixel);
     return out;
 }
 
@@ -214,7 +217,75 @@ static std::unique_ptr<Bitmap> DecodeBytes(const std::string& bytes) {
     return result;
 }
 
-static std::unique_ptr<Bitmap> LoadCached(const std::wstring& path) {
+// A dark sign without a background (GitHub's): lost on Lyra's dark theme, so there a light copy is
+// drawn. A coloured or a filled icon has none.
+static std::unique_ptr<Bitmap> LightCopy(Bitmap& icon) {
+    const int w = (int)icon.GetWidth(), h = (int)icon.GetHeight();
+    std::unique_ptr<Bitmap> out(icon.Clone(0, 0, w, h, PixelFormat32bppPARGB));
+    BitmapData d = {};
+    const Rect all(0, 0, w, h);
+    if (!out || out->LockBits(&all, ImageLockModeRead | ImageLockModeWrite, PixelFormat32bppPARGB, &d) != Ok) return nullptr;
+    int solid = 0, clear = 0, bright = 0, coloured = 0;
+    double light = 0;
+    auto each = [&](auto f) {
+        for (int y = 0; y < h; ++y) {
+            BYTE* p = (BYTE*)d.Scan0 + (ptrdiff_t)y * d.Stride;
+            for (int x = 0; x < w; ++x, p += 4) f(p);
+        }
+    };
+    each([&](BYTE* p) {
+        const int a = p[3];
+        if (a < 32) { ++clear; return; }
+        if (a < 160) return;                             // (the soft edge)
+        const int hi = std::max({ p[0], p[1], p[2] }) * 255 / a, lo = std::min({ p[0], p[1], p[2] }) * 255 / a;
+        ++solid;
+        light += (hi + lo) / 2.0;
+        if (hi > 110) ++bright;
+        if (hi - lo > 40) ++coloured;
+    });
+    const bool sign = solid >= 40 && clear * 100 >= w * h * 12 && light / solid < 60 && bright * 100 <= solid * 3 && coloured * 100 <= solid * 5;
+    if (sign) each([](BYTE* p) {                         // grey, light for dark (premultiplied)
+        const int v = p[3] - std::min<int>(p[3], (p[0] * 18 + p[1] * 183 + p[2] * 54) / 255);
+        p[0] = p[1] = p[2] = (BYTE)v;
+    });
+    out->UnlockBits(&d);
+    return sign ? std::move(out) : nullptr;
+}
+
+// The pages (start page, bookmarks...) show the files of the cache and cannot look into them: a dark
+// sign's file is one empty row higher (32 x 33), which tells them to lighten it on a dark page.
+static void SaveCached(const std::wstring& key, Bitmap& icon, bool sign) {
+    CLSID png;
+    if (!PngEncoder(&png)) return;
+    CreateDirectoryW(FolderPath().c_str(), nullptr);
+    const std::wstring path = FolderPath() + L"\\" + key + L".png";
+    if (!sign) { icon.Save(path.c_str(), &png, nullptr); return; }
+    Bitmap file(32, 33, PixelFormat32bppARGB);
+    {
+        Graphics g(&file);
+        g.SetCompositingMode(CompositingModeSourceCopy);
+        g.Clear(Color(0, 0, 0, 0));
+        g.DrawImage(&icon, Rect(0, 0, 32, 32), 0, 0, 32, 32, UnitPixel);
+    }
+    file.Save(path.c_str(), &png, nullptr);
+}
+
+static void Keep(const std::wstring& key, std::unique_ptr<Bitmap> icon, bool save) {
+    auto light = LightCopy(*icon);
+    if (save) SaveCached(key, *icon, light != nullptr);
+    if (light) s_light[key] = std::move(light); else s_light.erase(key);
+    s_icons[key] = std::move(icon);
+}
+
+static Bitmap* Shown(const std::wstring& key, bool own) {
+    if (g_dark && !own) {
+        const auto l = s_light.find(key);
+        if (l != s_light.end()) return l->second.get();
+    }
+    return s_icons[key].get();
+}
+
+static std::unique_ptr<Bitmap> LoadCached(const std::wstring& path, bool& marked) {
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return nullptr;
     LARGE_INTEGER size = {};
@@ -224,6 +295,8 @@ static std::unique_ptr<Bitmap> LoadCached(const std::wstring& path) {
     if (!data.empty()) ReadFile(f, &data[0], (DWORD)data.size(), &read, nullptr);
     CloseHandle(f);
     data.resize(read);
+    // The height in the PNG's head: a dark sign saved with its mark (SaveCached).
+    marked = data.size() > 24 && data.compare(12, 4, "IHDR") == 0 && (unsigned char)data[23] == 33 && !data[22] && !data[21] && !data[20];
     return DecodeBytes(data);                       // copies the pixels: the file is not kept open
 }
 
@@ -257,18 +330,20 @@ static void StartFetch(const std::wstring& key, const std::wstring& pageUrl) {
     s_wake.notify_one();
 }
 
-Bitmap* FaviconFor(const std::wstring& pageUrl) {
+Bitmap* FaviconFor(const std::wstring& pageUrl, bool own) {
     const std::wstring key = FaviconKey(pageUrl);
     if (key.empty()) return nullptr;
     auto it = s_icons.find(key);
-    if (it != s_icons.end()) return it->second.get();
+    if (it != s_icons.end()) return Shown(key, own);
     if (s_failed.count(key)) return nullptr;
     const std::wstring path = FolderPath() + L"\\" + key + L".png";
-    if (auto cached = LoadCached(path)) {
-        Bitmap* raw = cached.get();
-        s_icons[key] = std::move(cached);
-        if (CacheIsOld(path)) StartFetch(key, pageUrl);   // keep showing the old one meanwhile
-        return raw;
+    bool marked = false;
+    if (auto cached = LoadCached(path, marked)) {
+        const bool old = CacheIsOld(path);
+        Keep(key, std::move(cached), false);
+        if (!old && !marked && s_light.count(key)) SaveCached(key, *s_icons[key], true);   // from before 0.9.14
+        if (old) StartFetch(key, pageUrl);               // keep showing the old one meanwhile
+        return Shown(key, own);
     }
     StartFetch(key, pageUrl);
     return nullptr;
@@ -283,10 +358,7 @@ void FaviconArrived(LPARAM lParam) {
         if (!s_icons.count(r->key)) s_failed.insert(r->key);   // letter badge for this session
         return;
     }
-    CreateDirectoryW(FolderPath().c_str(), nullptr);
-    CLSID png;
-    if (PngEncoder(&png)) icon->Save((FolderPath() + L"\\" + r->key + L".png").c_str(), &png, nullptr);
-    s_icons[r->key] = std::move(icon);
+    Keep(r->key, std::move(icon), true);
 }
 
 void FaviconsKeepOnly(const std::vector<std::wstring>& pages) {
@@ -311,5 +383,6 @@ void FaviconsShutdown() {
     s_wake.notify_one();
     // A download can take a few seconds to time out: do not hold up closing the browser.
     if (s_worker.joinable()) s_worker.detach();
+    s_light.clear();
     s_icons.clear();                                 // GDI+ objects go before GdiplusShutdown
 }
