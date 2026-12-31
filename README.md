@@ -9,7 +9,10 @@
  &nbsp;·&nbsp; <a href="https://github.com/AfterColour/lyra-browser/releases">All versions</a>
  &nbsp;·&nbsp; <a href="https://github.com/AfterColour/lyra-browser-android">Lyra for Android</a></p>
 
-<p align="center"><img src="docs/shots/dark-compact-open.webp" width="860" alt="Lyra with the start page open"></p>
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/shots/win-dark.webp">
+  <img src="docs/shots/win-light.webp" width="860" alt="The start page of Lyra: the clock, a search field and favorites over a drawn star chart">
+</picture></p>
 
 Lyra is neither Chromium nor Firefox: its engine is WebKit, rebuilt for Windows, with video
 through GStreamer. It blocks ads and trackers from the first start, installs extensions from both
@@ -17,43 +20,43 @@ the Chrome Web Store and Firefox Add-ons, and updates itself in the background.
 
 ## What is inside
 
-**Tabs and windows**
-- Tabs next to the address, in a row of their own or down the side; a sidebar on the left, on the
-  right or switched off, with bookmarks, history, notes and web panels (any site, Telegram for example)
-- Several full windows, each with its own tabs, sidebar and workspace; tabs move between them by dragging
-- Split view, pinned tabs, tab groups, workspaces and stacks; tabs you have not opened for a while
-  fall asleep and give their memory back
-- Profiles: windows for work and home, each with its own history, passwords and logins
+<table>
+<tr>
+<td width="50%"><img src="docs/shots/win-overview.webp" alt="Open tabs as a grid of small pages"><br>
+<b>All tabs at a glance.</b> Search them, move them, put them into groups.</td>
+<td width="50%"><img src="docs/shots/win-split.webp" alt="Two sites side by side, with the tabs in a column on the left"><br>
+<b>Two pages side by side.</b> Here with the tabs down the side; there are six layouts.</td>
+</tr>
+<tr>
+<td><img src="docs/shots/win-vpn.webp" alt="The VPN panel, connected to a server in Amsterdam"><br>
+<b>A VPN for the browser.</b> Add a WireGuard file of a service you choose. When the connection is lost, nothing goes around it.</td>
+<td align="center"><img src="docs/shots/android-start.webp" width="30%" alt="Lyra for Android: the start page">
+<img src="docs/shots/android-page.webp" width="30%" alt="Lyra for Android: a page with the address bar at the bottom">
+<img src="docs/shots/android-tabs.webp" width="30%" alt="Lyra for Android: open tabs"><br>
+<b>The same on your phone.</b> <a href="https://github.com/AfterColour/lyra-browser-android">Lyra for Android</a> syncs with this one.</td>
+</tr>
+</table>
 
-**Looks**
-- Light and dark, eight accent colours, three toolbar sizes, a bookmarks bar
-- A start page with widgets you arrange yourself (favorites, notes, to-do, weather and more),
-  adjustable glass and built-in wallpapers, among them a night sky in light and dark
-- Tabs, toolbar and sidebar that let the desktop (Mica) or the start page wallpaper show through
-- Themes from themes.vivaldi.net, and a dark version of any site
+**Tabs and windows.** Several full windows with tabs you drag between them, workspaces, groups and
+stacks, profiles for work and home. Tabs you have not opened for a while fall asleep and give their
+memory back. A site can also become an app, with a window and an icon of its own.
 
-**Privacy**
-- Ad and tracker blocking, YouTube ads included; tracking parameters removed from links
-- Protection from tracking: content from other sites gets no cookies unless you allow it, and
-  fingerprints drawn from graphics and sound differ from site to site
-- A VPN for the browser: add a WireGuard file of a service you choose; when the connection is lost, nothing
-  goes around it. Sites can be told another place, time zone and language
-- Private tabs; passwords and passkeys kept encrypted on the computer or in Bitwarden or Proton
-  Pass, sign-in with Windows Hello
-- Every part of the engine runs in a sandbox: pages in an AppContainer, graphics and network in
-  processes of their own
+**Looks.** Light and dark, accent colours, toolbar sizes, widgets on the start page, wallpapers and
+glass. Themes from themes.vivaldi.net work, and any site can get your own colours and font.
 
-**Everyday tools**
-- Sync of bookmarks, open tabs, history, settings and passwords with your other computers and [Lyra for Android](https://github.com/AfterColour/lyra-browser-android),
-  encrypted, through your own Google Drive, WebDAV server or cloud folder
-- Extensions from the Chrome Web Store and Firefox Add-ons ("Add to Lyra" on their pages)
-- Command palette (Ctrl+K), search keywords, a calculator in the address bar
-- Reader view that can read the page aloud, page translation, PDFs in the tab, picture in picture,
-  video speed, link preview, screenshots, a QR code for the page
-- Mouse and touchpad gestures; history import from the browser you used before
-- Smooth video with hardware decoding (Direct3D 11), WebRTC calls and screen sharing
-- Sites with protected video (DRM), Netflix for example: if you agree, Microsoft Edge WebView2 shows them
-  inside a Lyra tab, with a badge that says so
+**Privacy.** Content from other sites gets no cookies unless you allow it, fingerprints drawn from
+graphics and sound differ from site to site, and tracking parameters are removed from links. Sites
+can be told another place, time zone and language. Every part of the engine runs in a sandbox.
+
+**Sync.** Bookmarks, open tabs, history, settings and passwords travel encrypted through your own
+Google Drive, WebDAV server or cloud folder. There is no Lyra account and no Lyra server.
+
+**Everyday tools.** A command palette (Ctrl+K), a reader view that can read aloud, page translation,
+PDFs in the tab, picture in picture, video volume up to 300%, web panels in the sidebar, gestures,
+calls and screen sharing. History, bookmarks and passwords can be imported from the browser you used
+before. Passwords and passkeys stay encrypted on the computer or in Bitwarden or Proton Pass, with
+sign-in by Windows Hello. Sites with protected video (DRM), Netflix for example, can open in
+Microsoft Edge WebView2 inside a Lyra tab if you agree.
 
 ## Requirements
 
