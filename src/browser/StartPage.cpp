@@ -19,6 +19,7 @@
 #include "sync/Sync.h"
 #include "ui/Chrome.h"
 #include "ui/DownloadsPopup.h"
+#include "ui/LayoutMorph.h"
 #include "ui/MainWindow.h"
 #include "ui/Sidebar.h"
 #include "ui/Theme.h"
@@ -173,6 +174,7 @@ std::wstring StartPageUrl(bool welcome) {
         WallpaperBingEnsure();
     }
     if (welcome) {
+        LayoutMorphWarm();                                // the layouts are tried out in it: no wait at the first
         url += L"&welcome=1&anim=" + std::wstring(g_prefs.animations ? L"1" : L"0");
         url += L"&canDefault=" + std::wstring(RegisteredAsBrowser() ? L"1" : L"0");
         int engine = -1;                                 // the search engine step: which one is chosen now
@@ -698,16 +700,22 @@ void HandleLyraUrl(unsigned long long tabId, const std::wstring& url) {
 
     // The window's look only when it changed: ApplyChromeSettings dissolves the whole window, and the
     // welcome sends every choice here (a search engine or password manager clicked made it stutter).
-    if (oldTheme != g_prefs.themeMode || oldLayout != g_prefs.tabLayout || oldDensity != g_prefs.density || oldLanguage != g_prefs.language) {
-        ApplyTheme(ResolveDark());
+    // Only what changed: a new theme dissolves in the frame alone (the welcome spreads its new paper
+    // itself), a new layout moves the parts. Both at once lay over each other and the page stuttered.
+    const bool look = oldTheme != g_prefs.themeMode || oldAccent != g_prefs.accent;
+    if (look) ApplyTheme(ResolveDark(), true, false);
+    if (oldLayout != g_prefs.tabLayout || oldDensity != g_prefs.density || oldLanguage != g_prefs.language) {
         ApplyChromeSettings();
-    } else if (oldAccent != g_prefs.accent) {
-        ApplyTheme(ResolveDark());
+    } else if (look) {
         InvalidateChromeAll();
     } else if (oldSavePasswords != g_prefs.savePasswords && g_hWnd) {
         InvalidateChromeAll();                      // (the key in the address field)
     }
-    if (sidebarChanged) SidebarSettingsChanged();
+    if (sidebarChanged) {                           // the page slides aside for it
+        EachWindow([] { if (g_hWnd) LayoutMorphBegin(); });
+        SidebarSettingsChanged();
+        EachWindow([] { if (g_hWnd) LayoutMorphGo(); });
+    }
     if (oldLanguage != g_prefs.language) {
         SettingsLanguageChanged();
         EachWindow([] { InvalidateRect(g_hWnd, nullptr, FALSE); });

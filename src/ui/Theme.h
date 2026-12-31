@@ -46,4 +46,4 @@ bool MicaActive();                  // supported and turned on in Settings > App
 // Backdrop for `hwnd` (DWMSBT_* type: 2 main window / Mica, 3 transient / Acrylic) over the
 // given band of the client area (MARGINS; -1 = whole window). No effect when Mica is off.
 void ApplyBackdrop(HWND hwnd, int type, MARGINS margins);
-void ApplyTheme(bool dark, bool fade = true);
+void ApplyTheme(bool dark, bool fade = true, bool fadePage = true);

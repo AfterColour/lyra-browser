@@ -27,3 +27,8 @@ bool LayoutMorphBegin();
 void LayoutMorphWarm();
 void LayoutMorphStep(const char* what);     // (timing, LYRA_ANIM_FPS=1)
 void LayoutMorphGo();
+
+// The client area as it is seen now (from the screen while the window is the active one, otherwise
+// what Windows gives: often without the page - pageThere false - and with Mica black in the frame).
+bool WindowPicture(std::vector<DWORD>& px, int w, int h, const RectF& page, bool& pageThere);
+bool WindowInFront();                // the active window: its picture can be copied from the screen

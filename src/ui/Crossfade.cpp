@@ -2,14 +2,17 @@
 //
 // Changing the toolbar size, the tab layout or the theme rebuilds the window in one go and the
 // pages are laid out again at their new size: without help that is a jump with a short freeze.
-// Here the window's current picture (PrintWindow with PW_RENDERFULLCONTENT: what DWM shows,
-// pages included) goes into a layered, click-through window placed exactly over the main
+// Here the window's current picture (ui/LayoutMorph: WindowPicture) goes into a layered, click-through window placed exactly over the main
 // window's client area and just above it in the z-order (so it never covers the settings
 // window). It stays opaque for a moment while the new look is drawn underneath, then fades out.
 // Quick changes one after another keep the picture already shown (the last settled look) instead
 // of taking a new one mid-redraw, which could catch the empty window: it comes back to opaque if
 // it had begun to fade, waits again, and dissolves once, straight to the final look.
 #include "ui/Crossfade.h"
+#include "ui/Chrome.h"
+#include "ui/LayoutMorph.h"
+#include "ui/Sidebar.h"
+#include "ui/Theme.h"
 #include "ui/Windows.h"
 #include "core/Settings.h"
 #include "ui/MainWindow.h"
@@ -34,7 +37,7 @@ static void Finish() {
 }
 
 static void SetAlpha(BYTE a) {
-    BLENDFUNCTION bf = { AC_SRC_OVER, 0, a, 0 };
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, a, AC_SRC_ALPHA };
     UpdateLayeredWindow(s_wnd, nullptr, nullptr, nullptr, nullptr, nullptr, 0, &bf, ULW_ALPHA);
 }
 
@@ -68,6 +71,44 @@ static LRESULT CALLBACK CrossfadeProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, m, w, l);
 }
 
+bool ChromeShotTake(ChromeShot& out);       // ui/Chrome.cpp
+
+// The picture into s_bmp's pixels. Where there is no true picture nothing is put over the window (a
+// black page would flash): the page when Windows leaves it out or `page` is false.
+static bool TakePicture(DWORD* bits, int w, int h, bool page) {
+    const RectF area = g_fullScreenView ? RectF(0, 0, (REAL)w, (REAL)h) : RectF(g_L.pageL, g_L.pageT, g_L.pageR - g_L.pageL, g_L.pageB - g_L.pageT);
+    std::vector<DWORD> px;
+    bool there = false;
+    if (!WindowPicture(px, w, h, area, there)) return false;
+    if (!WindowInFront() && MicaActive() && !g_fullScreenView) {
+        // Windows gives the frame without its Mica: the parts are drawn on the frame's colour instead.
+        ChromeShot shot;
+        BitmapData d = {};
+        const Rect all(0, 0, w, h);
+        if (!ChromeShotTake(shot) || shot.w != w || shot.h != h || shot.pic->LockBits(&all, ImageLockModeRead, PixelFormat32bppPARGB, &d) != Ok) return false;
+        const RectF panel = SidebarPanelRect();
+        const DWORD f[3] = { g_th.frame.GetB(), g_th.frame.GetG(), g_th.frame.GetR() };
+        for (int y = 0; y < h; ++y) {
+            const DWORD* s = (const DWORD*)((const BYTE*)d.Scan0 + (ptrdiff_t)y * d.Stride);
+            for (int x = 0; x < w; ++x) {
+                if (area.Contains((REAL)x, (REAL)y) || (panel.Width > 0 && panel.Contains((REAL)x, (REAL)y))) continue;
+                const DWORD a = 255 - (s[x] >> 24);
+                DWORD v = 0xFF000000u;
+                for (int c = 0; c < 3; ++c) v |= std::min<DWORD>(255, ((s[x] >> (8 * c)) & 255) + f[c] * a / 255) << (8 * c);
+                px[(size_t)y * w + x] = v;
+            }
+        }
+        shot.pic->UnlockBits(&d);
+    }
+    if (!page || !there) {
+        const int x0 = std::max(0, (int)std::floor(area.X)), x1 = std::min(w, (int)std::ceil(area.GetRight()));
+        const int y0 = std::max(0, (int)std::floor(area.Y)), y1 = std::min(h, (int)std::ceil(area.GetBottom()));
+        for (int y = y0; y < y1; ++y) std::fill(px.begin() + (size_t)y * w + x0, px.begin() + (size_t)y * w + std::max(x0, x1), 0u);
+    }
+    memcpy(bits, px.data(), px.size() * 4);
+    return true;
+}
+
 static void Timing() {
     const double speed = std::max(25, g_prefs.animSpeed) / 100.0;   // Settings > Animations > Speed
     s_hold = 140.0 / speed;                      // the new look gets drawn underneath meanwhile
@@ -75,7 +116,7 @@ static void Timing() {
     s_start = AnimMs();
 }
 
-void CrossfadeBegin() {
+void CrossfadeBegin(bool page) {
     if (s_wnd) {
         // Already showing a settled picture: keep it, rise back to opaque, wait for this change too.
         Timing();
@@ -95,12 +136,18 @@ void CrossfadeBegin() {
 
     HDC screen = GetDC(nullptr);
     s_dc = CreateCompatibleDC(screen);
-    s_bmp = CreateCompatibleBitmap(screen, w, h);
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    s_bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
     ReleaseDC(nullptr, screen);
     if (!s_dc || !s_bmp) { Finish(); return; }
     s_oldBmp = (HBITMAP)SelectObject(s_dc, s_bmp);
-    // PW_CLIENTONLY | PW_RENDERFULLCONTENT: the composed picture, web views included.
-    if (!PrintWindow(g_hWnd, s_dc, 0x1 | 0x2)) { Finish(); return; }
+    if (!TakePicture((DWORD*)bits, w, h, page)) { Finish(); return; }
 
     static bool registered = false;
     HINSTANCE hi = GetModuleHandleW(nullptr);
@@ -118,7 +165,7 @@ void CrossfadeBegin() {
 
     POINT src = { 0, 0 }, dst = origin;
     SIZE size = { w, h };
-    BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, 0 };
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
     UpdateLayeredWindow(s_wnd, nullptr, &dst, &size, s_dc, &src, 0, &bf, ULW_ALPHA);
     // Just above the main window: under whatever is above it (the settings window, other apps).
     HWND above = GetWindow(g_hWnd, GW_HWNDPREV);

@@ -44,10 +44,12 @@
   @font-face { font-family: "Literata"; font-style: italic; font-weight: 300 700; src: url(fonts/literata-italic-cyrillic.woff2) format("woff2");
                unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 
-  :root {
+  /* A part of the page can have a theme of its own (data-theme): on a change of the theme they follow
+     one after another, as the wave of the new paper reaches them (paper() in the script). */
+  :root, [data-theme="light"] {
     --paper: #F3EEE4; --raised: #FBF8F2; --sunk: #EAE4D7;
     --ink: #1E2233; --ink2: rgba(30, 34, 51, .72); --ink3: rgba(30, 34, 51, .50); --line: rgba(30, 34, 51, .13);
-    --bar: #FDFBF7; --tab: #EFE9DC; --brand: #3D4A9B; --accent: var(--brand); --on-accent: #F7F3EA; --link: #3D4A9B;
+    --bar: #FDFBF7; --tab: #EFE9DC; --brand: #3D4A9B; --accent: var(--pick, var(--brand)); --on-accent: #F7F3EA; --link: #3D4A9B;
     --shadow: 0 40px 90px -40px rgba(60, 50, 30, .55), 0 12px 30px -18px rgba(60, 50, 30, .35);
     --grain: .085;
     --serif: "Fraunces", "Literata", Georgia, serif;
@@ -55,7 +57,7 @@
     --ease: cubic-bezier(.22, .8, .2, 1); --glide: cubic-bezier(.65, 0, .15, 1);
     color-scheme: light;
   }
-  html[data-theme="dark"] {
+  [data-theme="dark"] {
     --paper: #121626; --raised: #1C2239; --sunk: #0E1220;
     --ink: #ECE6D8; --ink2: rgba(236, 230, 216, .72); --ink3: rgba(236, 230, 216, .50); --line: rgba(236, 230, 216, .13);
     --bar: #1D233A; --tab: #2B3250; --brand: #5462B5; --link: #AEB7F2;
@@ -63,10 +65,11 @@
     --grain: .05;
     color-scheme: dark;
   }
+  [data-theme] { color: var(--ink); }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; overflow: hidden; }
   body { font: 14.5px/1.5 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; font-feature-settings: "ss01";
-         -webkit-user-select: none; user-select: none; transition: color .7s; }
+         -webkit-user-select: none; user-select: none; }
   em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.01em; }
   button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; outline: none;
            -webkit-appearance: none; appearance: none; }
@@ -76,7 +79,7 @@
      from the sun or the moon that was picked (paper() in the script). */
   #back { position: absolute; inset: 0; background: var(--paper); }
   #dawn { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-  #dawn i { position: absolute; width: 600px; height: 600px; margin: -300px; border-radius: 50%; will-change: transform; }
+  #dawn i { position: absolute; width: 1000px; height: 1000px; margin: -500px; border-radius: 50%; will-change: transform; }
   /* the paper: grain and a soft darkening towards the edges, both still. No blend mode, so the
      twinkling stars above them never make the whole window blend again. */
   #paper { position: absolute; inset: 0; pointer-events: none; }
@@ -104,7 +107,8 @@
                      100% { opacity: 0; transform: rotate(-24deg) translateX(-300px); } }
 
   /* a calm patch under the text: the stars behind it are paler */
-  #calm { position: absolute; pointer-events: none; background: var(--paper); opacity: .72; transition: background-color .35s;
+  .waving #calm { opacity: 0 !important; transition-duration: .1s; }
+  #calm { position: absolute; pointer-events: none; background: var(--paper); opacity: .72; transition: opacity .3s;
           -webkit-mask-image: radial-gradient(closest-side, #000 60%, transparent); mask-image: radial-gradient(closest-side, #000 60%, transparent); }
 
   /* ---- top right: the language, skip all ---- */
@@ -240,22 +244,27 @@
   .pair { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; margin-top: 24px; }
 
   /* ---- the constellation: a star for every step ---- */
-  #con { position: absolute; width: 112px; height: 76px; overflow: visible; opacity: 0; transform-origin: 0 0; transition: opacity .8s, transform 1.6s var(--glide); }
+  /* Drawn at the size it has at the end and shown smaller until then: always sharp. */
+  #con { position: absolute; width: 236px; height: 160px; overflow: visible; opacity: 0; transform: scale(.475); transform-origin: 0 0; transition: opacity .8s, transform 1.6s var(--glide); }
   #con.on { opacity: 1; }
-  #con.big { transform: translate(4px, 14px) scale(2.1); }
-  #con line { stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset .9s var(--glide), opacity .2s; }
-  #con line.on { stroke-dashoffset: 0; opacity: .8; }
-  #con .s { fill: currentColor; opacity: .4; transform-box: fill-box; transform-origin: center; transition: transform .7s var(--ease), opacity .5s; }
-  #con .s.past { opacity: 1; }
-  #con .s.now { opacity: 1; transform: scale(1.5); }
+  #con.big { transform: translate(4px, 14px); }
+  #con line { stroke: currentColor; stroke-width: .85; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset .9s var(--glide), opacity .2s; }
+  #con line.on { stroke-dashoffset: 0; opacity: .55; }
+  #con .s { opacity: .38; transform-box: fill-box; transform-origin: center; transition: transform .7s var(--ease), opacity .5s; }
+  #con .s .c { fill: currentColor; }
+  #con .s .g { fill: url(#glow2); opacity: 0; transition: opacity .8s; }
+  #con .s.past, #con .s.now { opacity: 1; }
+  #con .s.past .g { opacity: .5; }
+  #con .s.now { transform: scale(1.3); }
+  #con .s.now .g { opacity: 1; }
 
   /* ---- the little Lyra ---- */
   #mini { position: absolute; border-radius: 14px; background: var(--bar); box-shadow: var(--shadow), 0 0 0 1px var(--line); overflow: hidden; pointer-events: none;
           opacity: 0; visibility: hidden; transform: translateY(90px) scale(.94);
-          transition: opacity .4s, transform .5s var(--ease), background-color .7s, visibility 0s .5s; }
-  #mini.on { opacity: 1; visibility: visible; transform: none; transition: opacity .8s var(--rise, 0s), transform 1.4s var(--ease) var(--rise, 0s), background-color .7s; }
+          transition: opacity .4s, transform .5s var(--ease), background-color .3s, visibility 0s .5s; }
+  #mini.on { opacity: 1; visibility: visible; transform: none; transition: opacity .8s var(--rise, 0s), transform 1.4s var(--ease) var(--rise, 0s), background-color .3s; }
   #mini.full { border-radius: 0; transition: left 1.15s var(--glide), top 1.15s var(--glide), width 1.15s var(--glide), height 1.15s var(--glide), border-radius 1.15s; }
-  #mini .p { position: absolute; left: 0; top: 0; transition: transform .85s var(--ease), width .85s var(--ease), height .85s var(--ease), opacity .45s, background-color .7s;
+  #mini .p { position: absolute; left: 0; top: 0; transition: transform .85s var(--ease), width .85s var(--ease), height .85s var(--ease), opacity .45s, background-color .3s;
              transition-delay: calc(var(--n, 0) * 28ms); }
   #mini.full .p { transition-duration: 1.15s; transition-timing-function: var(--glide); transition-delay: 0s; }
   .tb { border-radius: 9px; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 12px; white-space: nowrap; overflow: hidden; color: var(--ink2);
@@ -313,8 +322,8 @@
   #phone { position: absolute; width: 158px; height: 322px; border-radius: 28px; background: var(--paper); overflow: hidden; pointer-events: none; display: flex; flex-direction: column; align-items: center;
            box-shadow: var(--shadow), 0 0 0 1px var(--line), inset 0 0 0 5px var(--bar); opacity: 0; visibility: hidden;
            transform: translateY(120px) rotate(8deg) scale(var(--ps, 1)); transform-origin: 100% 100%;
-           transition: opacity .3s, transform .5s var(--ease), visibility 0s .5s, background-color .7s; }
-  #phone.on { opacity: 1; visibility: visible; transform: scale(var(--ps, 1)); transition: opacity .6s .35s, transform 1.2s var(--ease) .35s, background-color .7s; }
+           transition: opacity .3s, transform .5s var(--ease), visibility 0s .5s, background-color .3s; }
+  #phone.on { opacity: 1; visibility: visible; transform: scale(var(--ps, 1)); transition: opacity .6s .35s, transform 1.2s var(--ease) .35s, background-color .3s; }
   #phone.scan { transform: scale(var(--pq, 1)); z-index: 3; }
   #phone.lone:not(.scan) { opacity: 0; visibility: hidden; }      /* no room for it: only for the code */
   #phone .time { font: 200 38px/1 "Segoe UI Variable Display", "Segoe UI Light", "Segoe UI", sans-serif; margin-top: 54px; letter-spacing: -.03em; }
@@ -625,7 +634,11 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const pressed = (list, at) => list.forEach((b, i) => b.setAttribute("aria-pressed", String(i === at)));
 
 // ---- talking to Lyra ------------------------------------------------------------
+// A new layout reaches the window itself a moment later: first the little Lyra shows it, undisturbed.
+let waiting = 0;
+function setupLater(ms) { clearTimeout(waiting); waiting = setTimeout(() => setup("&live=1"), still ? 0 : ms); }
 function setup(extra) {
+  clearTimeout(waiting); waiting = 0;
   location.href = "lyra://setup?language=" + state.lang + "&themeMode=" + state.theme + "&accent=" + state.accent + "&layout=" + state.layout +
                   "&density=" + state.density + "&fav=" + (state.fav ? 1 : 0) + "&freq=" + (state.freq ? 1 : 0) +
                   (state.engine >= 0 ? "&engine=" + state.engine : "") + "&pm=" + state.pm + "&sidebar=" + state.sidebar + (extra || "");
@@ -746,36 +759,55 @@ const lightNow = () => state.theme === 1 || (state.theme === 0 && !systemDark);
 const accentColor = (i) => i === 0 ? WINDOWS_ACCENT : ACCENTS[i] || "var(--brand)";
 function accent() {
   const c = accentColor(state.accent);
-  root.style.setProperty("--accent", c);
+  if (state.accent === 9) root.style.removeProperty("--pick"); else root.style.setProperty("--pick", c);
   // dark words on a light accent (the one of Windows can be any colour)
   const n = c[0] === "#" ? parseInt(c.slice(1), 16) : 0, lum = (.3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255)) / 255;
   root.style.setProperty("--on-accent", lum > .62 ? "#1E2233" : "#F7F3EA");
 }
-// The new paper spreads as a disc from the sun or the moon that was picked.
+// The new paper spreads as a disc from the sun or the moon that was picked, and every part of the
+// page takes the new colours when the edge of the disc reaches its middle: one part a frame, so none
+// of the frames is long. The disc itself is moved by the graphics card.
+const PARTS = ["left", "top", "con", "mini", "phone", "sky", "paper"].map((id) => id === "top" ? document.querySelector(".top") : $(id));
+let wave = 0;
 function paper(from) {
-  const was = root.dataset.theme, now = lightNow() ? "light" : "dark";
-  if (was === now) return;
-  const back = $("back");
-  back.style.background = getComputedStyle(root).getPropertyValue("--paper");
-  root.dataset.theme = now;
-  sky.draw();
-  const color = getComputedStyle(root).getPropertyValue("--paper");
-  if (still || !from) { back.style.background = color; $("dawn").textContent = ""; return; }
+  const now = lightNow() ? "light" : "dark", back = $("back"), run = ++wave;
+  if (paper.now === now) return;
+  const was = paper.now; paper.now = now;
+  const color = { light: "#F3EEE4", dark: "#121626" };
+  const settle = () => { PARTS.forEach((e) => e.dataset.theme = now); root.dataset.theme = now; back.style.background = color[now]; sky.draw(now); $("dawn").textContent = ""; root.classList.remove("waving"); };
+  if (still || !from || !was) return settle();
   const r = from.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) / 300 + .05, d = document.createElement("i");
-  d.style.cssText = "left:" + x + "px;top:" + y + "px;background:" + color;
+  const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 20, d = document.createElement("i");
+  const parts = PARTS.map((e) => { const b = e === $("sky") || e === $("paper") ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : e.getBoundingClientRect();
+    return [Math.hypot(b.left + b.width / 2 - x, b.top + b.height / 2 - y), e]; }).sort((a, b) => a[0] - b[0]);
+  root.classList.add("waving");
+  d.style.cssText = "left:" + x + "px;top:" + y + "px;background:" + color[now];
   $("dawn").appendChild(d);
-  d.animate([{ transform: "scale(.1)" }, { transform: "scale(" + far + ")" }], { duration: 900, easing: "cubic-bezier(.5,0,.15,1)", fill: "forwards" })
-    .finished.then(() => { if (root.dataset.theme === now) back.style.background = color; d.remove(); });
+  const go = d.animate([{ transform: "scale(.06)" }, { transform: "scale(" + far / 500 + ")" }], { duration: 850, easing: "cubic-bezier(.45,0,.2,1)", fill: "both" });
+  const step = () => {
+    if (run !== wave) return;            // another theme was picked on the way: its wave goes on from here
+    const at = (go.effect.getComputedTiming().progress || 0) * far;
+    if (parts.length && at >= Math.min(parts[0][0], far * .9)) {
+      const e = parts.shift()[1];
+      e.dataset.theme = now;
+      if (e === $("sky")) sky.draw(now);
+    }
+    if (parts.length || go.playState !== "finished") requestAnimationFrame(step); else settle();
+  };
+  requestAnimationFrame(step);
 }
 
 // ---- the constellation: six stars, seven lines; every step reaches the next star --------
 const STARS = [[6, 24], [20, 5], [38, 28], [63, 38], [104, 66], [82, 71]];
 const LINES = [[0, 1, 2], [1, 2, 3], [2, 0, 4], [2, 3, 4], [3, 4, 5], [4, 5, 6], [5, 2, 7]];   // from, to, drawn from this step on
+const SIZES = [0, 2.1, 2.4, 2, 2.7, 2.3];            // as bright as in the sky; the first is Vega
 const con = $("con");
-con.innerHTML = LINES.map(([a, b]) => '<line pathLength="1" x1="' + STARS[a][0] + '" y1="' + STARS[a][1] + '" x2="' + STARS[b][0] + '" y2="' + STARS[b][1] + '"/>').join("") +
-  STARS.map(([x, y], i) => i ? '<circle class="s" cx="' + x + '" cy="' + y + '" r="2.8"/>'
-    : '<path class="s" d="M6 15Q7.6 22.4 15 24Q7.6 25.6 6 33Q4.4 25.6 -3 24Q4.4 22.4 6 15Z"/>').join("");
+con.innerHTML = '<defs><radialGradient id="glow2"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset=".45" stop-color="currentColor" stop-opacity=".12"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient></defs>' +
+  LINES.map(([a, b]) => {                             // a line ends a little before its stars
+    const [x1, y1] = STARS[a], [x2, y2] = STARS[b], len = Math.hypot(x2 - x1, y2 - y1), dx = (x2 - x1) / len, dy = (y2 - y1) / len, u = a ? 5 : 8.5, v = b ? 5 : 8.5, f = (n) => n.toFixed(2);
+    return '<line pathLength="1" x1="' + f(x1 + dx * u) + '" y1="' + f(y1 + dy * u) + '" x2="' + f(x2 - dx * v) + '" y2="' + f(y2 - dy * v) + '"/>'; }).join("") +
+  STARS.map(([x, y], i) => '<g class="s"><circle class="g" cx="' + x + '" cy="' + y + '" r="' + (i ? 9 : 17) + '"/>' + (i ? '<circle class="c" cx="' + x + '" cy="' + y + '" r="' + SIZES[i] + '"/>'
+    : '<path class="c" d="M6 13.5Q7.2 22.8 16.5 24Q7.2 25.2 6 34.5Q4.8 25.2 -4.5 24Q4.8 22.8 6 13.5Z"/>') + "</g>").join("");
 function constellation(n, was) {
   const last = steps.length;
   con.style.transitionDelay = was === 0 ? ".7s" : "0s";
@@ -851,6 +883,7 @@ function go(n) {
   root.classList.remove("warm");
   const was = cur;
   cur = n; run++;
+  if (waiting) setupLater(1100);          // not in the middle of the change of screens
   $("left").style.setProperty("--dir", n > was ? 1 : -1);
   $("hello").classList.toggle("on", n === 0);
   $("lyra").classList.toggle("go", n === 0);
@@ -984,11 +1017,11 @@ function choices(id, html, now, pick) {     // buttons in `id`; `pick(index)` af
   box.innerHTML = html;
   const list = all("button", box);
   pressed(list, now);
-  list.forEach((b, i) => { b.type = "button"; b.addEventListener("click", () => { pressed(list, i); if (box.sync) box.sync(); pick(i, b); }); });
+  list.forEach((b, i) => { b.type = "button"; b.addEventListener("click", () => { pressed(list, i); pick(i, b); if (box.sync) box.sync(); }); });
   return list;
 }
 function seg(id, names, key) {
-  const box = $(id), list = choices(id, "<b></b>" + names.map((n) => "<button>" + esc(n) + "</button>").join(""), state[key], (i) => { state[key] = i; layout(); setup("&live=1"); });
+  const box = $(id), list = choices(id, "<b></b>" + names.map((n) => "<button>" + esc(n) + "</button>").join(""), state[key], (i) => { state[key] = i; layout(); setupLater(700); });
   const knob = box.firstChild;
   box.sync = () => { const e = list[state[key]]; if (!e) return; knob.style.width = e.offsetWidth + "px"; knob.style.transform = "translateX(" + e.offsetLeft + "px)"; };
   box.sync();
@@ -996,16 +1029,18 @@ function seg(id, names, key) {
 function rows(id, items, key, pick) {       // items: [picture (an element or its HTML), name, text]
   const box = $(id);
   const list = choices(id, '<div class="hl"></div>' + items.map(([p, t, d]) => '<button class="row">' + (typeof p === "string" ? p : '<span class="badge"></span>') +
-    '<div><div class="t">' + esc(t) + '</div><div class="d"><span>' + esc(d) + "</span></div></div></button>").join(""), state[key], (i) => { state[key] = i; pick(i); setup("&live=1"); });
+    '<div><div class="t">' + esc(t) + '</div><div class="d"><span>' + esc(d) + "</span></div></div></button>").join(""), state[key], (i) => { state[key] = i; pick(i); if (key === "layout") setupLater(700); else setup("&live=1"); });
   items.forEach(([p], i) => { if (typeof p !== "string") list[i].querySelector(".badge").replaceWith(p); });
   // The light goes to where the chosen row will be once the others have closed: measured without transitions.
   box.sync = () => {
     const hl = box.firstChild, texts = all(".d", box), row = list[state[key]];
     hl.style.display = row ? "" : "none";
     if (!row) return;
-    const heads = list.map((b) => b.offsetHeight - b.querySelector(".d").offsetHeight), open = texts[state[key]].firstChild.scrollHeight;
-    hl.style.transform = "translateY(" + heads.slice(0, state[key]).reduce((a, b) => a + b, 0) + "px)";
-    hl.style.height = Math.max(heads[state[key]] + open, row.firstChild.offsetHeight + 24) + "px";
+    // a row is as high as its picture or its words, whichever is more; only the chosen one shows its text
+    const pad = 2 * parseFloat(getComputedStyle(row).paddingTop);
+    const high = list.map((b, i) => pad + Math.max(b.firstChild.offsetHeight || parseFloat(getComputedStyle(b.firstChild).height), b.querySelector(".t").offsetHeight + (i === state[key] ? texts[i].firstChild.scrollHeight : 0)));
+    hl.style.transform = "translateY(" + high.slice(0, state[key]).reduce((a, b) => a + b, 0) + "px)";
+    hl.style.height = high[state[key]] + "px";
   };
   box.sync();
 }
@@ -1230,9 +1265,8 @@ const sky = (function () {
       }));
     }));
   }
-  const dark = () => document.documentElement.dataset.theme === "dark";
-  function draw() {
-    const t = dark() ? "d" : "l";
+  function draw(name) {
+    const t = name === "dark" ? "d" : "l";
     if (t === theme) return;
     theme = t;
     build(t).then((all) => {
@@ -1267,7 +1301,7 @@ const sky = (function () {
   if (!still) setTimeout(shoot, 3500);
   return {
     draw,
-    prepare() { build(dark() ? "l" : "d"); },
+    prepare() { build(theme === "d" ? "l" : "d"); },
     set target(n) { box.style.transform = "translateX(" + (-n * 34) + "px)"; },
   };
 })();
@@ -1276,7 +1310,7 @@ function fit() { geometry(); layout(); all(".seg, .rows").forEach((b) => b.sync 
 let fitting = 0;
 addEventListener("resize", () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(() => { if (!opened) fit(); miniStars(); }); });
 
-accent(); sky.draw(); setTimeout(sky.prepare, 1800); render(); qrCode(); miniStars(); fit();
+accent(); paper(); setTimeout(sky.prepare, 1800); render(); qrCode(); miniStars(); fit();
 document.fonts.ready.then(fit);
 const startStep = +(q.get("step") || 0);
 if (startStep) go(startStep);

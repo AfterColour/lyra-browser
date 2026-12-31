@@ -233,8 +233,8 @@ void ThemeReapplyUiColors() {
     });
 }
 
-void ApplyTheme(bool dark, bool fade) {
-    if (fade) EachWindow([] { if (g_hWnd) CrossfadeBegin(); });         // light/dark and accent changes dissolve too
+void ApplyTheme(bool dark, bool fade, bool fadePage) {
+    if (fade) EachWindow([fadePage] { if (g_hWnd) CrossfadeBegin(fadePage); });         // light/dark and accent changes dissolve too
     const CustomTheme* theme = CustomThemeActive();
     const bool colors = theme && theme->useColors;
     if (colors) dark = theme->dark;

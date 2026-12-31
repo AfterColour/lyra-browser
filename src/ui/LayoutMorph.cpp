@@ -20,6 +20,12 @@
 
 bool ChromeShotTake(ChromeShot& out);       // ui/Chrome.cpp
 
+bool WindowInFront() {
+    // LYRA_TEST_FRONT=1: as if active (tests do not take the foreground; nothing may lie over the window)
+    static const bool test = [] { wchar_t v[4] = {}; return GetEnvironmentVariableW(L"LYRA_TEST_FRONT", v, 4) && v[0] == L'1'; }();
+    return test || GetForegroundWindow() == g_hWnd;
+}
+
 using Microsoft::WRL::ComPtr;
 
 namespace {
@@ -43,6 +49,7 @@ struct Piece {
 HWND s_wnd = nullptr;
 ComPtr<IDCompositionTarget> s_target;
 ComPtr<IDCompositionVisual> s_root;
+ComPtr<IDCompositionVisual> s_cover;         // the old look, over everything while the window changes underneath
 std::vector<Piece> s_pieces;
 Layer s_page, s_fill[4];                    // the old page, the frame around it while it is under way
 bool s_fillPic = false;                       // ... shows the wallpaper behind the panels (ui/Glass), not a colour
@@ -115,6 +122,7 @@ void Finish() {
     for (Layer& l : s_fill) l = Layer();
     s_fillPic = false;
     s_root.Reset();
+    s_cover.Reset();
     s_target.Reset();
     if (g_comp.dc) g_comp.dc->Commit();
     if (s_wnd) { DestroyWindow(s_wnd); s_wnd = nullptr; }
@@ -239,9 +247,20 @@ bool OneColour(const std::vector<DWORD>& px, int w, int h, const RectF& r) {
     return true;
 }
 
+}  // namespace
+
+bool WindowPicture(std::vector<DWORD>& px, int w, int h, const RectF& page, bool& pageThere) {
+    const bool screen = WindowInFront();
+    if (!Picture(px, w, h, screen)) return false;
+    pageThere = !OneColour(px, w, h, page);
+    return true;
+}
+
+namespace {
+
 // The page as it is seen now; nothing if it cannot be had (then the live page shows from the start).
 void PagePicture(const RectF& area) {
-    const bool screen = GetForegroundWindow() == g_hWnd;
+    const bool screen = WindowInFront();
     for (int i = 0; i < (screen ? 1 : 2); ++i) {
         if (Picture(s_pagePx, s_w, s_h, screen) && !OneColour(s_pagePx, s_w, s_h, area)) return;
         if (!screen) DwmFlush();
@@ -253,6 +272,53 @@ void PagePicture(const RectF& area) {
 const MorphPart* Find(const ChromeShot& s, const MorphPart& p) {
     for (const MorphPart& q : s.parts) if (q.kind == p.kind && q.id == p.id) return &q;
     return nullptr;
+}
+
+// The window the pieces lie in: over the client area, just above the main window.
+bool MakeWindow() {
+    static bool registered = false;
+    HINSTANCE hi = GetModuleHandleW(nullptr);
+    if (!registered) {
+        WNDCLASSW wc = {};
+        wc.lpfnWndProc = InWindow<Proc>;
+        wc.hInstance = hi;
+        wc.lpszClassName = L"LyraLayoutMorph";
+        registered = RegisterClassW(&wc) != 0;
+    }
+    POINT o = { 0, 0 };
+    ClientToScreen(g_hWnd, &o);
+    s_wnd = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                            L"LyraLayoutMorph", L"", WS_POPUP, o.x, o.y, s_w, s_h, g_hWnd, nullptr, hi, nullptr);
+    if (!s_wnd) return false;
+    SetLayeredWindowAttributes(s_wnd, 0, 255, LWA_ALPHA);
+    return SUCCEEDED(g_comp.dc->CreateTargetForHwnd(s_wnd, TRUE, &s_target));
+}
+
+void ShowOver() {
+    HWND above = GetWindow(g_hWnd, GW_HWNDPREV);
+    while (above == s_wnd) above = GetWindow(above, GW_HWNDPREV);
+    SetWindowPos(s_wnd, above ? above : HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+// The old look goes over the window before anything changes: a web view that gets a new size is
+// black until its page has drawn a frame, and that must not be seen between Begin and Go.
+void Cover() {
+    if (s_pagePx.empty()) return;
+    const auto pic = CompUpload(s_pagePx.data(), s_w * 4, s_w, s_h);
+    ComPtr<IDCompositionRectangleClip> clip;
+    if (!pic || !MakeWindow() || FAILED(g_comp.dc->CreateVisual(&s_cover)) || FAILED(g_comp.dc->CreateRectangleClip(&clip))) return;
+    if (WindowInFront()) {                 // a copy of the screen: the frame is right too
+        clip->SetRight((float)s_w); clip->SetBottom((float)s_h);
+    } else {
+        const RectF& c = s_old.content;
+        clip->SetLeft(c.X); clip->SetTop(c.Y); clip->SetRight(c.GetRight()); clip->SetBottom(c.GetBottom());
+    }
+    s_cover->SetContent(pic.Get());
+    s_cover->SetClip(clip.Get());
+    s_target->SetRoot(s_cover.Get());
+    g_comp.dc->Commit();
+    ShowOver();
+    g_comp.dc->WaitForCommitCompletion();
 }
 
 }  // namespace
@@ -287,6 +353,8 @@ bool LayoutMorphBegin() {
     LayoutMorphStep("shot");
     PagePicture(s_old.content);
     LayoutMorphStep("page");
+    Cover();
+    LayoutMorphStep("cover");
     s_pending = true;
     return true;
 }
@@ -303,23 +371,8 @@ void LayoutMorphGo() {
     s_c0 = s_old.content;
     s_c1 = now.content;
 
-    static bool registered = false;
-    HINSTANCE hi = GetModuleHandleW(nullptr);
-    if (!registered) {
-        WNDCLASSW wc = {};
-        wc.lpfnWndProc = InWindow<Proc>;
-        wc.hInstance = hi;
-        wc.lpszClassName = L"LyraLayoutMorph";
-        registered = RegisterClassW(&wc) != 0;
-    }
-    POINT o = { 0, 0 };
-    ClientToScreen(g_hWnd, &o);
-    s_wnd = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-                            L"LyraLayoutMorph", L"", WS_POPUP, o.x, o.y, s_w, s_h, g_hWnd, nullptr, hi, nullptr);
-    if (!s_wnd) { Finish(); return; }
-    SetLayeredWindowAttributes(s_wnd, 0, 255, LWA_ALPHA);
-    if (FAILED(g_comp.dc->CreateTargetForHwnd(s_wnd, TRUE, &s_target)) || FAILED(g_comp.dc->CreateVisual(&s_root))) { Finish(); return; }
-    s_target->SetRoot(s_root.Get());
+    if ((!s_target && !MakeWindow()) || FAILED(g_comp.dc->CreateVisual(&s_root))) { Finish(); return; }
+    s_target->SetRoot(s_root.Get());                       // (seen with the first Commit, in Frame(0))
 
     LayoutMorphStep("window");
     ComPtr<IDCompositionSurface> pagePic;
@@ -382,9 +435,8 @@ void LayoutMorphGo() {
     s_frames = 0;
     Frame(0);
     ChromeHideContents(true);
-    HWND above = GetWindow(g_hWnd, GW_HWNDPREV);
-    while (above == s_wnd) above = GetWindow(above, GW_HWNDPREV);
-    SetWindowPos(s_wnd, above ? above : HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    if (!IsWindowVisible(s_wnd)) ShowOver();
+    s_cover.Reset();
     LayoutMorphStep("show");
     g_comp.dc->WaitForCommitCompletion();
     LayoutMorphStep("commit");
@@ -397,5 +449,5 @@ void LayoutMorphGo() {
 }
 
 // The state of one window (ui/Windows.h).
-LYRA_WINDOW_STATE(s_wnd, s_target, s_root, s_pieces, s_page, s_fill, s_fillPic, s_c0, s_c1, s_old, s_pagePx,
+LYRA_WINDOW_STATE(s_wnd, s_target, s_root, s_cover, s_pieces, s_page, s_fill, s_fillPic, s_c0, s_c1, s_old, s_pagePx,
                   s_w, s_h, s_pending, s_start, s_length, s_frames, s_steps, s_stepAt);
