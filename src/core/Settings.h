@@ -5,6 +5,8 @@
 
 extern std::wstring g_settingsDir, g_settingsFile;
 
+constexpr int kAccentLyra = 9;         // Lyra's own accent colour among kAccents (below): the one a new profile has
+
 extern double g_zoom;
 extern std::wstring g_homePage;
 extern std::wstring g_searchEngine;
@@ -19,7 +21,7 @@ extern std::wstring g_printPrinter;     // the printer chosen last in the print 
 struct Prefs {
     int  language = 0;           // 0 as in Windows, else 1 + index into kUiLangs (1 English, 2 Russian)
     int  themeMode = 0;          // 0 system, 1 light, 2 dark
-    int  accent = 0;             // index into kAccents (0 = the Windows accent colour)
+    int  accent = kAccentLyra;   // index into kAccents (0 = the Windows accent colour)
     int  density = 0;            // toolbar size: 0 compact, 1 normal, 2 large
     int  tabLayout = 0;          // index into the built-in layouts (ui/UiLayout, kBuiltinLayouts)
     // Parts of the window that hide until the pointer comes to the window's edge (ui/AutoHide)
@@ -125,6 +127,7 @@ static const AccentDef kAccents[] = {
     { L"Blue", 10, 124, 255 },  { L"Purple", 122, 82, 204 }, { L"Pink", 194, 56, 158 },
     { L"Red", 209, 52, 56 },    { L"Orange", 194, 94, 10 },  { L"Yellow", 154, 123, 0 },
     { L"Green", 44, 138, 62 },  { L"Graphite", 105, 112, 122 },
+    { L"Indigo", 84, 98, 181 },          // kAccentLyra: of the welcome and the website
 };
 constexpr int kAccentCount = (int)(sizeof(kAccents) / sizeof(kAccents[0]));
 

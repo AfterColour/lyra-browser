@@ -11,10 +11,12 @@
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "core/Localization.h"
+#include "core/QrCode.h"
 #include "browser/ExtensionStore.h"
 #include "core/Settings.h"
 #include "core/StringUtils.h"
 #include "core/Url.h"
+#include "sync/Sync.h"
 #include "ui/Chrome.h"
 #include "ui/DownloadsPopup.h"
 #include "ui/MainWindow.h"
@@ -28,6 +30,7 @@
 #include "ui/settings/SettingsWindow.h"
 
 #include <bcrypt.h>
+#include <functional>
 
 static bool SystemRussian() { return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN; }
 
@@ -104,6 +107,45 @@ static bool RegisteredAsBrowser() {
                         nullptr, nullptr, nullptr) == ERROR_SUCCESS;
 }
 
+// Where Lyra for Android is, as a QR code for the welcome page: "<size>.<hex digits, row by row>".
+static std::wstring AndroidQr() {
+    const QrCode code = QrEncode("https://aftercolour.github.io/lyra-browser/#android");
+    std::wstring out = std::to_wstring(code.size) + L".";
+    for (size_t i = 0; i < code.dark.size(); i += 4) {
+        int digit = 0;
+        for (size_t k = 0; k < 4; ++k) digit = digit * 2 + (i + k < code.dark.size() && code.dark[i + k] ? 1 : 0);
+        out += L"0123456789abcdef"[digit];
+    }
+    return out;
+}
+
+// The titles of the first `max` bookmarks in the newest folder under Bookmarks (what was just imported).
+static std::wstring ImportedTitles(size_t max) {
+    std::wstring json = L"[";
+    size_t count = 0;
+    std::function<void(long long)> walk = [&](long long folder) {
+        for (const Bookmark& b : BookmarkChildren(folder)) {
+            if (count >= max) return;
+            if (b.folder) { walk(b.id); continue; }
+            json += (count++ ? L"," : L"") + JsString(b.title.empty() ? UrlHost(b.url) : b.title);
+        }
+    };
+    long long newest = 0;
+    for (const Bookmark& b : BookmarkChildren(kBookmarksFolder)) if (b.folder) newest = std::max(newest, (long long)b.id);
+    if (newest) walk(newest);
+    return json + L"]";
+}
+
+// Tells the welcome page something: runs `script` in it.
+static void TellWelcome(unsigned long long tabId, const std::wstring& script) {
+    int index = -1;
+    TabHere t = FindTab(tabId, &index);
+    if (!t || !t->page || !IsWelcomePageUrl(t->url)) return;
+    WKStringRef js = WKStringCreateWithUTF8CString(ToUtf8(script).c_str());
+    WKPageEvaluateJavaScriptInMainFrame(t->page, js, nullptr, nullptr);
+    WKRelease(js);
+}
+
 std::wstring StartPageUrl(bool welcome) {
     std::wstring url = welcome ? WelcomePageFileUrl() : StartPageFileUrl();
     url += L"?" + LookParams();
@@ -139,6 +181,11 @@ std::wstring StartPageUrl(bool welcome) {
         url += L"&importers=" + ToWide(UrlEncode(ToUtf8(ImportersJson())));
         url += L"&pm=" + std::to_wstring(ExtensionPasswordManagerChoice());   // the passwords step: what is in use now
         url += L"&sidebar=" + std::wstring(!g_prefs.sidebar ? L"2" : g_prefs.sidebarRight ? L"0" : L"1");
+        wchar_t windows[8];
+        const Color w = WindowsAccentColor();
+        swprintf(windows, 8, L"%02X%02X%02X", w.GetR(), w.GetG(), w.GetB());
+        url += L"&acc=" + std::to_wstring(g_prefs.accent) + L"&wacc=" + windows;
+        url += L"&qr=" + AndroidQr();                    // the sync step: Lyra for the phone
     }
     return url;
 }
@@ -597,10 +644,12 @@ void HandleLyraUrl(unsigned long long tabId, const std::wstring& url) {
     if (command == L"lyra://welcome-import") {        // the welcome's bookmarks step
         const std::wstring from = UrlDecode(QueryString(query, L"from"));
         const int n = BookmarkImport(from);
-        int index = -1;
-        if (TabHere t = FindTab(tabId, &index))
-            LoadInTab(*t, StartPageUrl(true) + L"&step=bookmarks&imported=" + std::to_wstring(n) +
-                          L"&from=" + ToWide(UrlEncode(ToUtf8(from))));
+        TellWelcome(tabId, L"welcomeImported(" + JsString(from) + L"," + std::to_wstring(n) + L"," + (n > 0 ? ImportedTitles(8) : L"[]") + L")");
+        return;
+    }
+    if (command == L"lyra://welcome-sync") { OpenSyncSettings(); return; }
+    if (command == L"lyra://welcome-syncstate") {    // asked for again when the page gets the focus back
+        TellWelcome(tabId, SyncOn() ? L"welcomeSync(true)" : L"welcomeSync(false)");
         return;
     }
     if (command != L"lyra://setup") return;
@@ -613,12 +662,14 @@ void HandleLyraUrl(unsigned long long tabId, const std::wstring& url) {
     };
     const int oldLanguage = g_prefs.language;
     const int oldTheme = g_prefs.themeMode, oldLayout = g_prefs.tabLayout, oldDensity = g_prefs.density;
+    const int oldAccent = g_prefs.accent;
     const bool oldSavePasswords = g_prefs.savePasswords;
     bool sidebarChanged = false;
     pick(L"language", g_prefs.language, kUiLangCount);
     pick(L"themeMode", g_prefs.themeMode, 2);
     pick(L"layout", g_prefs.tabLayout, 2);
     pick(L"density", g_prefs.density, 2);
+    pick(L"accent", g_prefs.accent, kAccentCount - 1);
     if (oldLayout != g_prefs.tabLayout && !UiActiveIsBuiltin()) UiSelectBuiltin(g_prefs.tabLayout);
     const int fav = QueryInt(query, L"fav");
     if (fav >= 0) g_prefs.startFavorites = fav != 0;
@@ -650,6 +701,9 @@ void HandleLyraUrl(unsigned long long tabId, const std::wstring& url) {
     if (oldTheme != g_prefs.themeMode || oldLayout != g_prefs.tabLayout || oldDensity != g_prefs.density || oldLanguage != g_prefs.language) {
         ApplyTheme(ResolveDark());
         ApplyChromeSettings();
+    } else if (oldAccent != g_prefs.accent) {
+        ApplyTheme(ResolveDark());
+        InvalidateChromeAll();
     } else if (oldSavePasswords != g_prefs.savePasswords && g_hWnd) {
         InvalidateChromeAll();                      // (the key in the address field)
     }

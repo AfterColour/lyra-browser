@@ -342,7 +342,7 @@ void BuildPages() {
         std::vector<Color> colors;
         std::vector<std::wstring> colorNames;
         static const wchar_t* const kNames[][2] = { { L"Blue", L"Синий" }, { L"Purple", L"Фиолетовый" }, { L"Pink", L"Розовый" },
-            { L"Red", L"Красный" }, { L"Orange", L"Оранжевый" }, { L"Yellow", L"Жёлтый" }, { L"Green", L"Зелёный" }, { L"Graphite", L"Графит" } };
+            { L"Red", L"Красный" }, { L"Orange", L"Оранжевый" }, { L"Yellow", L"Жёлтый" }, { L"Green", L"Зелёный" }, { L"Graphite", L"Графит" }, { L"Indigo", L"Индиго" } };
         for (int i = 1; i < kAccentCount; ++i) {
             colors.push_back(Color(kAccents[i].r, kAccents[i].g, kAccents[i].b));
             colorNames.push_back(i - 1 < (int)(sizeof(kNames) / sizeof(kNames[0])) ? Tr(kNames[i - 1][0], kNames[i - 1][1]) : kAccents[i].name);
@@ -350,7 +350,6 @@ void BuildPages() {
         p.rows.push_back(RSwatches(Tr(L"Color", L"Цвет"), colors, colorNames,
             []() { return ProfileCurrent().color - 1; },
             [](int i) { ProfileSetColor(g_profileId, i + 1); ProfilesChangedHere(); ProfilesTellOthers(); }));
-        p.rows.back().noSystem = true;
         p.rows.push_back(RButton(Tr(L"Desktop shortcut", L"Ярлык на рабочем столе"),
             Tr(L"Starts Lyra with this profile.", L"Запускает Lyra с этим профилем."),
             Tr(L"Create", L"Создать"), []() { ProfileCreateShortcut(g_profileId); }));
@@ -394,14 +393,19 @@ void BuildPages() {
             [](int i) { g_prefs.darkPages = i; SaveSettings(); DarkPagesRefresh(); }));
         p.rows.push_back(RHeader(Tr(L"Accent color", L"Акцентный цвет")));
         std::vector<Color> colors;
-        colors.push_back(WindowsAccentColor());
-        for (int i = 1; i < kAccentCount; ++i) colors.push_back(Color(kAccents[i].r, kAccents[i].g, kAccents[i].b));
+        // Lyra's own colour first, then the one of Windows and the rest: the row's place <-> the setting.
+        static const auto accentAt = [](int place) { return place == 0 ? kAccentLyra : place - 1; };
+        for (int i = 0; i < kAccentCount; ++i) {
+            const AccentDef& a = kAccents[accentAt(i)];
+            colors.push_back(accentAt(i) ? Color(a.r, a.g, a.b) : WindowsAccentColor());
+        }
         p.rows.push_back(RSwatches(Tr(L"Color", L"Цвет"), colors,
-            { Tr(L"As in Windows", L"Как в Windows"), Tr(L"Blue", L"Синий"), Tr(L"Purple", L"Фиолетовый"),
+            { Tr(L"Indigo", L"Индиго"), Tr(L"As in Windows", L"Как в Windows"), Tr(L"Blue", L"Синий"), Tr(L"Purple", L"Фиолетовый"),
               Tr(L"Pink", L"Розовый"), Tr(L"Red", L"Красный"), Tr(L"Orange", L"Оранжевый"),
               Tr(L"Yellow", L"Жёлтый"), Tr(L"Green", L"Зелёный"), Tr(L"Graphite", L"Графит") },
-            []() { return g_prefs.accent; },
-            [theme](int i) { g_prefs.accent = i; if (CustomThemeAccentOn()) CustomThemeSetOption(g_activeTheme, kThemeAccent, false); theme(); }));
+            []() { return g_prefs.accent == kAccentLyra ? 0 : g_prefs.accent + 1; },
+            [theme](int i) { g_prefs.accent = accentAt(i); if (CustomThemeAccentOn()) CustomThemeSetOption(g_activeTheme, kThemeAccent, false); theme(); }));
+        p.rows.back().systemAt = 1;
         p.rows.push_back(RHeader(Tr(L"Interface", L"Интерфейс")));
         p.rows.push_back(RSegmented(Tr(L"Toolbar size", L"Размер панелей"),
             Tr(L"Compact leaves the most room for pages.", L"Компактный оставляет больше места страницам."),

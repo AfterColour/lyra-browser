@@ -1,12 +1,14 @@
 <!doctype html>
 <!--
-  Lyra's first-run welcome: a few calm steps, drawn like Lyra's website (docs/index.html): a star
-  chart on paper, light or dark as the theme picked on the second step.
+  Lyra's first-run welcome: one scene. The star of the wordmark flies off and becomes Vega, the first
+  star of a small constellation of Lyra that grows with every step; beside the questions stands a
+  little Lyra that takes on every choice, and at the end it opens over the whole page.
   Lyra opens it as file:///<Lyra folder>/resources/welcome.html?welcome=1&language=..&themeMode=..
   (browser/StartPage.cpp, StartPageUrl(true)). Every choice is sent to Lyra at once as
-  lyra://setup?...&live=1, so the browser around the page changes while you pick; lyra://setup?..&done=1
-  finishes. lyra://welcome-import?from=<browser> imports bookmarks and reloads this page with
-  &step=3&imported=<count>.
+  lyra://setup?...&live=1, so the browser around the page changes too; lyra://setup?..&done=1
+  finishes. lyra://welcome-import?from=<browser> imports bookmarks and answers with
+  welcomeImported(from, count, titles); lyra://welcome-sync opens the settings of the synchronization,
+  lyra://welcome-syncstate is answered with welcomeSync(on). &step=<n> starts at a step (tests).
 -->
 <html>
 <head>
@@ -43,37 +45,38 @@
                unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 
   :root {
-    --paper: #F3EEE4; --raised: #F8F4EC; --sunk: #EAE4D7;
-    --ink: #1E2233; --ink2: rgba(30, 34, 51, .70); --ink3: rgba(30, 34, 51, .47); --line: rgba(30, 34, 51, .13);
-    --accent: #3D4A9B; --accent-hover: #323F8A; --on-accent: #F7F3EA; --link: #3D4A9B;
-    --shadow: 0 1px 0 rgba(30, 34, 51, .04), 0 10px 30px -18px rgba(60, 50, 30, .35);
-    --shadow-up: 0 1px 0 rgba(30, 34, 51, .04), 0 22px 44px -22px rgba(60, 50, 30, .45);
+    --paper: #F3EEE4; --raised: #FBF8F2; --sunk: #EAE4D7;
+    --ink: #1E2233; --ink2: rgba(30, 34, 51, .72); --ink3: rgba(30, 34, 51, .50); --line: rgba(30, 34, 51, .13);
+    --bar: #FDFBF7; --tab: #EFE9DC; --brand: #3D4A9B; --accent: var(--brand); --on-accent: #F7F3EA; --link: #3D4A9B;
+    --shadow: 0 40px 90px -40px rgba(60, 50, 30, .55), 0 12px 30px -18px rgba(60, 50, 30, .35);
     --grain: .085;
     --serif: "Fraunces", "Literata", Georgia, serif;
     --sans: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-    --ease: cubic-bezier(.22, .8, .2, 1);
+    --ease: cubic-bezier(.22, .8, .2, 1); --glide: cubic-bezier(.65, 0, .15, 1);
     color-scheme: light;
   }
   html[data-theme="dark"] {
-    --paper: #121626; --raised: #181D31; --sunk: #0E1220;
-    --ink: #ECE6D8; --ink2: rgba(236, 230, 216, .70); --ink3: rgba(236, 230, 216, .46); --line: rgba(236, 230, 216, .12);
-    --accent: #5462B5; --accent-hover: #6170C4; --on-accent: #F7F3EA; --link: #AEB7F2;
-    --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 14px 34px -20px rgba(0, 0, 0, .7);
-    --shadow-up: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 26px 50px -24px rgba(0, 0, 0, .85);
+    --paper: #121626; --raised: #1C2239; --sunk: #0E1220;
+    --ink: #ECE6D8; --ink2: rgba(236, 230, 216, .72); --ink3: rgba(236, 230, 216, .50); --line: rgba(236, 230, 216, .13);
+    --bar: #1D233A; --tab: #2B3250; --brand: #5462B5; --link: #AEB7F2;
+    --shadow: 0 50px 100px -40px rgba(0, 0, 0, .9), 0 14px 34px -18px rgba(0, 0, 0, .6);
     --grain: .05;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; overflow: hidden; }
-  html { background: var(--paper); color: var(--ink); transition: background-color .5s var(--ease), color .5s var(--ease); }
-  body { font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; font-feature-settings: "ss01";
-         -webkit-user-select: none; user-select: none; }
+  body { font: 14.5px/1.5 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; font-feature-settings: "ss01";
+         -webkit-user-select: none; user-select: none; transition: color .7s; }
   em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.01em; }
   button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; outline: none;
            -webkit-appearance: none; appearance: none; }
-  button:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-  ::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .keys button:focus-visible { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent); }
 
+  /* The colour of the paper: #back holds the old one while a disc of the new one spreads over it
+     from the sun or the moon that was picked (paper() in the script). */
+  #back { position: absolute; inset: 0; background: var(--paper); }
+  #dawn { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  #dawn i { position: absolute; width: 600px; height: 600px; margin: -300px; border-radius: 50%; will-change: transform; }
   /* the paper: grain and a soft darkening towards the edges, both still. No blend mode, so the
      twinkling stars above them never make the whole window blend again. */
   #paper { position: absolute; inset: 0; pointer-events: none; }
@@ -100,316 +103,361 @@
   @keyframes shoot { 0% { opacity: 0; transform: rotate(-24deg) translateX(0); } 15% { opacity: 1; }
                      100% { opacity: 0; transform: rotate(-24deg) translateX(-300px); } }
 
-  /* ---- language, top right ---- */
-  .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
-  .seg button { font-size: 13px; color: var(--ink2); height: 30px; padding: 0 15px; white-space: nowrap; border-radius: 999px;
-                transition: background-color .3s var(--ease), color .3s, box-shadow .3s; }
-  .seg button:hover { color: var(--ink); }
-  .seg button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .08), 0 0 0 1px var(--line); }
-  .lang { position: fixed; top: 18px; right: 22px; z-index: 3; opacity: 0; animation: fade .8s var(--ease) 1.1s forwards;
-          font: inherit; font-size: 12px; height: 28px; padding: 0 12px; color: var(--ink2); background: var(--sunk);
-          border: 0; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
-  .lang:hover, .lang:focus-visible { color: var(--ink); }
-  .lang option { color: initial; background: initial; }
+  /* a calm patch under the text: the stars behind it are paler */
+  #calm { position: absolute; pointer-events: none; background: var(--paper); opacity: .72; transition: background-color .35s;
+          -webkit-mask-image: radial-gradient(closest-side, #000 60%, transparent); mask-image: radial-gradient(closest-side, #000 60%, transparent); }
 
-  /* ---- steps ---- */
-  /* absolute, not fixed: a full-window fixed layer shows a thin line where its tiles meet */
-  main { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; z-index: 2; }
-  .step { position: absolute; width: 760px; max-width: calc(100% - 48px); display: flex; flex-direction: column;
-          align-items: center; text-align: center; opacity: 0; pointer-events: none;
-          transform: translateX(40px); visibility: hidden;
-          transition: opacity .55s var(--ease), transform .7s var(--ease), visibility 0s linear .7s; }
-  /* hidden steps are not drawn at all (and their buttons cannot be reached with Tab) */
-  .step.on { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }
-  .step.past { transform: translateX(-40px); }
-  .step > * { opacity: 0; transform: translateY(14px); transition: opacity .7s var(--ease), transform .9s var(--ease); }
-  .step.on > * { opacity: 1; transform: none; }
-  .step.on > *:nth-child(2) { transition-delay: .07s; }
-  .step.on > *:nth-child(3) { transition-delay: .14s; }
-  .step.on > *:nth-child(4) { transition-delay: .21s; }
-  .step.on > *:nth-child(5) { transition-delay: .28s; }
-  .step.on > *:nth-child(6) { transition-delay: .35s; }
-  h1 { margin: 0; font: 600 50px/1.05 var(--sans); letter-spacing: -.045em; }
-  h1 em { font-weight: 360; letter-spacing: -.03em; }
-  h2 { margin: 0; font: 600 36px/1.1 var(--sans); letter-spacing: -.038em; }
-  h2 em { font-weight: 380; }
-  .lead { margin: 14px 0 0; color: var(--ink2); font-size: 15.5px; line-height: 1.55; max-width: 540px; }
+  /* ---- top right: the language, skip all ---- */
+  .top { position: absolute; top: 14px; right: 16px; z-index: 5; display: flex; gap: 6px; align-items: center; transition: opacity .4s; }
+  .lang { height: 32px; padding: 0 28px 0 14px; border-radius: 16px; font: 13px var(--sans); color: var(--ink2); cursor: pointer; border: 0; outline: none;
+          -webkit-appearance: none; appearance: none; background: color-mix(in srgb, var(--ink) 7%, transparent)
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3.5l3 3 3-3'/%3E%3C/svg%3E") no-repeat right 11px center / 9px; }
+  .lang option { background: var(--raised); color: var(--ink); }
+  .keys .lang:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .skip { height: 32px; padding: 0 14px; border-radius: 16px; font-size: 13px; color: var(--ink2); transition: color .2s, background-color .25s; }
+  .skip:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .last .skip, .leaving .top { opacity: 0; pointer-events: none; }
 
-  /* the wordmark from the website: the star of the icon is the L, it comes in with starIn();
-     then faint background stars light up and join into "yra". */
-  .drawn path { stroke-dasharray: 1; }
-  .lyra { width: 330px; max-width: 70vw; margin: 0 auto 22px; display: block; overflow: visible; color: var(--ink); }
-  .lyra .ln { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-dashoffset: 1; }
-  .lyra .ray { fill: currentColor; transform-box: view-box; transform-origin: 50px 146px; transform: scale(0); }
+  /* ---- words that rise out of their line, and what follows them ---- */
+  h1, h2 { margin: 0; font-weight: 600; letter-spacing: -.042em; text-wrap: balance; }
+  h1 { font-size: clamp(36px, 4.6vw, 58px); line-height: 1.06; }
+  h2 { font-size: clamp(28px, 3.1vw, 42px); line-height: 1.08; }
+  html[lang="ja"] h1, html[lang="ja"] h2, html[lang="zh"] h1, html[lang="zh"] h2 { letter-spacing: -.01em; line-height: 1.2; }
+  .w { display: inline-block; overflow: hidden; padding: .12em .06em .22em; margin: -.12em -.06em -.22em; vertical-align: bottom; }
+  .w > span { display: inline-block; transform: translateY(130%); transition: transform .32s cubic-bezier(.6, 0, .9, .4); }
+  .on .w > span { transform: none; transition: transform 1s var(--ease) calc(var(--i) * 55ms + var(--wait, .12s)); }
+  .r { opacity: 0; transform: translateX(calc(var(--dir, 1) * 22px)); transition: opacity .2s, transform .3s; }
+  .on .r { opacity: 1; transform: none;
+           transition: opacity .7s var(--ease) calc(var(--k) * 75ms + var(--wait, .12s) + .16s), transform .9s var(--ease) calc(var(--k) * 75ms + var(--wait, .12s) + .16s); }
+  .lead { color: var(--ink2); font-size: 16px; line-height: 1.55; margin: 16px 0 0; max-width: 46ch; }
+  .primary { height: 50px; padding: 0 32px; border-radius: 25px; background: var(--accent); color: var(--on-accent); font-size: 15.5px; font-weight: 550;
+             letter-spacing: -.01em; transition: transform .35s var(--ease), filter .25s, background-color .5s; }
+  .primary:hover { filter: brightness(1.1); }
+  .primary:active { transform: scale(.97); }
+  .ghost { height: 50px; padding: 0 20px; border-radius: 25px; color: var(--ink2); transition: color .2s; }
+  .ghost:hover { color: var(--ink); }
+  .act { display: flex; gap: 6px; margin-top: 34px; align-items: center; }
+  .cap { margin: 26px 0 10px; color: var(--ink2); font-size: 14px; }
+
+  /* ---- the first screen ---- */
+  #hello { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+           padding: 0 24px 3vh; visibility: hidden; transition: visibility 0s 1.2s; }
+  #hello.on { visibility: visible; transition-delay: 0s; }
+  #hello:not(.on) { pointer-events: none; }
+  .lyra { width: min(400px, 62vw); max-height: 38vh; display: block; overflow: visible; margin-bottom: 30px; }
+  .lyra .ln { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: .85;
+              transition: stroke-dashoffset .5s var(--glide), opacity 0s .5s; }
+  .lyra:not(.go) .ln { opacity: 0; }
+  .lyra .ray { fill: currentColor; }
   .lyra .ray .sh { fill: #969be4; }
-  .lyra .ln.thin { stroke-width: 1.7; opacity: .85; }
-  .lyra .st { fill: currentColor; stroke: var(--paper); stroke-width: 3.5; paint-order: stroke; transform-box: fill-box; transform-origin: center; transform: scale(0); }
-  .lyra .st.faint { transform: scale(.55); opacity: 0; }
-  .lyra.go .ln { animation: draw calc(var(--d) * 1s) cubic-bezier(.5, .1, .25, 1) forwards; animation-delay: calc(var(--t) * .5s + .6s); }
-  .lyra.go .st { animation: pop .7s var(--ease) forwards; animation-delay: calc(var(--t) * .5s + .6s); }
-  .lyra.go .st.faint { animation: faint .5s ease forwards, light .6s var(--ease) forwards; animation-delay: calc(.4s + var(--t) * .08s), calc(var(--t) * .5s + .6s); }
-  .lyra.go .ray { transform: none; }   /* starIn() moves it */
-  @keyframes faint { to { opacity: .4; } }
-  @keyframes light { from { transform: scale(.55); } 60% { transform: scale(1.3); opacity: 1; } to { transform: scale(1); opacity: 1; } }
-  @keyframes pop { 0% { transform: scale(0); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
-  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-  @keyframes fade { to { opacity: 1; } }
+  .lyra .st { fill: currentColor; transform-box: fill-box; transform-origin: center; transform: scale(0); transition: transform .5s var(--ease); }
+  .lyra.go .st { transform: none; transition-delay: calc(var(--t) * .42s + .45s); }
+  .lyra.go .ln { stroke-dashoffset: 0; transition: stroke-dashoffset calc(var(--d) * 1s) var(--glide) calc(var(--t) * .42s + .45s); }
+  #star { transform-box: view-box; transform-origin: 44.5px 146px; }
 
-  .primary { height: 48px; min-width: 190px; padding: 0 30px; border-radius: 999px; font-size: 15.5px; font-weight: 550; letter-spacing: -.01em;
-             color: var(--on-accent); background: var(--accent);
-             box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, 0 12px 28px -14px color-mix(in srgb, var(--accent) 90%, black);
-             transition: transform .35s var(--ease), background-color .25s, box-shadow .35s var(--ease); }
-  .primary:hover { background: var(--accent-hover); transform: translateY(-2px);
-                   box-shadow: 0 1px 0 rgba(255, 255, 255, .18) inset, 0 18px 34px -14px color-mix(in srgb, var(--accent) 95%, black); }
-  .primary:active { transform: scale(.98); }
-  .primary:focus-visible { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px color-mix(in srgb, var(--accent) 50%, transparent); }
-  .ghost { height: 48px; padding: 0 20px; border-radius: 999px; color: var(--ink2); font-size: 15px; transition: color .2s, background-color .25s; }
-  .ghost:hover { color: var(--ink); background: var(--sunk); }
-  .actions { margin-top: 40px; display: flex; gap: 10px; align-items: center; justify-content: center; }
+  /* ---- the steps, on the left ---- */
+  [hidden] { display: none !important; }
+  #left { position: absolute; pointer-events: none; }
+  .step { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(calc(-50% + var(--drop, 0px))) scale(var(--fit, 1)); transform-origin: 0 50%;
+          visibility: hidden; transition: visibility 0s .32s; }
+  .step.on { visibility: visible; pointer-events: auto; transition-delay: 0s; }
 
-  .label { margin-top: 30px; font: italic 17px var(--serif); color: var(--link); }
-  .label + .seg { margin-top: 10px; }
-  #density, #sidebar { margin-top: 10px; }
+  /* the theme: a sun and a moon */
+  .moons { display: flex; gap: 14px; margin: 30px 0 0 -8px; }
+  .moon { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 108px; color: var(--ink2); font-size: 14px; line-height: 1.25; transition: color .3s; }
+  .moon i { position: relative; width: 84px; height: 84px; border-radius: 50%; display: block; overflow: hidden; box-shadow: 0 0 0 1px var(--line);
+            transition: transform .6s var(--ease), box-shadow .4s; }
+  .moon:hover i { transform: translateY(-3px); }
+  .moon[aria-pressed="true"] { color: var(--ink); }
+  .moon[aria-pressed="true"] i { box-shadow: 0 0 0 4px var(--paper), 0 0 0 6px var(--accent); }
+  .keys .moon:focus-visible { box-shadow: none; }
+  .keys .moon:focus-visible i { box-shadow: 0 0 0 4px var(--paper), 0 0 0 8px var(--accent); }
+  .moon .day { background: #F6EFDF; }
+  .moon .night { background: #20284A; }
+  .moon .day::after { content: ""; position: absolute; inset: 27px; border-radius: 50%; background: #E9B25F; }
+  .moon .night::after { content: ""; position: absolute; inset: 25px; border-radius: 50%; box-shadow: inset 9px -5px 0 0 #ECE6D8; }
+  .moon .both { background: linear-gradient(120deg, #F6EFDF 50%, #20284A 50.6%); }
+  .moon .both::after { content: ""; position: absolute; inset: 27px; border-radius: 50%; background: linear-gradient(120deg, #E9B25F 50%, #ECE6D8 50.6%); }
+  .dots { display: flex; flex-wrap: wrap; gap: 13px; }
+  .dots button { position: relative; width: 26px; height: 26px; border-radius: 50%; background: var(--c); transition: transform .4s var(--ease), box-shadow .3s; }
+  .dots button:hover { transform: scale(1.12); }
+  .dots button[aria-pressed="true"], .keys .dots button:focus-visible { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--c); }
+  /* the colour of Windows: its four panes */
+  .dots .win::after { content: ""; position: absolute; inset: 8px; background:
+      linear-gradient(#fff, #fff) 0 0 / 4.4px 4.4px no-repeat, linear-gradient(#fff, #fff) 100% 0 / 4.4px 4.4px no-repeat,
+      linear-gradient(#fff, #fff) 0 100% / 4.4px 4.4px no-repeat, linear-gradient(#fff, #fff) 100% 100% / 4.4px 4.4px no-repeat; }
 
-  /* choice cards with a small picture of the browser */
-  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; width: 100%; margin-top: 32px; }
-  .card { padding: 12px 12px 14px; border-radius: 16px; background: var(--raised); box-shadow: 0 0 0 1px var(--line), var(--shadow);
-          display: flex; flex-direction: column; gap: 12px; transition: transform .35s var(--ease), box-shadow .35s; }
-  .card:hover { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--line), var(--shadow-up); }
-  .card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent), var(--shadow-up); }
-  .card .name { font-size: 13.5px; color: var(--ink2); transition: color .3s; }
-  .card[aria-pressed="true"] .name { color: var(--ink); font-weight: 550; }
+  /* a switch whose knob slides */
+  .seg { position: relative; display: inline-flex; max-width: 100%; background: color-mix(in srgb, var(--ink) 7%, transparent); border-radius: 21px; padding: 4px; }
+  .seg b { position: absolute; left: 0; top: 4px; height: 34px; border-radius: 17px; background: var(--raised); box-shadow: 0 2px 8px -3px rgba(0, 0, 0, .4);
+           transition: transform .55s var(--ease), width .55s var(--ease); }
+  .seg button { position: relative; height: 34px; padding: 0 15px; border-radius: 17px; font-size: 14px; white-space: nowrap; color: var(--ink2); transition: color .3s; }
+  .seg button[aria-pressed="true"] { color: var(--ink); }
 
-  .mock { height: 120px; border-radius: 9px; overflow: hidden; position: relative; display: flex; flex-direction: column;
-          box-shadow: 0 0 0 1px var(--line);
-          --chrome: #2A2C31; --page: #1E1F23; --tab: #3A3D44; --bar: #34363C; --mink: rgba(255,255,255,.18); }
-  .mock.light { --chrome: #E9EBEF; --page: #FFFFFF; --tab: #FFFFFF; --bar: #F6F7F9; --mink: rgba(0,0,0,.12); }
-  .mock .top { height: 26px; background: var(--chrome); display: flex; align-items: center; gap: 4px; padding: 0 6px; flex: none; }
-  .mock .tab { height: 16px; width: 34px; border-radius: 5px; background: var(--tab); opacity: .75; }
-  .mock .tab.cur { opacity: 1; width: 42px; }
-  .mock .addr { height: 14px; flex: 1; border-radius: 7px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--mink); }
-  .mock .row2 { height: 22px; background: var(--chrome); display: flex; align-items: center; padding: 0 6px; flex: none; }
-  .mock .body { flex: 1; background: var(--page); display: flex; min-height: 0; }
-  .mock .side { width: 44px; background: var(--chrome); padding: 6px 5px; display: flex; flex-direction: column; gap: 4px; }
-  .mock .side .tab { width: 100%; height: 10px; }
-  .mock .strip { width: 14px; flex: none; background: var(--chrome); display: flex; flex-direction: column; align-items: center; gap: 5px; padding-top: 8px; }
-  .mock .strip i { display: block; width: 6px; height: 6px; border-radius: 2px; background: var(--mink); }
-  .mock .strip i:first-child { background: #6573D0; }
-  .mock .lines { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
-  .mock .lines i { display: block; height: 6px; border-radius: 3px; background: var(--mink); }
-  .mock .lines i:nth-child(1) { width: 55%; height: 9px; }
-  .mock .lines i:nth-child(2) { width: 85%; }
-  .mock .lines i:nth-child(3) { width: 70%; }
-  .mock.split { box-shadow: 0 0 0 1px var(--line); }
-  .mock.split .mock { box-shadow: none; }
-  .mock.split .half { position: absolute; inset: 0; display: flex; flex-direction: column; }
-  .mock.split .half.l { clip-path: polygon(0 0, 100% 0, 0 100%); }
-  .mock.split .half.d { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+  /* rows to choose from, with a light that slides to the chosen one */
+  .rows { margin: 26px 0 0 -14px; position: relative; }
+  .rows .hl { position: absolute; left: 0; right: 0; top: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink) 7%, transparent);
+              transition: transform .5s var(--ease), height .5s var(--ease); }
+  .row { position: relative; display: flex; gap: 16px; align-items: center; width: 100%; text-align: left; padding: 12px 14px; border-radius: 16px; }
+  .row > svg { width: 46px; height: 32px; flex: none; color: var(--ink2); transition: color .3s; }
+  .row[aria-pressed="true"] > svg { color: var(--link); }
+  .row .t { font-weight: 550; font-size: 15.5px; }
+  .row .d { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s var(--ease); color: var(--ink2); font-size: 14px; line-height: 1.5; }
+  .row .d > span { overflow: hidden; }
+  .row[aria-pressed="true"] .d { grid-template-rows: 1fr; }
+  .badge { position: relative; width: 34px; height: 34px; border-radius: 11px; flex: none; display: grid; place-items: center; font-weight: 650; color: #fff; background: var(--c); font-size: 15px; overflow: hidden; }
+  .badge img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 6px; opacity: 0; transition: opacity .3s; background: #fff; }
+  .badge.has img { opacity: 1; }
+  .badge img.own { padding: 0; opacity: 1; background: none; }
 
-  /* search engine: every option says plainly what it does with your searches */
-  .step.wide { width: 1020px; }
-  .step.wide .actions { margin-top: 26px; }
-  .engines { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 10px; width: calc(100% + 12px); margin: 22px -6px 0; padding: 4px 6px 14px;
-             text-align: left; align-items: stretch; max-height: calc(100vh - 350px); overflow-y: auto; overscroll-behavior: contain; }
-  .engines.more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
-  .engines::-webkit-scrollbar { width: 8px; }
-  .engines::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
-  .eng { position: relative; box-sizing: border-box; width: calc((100% - 20px) / 3); display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px;
-         background: var(--raised); box-shadow: 0 0 0 1px var(--line), var(--shadow); cursor: default; outline: none;
-         transition: transform .35s var(--ease), box-shadow .35s; }
-  .eng:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--line), var(--shadow-up); }
-  .eng:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent), var(--shadow); }
-  .eng[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent), var(--shadow-up); }
-  .step.on .eng { animation: engIn .6s var(--ease) backwards; animation-delay: calc(var(--i) * 45ms + 180ms); }
-  @keyframes engIn { from { opacity: 0; transform: translateY(14px) scale(.98); } }
-  .eng .mono { position: relative; width: 36px; height: 36px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center;
-               color: #fff; font-weight: 700; font-size: 15px; overflow: hidden;
-               box-shadow: inset 0 -1px 0 rgba(0,0,0,.15), inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 1px var(--line); transition: background .4s; }
-  .eng .mono img { position: absolute; left: 7px; top: 7px; width: 22px; height: 22px; opacity: 0; transform: scale(.7);
-                   transition: opacity .4s var(--ease), transform .5s cubic-bezier(.3, 1.4, .5, 1); }
-  .eng .mono.has { background: #FFFFFF !important; color: transparent; }
-  .eng .mono.has img { opacity: 1; transform: none; }
-  .eng .txt { flex: 1; min-width: 0; display: block; }
-  .eng .nm { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; letter-spacing: -.01em; min-height: 20px; }
-  .eng .nm .tick { margin-left: auto; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 11px;
-                   display: flex; align-items: center; justify-content: center; opacity: 0; transform: scale(.5);
-                   transition: opacity .3s, transform .4s cubic-bezier(.3, 1.4, .5, 1); }
-  .eng[aria-pressed="true"] .nm .tick { opacity: 1; transform: none; }
-  .eng .sh { display: block; margin-top: 2px; min-height: calc(2 * 1.4em); font-size: 12.5px; line-height: 1.4;   /* two lines for all: the cards line up */ color: var(--ink2); }
-  .eng .more { display: flex; width: max-content; align-items: center; gap: 4px; margin-top: 6px; height: 22px; padding: 0 8px 0 0; font-size: 12px;
-               color: var(--link); border-radius: 6px; transition: color .2s; }
-  .eng .more:hover { color: var(--ink); }
-  .eng .more svg { width: 10px; height: 10px; transition: transform .45s cubic-bezier(.3, 1.3, .5, 1); }
-  .eng.open .more svg { transform: rotate(180deg); }
-  .eng .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s var(--ease); }
-  .eng.open .fold { grid-template-rows: 1fr; }
-  .eng .fold > div { overflow: hidden; }
-  .eng .ds { padding-top: 2px; padding-bottom: 2px; font-size: 12.3px; line-height: 1.45; color: var(--ink2); opacity: 0; transform: translateY(-4px);
-             transition: opacity .35s var(--ease), transform .45s var(--ease); }
-  .eng.open .ds { opacity: 1; transform: none; transition-delay: .08s; }
-  .later { margin-top: 14px; font-size: 12.5px; color: var(--ink3); max-width: 720px; }
-  .pms { max-width: 860px; margin-left: auto; margin-right: auto; }
-  .pms .eng { width: calc((100% - 10px) / 2); }
-  .pms .eng .mono img.own { opacity: 1; transform: none; left: 4px; top: 4px; width: 28px; height: 28px; }
-  .pms .eng .mono.none { background: var(--sunk) !important; color: var(--ink2); font-size: 18px; }
+  /* the search engines */
+  .eng { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+  .eng button { height: 38px; padding: 0 14px 0 6px; border-radius: 19px; display: flex; align-items: center; gap: 9px; font-size: 14px;
+                background: color-mix(in srgb, var(--ink) 6%, transparent); transition: background-color .3s, color .3s, transform .4s var(--ease); }
+  .eng .badge { width: 26px; height: 26px; border-radius: 50%; font-size: 13px; font-weight: 600; }
+  .eng .badge img { padding: 5px; }
+  .eng button:hover { transform: translateY(-2px); }
+  .eng button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .about { margin-top: 20px; color: var(--ink2); max-width: 50ch; }
+  .about span { display: block; transition: opacity .16s, transform .5s var(--ease); }
+  .about span.out { opacity: 0; transform: translateY(8px); transition-duration: .12s; }
 
-  /* bookmarks import */
-  .list { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 560px; }
-  .chip { height: 44px; padding: 0 20px; border-radius: 999px; background: var(--raised); box-shadow: 0 0 0 1px var(--line), var(--shadow);
-          display: inline-flex; align-items: center; gap: 10px; transition: box-shadow .25s, transform .25s var(--ease); }
-  .chip:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--line), var(--shadow-up); }
-  .chip .tick { width: 18px; height: 18px; border-radius: 50%; display: none; align-items: center; justify-content: center;
-                background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; }
-  .chip.done { box-shadow: 0 0 0 1.5px var(--accent), var(--shadow); }
-  .chip.done .tick { display: inline-flex; }
-  .note { margin-top: 18px; color: var(--ink2); min-height: 20px; transition: opacity .4s; }
-  .default { margin-top: 34px; width: 100%; max-width: 560px; padding: 16px 18px 16px 22px; border-radius: 16px;
-             background: var(--raised); box-shadow: 0 0 0 1px var(--line), var(--shadow); display: flex; align-items: center; gap: 16px; text-align: left; }
-  .default .txt { flex: 1; }
-  .default b { display: block; font-weight: 600; font-size: 14px; letter-spacing: -.01em; }
-  .default span { color: var(--ink2); font-size: 13px; }
-  .small { height: 36px; padding: 0 18px; border-radius: 999px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; transition: background-color .2s; flex: none; }
-  .small:hover { background: color-mix(in srgb, var(--ink) 10%, var(--sunk)); }
+  /* bookmarks, the default browser */
+  .take { margin-left: auto; flex: none; height: 34px; padding: 0 16px; border-radius: 17px; background: color-mix(in srgb, var(--ink) 9%, transparent); font-size: 14px; transition: background-color .3s, color .3s; }
+  .take:hover { background: color-mix(in srgb, var(--ink) 15%, transparent); }
+  .take.done { background: none; color: var(--link); pointer-events: none; }
+  .note { min-height: 22px; margin-top: 8px; color: var(--ink2); font-size: 14px; }
+  .default { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .default > div { flex: 1 1 230px; }
+  .default .take { margin-left: 0; }
+  .default b { display: block; font-weight: 550; }
+  .default span { color: var(--ink2); font-size: 14px; }
+  .on-state { display: inline-flex; align-items: center; gap: 10px; color: var(--link); font-weight: 550; height: 42px; }
+  .second { height: 42px; padding: 0 22px; border-radius: 21px; background: color-mix(in srgb, var(--ink) 9%, transparent); font-size: 14.5px; font-weight: 550; transition: background-color .3s; }
+  .second:hover { background: color-mix(in srgb, var(--ink) 15%, transparent); }
+  .link { height: 42px; padding: 0 2px; border-radius: 21px; font-size: 14.5px; color: var(--link); }
+  .link:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .pair { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; margin-top: 24px; }
 
-  /* the finish: the L traced in ink, ending on an indigo star */
-  .trace { width: 150px; height: 150px; margin-bottom: 20px; overflow: visible; color: var(--ink); }
-  .trace path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 600; stroke-dashoffset: 600; opacity: .85; }
-  .trace circle { fill: currentColor; stroke: var(--paper); stroke-width: 3; paint-order: stroke; opacity: 0; transform-box: fill-box; transform-origin: center; }
-  .trace circle.end { fill: var(--accent); }
-  .step.on .trace path { animation: trace 1.8s var(--ease) .3s forwards; }
-  .step.on .trace circle { animation: tpop .5s var(--ease) forwards; }
-  @keyframes trace { to { stroke-dashoffset: 0; } }
-  @keyframes tpop { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: none; } }
+  /* ---- the constellation: a star for every step ---- */
+  #con { position: absolute; width: 112px; height: 76px; overflow: visible; opacity: 0; transform-origin: 0 0; transition: opacity .8s, transform 1.6s var(--glide); }
+  #con.on { opacity: 1; }
+  #con.big { transform: translate(4px, 14px) scale(2.1); }
+  #con line { stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset .9s var(--glide), opacity .2s; }
+  #con line.on { stroke-dashoffset: 0; opacity: .8; }
+  #con .s { fill: currentColor; opacity: .4; transform-box: fill-box; transform-origin: center; transition: transform .7s var(--ease), opacity .5s; }
+  #con .s.past { opacity: 1; }
+  #con .s.now { opacity: 1; transform: scale(1.5); }
 
-  /* progress: the steps as stars joined by a line */
-  .progress { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 3; opacity: 0; animation: fade .8s var(--ease) 1.3s forwards; }
-  .progress svg { display: block; overflow: visible; }
-  .progress .base { stroke: var(--line); stroke-width: 1.5; }
-  .progress .fill { stroke: var(--ink3); stroke-width: 1.5; transition: stroke-dashoffset .8s var(--ease); }
-  .progress circle { fill: var(--ink3); opacity: .55; transition: fill .5s, opacity .5s, r .5s var(--ease); }
-  .progress circle.past { fill: var(--ink2); opacity: 1; }
-  .progress circle.now { fill: var(--accent); opacity: 1; }
+  /* ---- the little Lyra ---- */
+  #mini { position: absolute; border-radius: 14px; background: var(--bar); box-shadow: var(--shadow), 0 0 0 1px var(--line); overflow: hidden; pointer-events: none;
+          opacity: 0; visibility: hidden; transform: translateY(90px) scale(.94);
+          transition: opacity .4s, transform .5s var(--ease), background-color .7s, visibility 0s .5s; }
+  #mini.on { opacity: 1; visibility: visible; transform: none; transition: opacity .8s var(--rise, 0s), transform 1.4s var(--ease) var(--rise, 0s), background-color .7s; }
+  #mini.full { border-radius: 0; transition: left 1.15s var(--glide), top 1.15s var(--glide), width 1.15s var(--glide), height 1.15s var(--glide), border-radius 1.15s; }
+  #mini .p { position: absolute; left: 0; top: 0; transition: transform .85s var(--ease), width .85s var(--ease), height .85s var(--ease), opacity .45s, background-color .7s;
+             transition-delay: calc(var(--n, 0) * 28ms); }
+  #mini.full .p { transition-duration: 1.15s; transition-timing-function: var(--glide); transition-delay: 0s; }
+  .tb { border-radius: 9px; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 12px; white-space: nowrap; overflow: hidden; color: var(--ink2);
+        -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
+  .tb i { width: 13px; height: 13px; border-radius: 4px; background: var(--c); flex: none; }
+  .tb.cur { background: var(--tab); color: var(--ink); -webkit-mask-image: none; mask-image: none; }
+  .tb.cur i { background: var(--accent); }
+  .ad { border-radius: 10px; background: color-mix(in srgb, var(--ink) 7%, transparent); display: flex; align-items: center; gap: 8px; padding: 0 11px; font-size: 12px; color: var(--ink2); white-space: nowrap; overflow: hidden; }
+  .ad i { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--c, var(--ink3)); transition: background-color .4s; }
+  .nv { display: flex; align-items: center; justify-content: space-around; color: var(--ink3); }
+  .nv svg { width: 14px; height: 14px; }
+  .sb { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 15px; color: var(--ink3); }
+  .sb svg { width: 16px; height: 16px; }
+  .sb svg:first-child { color: var(--accent); }
+  .pg { border-radius: 10px; background: var(--paper); overflow: hidden; }
+  .pg canvas { position: absolute; left: 0; top: 0; opacity: .8; }
+  .sc { position: absolute; inset: 0; opacity: 0; transform: translateY(12px); transition: opacity .35s, transform .7s var(--ease); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .sc.on { opacity: 1; transform: none; }
+  #mini.full .sc { opacity: 0; transform: none; transition: opacity .5s .6s; }
+  .clock { flex: none; font: 200 clamp(46px, 7vw, 84px) / 1 "Segoe UI Variable Display", "Segoe UI Light", "Segoe UI", sans-serif; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .sbox { flex: none; margin-top: 22px; width: min(62%, 460px); height: 42px; border-radius: 21px; background: color-mix(in srgb, var(--ink) 8%, transparent); display: flex; align-items: center; padding: 0 18px; color: var(--ink3); font-size: 13px; }
+  .favs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8%; width: min(86%, 244px); margin-top: 26px; }
+  .fv { aspect-ratio: 1; border-radius: 32%; background: color-mix(in srgb, var(--ink) 9%, transparent); display: grid; place-items: center; font-weight: 600; font-size: 16px; color: var(--ink2); }
+  #mini.low .clock { font-size: 44px; }
+  #mini.low .sbox { height: 34px; margin-top: 12px; }
+  #mini.low .favs { width: min(86%, 190px); margin-top: 14px; }
+  #mini.tiny .form h3, #mini.tiny .form .go { display: none; }
+  #mini.tiny .sc[data-s="pass"] { align-items: flex-start; padding-left: 26px; }
+  #mini.tiny .marks { padding-top: 14px; }
+  #mini.tiny .marks h3 { margin-bottom: 8px; }
+  .res { align-items: flex-start; justify-content: flex-start; padding: 26px 30px; gap: 18px; }
+  .res > div { width: 100%; opacity: 0; transform: translateY(8px); }
+  .res.show > div { opacity: 1; transform: none; transition: opacity .5s calc(var(--n) * 80ms), transform .8s var(--ease) calc(var(--n) * 80ms); }
+  .res b { display: block; font-weight: 550; font-size: 14.5px; color: var(--link); }
+  .res p { margin: 2px 0 0; font-size: 12.5px; color: var(--ink2); max-width: 58ch; line-height: 1.5; }
+  .form { width: 250px; max-width: 80%; display: flex; flex-direction: column; gap: 10px; }
+  .form h3 { margin: 0 0 6px; font-size: 20px; letter-spacing: -.03em; font-weight: 600; }
+  .form .go { height: 38px; border-radius: 19px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 550; display: grid; place-items: center; transition: background-color .5s; }
+  .fld { height: 38px; border-radius: 11px; box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; padding: 0 12px; font-size: 13px; color: var(--ink3); transition: background-color .5s, color .4s; }
+  .fld.f { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--ink); }
+  .chip { position: absolute; right: 16px; top: 16px; max-width: calc(100% - 32px); display: flex; align-items: center; gap: 11px; padding: 9px 16px 9px 9px; border-radius: 15px; background: var(--raised); box-shadow: 0 14px 34px -18px rgba(0, 0, 0, .6), 0 0 0 1px var(--line); font-size: 13px; transition: opacity .35s, transform .7s var(--ease); }
+  .chip.no { opacity: 0; transform: translateY(-16px); }
+  .chip .badge { width: 28px; height: 28px; border-radius: 9px; font-size: 13px; }
+  .marks { align-items: stretch; justify-content: flex-start; padding: 24px 28px; }
+  .marks h3 { margin: 0 0 16px; font-size: 20px; letter-spacing: -.03em; font-weight: 600; }
+  .marks .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; }
+  .bm { display: flex; align-items: center; gap: 12px; height: 40px; min-width: 0; font-size: 13px; }
+  .bm i { width: 26px; height: 26px; border-radius: 8px; flex: none; display: grid; place-items: center; font: 600 12px var(--sans); color: #fff; background: var(--c); }
+  .bm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity .5s; }
+  .bm.wait i { background: color-mix(in srgb, var(--ink) 8%, transparent); color: transparent; }
+  .bm.wait span { height: 9px; flex: 0 1 var(--l); border-radius: 5px; background: color-mix(in srgb, var(--ink) 8%, transparent); color: transparent; }
+  .fly { position: absolute; z-index: 9; border-radius: 8px; display: grid; place-items: center; font: 600 13px var(--sans); color: #fff; pointer-events: none; will-change: transform; }
 
-  @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition-duration: .01s !important; } }
-  .still * { animation-duration: .01s !important; transition-duration: .01s !important; transition-delay: 0s !important; }
+  /* the phone that comes up beside it */
+  #phone { position: absolute; width: 158px; height: 322px; border-radius: 28px; background: var(--paper); overflow: hidden; pointer-events: none; display: flex; flex-direction: column; align-items: center;
+           box-shadow: var(--shadow), 0 0 0 1px var(--line), inset 0 0 0 5px var(--bar); opacity: 0; visibility: hidden;
+           transform: translateY(120px) rotate(8deg) scale(var(--ps, 1)); transform-origin: 100% 100%;
+           transition: opacity .3s, transform .5s var(--ease), visibility 0s .5s, background-color .7s; }
+  #phone.on { opacity: 1; visibility: visible; transform: scale(var(--ps, 1)); transition: opacity .6s .35s, transform 1.2s var(--ease) .35s, background-color .7s; }
+  #phone.scan { transform: scale(var(--pq, 1)); z-index: 3; }
+  #phone.lone:not(.scan) { opacity: 0; visibility: hidden; }      /* no room for it: only for the code */
+  #phone .time { font: 200 38px/1 "Segoe UI Variable Display", "Segoe UI Light", "Segoe UI", sans-serif; margin-top: 54px; letter-spacing: -.03em; }
+  #phone .favs { grid-template-columns: repeat(2, 42px); gap: 14px; width: auto; margin-top: 28px; }
+  #phone .fv { border-radius: 14px; }
+  #phone .in { transition: opacity .3s; }
+  #phone .bar { position: absolute; left: 13px; right: 13px; bottom: 15px; height: 34px; border-radius: 17px; background: var(--bar); box-shadow: 0 0 0 1px var(--line); }
+  #phone .qr { position: absolute; inset: 5px; border-radius: 23px; background: #fff; color: #1E2233; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 12.5px; line-height: 1.35; text-align: center; padding: 0 12px;
+               opacity: 0; transition: opacity .35s; }
+  #phone .qr canvas { width: 124px; height: 124px; image-rendering: pixelated; }
+  #phone.scan .qr { opacity: 1; }
+
+  /* while the first screen is up, the next one is drawn once unseen: it then comes without a hitch */
+  .warm #mini, .warm .step:first-child { visibility: visible; transition: none; }
+  .warm #mini { transform: none; }
+  .warm .step:first-child .r, .warm .step:first-child .w > span, .warm #con { opacity: .01; transition: none; }
+  .leaving #hello, .leaving #left, .leaving #con, .leaving #phone { opacity: 0; transition: opacity .3s; }
+  .leaving:not(.opening) #mini { opacity: 0; transition: opacity .3s; }
+  @media (max-width: 1000px) {
+    .moon i { width: 64px; height: 64px; }
+    .moon .day::after, .moon .both::after { inset: 20px; }
+    .moon .night::after { inset: 18px; }
+    .moons, .rows, .eng { margin-top: 18px; }
+    .cap { margin-top: 16px; }
+    .act { margin-top: 22px; }
+    .about { margin-top: 14px; }
+  }
+  .still *, .still *::before, .still *::after { transition-duration: .01s !important; transition-delay: 0s !important; animation-duration: .01s !important; }
 </style>
 </head>
 <body>
+<div id="back"></div><div id="dawn"></div>
 <div id="paper"></div>
 <div id="sky"></div>
-<select class="lang" id="lang"></select>
+<div id="calm"></div>
 
-<main>
-  <section class="step" data-step="0">
-    <svg class="lyra drawn" id="lyra" viewBox="0 0 394 210" aria-hidden="true">
-      <g transform="translate(-3 7.3) scale(.95)">
+<main id="hello">
+    <svg class="lyra" id="lyra" viewBox="0 0 394 210" aria-hidden="true">
+      <g id="star"><g transform="translate(-3 7.3) scale(.95)">
         <defs><linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="-150" y1="146" x2="250" y2="146" spreadMethod="reflect"><stop offset="0" stop-color="#5f6be0"/><stop offset=".35" stop-color="#8f8cf2"/><stop offset=".6" stop-color="#d7a6ee"/><stop offset=".8" stop-color="#ffd2b0"/><stop offset="1" stop-color="#8f8cf2"/></linearGradient></defs>
         <g class="ray"><path class="sh" d="M50.0 146.0 L36.5 128.4 L41.1 116.8 L45.8 105.1 L50.6 93.3 L55.3 81.7 L60.2 70.0 L65.1 58.2 L70.1 46.5 L75.7 34.9Z"/><path d="M50.0 146.0 L71.6 128.4 L72.4 116.8 L73.1 105.1 L73.8 93.3 L74.4 81.7 L75.0 70.0 L75.4 58.2 L75.8 46.5 L75.7 34.9Z"/></g>
         <g class="ray"><path class="sh" d="M50.0 146.0 L71.6 128.4 L82.4 130.4 L93.1 132.4 L103.9 134.4 L114.6 136.5 L125.3 138.6 L136.0 140.8 L146.7 143.2 L157.2 146.0Z"/><path d="M50.0 146.0 L63.5 163.6 L75.2 161.6 L86.8 159.6 L98.5 157.6 L110.2 155.5 L121.9 153.4 L133.6 151.2 L145.4 148.8 L157.2 146.0Z"/></g>
         <g class="ray"><path class="sh" d="M50.0 146.0 L63.5 163.6 L38.7 194.8Z"/><path d="M50.0 146.0 L28.4 163.6 L38.7 194.8Z"/></g>
         <g class="ray"><path class="sh" d="M50.0 146.0 L28.4 163.6 L1.2 146.0Z"/><path d="M50.0 146.0 L36.5 128.4 L1.2 146.0Z"/></g>
         <path id="sheen" fill="url(#flow)" style="opacity:0"/>
+      </g></g>
+      <g>
+        <path class="ln" style="--t:2.0;--d:.35" pathLength="1" d="M152 76 L179 132"/>
+        <path class="ln" style="--t:2.3;--d:.5" pathLength="1" d="M208 76 L179 132 L162 194"/>
+        <path class="ln" style="--t:3.0;--d:.35" pathLength="1" d="M236 154 L236 76"/>
+        <path class="ln" style="--t:3.3;--d:.35" pathLength="1" d="M236 100 L254 79 L276 81"/>
+        <path class="ln" style="--t:3.8;--d:.9" pathLength="1" d="M348 80 L318 78 L300 113 L314 152 L344 146 L348 80 L352 154"/>
       </g>
       <g>
-        <path class="ln thin" style="--t:2.0;--d:.35" pathLength="1" d="M152 76 L179 132"/>
-        <path class="ln thin" style="--t:2.3;--d:.5" pathLength="1" d="M208 76 L179 132 L162 194"/>
-        <path class="ln thin" style="--t:3.0;--d:.35" pathLength="1" d="M236 154 L236 76"/>
-        <path class="ln thin" style="--t:3.3;--d:.35" pathLength="1" d="M236 100 L254 79 L276 81"/>
-        <path class="ln thin" style="--t:3.8;--d:.9" pathLength="1" d="M348 80 L318 78 L300 113 L314 152 L344 146 L348 80 L352 154"/>
-      </g>
-      <g>
-        <circle class="st faint" style="--t:2.0" cx="152" cy="76" r="3.3"/>
-        <circle class="st faint" style="--t:2.3" cx="208" cy="76" r="3.3"/>
-        <circle class="st faint" style="--t:2.5" cx="179" cy="132" r="3.6"/>
-        <circle class="st faint" style="--t:2.9" cx="162" cy="194" r="3"/>
-        <circle class="st faint" style="--t:3.0" cx="236" cy="154" r="3.4"/>
-        <circle class="st faint" style="--t:3.3" cx="236" cy="76" r="3.2"/>
-        <circle class="st faint" style="--t:3.6" cx="276" cy="81" r="3"/>
-        <circle class="st faint" style="--t:3.8" cx="348" cy="80" r="3.4"/>
-        <circle class="st faint" style="--t:4.0" cx="318" cy="78" r="3"/>
-        <circle class="st faint" style="--t:4.2" cx="300" cy="113" r="3.2"/>
-        <circle class="st faint" style="--t:4.4" cx="314" cy="152" r="3.4"/>
-        <circle class="st faint" style="--t:4.6" cx="344" cy="146" r="3"/>
-        <circle class="st faint" style="--t:5.0" cx="352" cy="154" r="3.3"/>
+        <circle class="st" style="--t:2.0" cx="152" cy="76" r="3.3"/>
+        <circle class="st" style="--t:2.3" cx="208" cy="76" r="3.3"/>
+        <circle class="st" style="--t:2.5" cx="179" cy="132" r="3.6"/>
+        <circle class="st" style="--t:2.9" cx="162" cy="194" r="3"/>
+        <circle class="st" style="--t:3.0" cx="236" cy="154" r="3.4"/>
+        <circle class="st" style="--t:3.3" cx="236" cy="76" r="3.2"/>
+        <circle class="st" style="--t:3.6" cx="276" cy="81" r="3"/>
+        <circle class="st" style="--t:3.8" cx="348" cy="80" r="3.4"/>
+        <circle class="st" style="--t:4.0" cx="318" cy="78" r="3"/>
+        <circle class="st" style="--t:4.2" cx="300" cy="113" r="3.2"/>
+        <circle class="st" style="--t:4.4" cx="314" cy="152" r="3.4"/>
+        <circle class="st" style="--t:4.6" cx="344" cy="146" r="3"/>
+        <circle class="st" style="--t:5.0" cx="352" cy="154" r="3.3"/>
       </g>
     </svg>
     <h1 id="t0"></h1>
-    <p class="lead" id="l0"></p>
-    <div class="actions"><button class="primary" data-next id="b0"></button></div>
-  </section>
-
-  <section class="step" data-step="1">
-    <h2 id="t1"></h2>
-    <p class="lead" id="l1"></p>
-    <div class="cards" id="themes"></div>
-    <div class="label" id="densityLabel"></div>
-    <div class="seg" id="density"></div>
-    <div class="actions"><button class="ghost" data-back></button><button class="primary" data-next></button></div>
-  </section>
-
-  <section class="step" data-step="2">
-    <h2 id="t2"></h2>
-    <p class="lead" id="l2"></p>
-    <div class="cards" id="layouts"></div>
-    <div class="label" id="sidebarLabel"></div>
-    <div class="seg" id="sidebar"></div>
-    <div class="actions"><button class="ghost" data-back></button><button class="primary" data-next></button></div>
-  </section>
-
-  <section class="step wide" data-step="3">
-    <h2 id="tS"></h2>
-    <p class="lead" id="lS"></p>
-    <div class="engines" id="engines"></div>
-    <div class="later" id="laterS"></div>
-    <div class="actions"><button class="ghost" data-back></button><button class="primary" data-next></button></div>
-  </section>
-
-  <section class="step wide" data-step="4">
-    <h2 id="tP"></h2>
-    <p class="lead" id="lP"></p>
-    <div class="engines pms" id="pms"></div>
-    <div class="later" id="laterP"></div>
-    <div class="actions"><button class="ghost" data-back></button><button class="primary" data-next></button></div>
-  </section>
-
-  <section class="step" data-step="5">
-    <h2 id="t3"></h2>
-    <p class="lead" id="l3"></p>
-    <div class="list" id="importers"></div>
-    <div class="note" id="note"></div>
-    <div class="default" id="defaultBox"><div class="txt"><b id="dTitle"></b><span id="dText"></span></div><button class="small" id="dBtn"></button></div>
-    <div class="actions"><button class="ghost" data-back></button><button class="primary" data-next></button></div>
-  </section>
-
-  <section class="step" data-step="6">
-    <svg class="trace" viewBox="40 24 180 200" aria-hidden="true">
-      <path d="M134,110 C150,90 166,66 160,44 C156,32 140,28 128,38 C116,50 112,80 106,112 C100,144 94,176 82,200 C74,214 54,222 46,208 C40,196 60,190 82,198 C112,208 140,214 166,210 C182,206 196,200 204,190"/>
-      <circle cx="160" cy="44" r="6" style="animation-delay:.4s"/>
-      <circle cx="100" cy="142" r="4.5" style="animation-delay:.9s"/>
-      <circle cx="46" cy="208" r="4.5" style="animation-delay:1.25s"/>
-      <circle cx="160" cy="211" r="4.5" style="animation-delay:1.6s"/>
-      <circle class="end" cx="204" cy="190" r="6.5" style="animation-delay:1.95s"/>
-    </svg>
-    <h1 id="t4"></h1>
-    <p class="lead" id="l4"></p>
-    <div class="actions"><button class="ghost" data-back></button><button class="primary" id="finish"></button></div>
-  </section>
+    <p class="lead r" id="l0" style="--k:3"></p>
+    <div class="act r" style="--k:4"><button class="primary" data-next id="b0"></button></div>
 </main>
 
-<nav class="progress" aria-hidden="true">
-  <svg width="232" height="16" viewBox="0 0 232 16">
-    <line class="base" x1="8" y1="8" x2="224" y2="8"/>
-    <line class="fill" id="pfill" x1="8" y1="8" x2="224" y2="8" stroke-dasharray="216" stroke-dashoffset="216"/>
-    <g id="pstars"></g>
-  </svg>
-</nav>
+<div id="mini" aria-hidden="true"></div>
+<div id="phone" aria-hidden="true"></div>
+<svg id="con" viewBox="0 0 112 76" aria-hidden="true"></svg>
+
+<div id="left">
+  <section class="step">
+    <h2 id="t1"></h2>
+    <div class="moons r" id="themes" style="--k:1"></div>
+    <div class="cap r" id="colorLabel" style="--k:2"></div>
+    <div class="dots r" id="colors" style="--k:2"></div>
+    <div class="cap r" id="densityLabel" style="--k:3"></div>
+    <div class="seg r" id="density" style="--k:3"></div>
+    <div class="act r" style="--k:4"><button class="primary" data-next></button><button class="ghost" data-back></button></div>
+  </section>
+
+  <section class="step">
+    <h2 id="t2"></h2>
+    <div class="rows r" id="layouts" style="--k:1"></div>
+    <div class="cap r" id="sidebarLabel" style="--k:2"></div>
+    <div class="seg r" id="sidebar" style="--k:2"></div>
+    <div class="act r" style="--k:3"><button class="primary" data-next></button><button class="ghost" data-back></button></div>
+  </section>
+
+  <section class="step" data-s="search">
+    <h2 id="tS"></h2>
+    <div class="eng r" id="engines" style="--k:1"></div>
+    <div class="about r" id="about" style="--k:2"><span></span></div>
+    <div class="act r" style="--k:3;margin-top:18px"><button class="primary" data-next></button><button class="ghost" data-back></button></div>
+  </section>
+
+  <section class="step" data-s="pass">
+    <h2 id="tP"></h2>
+    <div class="rows r" id="pms" style="--k:1"></div>
+    <div class="act r" style="--k:3"><button class="primary" data-next></button><button class="ghost" data-back></button></div>
+  </section>
+
+  <section class="step" data-s="marks">
+    <h2 id="t3"></h2>
+    <p class="lead r" id="l3" style="--k:1"></p>
+    <div class="rows r" id="importers" style="--k:1;margin-top:14px"></div>
+    <div class="note r" id="note" style="--k:2" role="status"></div>
+    <div class="default r" id="defaultBox" style="--k:2"><div><b id="dTitle"></b><span id="dText"></span></div><button class="take" id="dBtn"></button></div>
+    <div class="act r" style="--k:3"><button class="primary" data-next></button><button class="ghost" data-back></button></div>
+  </section>
+
+  <section class="step" data-s="sync">
+    <h2 id="tY"></h2>
+    <p class="lead r" id="lY" style="--k:1"></p>
+    <div class="pair r" style="--k:2"><button class="second" id="yBtn"></button><span class="on-state" id="yOn" hidden></span><button class="link" id="yGet"></button></div>
+    <div class="act r" style="--k:3"><button class="primary" data-next></button><button class="ghost" data-back></button></div>
+  </section>
+
+  <section class="step">
+    <h2 id="t4"></h2>
+    <p class="lead r" id="l4" style="--k:1"></p>
+    <div class="act r" style="--k:2"><button class="primary" id="finish"></button><button class="ghost" data-back></button></div>
+  </section>
+</div>
+
+<div class="top"><button class="skip" id="skip"></button><select class="lang" id="lang"></select></div>
 
 <script>
 "use strict";
 const q = new URLSearchParams(location.search);
+const root = document.documentElement;
 const state = {
   lang: +(q.get("language") || 0),        // 0 as in Windows, else 1 + index into LANGS
   theme: +(q.get("themeMode") || 0),      // 0 as in Windows, 1 light, 2 dark
+  accent: +(q.get("acc") ?? 9),           // index into kAccents (core/Settings.h): 0 as in Windows, 9 Lyra's indigo
   layout: +(q.get("layout") || 0),        // 0 compact, 1 separate tab bar, 2 vertical
   density: +(q.get("density") ?? 1),
   fav: q.get("fav") !== "0",
@@ -423,84 +471,102 @@ const still = q.get("anim") === "0" || matchMedia("(prefers-reduced-motion: redu
 let importers = [];
 try { importers = JSON.parse(q.get("importers") || "[]"); } catch (e) {}
 const canDefault = q.get("canDefault") === "1";
-const imported = q.has("imported") ? +q.get("imported") : -1;
-const importedFrom = q.get("from") || "";
-if (still) document.documentElement.classList.add("still");
+if (still) root.classList.add("still");
 
 const T = {
   en: {
-    t0: "Welcome to <em>Lyra</em>", l0: "A few quick choices and the browser is yours. Everything can be changed later in Settings.", b0: "Begin",
-    t1: "How should Lyra <em>look</em>?", l1: "The browser around this page changes as you choose.",
-    themes: ["As in Windows", "Light", "Dark"], densityLabel: "Toolbar size", density: ["Compact", "Normal", "Large"],
-    t2: "Where do the <em>tabs</em> go?", l2: "Try each one - you will see it right away.",
-    layouts: ["Next to the address", "Their own row", "Down the side"],
+    t0: "Welcome to <em>Lyra</em>", l0: "A few quick choices and the browser is yours. Everything can be changed later in Settings.", b0: "Begin", skip: "Skip all",
+    t1: "How should Lyra <em>look</em>?",
+    themes: ["As in Windows", "Light", "Dark"], colorLabel: "Color",
+    colors: ["As in Windows", "Blue", "Purple", "Pink", "Red", "Orange", "Yellow", "Green", "Graphite", "Indigo"],
+    densityLabel: "Toolbar size", density: ["Compact", "Normal", "Large"],
+    t2: "Where do the <em>tabs</em> go?",
+    layouts: [["Next to the address", "Everything in one row, more room for the page."], ["Their own row", "The familiar way: tabs on top, the address below them."],
+              ["Down the side", "Good for many tabs: you can read their names."]],
     sidebarLabel: "Sidebar", sidebar: ["On the right", "On the left", "Off"],
-    tS: "Which <em>search engine</em>?", lS: "Search engines differ in their results and in what they do with your searches. Here is what each one does.",
-    laterS: "You can pick another one at any time in Settings > Search.", more: "More", less: "Less",
+    tS: "Which <em>search engine</em>?",
     engines: [
-      ["DuckDuckGo", "Private by default: no profile, no search history.", "Does not keep a profile of you or a history of your searches. Results come mostly from Bing; ads depend only on what you searched for."],
-      ["Google", "The most complete results. Searches feed your ad profile.", "The largest index and often the most complete results. Your searches are tied to your Google account and activity and used to personalise results and ads."],
-      ["Bing", "Microsoft's index with Copilot answers. Personalised ads.", "Microsoft's own index, with Copilot answers. Searches are used for personalised ads and linked to your Microsoft account when you are signed in."],
-      ["Brave Search", "Its own independent index. No user profiles.", "Its own independent index, not borrowed from Google or Bing. Does not build user profiles; shows anonymous ads in the results."],
-      ["Kagi", "Paid, with no ads and no tracking. Needs an account.", "A paid search engine: you pay a subscription instead of seeing ads, and it does not track you. Lets you raise, lower or block sites in your results. Searching needs a signed-in Kagi account; there is a short free trial."],
-      ["Startpage", "Google's results without the tracking.", "Google's results, with your query passed on without your IP address or cookies. Owned by the advertising company System1."],
-      ["Ecosia", "Its profits plant trees. Results from Bing and Google.", "Results from Bing and Google; its profits go to planting trees. Says it anonymises searches within a week and builds no lasting profiles."],
-      ["Qwant", "European search from France. No ad profiles.", "A French search engine under EU privacy law. Results come from its own index and Bing; ads depend on the query, not on a profile of you."],
-      ["Mojeek", "A small independent index of its own. No tracking.", "A British search engine with its own crawler and index, not taken from Google or Bing. Does not track you. The index is smaller, so results can be less complete."],
-      ["Perplexity", "AI answers with sources instead of a list of links.", "Answers your question in its own words and lists the pages it used. Good for questions, less so for finding a known site. Your questions may be used to improve their AI unless you turn this off in your account."],
-      ["Yandex", "Best for Russian-language search. Keeps your data.", "Strong with Russian-language queries and services in Russia. Keeps search data for personalisation and ads; as a Russian company it must hand data to authorities when required."],
+      ["DuckDuckGo", "Does not keep a profile of you or a history of your searches. Results come mostly from Bing; ads depend only on what you searched for."],
+      ["Google", "The largest index and often the most complete results. Your searches are tied to your Google account and activity and used to personalise results and ads."],
+      ["Bing", "Microsoft's own index, with Copilot answers. Searches are used for personalised ads and linked to your Microsoft account when you are signed in."],
+      ["Brave Search", "Its own independent index, not borrowed from Google or Bing. Does not build user profiles; shows anonymous ads in the results."],
+      ["Kagi", "A paid search engine: you pay a subscription instead of seeing ads, and it does not track you. Lets you raise, lower or block sites in your results. Searching needs a signed-in Kagi account; there is a short free trial."],
+      ["Startpage", "Google's results, with your query passed on without your IP address or cookies. Owned by the advertising company System1."],
+      ["Ecosia", "Results from Bing and Google; its profits go to planting trees. Says it anonymises searches within a week and builds no lasting profiles."],
+      ["Qwant", "A French search engine under EU privacy law. Results come from its own index and Bing; ads depend on the query, not on a profile of you."],
+      ["Mojeek", "A British search engine with its own crawler and index, not taken from Google or Bing. Does not track you. The index is smaller, so results can be less complete."],
+      ["Perplexity", "Answers your question in its own words and lists the pages it used. Good for questions, less so for finding a known site. Your questions may be used to improve their AI unless you turn this off in your account."],
+      ["Yandex", "Strong with Russian-language queries and services in Russia. Keeps search data for personalisation and ads; as a Russian company it must hand data to authorities when required."],
     ],
-    tP: "Where should your <em>passwords</em> live?", lP: "Lyra can save your sign-ins itself, or you can use a password manager you already trust.",
-    laterP: "A password manager is added from Chrome Web Store after you confirm, and Lyra stops offering to save passwords itself. You can change this in Settings.",
+    tP: "Where should your <em>passwords</em> live?",
     pms: [
-      ["Lyra", "Built in. Your passwords stay on this computer.", "Kept on this computer, encrypted for your Windows account, and filled in only on their own site. No account needed; they do not sync to your other devices."],
-      ["Bitwarden", "Open source and free. Syncs across your devices.", "An open-source password manager with a free plan. Your vault is end-to-end encrypted and syncs across devices and browsers. Needs a Bitwarden account; Lyra adds its extension."],
-      ["Proton Pass", "From Proton. Encrypted, with email aliases.", "From the makers of Proton Mail, based in Switzerland. End-to-end encrypted, syncs across devices, has a free plan and can hide your email address behind aliases. Needs a Proton account; Lyra adds its extension."],
-      ["Don't save", "Lyra won't offer to save passwords.", "Lyra will neither save nor fill in passwords. You can turn this on later in Settings > Passwords."],
+      ["Lyra", "Kept encrypted on this computer and filled in only on their own site. No account needed; with sync they can reach your other devices too."],
+      ["Bitwarden", "An open-source password manager with a free plan. Your vault is end-to-end encrypted and syncs across devices and browsers. Needs a Bitwarden account; Lyra adds its extension."],
+      ["Proton Pass", "From the makers of Proton Mail, based in Switzerland. End-to-end encrypted, syncs across devices, has a free plan and can hide your email address behind aliases. Needs a Proton account; Lyra adds its extension."],
+      ["Don't save", "Lyra will neither save nor fill in passwords. You can turn this on later in Settings > Passwords."],
     ],
+    savedIn: "Saved in {n}", form: ["Sign in", "Email", "Password"], signIn: "Sign in",
     t3: "Bring your <em>bookmarks</em> along?", l3: "Lyra found these browsers on this computer.",
-    l3none: "No other browsers found - a clean start, then.",
+    l3none: "No other browsers found - a clean start, then.", take: "Bring over", taken: "Done", marks: "Bookmarks",
     importedN: (n, b) => n > 0 ? n + " bookmarks came over from " + b + "." : "No bookmarks were found in " + b + ".",
     dTitle: "Make Lyra your default browser", dText: "Links from other apps will open here.", dBtn: "Choose in Windows",
-    t4: "All <em>set</em>", l4: "Enjoy the journey across the web.", finish: "Open Lyra",
-    back: "Back", next: "Continue", skip: "Skip", lang: ["Auto", "English", "Русский"], language: "Language",
+    tY: "Lyra on your <em>phone</em>, too?",
+    lY: "Turn on sync, and your bookmarks and open tabs will be the same on every device; history, settings and passwords too, if you like. Everything is encrypted and kept in your own Google Drive, WebDAV server or cloud folder.",
+    yBtn: "Set up sync", yOn: "Sync is on", yGet: "Get Lyra for Android", yScan: "Point your phone's camera at the code",
+    t4: "Your Lyra is <em>ready</em>", l4: "Just the way you put it together.", finish: "Open Lyra",
+    back: "Back", next: "Continue", lang: ["Auto", "English", "Русский"], language: "Language",
+    addr: "Search or enter address", mail: "Mail", query: "constellation Lyra",
+    results: [["Lyra (constellation) - Wikipedia", "A small constellation of the northern sky. Its brightest star, Vega, forms the Summer Triangle with Deneb and Altair."],
+              ["How to find Lyra in the sky", "On a summer evening look almost straight up: Vega is the brightest star there."],
+              ["The Ring Nebula, M57", "A cloud of glowing gas between two stars of Lyra, visible in a small telescope."],
+              ["The Lyrids: when to watch", "Meteors that seem to come from near Vega, every year in the second half of April."]],
   },
   ru: {
-    t0: "Добро пожаловать в <em>Lyra</em>", l0: "Пара коротких шагов - и браузер настроен под вас. Всё это можно поменять позже в настройках.", b0: "Начать",
-    t1: "Как будет <em>выглядеть</em> Lyra?", l1: "Браузер вокруг этой страницы меняется сразу, пока вы выбираете.",
-    themes: ["Как в Windows", "Светлая", "Тёмная"], densityLabel: "Размер панелей", density: ["Компактный", "Обычный", "Крупный"],
-    t2: "Где будут <em>вкладки</em>?", l2: "Попробуйте каждый вариант - он сразу появится вверху.",
-    layouts: ["Рядом с адресом", "Отдельной строкой", "Сбоку"],
+    t0: "Добро пожаловать в <em>Lyra</em>", l0: "Пара коротких шагов - и браузер настроен под вас. Всё это можно поменять позже в настройках.", b0: "Начать", skip: "Пропустить всё",
+    t1: "Как будет <em>выглядеть</em> Lyra?",
+    themes: ["Как в Windows", "Светлая", "Тёмная"], colorLabel: "Цвет",
+    colors: ["Как в Windows", "Синий", "Фиолетовый", "Розовый", "Красный", "Оранжевый", "Жёлтый", "Зелёный", "Графит", "Индиго"],
+    densityLabel: "Размер панелей", density: ["Компактный", "Обычный", "Крупный"],
+    t2: "Где будут <em>вкладки</em>?",
+    layouts: [["Рядом с адресом", "Всё в одной строке, больше места странице."], ["Отдельной строкой", "Привычный вид: вкладки сверху, адрес под ними."],
+              ["Сбоку", "Удобно, когда вкладок много: видно их названия."]],
     sidebarLabel: "Боковая панель", sidebar: ["Справа", "Слева", "Выключена"],
-    tS: "Какой <em>поисковик</em>?", lS: "Поисковики отличаются и результатами, и тем, что делают с вашими запросами. Вот как устроен каждый.",
-    laterS: "Выбрать другой можно в любой момент: Настройки > Поиск.", more: "Подробнее", less: "Свернуть",
+    tS: "Какой <em>поисковик</em>?",
     engines: [
-      ["DuckDuckGo", "Приватен по умолчанию: без профиля и истории поиска.", "Не ведёт профиль пользователя и не хранит историю поиска. Результаты в основном от Bing; реклама зависит только от самого запроса."],
-      ["Google", "Самые полные результаты. Запросы идут в рекламный профиль.", "Самый большой индекс и чаще всего самые полные результаты. Запросы связываются с аккаунтом Google и вашей активностью и используются для персональной выдачи и рекламы."],
-      ["Bing", "Индекс Microsoft и ответы Copilot. Персональная реклама.", "Собственный индекс Microsoft и ответы Copilot. Запросы используются для персональной рекламы и привязываются к аккаунту Microsoft, если вы вошли."],
-      ["Brave Search", "Собственный независимый индекс. Без профилей.", "Свой независимый индекс, не заимствованный у Google или Bing. Не строит профили пользователей; в выдаче анонимная реклама."],
-      ["Kagi", "Платный, без рекламы и слежки. Нужен аккаунт.", "Платный поисковик: вместо рекламы подписка, и он не следит за вами. Можно поднимать, опускать или скрывать сайты в выдаче. Для поиска нужно войти в аккаунт Kagi; есть короткий бесплатный пробный период."],
-      ["Startpage", "Результаты Google, но без слежки.", "Результаты Google, но запрос уходит туда без вашего IP-адреса и cookie. Принадлежит рекламной компании System1."],
-      ["Ecosia", "Прибыль идёт на посадку деревьев. Результаты Bing и Google.", "Результаты Bing и Google, прибыль идёт на посадку деревьев. По их словам, обезличивает запросы в течение недели и не строит постоянных профилей."],
-      ["Qwant", "Европейский поиск из Франции. Без рекламных профилей.", "Французский поисковик, работает по европейским законам о данных. Результаты из собственного индекса и Bing; реклама зависит от запроса, а не от вашего профиля."],
-      ["Mojeek", "Небольшой собственный индекс. Без слежки.", "Британский поисковик со своим роботом и индексом, не взятым у Google или Bing. Не следит за вами. Индекс меньше, поэтому результаты бывают не такими полными."],
-      ["Perplexity", "Ответы ИИ со ссылками на источники вместо списка сайтов.", "Отвечает на вопрос своими словами и показывает страницы, на которые опирался. Хорош для вопросов, хуже для поиска конкретного сайта. Ваши вопросы могут использоваться для обучения их ИИ, если не отключить это в аккаунте."],
-      ["Яндекс", "Лучший для русскоязычного поиска. Хранит ваши данные.", "Силён в русскоязычных запросах и сервисах по России. Хранит данные поиска для персонализации и рекламы; как российская компания обязан передавать данные властям по требованию."],
+      ["DuckDuckGo", "Не ведёт профиль пользователя и не хранит историю поиска. Результаты в основном от Bing; реклама зависит только от самого запроса."],
+      ["Google", "Самый большой индекс и чаще всего самые полные результаты. Запросы связываются с аккаунтом Google и вашей активностью и используются для персональной выдачи и рекламы."],
+      ["Bing", "Собственный индекс Microsoft и ответы Copilot. Запросы используются для персональной рекламы и привязываются к аккаунту Microsoft, если вы вошли."],
+      ["Brave Search", "Свой независимый индекс, не заимствованный у Google или Bing. Не строит профили пользователей; в выдаче анонимная реклама."],
+      ["Kagi", "Платный поисковик: вместо рекламы подписка, и он не следит за вами. Можно поднимать, опускать или скрывать сайты в выдаче. Для поиска нужно войти в аккаунт Kagi; есть короткий бесплатный пробный период."],
+      ["Startpage", "Результаты Google, но запрос уходит туда без вашего IP-адреса и cookie. Принадлежит рекламной компании System1."],
+      ["Ecosia", "Результаты Bing и Google, прибыль идёт на посадку деревьев. По их словам, обезличивает запросы в течение недели и не строит постоянных профилей."],
+      ["Qwant", "Французский поисковик, работает по европейским законам о данных. Результаты из собственного индекса и Bing; реклама зависит от запроса, а не от вашего профиля."],
+      ["Mojeek", "Британский поисковик со своим роботом и индексом, не взятым у Google или Bing. Не следит за вами. Индекс меньше, поэтому результаты бывают не такими полными."],
+      ["Perplexity", "Отвечает на вопрос своими словами и показывает страницы, на которые опирался. Хорош для вопросов, хуже для поиска конкретного сайта. Ваши вопросы могут использоваться для обучения их ИИ, если не отключить это в аккаунте."],
+      ["Яндекс", "Силён в русскоязычных запросах и сервисах по России. Хранит данные поиска для персонализации и рекламы; как российская компания обязан передавать данные властям по требованию."],
     ],
-    tP: "Где хранить <em>пароли</em>?", lP: "Lyra может сохранять пароли сама, а можно подключить менеджер паролей, которому вы уже доверяете.",
-    laterP: "Менеджер паролей устанавливается из Chrome Web Store после вашего подтверждения, и Lyra перестаёт сама предлагать сохранить пароль. Это можно поменять в настройках.",
+    tP: "Где хранить <em>пароли</em>?",
     pms: [
-      ["Lyra", "Встроенный. Пароли остаются на этом компьютере.", "Хранятся на этом компьютере, зашифрованы для вашей учётной записи Windows и подставляются только на своём сайте. Аккаунт не нужен; на другие устройства не синхронизируются."],
-      ["Bitwarden", "Открытый и бесплатный. Синхронизация между устройствами.", "Менеджер паролей с открытым кодом и бесплатным тарифом. Хранилище зашифровано сквозным шифрованием и синхронизируется между устройствами и браузерами. Нужен аккаунт Bitwarden; Lyra установит его расширение."],
-      ["Proton Pass", "От Proton. Шифрование и почтовые псевдонимы.", "От создателей Proton Mail, Швейцария. Сквозное шифрование, синхронизация между устройствами, есть бесплатный тариф; умеет прятать ваш адрес почты за псевдонимами. Нужен аккаунт Proton; Lyra установит его расширение."],
-      ["Не сохранять", "Lyra не будет предлагать сохранить пароли.", "Lyra не будет ни сохранять, ни подставлять пароли. Включить можно позже: Настройки > Пароли."],
+      ["Lyra", "Хранятся на этом компьютере в зашифрованном виде и подставляются только на своём сайте. Аккаунт не нужен; с синхронизацией могут быть и на других ваших устройствах."],
+      ["Bitwarden", "Менеджер паролей с открытым кодом и бесплатным тарифом. Хранилище зашифровано сквозным шифрованием и синхронизируется между устройствами и браузерами. Нужен аккаунт Bitwarden; Lyra установит его расширение."],
+      ["Proton Pass", "От создателей Proton Mail, Швейцария. Сквозное шифрование, синхронизация между устройствами, есть бесплатный тариф; умеет прятать ваш адрес почты за псевдонимами. Нужен аккаунт Proton; Lyra установит его расширение."],
+      ["Не сохранять", "Lyra не будет ни сохранять, ни подставлять пароли. Включить можно позже: Настройки > Пароли."],
     ],
+    savedIn: "Сохранено в {n}", form: ["Вход", "Почта", "Пароль"], signIn: "Войти",
     t3: "Перенесём ваши <em>закладки</em>?", l3: "Lyra нашла на этом компьютере такие браузеры.",
-    l3none: "Других браузеров не нашлось - начнём с чистого листа.",
+    l3none: "Других браузеров не нашлось - начнём с чистого листа.", take: "Перенести", taken: "Готово", marks: "Закладки",
     importedN: (n, b) => n > 0 ? "Перенесено закладок из " + b + ": " + n + "." : "В " + b + " закладок не нашлось.",
     dTitle: "Сделать Lyra браузером по умолчанию", dText: "Ссылки из других программ будут открываться здесь.", dBtn: "Выбрать в Windows",
-    t4: "Всё <em>готово</em>", l4: "Приятного путешествия по сети.", finish: "Открыть Lyra",
-    back: "Назад", next: "Далее", skip: "Пропустить", lang: ["Авто", "English", "Русский"], language: "Язык",
+    tY: "Lyra есть и на <em>телефоне</em>?",
+    lY: "Включите синхронизацию, и закладки с открытыми вкладками будут одинаковыми на всех устройствах, а по желанию и история, настройки, пароли. Всё шифруется и хранится у вас: на Google Диске, сервере WebDAV или в облачной папке.",
+    yBtn: "Настроить синхронизацию", yOn: "Синхронизация включена", yGet: "Скачать Lyra для Android", yScan: "Наведите на код камеру телефона",
+    t4: "Ваша Lyra <em>готова</em>", l4: "Такая, какой вы её собрали.", finish: "Открыть Lyra",
+    back: "Назад", next: "Далее", lang: ["Авто", "English", "Русский"], language: "Язык",
+    addr: "Поиск или адрес", mail: "Почта", query: "созвездие Лира",
+    results: [["Лира (созвездие) - Википедия", "Небольшое созвездие северного неба. Его самая яркая звезда, Вега, образует с Денебом и Альтаиром летний треугольник."],
+              ["Как найти Лиру на небе", "Летним вечером посмотрите почти прямо вверх: Вега там самая яркая."],
+              ["Туманность Кольцо, M57", "Облако светящегося газа между двумя звёздами Лиры, видно в небольшой телескоп."],
+              ["Лириды: когда смотреть", "Метеоры, которые будто вылетают из окрестностей Веги, каждый год во второй половине апреля."]],
   },
 };
 // ---- Lyra's other languages ----------------------------------------------------------------------
@@ -553,17 +619,176 @@ const s = () => {
   return c.t;
 };
 const $ = (id) => document.getElementById(id);
+const all = (sel, box) => [...(box || document).querySelectorAll(sel)];
+const wait = (ms) => new Promise((r) => setTimeout(r, still ? Math.min(ms, 20) : ms));
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const pressed = (list, at) => list.forEach((b, i) => b.setAttribute("aria-pressed", String(i === at)));
 
 // ---- talking to Lyra ------------------------------------------------------------
 function setup(extra) {
-  location.href = "lyra://setup?language=" + state.lang + "&themeMode=" + state.theme + "&layout=" + state.layout +
+  location.href = "lyra://setup?language=" + state.lang + "&themeMode=" + state.theme + "&accent=" + state.accent + "&layout=" + state.layout +
                   "&density=" + state.density + "&fav=" + (state.fav ? 1 : 0) + "&freq=" + (state.freq ? 1 : 0) +
                   (state.engine >= 0 ? "&engine=" + state.engine : "") + "&pm=" + state.pm + "&sidebar=" + state.sidebar + (extra || "");
 }
 
-// ---- steps ------------------------------------------------------------------------
-const steps = [...document.querySelectorAll(".step")];
-let cur = -1;
+// ---- the little Lyra --------------------------------------------------------------
+const svg = (d) => '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">' + d + "</svg>";
+const mini = $("mini"), phone = $("phone");
+const FAVS = [["W", "#7D8496"], ["Y", "#E0463C"], ["G", "#5A6072"], ["R", "#D9643A"]];
+const tiles = '<div class="favs">' + FAVS.map(([l]) => '<div class="fv">' + l + "</div>").join("") + "</div>";
+mini.innerHTML = '<div class="p nv" id="mNav">' + svg('<path d="M10 3 5 8l5 5"/>') + svg('<path d="m6 3 5 5-5 5"/>') + "</div>" +
+  '<div class="p ad" id="mAddr"><i></i><span></span></div>' +
+  ["#8F8CF2", "#9AA0AD", "#E0463C", "#4A90D9"].map((c, i) => '<div class="p tb' + (i ? "" : " cur") + '" style="--c:' + c + ";--n:" + (i + 1) + '"><i></i><span></span></div>').join("") +
+  '<div class="p nv" id="mWin">' + svg('<path d="M3 8h10"/>') + svg('<rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/>') + svg('<path d="m4 4 8 8M12 4l-8 8"/>') + "</div>" +
+  '<div class="p sb" id="mSide">' + svg('<path d="M4 2.5h8v11l-4-3-4 3z"/>') + svg('<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>') +
+    svg('<rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M8 3v10"/>') + svg('<path d="M8 3v8m-3-3 3 3 3-3M3 13.5h10"/>') + "</div>" +
+  '<div class="p pg" id="mPage"><canvas></canvas>' +
+    '<div class="sc on" data-s="start"><div class="clock"></div><div class="sbox"></div>' + tiles + "</div>" +
+    '<div class="sc res" data-s="search"></div>' +
+    '<div class="sc" data-s="pass"><div class="form"><h3></h3><div class="fld"></div><div class="fld"></div><div class="go"></div></div><div class="chip no"><span class="badge"><b></b></span><span></span></div></div>' +
+    '<div class="sc marks" data-s="marks"><h3></h3><div class="grid"></div></div></div>';
+phone.innerHTML = '<div class="time"></div>' + tiles + '<div class="bar"></div><div class="qr"><canvas></canvas><span></span></div>';
+const tabs = all(".tb", mini), navEl = $("mNav"), addrEl = $("mAddr"), winEl = $("mWin"), sideEl = $("mSide"), pageEl = $("mPage");
+function clocks() {
+  const t = new Date().toLocaleTimeString(uiCode() === "en" ? undefined : uiCode(), { hour: "2-digit", minute: "2-digit" });
+  all(".clock, #phone .time").forEach((e) => { if (e.textContent !== t) e.textContent = t; });
+}
+setInterval(clocks, 5000);
+const put = (e, x, y, w, h) => { e.style.transform = "translate(" + x + "px," + y + "px)"; e.style.width = w + "px"; e.style.height = h + "px"; };
+let G = {}, opened = false, cur = -1;
+function geometry() {
+  const W = innerWidth, H = innerHeight, narrow = W < 740;
+  if (narrow) {
+    // the little Lyra above the questions; none in a window with no room for both
+    const m = Math.max(20, W * .05), none = H < 620, y = 58, h = Math.round(H * .3);
+    G = { narrow, none, lx: m, lw: W - 2 * m, x: m, w: W - 2 * m, y, h, ly: none ? 40 : y + h + 8 };
+    G.lh = H - G.ly;
+  } else {
+    const m = Math.max(32, Math.min(130, W * .065)), lw = Math.max(320, Math.min(460, W * .36)), x = m + lw + Math.max(28, Math.min(90, W * .05));
+    const w = Math.min(W - x - m, 960), h = Math.max(240, Math.min(H - (H < 700 ? 116 : 150), Math.max(380, w * .72)));
+    G = { narrow, lx: m, lw, ly: 0, lh: H, x, w, y: (H - h) / 2, h };
+  }
+  const box = (id, x, y, w, h) => { const e = $(id).style; e.left = x + "px"; e.top = y + "px"; if (w) { e.width = w + "px"; e.height = h + "px"; } };
+  box("left", G.lx, G.ly, G.lw, G.lh);
+  box("calm", G.lx - 120, G.ly - 20, G.lw + 220, G.lh + 40);
+  box("con", G.lx, G.narrow ? -200 : Math.max(30, H * .05));
+  const ps = G.none ? .6 : Math.min(1, (G.h * (G.narrow ? 1.05 : .8)) / 322);
+  phone.style.setProperty("--ps", ps.toFixed(3));
+  // with the code it is never too small for a camera, and grows down from the top in a narrow window
+  phone.style.setProperty("--pq", Math.max(ps, Math.min(1, (H - 100) / 322)).toFixed(3));
+  phone.style.transformOrigin = G.narrow ? "100% 0" : "100% 100%";
+  box("phone", G.narrow ? G.x + G.w - 158 - 10 : Math.min(W - 158 - 14, G.x + G.w - 158 + 34), G.none ? 70 : G.narrow ? G.y + 6 : G.y + G.h - 322 + 36);
+  mini.style.display = G.none ? "none" : "";
+  phone.classList.toggle("lone", !!G.none);
+  mini.classList.toggle("tiny", !opened && G.h < 260);
+  mini.classList.toggle("low", !opened && G.h < 380);
+  // a step taller than its place (a small window, a long language) is drawn smaller
+  // and one that would reach the constellation starts below it.
+  steps.forEach((e, i) => {
+    const top = G.narrow ? 8 : parseFloat(con.style.top) + (i === steps.length - 1 && innerHeight > 620 ? 200 : 100), h = e.offsetHeight;
+    const fit = Math.max(.6, Math.min(1, (G.lh - top - 20) / h));
+    e.style.setProperty("--fit", fit.toFixed(3));
+    e.style.setProperty("--drop", Math.max(0, top - (G.lh - h * fit) / 2).toFixed(1) + "px");
+  });
+}
+// Where everything in the little Lyra lies, for the tab layout, the toolbar size and the sidebar picked.
+function layout() {
+  const bar = [38, 46, 56][state.density], g = [5, 7, 9][state.density], ih = bar - 2 * g, off = state.sidebar === 2, side = off ? 0 : 44, left = state.sidebar === 1;
+  const place = (W, H) => {
+    const cx = left ? side : 0, cw = W - side, win = 78, nav = 48;
+    let top = bar, px = cx + (left ? 0 : 6), pw = cw - 6;
+    put(winEl, W - win - 4, 0, win, bar); put(navEl, 4, 0, nav, bar);
+    if (state.layout === 0) {
+      const aw = Math.max(110, Math.min(300, W * .24)), x0 = nav + 18 + aw, tw = Math.min(180, (W - win - 14 - x0) / 4);
+      put(addrEl, nav + 10, g, aw, ih);
+      tabs.forEach((t, i) => put(t, x0 + i * tw, g, tw - 5, ih));
+    } else if (state.layout === 1) {
+      const tw = Math.min(210, (W - win - 20) / 4);
+      tabs.forEach((t, i) => put(t, 8 + i * tw, g, tw - 5, ih));
+      put(navEl, 4, bar, nav, bar - g); put(addrEl, nav + 10, bar, W - nav - 20, ih);
+      top = 2 * bar - g;
+    } else {
+      const tw = W < 560 ? 104 : Math.min(210, W * .23);
+      put(addrEl, nav + 10, g, W - nav - win - 24, ih);
+      tabs.forEach((t, i) => put(t, cx + 8, bar + i * (ih + 5), tw - 8, ih));
+      px = cx + tw + 6; pw = cw - tw - 6 - (left || off ? 6 : 0);
+    }
+    put(sideEl, off ? W : left ? 0 : W - side, top, 44, H - top);
+    sideEl.style.opacity = off ? 0 : 1;
+    const ph = H - top - 6;
+    put(pageEl, px, top, pw, ph);
+    return { x: px, y: top, r: W - px - pw, b: 6 };
+  };
+  const box = (x, y, w, h) => { const e = mini.style; e.left = x + "px"; e.top = y + "px"; e.width = w + "px"; e.height = h + "px"; };
+  if (!opened) { place(G.w, G.h); box(G.x, G.y, G.w, G.h); return; }
+  // At the end its page grows over the whole of this one; its own tabs and toolbar pass out over the edges.
+  const p = place(innerWidth, innerHeight), W = innerWidth + p.x + p.r, H = innerHeight + p.y + p.b;
+  const o = place(W, H);
+  box(-o.x, -o.y, W, H);
+}
+function scene(name) { all(".sc", pageEl).forEach((e) => e.classList.toggle("on", e.dataset.s === name)); }
+function miniStars() {      // the night sky of the start page, a still one
+  const c = pageEl.querySelector("canvas"), w = Math.max(innerWidth, screen.width || 0), h = Math.max(innerHeight, screen.height || 0);
+  if (c.width === w && c.height === h) return;
+  c.width = w; c.height = h;
+  const x = c.getContext("2d");
+  x.fillStyle = "#8A90A8";
+  for (let i = 0; i < w * h / 4200; i++) {
+    x.globalAlpha = .25 + Math.random() * .55;
+    x.beginPath(); x.arc(Math.random() * w, Math.random() * h, .5 + Math.random() * .8, 0, 7); x.fill();
+  }
+}
+
+// ---- the colours --------------------------------------------------------------------
+const ACCENTS = ["", "#0A7CFF", "#7A52CC", "#C2389E", "#D13438", "#C25E0A", "#9A7B00", "#2C8A3E", "#69707A", ""];
+const WINDOWS_ACCENT = "#" + (/^[0-9a-f]{6}$/i.test(q.get("wacc") || "") ? q.get("wacc") : "0067C0");
+const lightNow = () => state.theme === 1 || (state.theme === 0 && !systemDark);
+const accentColor = (i) => i === 0 ? WINDOWS_ACCENT : ACCENTS[i] || "var(--brand)";
+function accent() {
+  const c = accentColor(state.accent);
+  root.style.setProperty("--accent", c);
+  // dark words on a light accent (the one of Windows can be any colour)
+  const n = c[0] === "#" ? parseInt(c.slice(1), 16) : 0, lum = (.3 * (n >> 16) + .59 * (n >> 8 & 255) + .11 * (n & 255)) / 255;
+  root.style.setProperty("--on-accent", lum > .62 ? "#1E2233" : "#F7F3EA");
+}
+// The new paper spreads as a disc from the sun or the moon that was picked.
+function paper(from) {
+  const was = root.dataset.theme, now = lightNow() ? "light" : "dark";
+  if (was === now) return;
+  const back = $("back");
+  back.style.background = getComputedStyle(root).getPropertyValue("--paper");
+  root.dataset.theme = now;
+  sky.draw();
+  const color = getComputedStyle(root).getPropertyValue("--paper");
+  if (still || !from) { back.style.background = color; $("dawn").textContent = ""; return; }
+  const r = from.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) / 300 + .05, d = document.createElement("i");
+  d.style.cssText = "left:" + x + "px;top:" + y + "px;background:" + color;
+  $("dawn").appendChild(d);
+  d.animate([{ transform: "scale(.1)" }, { transform: "scale(" + far + ")" }], { duration: 900, easing: "cubic-bezier(.5,0,.15,1)", fill: "forwards" })
+    .finished.then(() => { if (root.dataset.theme === now) back.style.background = color; d.remove(); });
+}
+
+// ---- the constellation: six stars, seven lines; every step reaches the next star --------
+const STARS = [[6, 24], [20, 5], [38, 28], [63, 38], [104, 66], [82, 71]];
+const LINES = [[0, 1, 2], [1, 2, 3], [2, 0, 4], [2, 3, 4], [3, 4, 5], [4, 5, 6], [5, 2, 7]];   // from, to, drawn from this step on
+const con = $("con");
+con.innerHTML = LINES.map(([a, b]) => '<line pathLength="1" x1="' + STARS[a][0] + '" y1="' + STARS[a][1] + '" x2="' + STARS[b][0] + '" y2="' + STARS[b][1] + '"/>').join("") +
+  STARS.map(([x, y], i) => i ? '<circle class="s" cx="' + x + '" cy="' + y + '" r="2.8"/>'
+    : '<path class="s" d="M6 15Q7.6 22.4 15 24Q7.6 25.6 6 33Q4.4 25.6 -3 24Q4.4 22.4 6 15Z"/>').join("");
+function constellation(n, was) {
+  const last = steps.length;
+  con.style.transitionDelay = was === 0 ? ".7s" : "0s";
+  con.classList.toggle("on", n > 0);
+  con.classList.toggle("big", n === last && !G.narrow && innerHeight > 620);
+  const at = n === last ? 9 : Math.max(0, n - 1);
+  all(".s", con).forEach((e, i) => e.setAttribute("class", "s" + (i === at ? " now" : i < at ? " past" : "")));
+  all("line", con).forEach((e, i) => e.classList.toggle("on", n >= LINES[i][2]));
+  if (n === last && !still)
+    all(".s", con).forEach((e, i) => e.animate([{ transform: "scale(1)" }, { transform: "scale(2.2)" }, { transform: "scale(1)" }], { duration: 900, delay: 350 + i * 110, easing: "ease-in-out" }));
+}
+
+// ---- the first screen's star --------------------------------------------------------
 // The star of the wordmark on the first screen. It turns up as a small soft star in flowing
 // colour, spins into place, then two of its rays stretch into the L and its facets show.
 function starIn() {
@@ -601,86 +826,188 @@ function starIn() {
   frame(t0); requestAnimationFrame(frame);
 }
 
+// It flies off and becomes the first star of the constellation, and comes back the same way.
+function starFly(home) {
+  const star = $("star");
+  star.getAnimations().forEach((a) => a.cancel());
+  star.style.opacity = home ? 1 : 0;
+  if (still || G.narrow) return;
+  const a = $("lyra").getBoundingClientRect(), c = con.getBoundingClientRect(), k = Math.min(a.width / 394, a.height / 210);
+  const ox = a.left + (a.width - 394 * k) / 2 + 44.5 * k, oy = a.top + (a.height - 210 * k) / 2 + 146 * k;
+  const dx = (parseFloat(con.style.left) + 6 - ox) / k, dy = (parseFloat(con.style.top) + 24 - oy) / k, to = "translate(" + dx + "px," + dy + "px) scale(.05) rotate(-360deg)";
+  star.animate([{ transform: "none", opacity: 1 },
+                { transform: "translate(" + dx * .45 + "px," + (dy * .2 + 36) + "px) scale(.42) rotate(-120deg)", opacity: 1, offset: .5 },
+                { transform: to, opacity: 1, offset: .97 }, { transform: to, opacity: 0 }],
+               { duration: 1150, easing: "cubic-bezier(.6,0,.2,1)", direction: home ? "reverse" : "normal" });
+}
+
+// ---- the steps ----------------------------------------------------------------------
+const steps = all(".step");
+const SYNC = steps.findIndex((e) => e.dataset.s === "sync") + 1, PASS = steps.findIndex((e) => e.dataset.s === "pass") + 1;
+let run = 0;      // a scene of an earlier step stops when this moves on
 function go(n) {
-  n = Math.max(0, Math.min(steps.length - 1, n));
-  if (n === cur) return;
-  steps.forEach((el, i) => {
-    el.classList.toggle("on", i === n);
-    el.classList.toggle("past", i < n);
-  });
-  cur = n;
+  n = Math.max(0, Math.min(steps.length, n));
+  if (n === cur || opened) return;
+  root.classList.remove("warm");
+  const was = cur;
+  cur = n; run++;
+  $("left").style.setProperty("--dir", n > was ? 1 : -1);
+  $("hello").classList.toggle("on", n === 0);
+  $("lyra").classList.toggle("go", n === 0);
+  if (n === 0 && was < 0) { if (!still) starIn(); }
+  else if (n === 0) starFly(true);
+  else if (was === 0) starFly(false);
+  else if (was < 0) $("star").style.opacity = 0;
+  steps.forEach((e, i) => { e.style.setProperty("--wait", was === 0 ? ".5s" : ".18s"); e.classList.toggle("on", i === n - 1); });
+  mini.style.setProperty("--rise", was === 0 ? ".4s" : "0s");
+  mini.classList.toggle("on", n > 0);
+  root.classList.toggle("last", n === steps.length);
+  constellation(n, was);
   sky.target = n;
-  if (n === 0 && !$("lyra").classList.contains("go")) { $("lyra").classList.add("go"); if (!document.documentElement.classList.contains("still")) starIn(); }
-  const stars = $("pstars").children;
-  for (let i = 0; i < stars.length; i++) {
-    stars[i].setAttribute("class", i < n ? "past" : i === n ? "now" : "");
-    stars[i].setAttribute("r", i === n ? 5 : 3.5);
-  }
-  $("pfill").setAttribute("stroke-dashoffset", 216 - 216 * n / (steps.length - 1));
-  const focus = steps[n].querySelector(".primary");
-  if (focus) setTimeout(() => focus.focus({ preventScroll: true }), 350);
+  $("calm").style.opacity = n ? "" : 0;
+  const name = n ? steps[n - 1].dataset.s || "start" : "start";
+  scene(name === "sync" ? "start" : name);
+  phone.classList.toggle("on", name === "sync");
+  phone.classList.remove("scan");
+  addressRests();
+  if (name === "search") searching();
+  if (name === "pass") filling();
+  if (name === "sync") { sending(); location.href = "lyra://welcome-syncstate"; }
+  if (n) all(".seg, .rows", steps[n - 1]).forEach((b) => b.sync && b.sync());
+  const focus = (n ? steps[n - 1] : $("hello")).querySelector(".primary");
+  setTimeout(() => { if (cur === n) focus.focus({ preventScroll: true }); }, 350);
 }
-for (let i = 0; i < steps.length; i++) {
-  const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-  c.setAttribute("cx", 8 + i * 216 / (steps.length - 1)); c.setAttribute("cy", 8); c.setAttribute("r", 3.5);
-  $("pstars").appendChild(c);
-}
-const pmStep = steps.findIndex((s) => s.querySelector("#pms"));
 function next() {
-  if (cur === pmStep) setup("&live=1&pmInstall=1");   // the extension added, the other one off
+  if (cur === steps.length) return finish();
+  const leaving = cur;
   go(cur + 1);
+  if (leaving === PASS) setup("&live=1&pmInstall=1");   // the extension added, the other one off
 }
-document.querySelectorAll("[data-next]").forEach((b) => b.addEventListener("click", next));
-document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", () => go(cur - 1)));
-$("finish").addEventListener("click", () => setup("&done=1"));
+let finishing = false;
+async function finish() {            // the little Lyra opens over the page, then the start page comes
+  if (finishing) return;
+  finishing = true; run++;
+  root.classList.add("leaving");
+  if (!G.none && !still && cur === steps.length) {
+    root.classList.add("opening"); mini.classList.add("full"); opened = true;
+    layout();
+    await wait(1180);
+  } else await wait(320);
+  setup("&done=1");
+}
+all("[data-next]").forEach((b) => b.addEventListener("click", next));
+all("[data-back]").forEach((b) => b.addEventListener("click", () => go(cur - 1)));
+$("finish").addEventListener("click", finish);
+$("skip").addEventListener("click", finish);
+// the ring around a focused button only for those who use the keys
+document.addEventListener("keydown", (e) => { if (e.key === "Tab" || e.key.startsWith("Arrow")) root.classList.add("keys"); }, true);
+document.addEventListener("pointerdown", () => root.classList.remove("keys"), true);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && document.activeElement && document.activeElement.tagName === "BUTTON") return;
-  if (e.key === "Enter" || e.key === "ArrowRight") { cur === steps.length - 1 ? setup("&done=1") : next(); }
-  else if (e.key === "ArrowLeft") go(cur - 1);
+  const at = document.activeElement;
+  if (at && at.tagName === "SELECT") return;
+  if (e.key === "Enter" && at && at.tagName === "BUTTON") return;
+  if (e.key === "Enter" || e.key === "ArrowRight") next();
+  else if (e.key === "ArrowLeft" || e.key === "Escape") go(cur - 1);
 });
 
-// ---- choices ----------------------------------------------------------------------
-function mockHtml(kind, light) {
-  // the sidebar's strip of icons beside the page, as chosen below the tab layouts
-  const strip = '<div class="strip"><i></i><i></i><i></i></div>';
-  const page = '<div class="lines"><i></i><i></i><i></i></div>';
-  const lines = state.sidebar === 1 ? strip + page : state.sidebar === 0 ? page + strip : page;
-  const cls = "mock" + (light ? " light" : "");
-  if (kind === "compact") return '<div class="' + cls + '"><div class="top"><span class="tab cur"></span><span class="tab"></span><span class="addr"></span></div><div class="body">' + lines + '</div></div>';
-  if (kind === "row") return '<div class="' + cls + '"><div class="top"><span class="tab cur"></span><span class="tab"></span><span class="tab"></span></div><div class="row2"><span class="addr"></span></div><div class="body">' + lines + '</div></div>';
-  if (kind === "side") return '<div class="' + cls + '"><div class="top"><span class="addr"></span></div><div class="body"><div class="side"><span class="tab cur"></span><span class="tab"></span><span class="tab"></span></div>' + lines + '</div></div>';
-  return "";
+// ---- what the little Lyra acts out -----------------------------------------------------
+function addressRests() {
+  addrEl.querySelector("span").textContent = s().addr;
+  addrEl.querySelector("i").style.removeProperty("--c");
 }
-function themeMock(i) {
-  const kind = ["compact", "row", "side"][state.layout] || "compact";
-  if (i === 0) {
-    return '<div class="mock split"><div class="half l">' + mockHtml(kind, true) + '</div><div class="half d">' + mockHtml(kind, false) + '</div></div>';
-  }
-  return mockHtml(kind, i === 1);
+const COLORS = ["#DE5833", "#4285F4", "#0C8484", "#FB542B", "#E8A200", "#6573FF", "#2E9E5B", "#5C97FF", "#7AB93C", "#20808D", "#FC3F1D"];
+const PERPLEXITY = 9;
+async function searching() {
+  const me = ++run, t = s(), text = addrEl.querySelector("span"), box = pageEl.querySelector(".res");
+  addrEl.querySelector("i").style.setProperty("--c", COLORS[state.engine] || "var(--ink3)");
+  box.classList.remove("show");
+  // Perplexity answers, the others list sites
+  box.innerHTML = (state.engine === PERPLEXITY ? [["", t.results[0][1]]].concat(t.results.map((r) => [r[0], ""])) : t.results)
+    .map(([a, b], i) => '<div style="--n:' + i + '">' + (a ? "<b>" + esc(a) + "</b>" : "") + (b ? "<p>" + esc(b) + "</p>" : "") + "</div>").join("");
+  const letters = [...t.query];
+  if (!still) for (let i = 1; i <= letters.length; i++) { text.textContent = letters.slice(0, i).join(""); await wait(34); if (me !== run) return; }
+  text.textContent = t.query;
+  await wait(120);
+  if (me === run) box.classList.add("show");
 }
-function renderCards(boxId, count, pressed, picture, labels, onPick) {
-  const box = $(boxId);
-  box.textContent = "";
-  for (let i = 0; i < count; i++) {
-    const b = document.createElement("button");
-    b.className = "card"; b.type = "button";
-    b.setAttribute("aria-pressed", String(pressed === i));
-    b.innerHTML = picture(i) + '<span class="name"></span>';
-    b.querySelector(".name").textContent = labels[i];
-    b.addEventListener("click", () => onPick(i));
-    box.appendChild(b);
-  }
+async function filling() {
+  const me = ++run, t = s(), f = all(".fld", pageEl), chip = pageEl.querySelector(".chip"), none = state.pm === 3;
+  f.forEach((e, i) => { e.classList.remove("f"); e.textContent = t.form[i + 1]; });
+  chip.classList.add("no");
+  if (none) return;
+  await wait(420); if (me !== run) return;
+  chip.querySelector(".badge").replaceWith(pmBadge(state.pm));
+  chip.lastChild.textContent = t.savedIn.replace("{n}", t.pms[state.pm][0]);
+  chip.classList.remove("no");
+  await wait(620); if (me !== run) return;
+  f[0].classList.add("f"); f[0].textContent = "vega@example.com";
+  await wait(130); if (me !== run) return;
+  f[1].classList.add("f"); f[1].textContent = "\u2022".repeat(12);
 }
-function renderSeg(boxId, labels, pressed, onPick) {
-  const box = $(boxId);
-  box.textContent = "";
-  labels.forEach((label, i) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.textContent = label;
-    b.setAttribute("aria-pressed", String(pressed === i));
-    b.addEventListener("click", () => onPick(i));
-    box.appendChild(b);
+// a coloured tile flies from one box to another in an arc
+function fly(from, to, letter, color, size) {
+  const n = document.createElement("div"), k = to.width / size, dx = from.left - to.left + (from.width - to.width) / 2, dy = from.top - to.top + (from.height - to.height) / 2;
+  n.className = "fly"; n.textContent = letter;
+  n.style.cssText = "left:" + to.left + "px;top:" + to.top + "px;width:" + to.width + "px;height:" + to.height + "px;background:" + color + ";font-size:" + Math.round(13 * k) + "px";
+  document.body.appendChild(n);
+  const lift = Math.min(70, Math.hypot(dx, dy) * .16);
+  return n.animate([{ transform: "translate(" + dx + "px," + dy + "px) scale(.6)", opacity: 0 },
+                    { transform: "translate(" + dx * .72 + "px," + (dy * .72 - lift) + "px) scale(.95)", opacity: 1, offset: .3 },
+                    { transform: "translate(" + dx * .2 + "px," + (dy * .2 - lift * .7) + "px) scale(1.06)", opacity: 1, offset: .72 },
+                    { transform: "none", opacity: 1 }], { duration: 900, easing: "cubic-bezier(.45,.05,.2,1)" }).finished.then(() => n.remove());
+}
+async function sending() {           // the favorites go over to the phone
+  const me = ++run, here = all(".fv", pageEl), there = all(".fv", phone);
+  const land = (e, i) => { e.style.background = FAVS[i][1]; e.style.color = "#fff"; e.style.opacity = 1; };
+  here.forEach((e, i) => { e.style.background = FAVS[i][1]; e.style.color = "#fff"; });
+  if (still || G.none) return there.forEach(land);
+  there.forEach((e) => { e.style.background = e.style.color = ""; e.style.opacity = .5; });
+  await wait(1500);
+  there.forEach(async (e, i) => {
+    await wait(i * 110); if (me !== run) return land(e, i);
+    await fly(here[i].getBoundingClientRect(), e.getBoundingClientRect(), FAVS[i][0], FAVS[i][1], 30);
+    land(e, i);
   });
+}
+function qrCode() {                  // the address of Lyra for Android: "<size>.<hex, row by row>"
+  const m = /^(\d+)\.([0-9a-f]+)$/.exec(q.get("qr") || "");
+  $("yGet").hidden = !m;
+  if (!m) return;
+  const n = +m[1], c = phone.querySelector("canvas"), x = c.getContext("2d");
+  c.width = c.height = n * 4;
+  for (let i = 0; i < n * n; i++) if (parseInt(m[2][i >> 2] || "0", 16) >> (3 - (i & 3)) & 1) x.fillRect(i % n * 4, Math.floor(i / n) * 4, 4, 4);
+}
+
+// ---- choices ----------------------------------------------------------------------
+function choices(id, html, now, pick) {     // buttons in `id`; `pick(index)` after a click
+  const box = $(id);
+  box.innerHTML = html;
+  const list = all("button", box);
+  pressed(list, now);
+  list.forEach((b, i) => { b.type = "button"; b.addEventListener("click", () => { pressed(list, i); if (box.sync) box.sync(); pick(i, b); }); });
+  return list;
+}
+function seg(id, names, key) {
+  const box = $(id), list = choices(id, "<b></b>" + names.map((n) => "<button>" + esc(n) + "</button>").join(""), state[key], (i) => { state[key] = i; layout(); setup("&live=1"); });
+  const knob = box.firstChild;
+  box.sync = () => { const e = list[state[key]]; if (!e) return; knob.style.width = e.offsetWidth + "px"; knob.style.transform = "translateX(" + e.offsetLeft + "px)"; };
+  box.sync();
+}
+function rows(id, items, key, pick) {       // items: [picture (an element or its HTML), name, text]
+  const box = $(id);
+  const list = choices(id, '<div class="hl"></div>' + items.map(([p, t, d]) => '<button class="row">' + (typeof p === "string" ? p : '<span class="badge"></span>') +
+    '<div><div class="t">' + esc(t) + '</div><div class="d"><span>' + esc(d) + "</span></div></div></button>").join(""), state[key], (i) => { state[key] = i; pick(i); setup("&live=1"); });
+  items.forEach(([p], i) => { if (typeof p !== "string") list[i].querySelector(".badge").replaceWith(p); });
+  // The light goes to where the chosen row will be once the others have closed: measured without transitions.
+  box.sync = () => {
+    const hl = box.firstChild, texts = all(".d", box), row = list[state[key]];
+    hl.style.display = row ? "" : "none";
+    if (!row) return;
+    const heads = list.map((b) => b.offsetHeight - b.querySelector(".d").offsetHeight), open = texts[state[key]].firstChild.scrollHeight;
+    hl.style.transform = "translateY(" + heads.slice(0, state[key]).reduce((a, b) => a + b, 0) + "px)";
+    hl.style.height = Math.max(heads[state[key]] + open, row.firstChild.offsetHeight + 24) + "px";
+  };
+  box.sync();
 }
 // Each search engine's own site icon from Lyra's icon cache; Lyra fetches a missing one once
 // (lyra://favicons), until then the coloured letter stays.
@@ -706,155 +1033,123 @@ function engineIcon(box, url, attempt) {
   };
   img.src = ICONS + key + ".png" + (attempt ? "?r=" + attempt : "");
 }
-// A soft fade at the bottom while there is more of the list below (short windows).
-function edgeFade() {
-  const box = $("engines");
-  const more = () => box.classList.toggle("more-below", box.scrollHeight - box.clientHeight - box.scrollTop > 14);
-  if (!box.dataset.fade) {
-    box.dataset.fade = "1";
-    box.addEventListener("scroll", more);
-    addEventListener("resize", more);
-    box.addEventListener("transitionend", more);
-  }
-  setTimeout(more, 50);
+const PM_COLORS = ["#121626", "#175DDC", "#6D4AFF", "#8A8F9C"], PM_SITES = ["", "https://bitwarden.com/", "https://proton.me/pass", ""];
+function pmBadge(i) {
+  const b = document.createElement("span"), name = s().pms[i][0];
+  b.className = "badge"; b.style.setProperty("--c", PM_COLORS[i]);
+  b.innerHTML = "<b></b>";
+  if (i === 0) { const img = new Image(); img.src = "lyra-icon.png"; img.className = "own"; b.appendChild(img); }
+  else { b.firstChild.textContent = i === 3 ? "\u2013" : name[0]; if (PM_SITES[i]) engineIcon(b, PM_SITES[i], 0); }
+  return b;
 }
-const lightNow = () => state.theme === 1 || (state.theme === 0 && !systemDark);
+const picture = (d) => '<svg viewBox="0 0 46 32" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="1" y="1" width="44" height="30" rx="5"/>' + d + "</svg>";
+const LAYOUTS = [picture('<path d="M1 9.500h44M6 5.300h12M22 5.300h7M32 5.300h7"/>'), picture('<path d="M1 15h44M1 8h44M6 4.700h7M17 4.700h7M28 4.700h7M6 11.500h32"/>'),
+                 picture('<path d="M1 8.500h44M15 8.500V31M5 14h6M5 19h6M5 24h6M6 4.800h32"/>')];
+function aboutEngine(quiet) {
+  const span = $("about").firstChild, e = s().engines[state.engine], text = e ? e[1] : "";
+  if (quiet) { span.textContent = text; return; }
+  span.classList.add("out");
+  setTimeout(() => { span.textContent = text; span.classList.remove("out"); }, 130);
+}
+// A headline in words, each in a box of its own that it rises from.
+function headline(id, html) {
+  const box = document.createElement("div");
+  box.innerHTML = html;          // our own strings, with an <em>
+  let i = 0;
+  const words = (text, em) => text.split(/(\s+)/).map((x) => /\S/.test(x) ? '<span class="w"><span style="--i:' + i++ + '">' + (em ? "<em>" + esc(x) + "</em>" : esc(x)) + "</span></span>" : x).join("");
+  $(id).innerHTML = [...box.childNodes].map((n) => words(n.textContent, n.nodeName === "EM")).join("");
+  $(id).setAttribute("aria-label", box.textContent);
+}
 
 function render() {
   const t = s();
-  document.documentElement.lang = uiCode();
-  for (const id of ["l0", "b0", "l1", "densityLabel", "l2", "sidebarLabel", "lS", "laterS", "l4", "finish", "dTitle", "dText", "dBtn"])
-    $(id).textContent = t[id];
-  for (const id of ["t0", "t1", "t2", "tS", "tP", "t3", "t4"]) $(id).innerHTML = t[id];   // our own strings, with an <em>
-  // the page takes the theme being picked, as the browser around it does
-  const theme = lightNow() ? "light" : "dark";
-  if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
-  sky.draw();
-  document.querySelectorAll("[data-back]").forEach((b) => (b.textContent = t.back));
-  document.querySelectorAll("[data-next]:not(#b0)").forEach((b) => (b.textContent = t.next));
-  const langBox = $("lang");
-  langBox.setAttribute("aria-label", t.language || "Language");
-  langBox.innerHTML = "";
-  [t.lang[0]].concat(LANGS.map((l) => l[1])).forEach((name, i) => langBox.add(new Option(name, i, false, i === state.lang)));
-  langBox.onchange = () => { state.lang = +langBox.value; loadLang(uiCode(), render); setup("&live=1"); };
-  renderCards("themes", 3, state.theme, themeMock, t.themes, (i) => { state.theme = i; render(); setup("&live=1"); });
-  renderSeg("density", t.density, state.density, (i) => { state.density = i; render(); setup("&live=1"); });
-  renderCards("layouts", 3, state.layout, (i) => mockHtml(["compact", "row", "side"][i], lightNow()), t.layouts,
-              (i) => { state.layout = i; render(); setup("&live=1"); });
-  renderSeg("sidebar", t.sidebar, state.sidebar, (i) => { state.sidebar = i; render(); setup("&live=1"); });
-  // The search-engine, password and import lists change only with the language: picking a toolbar
-  // size or a tab layout rebuilt them all, icons included, while the page was being resized.
-  if (render.lang === uiCode()) return;
-  render.lang = uiCode();
-  // Search engine: the same order as in Settings, each with a plain description
-  const engBox = $("engines");
-  const openNow = new Set([...engBox.querySelectorAll(".eng.open")].map((e) => +e.dataset.i));
-  engBox.textContent = "";
-  const COLORS = ["#DE5833", "#4285F4", "#0C8484", "#FB542B", "#FFB319", "#6573FF", "#2E9E5B", "#5C97FF", "#7AB93C", "#20808D", "#FC3F1D"];
+  root.lang = uiCode();
+  for (const id of ["l0", "b0", "skip", "colorLabel", "densityLabel", "sidebarLabel", "lY", "yBtn", "yOn", "yGet", "l4", "finish", "dTitle", "dText", "dBtn"]) $(id).textContent = t[id];
+  for (const id of ["t0", "t1", "t2", "tS", "tP", "t3", "tY", "t4"]) headline(id, t[id]);
+  all("[data-back]").forEach((b) => (b.textContent = t.back));
+  all("[data-next]:not(#b0)").forEach((b) => (b.textContent = t.next));
+  const lang = $("lang");
+  lang.setAttribute("aria-label", t.language || "Language");
+  lang.innerHTML = "";
+  [t.lang[0]].concat(LANGS.map((l) => l[1])).forEach((name, i) => lang.add(new Option(name, i, false, i === state.lang)));
+  lang.onchange = () => { state.lang = +lang.value; loadLang(uiCode(), () => { render(); fit(); }); setup("&live=1"); };
+
+  choices("themes", t.themes.map((n, i) => '<button class="moon"><i class="' + ["both", "day", "night"][i] + '"></i>' + esc(n) + "</button>").join(""), state.theme,
+          (i, b) => { state.theme = i; paper(b.firstChild); setup("&live=1"); });
+  // Lyra's own colour first, then the one of Windows and the rest
+  const order = [9, 0, 1, 2, 3, 4, 5, 6, 7, 8];
+  choices("colors", order.map((a) => '<button' + (a ? "" : ' class="win"') + ' style="--c:' + accentColor(a) + '" title="' + esc(t.colors[a]) + '" aria-label="' + esc(t.colors[a]) + '"></button>').join(""),
+          order.indexOf(state.accent), (i) => { state.accent = order[i]; accent(); setup("&live=1"); });
+  seg("density", t.density, "density");
+  rows("layouts", t.layouts.map(([n, d], i) => [LAYOUTS[i], n, d]), "layout", layout);
+  seg("sidebar", t.sidebar, "sidebar");
+
+  // Search engines, in the order of Settings
   const SITES = ["https://duckduckgo.com/", "https://www.google.com/", "https://www.bing.com/", "https://search.brave.com/",
                  "https://kagi.com/", "https://www.startpage.com/", "https://www.ecosia.org/", "https://www.qwant.com/",
                  "https://www.mojeek.com/", "https://www.perplexity.ai/", "https://yandex.com/"];
-  const CHEVRON = '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5l3 3 3-3"/></svg>';
-  t.engines.forEach(([name, short, full], i) => {
-    const c = document.createElement("div");
-    c.className = "eng" + (openNow.has(i) ? " open" : ""); c.tabIndex = 0; c.dataset.i = i;
-    c.setAttribute("role", "button");
-    c.setAttribute("aria-pressed", String(state.engine === i));
-    c.style.setProperty("--i", i);
-    c.innerHTML = '<span class="mono" style="background:' + COLORS[i] + '"><b></b></span><span class="txt"><span class="nm"><span></span>' +
-                  '<span class="tick">&#10003;</span></span><span class="sh"></span>' +
-                  '<button type="button" class="more"><span></span>' + CHEVRON + '</button>' +
-                  '<span class="fold"><div><div class="ds"></div></div></span></span>';
-    c.querySelector(".mono b").textContent = name[0];
-    c.querySelector(".nm span").textContent = name;
-    c.querySelector(".sh").textContent = short;
-    c.querySelector(".ds").textContent = full;
-    const more = c.querySelector(".more");
-    const label = () => (more.firstChild.textContent = c.classList.contains("open") ? t.less : t.more);
-    label();
-    more.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const opening = !c.classList.contains("open");
-      engBox.querySelectorAll(".eng.open").forEach((o) => { if (o !== c) { o.classList.remove("open"); o.querySelector(".more span").textContent = t.more; } });
-      c.classList.toggle("open", opening);
-      label();
-      if (opening) setTimeout(() => c.scrollIntoView({ block: "nearest", behavior: "smooth" }), 320);   // a long one stays in view
-    });
-    const pick = () => {
-      if (state.engine === i) return;
-      state.engine = i;
-      engBox.querySelectorAll(".eng").forEach((e) => e.setAttribute("aria-pressed", String(+e.dataset.i === i)));
-      setup("&live=1");
-    };
-    c.addEventListener("click", pick);
-    c.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); pick(); } });
-    engineIcon(c.querySelector(".mono"), SITES[i], 0);
-    engBox.appendChild(c);
-  });
-  edgeFade();
+  choices("engines", t.engines.map(([n], i) => '<button><span class="badge" style="--c:' + COLORS[i] + '"><b>' + esc(n[0]) + "</b></span>" + esc(n) + "</button>").join(""), state.engine,
+          (i) => { if (state.engine === i) return; state.engine = i; aboutEngine(); searching(); setup("&live=1"); })
+    .forEach((b, i) => engineIcon(b.firstChild, SITES[i], 0));
+  aboutEngine(true);
 
-  // Passwords
-  $("lP").textContent = t.lP; $("laterP").textContent = t.laterP;
-  const pmBox = $("pms");
-  const pmOpen = new Set([...pmBox.querySelectorAll(".eng.open")].map((e) => +e.dataset.i));
-  pmBox.textContent = "";
-  const PM_COLORS = ["#7C5CFF", "#175DDC", "#6D4AFF", ""];
-  const PM_SITES = ["", "https://bitwarden.com/", "https://proton.me/pass", ""];
-  t.pms.forEach(([name, short, full], i) => {
-    const c = document.createElement("div");
-    c.className = "eng" + (pmOpen.has(i) ? " open" : ""); c.tabIndex = 0; c.dataset.i = i;
-    c.setAttribute("role", "button");
-    c.setAttribute("aria-pressed", String(state.pm === i));
-    c.style.setProperty("--i", i);
-    c.innerHTML = '<span class="mono"><b></b></span><span class="txt"><span class="nm"><span></span>' +
-                  '<span class="tick">&#10003;</span></span><span class="sh"></span>' +
-                  '<button type="button" class="more"><span></span>' + CHEVRON + '</button>' +
-                  '<span class="fold"><div><div class="ds"></div></div></span></span>';
-    const mono = c.querySelector(".mono");
-    if (i === 0) { const img = new Image(); img.src = "lyra-icon.png"; img.className = "own"; mono.appendChild(img); mono.style.background = "#121626"; }
-    else if (i === 3) { mono.classList.add("none"); mono.querySelector("b").textContent = "\u2014"; }
-    else { mono.style.background = PM_COLORS[i]; mono.querySelector("b").textContent = name[0]; engineIcon(mono, PM_SITES[i], 0); }
-    c.querySelector(".nm span").textContent = name;
-    c.querySelector(".sh").textContent = short;
-    c.querySelector(".ds").textContent = full;
-    const more = c.querySelector(".more");
-    const label = () => (more.firstChild.textContent = c.classList.contains("open") ? t.less : t.more);
-    label();
-    more.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const opening = !c.classList.contains("open");
-      pmBox.querySelectorAll(".eng.open").forEach((o) => { if (o !== c) { o.classList.remove("open"); o.querySelector(".more span").textContent = t.more; } });
-      c.classList.toggle("open", opening);
-      label();
-    });
-    const pick = () => {
-      if (state.pm === i) return;
-      state.pm = i;
-      pmBox.querySelectorAll(".eng").forEach((e) => e.setAttribute("aria-pressed", String(+e.dataset.i === i)));
-      setup("&live=1");
-    };
-    c.addEventListener("click", pick);
-    c.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); pick(); } });
-    pmBox.appendChild(c);
-  });
+  rows("pms", t.pms.map(([n, d], i) => [pmBadge(i), n, d]), "pm", filling);
 
-  // Bookmarks import
+  // Bookmarks
   $("l3").textContent = importers.length ? t.l3 : t.l3none;
-  const list = $("importers");
-  list.textContent = "";
-  for (const im of importers) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "chip" + (im.k === importedFrom && imported >= 0 ? " done" : "");
-    b.innerHTML = '<span class="tick">&#10003;</span><span></span>';
-    b.lastChild.textContent = im.n;
-    b.addEventListener("click", () => { location.href = "lyra://welcome-import?from=" + encodeURIComponent(im.k); });
-    list.appendChild(b);
-  }
-  const from = importers.find((im) => im.k === importedFrom);
-  $("note").textContent = imported >= 0 && from ? t.importedN(imported, from.n) : "";
+  $("importers").innerHTML = importers.map((im) => '<div class="row"><span class="badge" style="--c:' + (BROWSERS[im.k] || "#69707A") + '"><b>' + esc(im.n[0]) + '</b></span><div class="t">' + esc(im.n) +
+    '</div><button class="take" type="button">' + esc(im.done ? t.taken : t.take) + "</button></div>").join("");
+  all(".take", $("importers")).forEach((b, i) => {
+    b.classList.toggle("done", !!importers[i].done);
+    b.addEventListener("click", () => { taking = b; location.href = "lyra://welcome-import?from=" + encodeURIComponent(importers[i].k); });
+  });
+  $("note").textContent = "";
   $("defaultBox").style.display = canDefault ? "" : "none";
+
+  // the little Lyra's words
+  [["Lyra"], ["Wikipedia"], ["YouTube"], [t.mail]].forEach(([n], i) => (tabs[i].lastChild.textContent = n));
+  pageEl.querySelector(".sbox").textContent = t.addr;
+  pageEl.querySelector(".form h3").textContent = t.form[0]; pageEl.querySelector(".form .go").textContent = t.signIn;
+  pageEl.querySelector(".marks h3").textContent = t.marks;
+  phone.querySelector(".qr span").textContent = t.yScan;
+  if (!taken) emptyMarks();
+  addressRests(); clocks();
 }
+
+// ---- bookmarks from another browser --------------------------------------------------------
+const BROWSERS = { edge: "#1B7FC4", chrome: "#D9543F", firefox: "#E8742A", brave: "#FB542B", vivaldi: "#D8433F", opera: "#E0303A", yandex: "#FC3F1D" };
+const INKS = ["#7D8496", "#E0463C", "#5A6072", "#4A90D9", "#2F9E5B", "#D98A2B", "#8F6AD6", "#C4577F"];
+let taking = null, taken = false;
+function emptyMarks() {
+  pageEl.querySelector(".marks .grid").innerHTML = INKS.map((c, i) => '<div class="bm wait" style="--c:' + c + ";--l:" + (48 + i * 29 % 44) + '%"><i></i><span></span></div>').join("");
+}
+window.welcomeImported = (key, count, titles) => {      // Lyra's answer to lyra://welcome-import
+  const im = importers.find((x) => x.k === key), t = s(), b = taking;
+  if (!im) return;
+  $("note").textContent = t.importedN(count, im.n);
+  if (count <= 0) return;
+  im.done = taken = true;
+  if (b) { b.textContent = t.taken; b.classList.add("done"); }
+  emptyMarks();
+  const from = b && b.isConnected ? b.parentNode.querySelector(".badge").getBoundingClientRect() : null;
+  all(".bm", pageEl).forEach(async (e, i) => {
+    const title = titles[i];
+    if (!title) { e.style.visibility = "hidden"; return; }
+    const icon = e.firstChild, letter = [...title][0].toUpperCase();
+    const land = () => { icon.textContent = letter; e.lastChild.textContent = title; e.classList.remove("wait"); };
+    if (still || G.none || !from) return land();
+    await wait(i * 70);
+    await fly(from, icon.getBoundingClientRect(), letter, INKS[i], 26);
+    land();
+  });
+};
 $("dBtn").addEventListener("click", () => setup("&live=1&defaultBrowser=1"));
+
+// ---- synchronization ------------------------------------------------------------------------
+$("yBtn").addEventListener("click", () => { location.href = "lyra://welcome-sync"; });
+$("yGet").addEventListener("click", () => phone.classList.toggle("scan"));
+window.welcomeSync = (on) => { $("yBtn").hidden = !!on; $("yOn").hidden = !on; };      // Lyra's answer to lyra://welcome-syncstate
+addEventListener("focus", () => { if (cur === SYNC && !finishing) location.href = "lyra://welcome-syncstate"; });
 
 // ---- the sky ------------------------------------------------------------------------
 // The website's star chart: uneven ink dots, a few four-pointed sparks and pencilled crosses,
@@ -876,7 +1171,7 @@ const sky = (function () {
   box.innerHTML = LAYERS.map(() => "<div></div>").join("");
   const divs = [...box.children];
   const rnd = (a, b) => a + Math.random() * (b - a);
-  let tiles = null, theme = "", timer = 0, urls = [];
+  let tiles = null, theme = "", timer = 0;
   function blob(r) { // an uneven dot, the way a pen leaves it
     const pts = [];
     for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, rr = r * rnd(.78, 1.15); pts.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
@@ -907,20 +1202,18 @@ const sky = (function () {
       cx.beginPath(); s.pts.forEach(([px, py], i) => (i ? cx.lineTo(px, py) : cx.moveTo(px, py))); cx.closePath(); cx.fill();
     }
   }
-  function draw() {
-    const dark = document.documentElement.dataset.theme === "dark";
-    const t = dark ? "d" : "l";
-    if (t === theme) return;
-    // the light theme has fewer stars: a new set for each theme, as the website does
-    theme = t; make(dark);
-    const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#1E2233";
-    const alphaMax = dark ? .85 : .5, dpr = Math.min(2, devicePixelRatio || 1);
-    LAYERS.forEach((L, li) => {
+  const pictures = {};      // per theme: the address of each layer's tile
+  function build(t) {
+    if (pictures[t]) return pictures[t];
+    // the light theme has fewer stars: a set of its own for each theme, as the website does
+    make(t === "d");
+    const alphaMax = t === "d" ? .85 : .5, dpr = Math.min(2, devicePixelRatio || 1);
+    return pictures[t] = Promise.all(LAYERS.map((L, li) => {
       const c = document.createElement("canvas"), T = L.t;
       c.width = c.height = Math.round(T * dpr);
       const cx = c.getContext("2d");
       cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      cx.fillStyle = ink; cx.strokeStyle = ink;
+      cx.fillStyle = cx.strokeStyle = t === "d" ? "#ECE6D8" : "#1E2233";
       for (const s of tiles[li]) {
         cx.globalAlpha = s.a * alphaMax;
         // a star near an edge is drawn again on the other side, so the tiles join without a seam
@@ -930,13 +1223,21 @@ const sky = (function () {
           cx.save(); cx.translate(x, y); cx.rotate(s.rot); star(cx, s); cx.restore();
         }
       }
-      c.toBlob((b) => {
-        if (!b || theme !== t) return;
-        if (urls[li]) URL.revokeObjectURL(urls[li]);
-        urls[li] = URL.createObjectURL(b);
-        divs[li].style.backgroundImage = "url(" + urls[li] + ")";
-        divs[li].style.backgroundSize = T + "px " + T + "px";
-      });
+      return new Promise((done) => c.toBlob((b) => {
+        const url = URL.createObjectURL(b), img = new Image();
+        img.src = url;                       // decoded before it is needed
+        img.decode().catch(() => {}).then(() => done({ url, img }));
+      }));
+    }));
+  }
+  const dark = () => document.documentElement.dataset.theme === "dark";
+  function draw() {
+    const t = dark() ? "d" : "l";
+    if (t === theme) return;
+    theme = t;
+    build(t).then((all) => {
+      if (theme !== t) return;
+      all.forEach((p, li) => { divs[li].style.backgroundImage = "url(" + p.url + ")"; divs[li].style.backgroundSize = LAYERS[li].t + "px " + LAYERS[li].t + "px"; });
     });
     twinkle();
   }
@@ -966,15 +1267,26 @@ const sky = (function () {
   if (!still) setTimeout(shoot, 3500);
   return {
     draw,
-    set target(n) { box.style.transform = "translateX(" + (-n * 40) + "px)"; },
+    prepare() { build(dark() ? "l" : "d"); },
+    set target(n) { box.style.transform = "translateX(" + (-n * 34) + "px)"; },
   };
 })();
 
-render();
-const startStep = !q.has("step") ? 0 : q.get("step") === "bookmarks" ? Math.max(0, steps.findIndex((s) => s.querySelector("#importers"))) : +q.get("step");
-if (startStep) { document.documentElement.classList.add("still"); go(startStep);
-                 requestAnimationFrame(() => requestAnimationFrame(() => { if (!still) document.documentElement.classList.remove("still"); })); }
-else setTimeout(() => go(0), 120);
+function fit() { geometry(); layout(); all(".seg, .rows").forEach((b) => b.sync && b.sync()); }
+let fitting = 0;
+addEventListener("resize", () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(() => { if (!opened) fit(); miniStars(); }); });
+
+accent(); sky.draw(); setTimeout(sky.prepare, 1800); render(); qrCode(); miniStars(); fit();
+document.fonts.ready.then(fit);
+const startStep = +(q.get("step") || 0);
+if (startStep) go(startStep);
+else {
+  setTimeout(() => go(0), 120);
+  if (!still) {
+    setTimeout(() => root.classList.toggle("warm", cur === 0), 2000);     // the star and the letters are there by now
+    setTimeout(() => root.classList.remove("warm"), 2900);
+  }
+}
 </script>
 </body>
 </html>

@@ -91,7 +91,7 @@ void LoadSettings() {
     g_prefs.language    = std::max(0, std::min(kUiLangCount, geti(L"Language", 0)));
     g_prefs.themeMode   = std::max(0, std::min(2, geti(L"Theme", 0)));
     // "AccentColor" replaced "Accent" when the Windows accent became option 0.
-    g_prefs.accent      = std::max(0, std::min(kAccentCount - 1, geti(L"AccentColor", 0)));
+    g_prefs.accent      = std::max(0, std::min(kAccentCount - 1, geti(L"AccentColor", kAccentLyra)));
     g_prefs.density     = std::max(0, std::min(2, geti(L"Density", 0)));
     g_prefs.tabLayout   = std::max(0, std::min(5, geti(L"TabLayout", 0)));
     g_prefs.animations  = geti(L"Animations", 1) != 0;
