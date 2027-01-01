@@ -660,6 +660,7 @@ void TabContextMenu(HWND hWnd, int at, POINT pt) {
     else if (cmd == kClose) CloseTabWithMouse(hWnd, index);
 }
 
+static const ULONGLONG s_startedAt = GetTickCount64();   // (when the program started)
 static bool s_away = false;
 static bool s_glowing = false;            // the downloads button, as last drawn
 static int s_notches = 0, s_tabNotches = 0;   // the wheel, less than a step so far
@@ -1575,7 +1576,13 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             PostMessageW(hWnd, msg, wParam, (LPARAM)url.release());
             return 0;
         }
-        if (wParam == 3) { MainWindowForward(); return 0; }
+        if (wParam == 3) {               // the shortcut once more: a new window, as other browsers do
+            // (not for a second impatient click while the first window is still coming up, nor during the
+            // welcome or a dialog)
+            if (MainWindowAway() || !g_prefs.onboarded || g_modalDepth || GetTickCount64() - s_startedAt < 5000 || !FullWindowNew())
+                MainWindowForward();
+            return 0;
+        }
         if (!url || url->empty()) return 0;
         if (wParam == 2) {
             if (!MiniWindowOpenApp(*url)) MainWindowForward();

@@ -197,11 +197,12 @@ void FullWindowShow(LyraWindow* w) {
     MainWindowForward();
 }
 
-void FullWindowNew() {
+bool FullWindowNew() {
     LyraWindow* w = FullWindowOpen(0, nullptr, nullptr, true);
-    if (!w) { MessageBeep(MB_ICONWARNING); return; }
+    if (!w) { MessageBeep(MB_ICONWARNING); return false; }
     WindowScope scope(w);
     RunCommand(CMD_NEWTAB);
+    return true;
 }
 
 void FullWindowNewPrivate() {

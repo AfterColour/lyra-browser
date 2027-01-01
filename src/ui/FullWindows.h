@@ -22,7 +22,7 @@ std::wstring FullWindowName(LyraWindow* w);              // for menus
 // under this point of the screen. Null: it could not be opened.
 LyraWindow* FullWindowOpen(unsigned workspace, const WindowPlaceData* place, const POINT* under, bool activate, bool privateOnly = false);
 void FullWindowShow(LyraWindow* w);                      // to the front
-void FullWindowNew();                                    // Ctrl+N
+bool FullWindowNew();                                    // Ctrl+N
 void FullWindowNewPrivate();                             // Ctrl+Shift+N
 bool PrivateWindow();                                    // the current one is private
 bool WindowIsPrivate(LyraWindow* w);
