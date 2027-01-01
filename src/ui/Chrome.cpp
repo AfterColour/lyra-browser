@@ -1821,7 +1821,9 @@ static void DrawChrome(UiGraphics& g, int w, int h) {
             vf.SetFormatFlags(vf.GetFormatFlags() | StringFormatFlagsNoWrap);
             SolidBrush b(state == VpnState::Off ? T.text : ink);
             const float tx = r.X + S(8) + S(16) + S(5);
-            g.DrawString(VpnLabel().c_str(), -1, g_fTab.get(), RectF(tx, r.Y, r.GetRight() - tx, r.Height), &vf, &b);
+            // (the line is centred with the room for descenders: capitals beside the shield looked low)
+            const float up = (float)std::lround(S(1.34f));
+            g.DrawString(VpnLabel().c_str(), -1, g_fTab.get(), RectF(tx, r.Y - up, r.GetRight() - tx, r.Height), &vf, &b);
             break;
         }
         case kItemWorkspaces:                            // the active workspace's icon
