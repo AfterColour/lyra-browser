@@ -22,6 +22,43 @@ void FillRound(UiGraphics& g, const Color& c, const RectF& r, float rad) {
     g.FillPath(&b, &p);
 }
 
+// Looked up in a drawing: letters fitted to the pixels land up to two of them lower than the font's numbers say.
+float MiddleOf(const wchar_t* character, const Font* font, float height) {
+    struct Known { std::wstring character, family; float size, height, middle; };
+    static std::vector<Known> s_known;
+    FontFamily family;
+    WCHAR name[LF_FACESIZE] = {};
+    if (font->GetFamily(&family) != Ok || family.GetFamilyName(name) != Ok) return height / 2;
+    for (const Known& k : s_known) if (k.size == font->GetSize() && k.height == height && k.character == character && k.family == name) return k.middle;
+
+    const int w = (int)std::ceil(font->GetSize() * 3), h = (int)std::ceil(height);
+    float middle = height / 2;
+    Bitmap canvas(w, std::max(1, h), PixelFormat32bppPARGB);
+    {
+        UiGraphics g(&canvas);
+        g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+        StringFormat format(StringFormat::GenericTypographic());
+        format.SetLineAlignment(StringAlignmentCenter);
+        format.SetFormatFlags(format.GetFormatFlags() | StringFormatFlagsNoWrap | StringFormatFlagsNoClip);
+        const SolidBrush brush(Color(255, 255, 255, 255));
+        g.DrawString(character, -1, font, RectF(0, 0, (float)w, height), &format, &brush);
+    }
+    int top = -1, bottom = -1;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            Color c;
+            if (canvas.GetPixel(x, y, &c) != Ok || c.GetA() < 96) continue;
+            if (top < 0) top = y;
+            bottom = y + 1;
+            break;
+        }
+    }
+    if (top >= 0) middle = (top + bottom) / 2.f;
+    if (s_known.size() > 16) s_known.clear();              // (other scales and layouts since then)
+    s_known.push_back({ character, name, font->GetSize(), height, middle });
+    return middle;
+}
+
 void DrawGlyph(UiGraphics& g, const wchar_t* glyph, const RectF& r, const Color& c, Font* f) {
     StringFormat sf;
     sf.SetAlignment(StringAlignmentCenter);

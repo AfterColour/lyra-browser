@@ -107,6 +107,8 @@ const Font* FontForText(const WCHAR* text, INT length, const Font* font) {
     return script == Script::None ? font : FontForScript(script, font);
 }
 
+bool FullStrokes(const Font* own, const Font* asked) { return own != asked || UserFamily(); }
+
 const Font* FontAsInFields(const Font* font) { return font && UserFamily() ? FontForScript(Script::Han, font) : font; }
 
 bool SmallBoldIsPlain(float px) { return px < kBoldFrom && UserFamily(); }

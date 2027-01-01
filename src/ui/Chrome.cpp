@@ -2398,7 +2398,10 @@ static void DrawChrome(UiGraphics& g, int w, int h) {
                 const float hs = std::min(S(24), pill.Height - S(6));
                 s_siteRect = RectF(x0 + lockW / 2 - hs / 2, pill.Y + (pill.Height - hs) / 2, hs, hs);
                 hoverFill(s_siteRect, MakeHit(Hit::SiteInfo, -1), dwn(Hit::SiteInfo, -1) || SiteInfoVisible(), S(6));
-                DrawGlyph(g, secure ? L"\uE72E" : L"\uE7BA", RectF(x0, pill.Y, lockW, pill.Height), T.text2, g_fCaption.get());
+                // Level with the letters: their middle is below that of the line, which has room for accents.
+                const wchar_t* mark = secure ? L"\uE72E" : L"\uE7BA";
+                const float down = std::round(MiddleOf(L"H", addressFont, pill.Height) - MiddleOf(mark, g_fCaption.get(), pill.Height));
+                DrawGlyph(g, mark, RectF(x0, pill.Y + down, lockW, pill.Height), T.text2, g_fCaption.get());
             }
             SolidBrush tb(placeholder ? T.text2 : T.text);
             const RectF lr(x0 + lockW + lockGap, pill.Y, tw + 1.f, pill.Height);

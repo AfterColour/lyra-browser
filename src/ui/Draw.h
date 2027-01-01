@@ -22,4 +22,6 @@ std::unique_ptr<Font> MakeIconFont(float px);
 //  - fastBlend (with !opaque): blending without gamma correction, about 20 times faster on a large
 //    window; text comes out a hair thinner. For frames of an animation; the still picture after it
 //    is painted without it.
+// The middle of a character's ink, from the top of a line `height` high that it is centred in.
+float MiddleOf(const wchar_t* character, const Font* font, float height);
 void PaintBuffered(HDC hdc, const RECT& rc, bool opaque, const std::function<void(UiGraphics&)>& draw, bool fastBlend = false);

@@ -102,6 +102,13 @@ void WriteText(const DbgHelp& dbg, HANDLE process, DWORD threadId, EXCEPTION_POI
         Write(file, "the exception could not be read\r\n");
         return;
     }
+    // A process that got no memory ends the same way as one with a mistake in it.
+    MEMORYSTATUSEX memory = { sizeof(memory) };
+    if (GlobalMemoryStatusEx(&memory)) {
+        _snprintf_s(s, sizeof(s), _TRUNCATE, "memory free: %llu MB of %llu, with the page file %llu MB of %llu\r\n", memory.ullAvailPhys >> 20,
+                    memory.ullTotalPhys >> 20, memory.ullAvailPageFile >> 20, memory.ullTotalPageFile >> 20);
+        Write(file, s);
+    }
     const bool walk = dbg.canWalk();
     if (walk) {
         // Unwinding needs only the modules; symbols are looked up later, by the developer.
@@ -144,6 +151,26 @@ void WriteText(const DbgHelp& dbg, HANDLE process, DWORD threadId, EXCEPTION_POI
         lastStack = frame.AddrStack.Offset;
         if (i == 0 && caller && frame.AddrPC.Offset == caller) { --first; continue; }   // (written above)
         _snprintf_s(s, sizeof(s), _TRUNCATE, "#%lu ", i + first);
+        if ((i || frame.AddrPC.Offset >= 0x10000) && !dbg.moduleBase(process, frame.AddrPC.Offset)) {
+            // Compiled JavaScript: no data to unwind it with, but each frame keeps the one before it in rbp.
+            Write(file, s + std::string("JavaScript\r\n"));
+            DWORD64 link[2] = {}, at = context.Rbp;
+            int frames = 0;
+            while (++frames < 2000 && at >= lastStack && ReadRemote(process, (const void*)at, link) && link[1] && !dbg.moduleBase(process, link[1])) {
+                lastStack = at;
+                at = link[0];
+            }
+            if (!link[1] || !dbg.moduleBase(process, link[1])) break;
+            context.Rip = link[1];
+            context.Rsp = at + sizeof(link);
+            context.Rbp = link[0];
+            lastStack = at;
+            frame = {};
+            frame.AddrPC = { context.Rip, 0, AddrModeFlat };
+            frame.AddrFrame = { context.Rbp, 0, AddrModeFlat };
+            frame.AddrStack = { context.Rsp, 0, AddrModeFlat };
+            continue;
+        }
         Write(file, s + AddressName(dbg, process, frame.AddrPC.Offset) + "\r\n");
     }
     if (thread) CloseHandle(thread);

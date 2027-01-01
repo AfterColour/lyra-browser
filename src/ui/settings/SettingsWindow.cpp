@@ -498,7 +498,8 @@ void ShowSettingsWindow() {
     const int x = std::clamp<int>(pr.left + ((pr.right - pr.left) - w) / 2, work.left, work.right - w);
     const int y = std::clamp<int>(pr.top + ((pr.bottom - pr.top) - h) / 2, work.top, work.bottom - h);
     // Created hidden: it appears when the page is drawn (settings-ready), so it never flashes white.
-    CreateWindowExW(0, kSettingsClass, Tr(L"Lyra Settings", L"Настройки Lyra"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+    // With a button in the taskbar: a window without one is minimized to a stub of a title bar on the desktop.
+    CreateWindowExW(WS_EX_APPWINDOW, kSettingsClass, Tr(L"Lyra Settings", L"Настройки Lyra"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                     x, y, w, h, g_hWnd, nullptr, hi, nullptr);
 }
 
