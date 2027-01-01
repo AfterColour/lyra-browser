@@ -92,7 +92,16 @@ void ApplyWebPrefs() {
     ScrollSmoothly(g_preferences);
     // navigator.storage (how much a site keeps, how much it may): in Safari and Chrome, off by default in the
     // Windows port. Editors and offline apps ask before they save.
-    for (const char* name : { "StorageAPIEnabled", "StorageAPIEstimateEnabled" }) {
+    // The rest is in Safari too and works here, only the port's list of defaults has no Windows in it: fields
+    // for dates, times and colors, suggestions of a field, the Navigation API, files of a site (OPFS), and two
+    // properties of CSS. Without them sites show plain text fields or take slower ways.
+    for (const char* name : { "StorageAPIEnabled", "StorageAPIEstimateEnabled",
+                              "InputTypeDateEnabled", "InputTypeMonthEnabled", "InputTypeTimeEnabled",
+                              "InputTypeDateTimeLocalEnabled", "DateTimeInputsEditableComponentsEnabled",
+                              "InputTypeColorEnabled", "DataListElementEnabled",
+                              "NavigationAPIEnabled", "NavigationAPIPrecommitHandlerEnabled",
+                              "FileSystemEnabled", "AccessHandleEnabled", "FileSystemWritableStreamEnabled",
+                              "CSSScrollbarColorEnabled", "CSSFontVariantEmojiEnabled" }) {
         WKStringRef key = WKStringCreateWithUTF8CString(name);
         WKPreferencesSetBoolValueForKeyForTesting(g_preferences, true, key);
         WKRelease(key);
