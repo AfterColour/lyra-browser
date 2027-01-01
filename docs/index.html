@@ -492,6 +492,23 @@
   #android p { margin: 0; color: var(--ink2); font-size: 17px; max-width: 430px; }
   #android .links { justify-content: flex-start; align-items: center; }
   #android .meta { margin-top: 16px; max-width: 430px; text-align: left; }
+  /* ---- the first start: four screens of the welcome; the stars above them join as in the browser ---- */
+  .first { position: relative; max-width: clamp(620px, calc((100vh - 440px) * 1.6), 940px); margin: 22px auto 0; aspect-ratio: 1662 / 1041; }
+  .first img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .55s var(--ease);
+               filter: drop-shadow(0 0 .6px color-mix(in srgb, var(--ink) 45%, transparent)) drop-shadow(0 26px 34px rgba(30, 22, 8, .22)); }
+  .first img.on { opacity: 1; }
+  html[data-theme="dark"] .first .light, html:not([data-theme="dark"]) .first .dark { display: none; }
+  .fsteps { position: relative; max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .fsteps > svg { position: absolute; left: 0; top: 0; width: 100%; height: 56px; overflow: visible; pointer-events: none; }
+  .fsteps > svg path { fill: none; stroke: var(--ink); stroke-width: 1.2; vector-effect: non-scaling-stroke; opacity: .16; transition: opacity .5s; }
+  .fsteps > svg path.on { opacity: .75; }
+  .fsteps button { position: relative; border: 0; background: none; padding: 62px 4px 8px; cursor: pointer; font-size: 14px; color: var(--ink2); border-radius: 12px; transition: color .25s; }
+  .fsteps button svg { position: absolute; left: 50%; top: var(--y); width: 24px; height: 24px; margin: -12px; fill: var(--ink3); stroke: var(--paper); stroke-width: 3; paint-order: stroke; overflow: visible;
+                       transform: scale(.62); transition: transform .6s cubic-bezier(.3, 1.5, .5, 1), fill .3s, stroke .5s; }
+  .fsteps button:hover { color: var(--ink); } .fsteps button:hover svg { transform: scale(.8); }
+  .fsteps button.was svg { fill: var(--ink); }
+  .fsteps button[aria-pressed="true"] { color: var(--ink); font-weight: 600; } .fsteps button[aria-pressed="true"] svg { fill: var(--link); transform: scale(1.15); }
+
   .phones { position: relative; display: flex; justify-content: center; }
   .phones img { display: block; width: 42%; max-width: 236px; height: auto; border-radius: 9% / 4%; background: #18191C;
                 box-shadow: 0 0 0 5px #15161B, 0 0 0 6px color-mix(in srgb, var(--ink) 30%, transparent), 0 50px 70px -40px rgba(0,0,0,.65);
@@ -790,6 +807,30 @@
 
 <svg class="divider drawn reveal" viewBox="0 0 120 24" aria-hidden="true"><g filter="url(#rough-s)"><path pathLength="1" d="M4 12 Q30 15 52 12"/><path pathLength="1" d="M68 12 Q92 9 116 13"/><path class="dot" d="M60 5 Q61 11 67 12 Q61 13 60 19 Q59 13 53 12 Q59 11 60 5Z"/></g></svg>
 
+<!-- the welcome of the first start -->
+<section id="first">
+  <div class="head snap"><div class="eyebrow" data-t="fEyebrow"></div><h2 data-t="fTitle"></h2><p data-t="fText"></p></div>
+  <div class="fsteps" id="fsteps">
+    <svg viewBox="0 0 400 56" preserveAspectRatio="none" aria-hidden="true"><path d="M50 34L150 14"/><path d="M150 14L250 38"/><path d="M250 38L350 20"/></svg>
+    <button type="button" style="--y:34px"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10Q9 9 10 0Z"/></svg><span></span></button>
+    <button type="button" style="--y:14px"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10Q9 9 10 0Z"/></svg><span></span></button>
+    <button type="button" style="--y:38px"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10Q9 9 10 0Z"/></svg><span></span></button>
+    <button type="button" style="--y:20px"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10Q9 9 10 0Z"/></svg><span></span></button>
+  </div>
+  <div class="first reveal" id="fshots">
+    <img class="light" data-n="0" src="shots/first-hello-light.webp" width="1662" height="1041" loading="lazy" alt="">
+    <img class="light" data-n="1" src="shots/first-look-light.webp" width="1662" height="1041" loading="lazy" alt="">
+    <img class="light" data-n="2" src="shots/first-tabs-light.webp" width="1662" height="1041" loading="lazy" alt="">
+    <img class="light" data-n="3" src="shots/first-phone-light.webp" width="1662" height="1041" loading="lazy" alt="">
+    <img class="dark" data-n="0" src="shots/first-hello-dark.webp" width="1662" height="1041" loading="lazy" alt="">
+    <img class="dark" data-n="1" src="shots/first-look-dark.webp" width="1662" height="1041" loading="lazy" alt="">
+    <img class="dark" data-n="2" src="shots/first-tabs-dark.webp" width="1662" height="1041" loading="lazy" alt="">
+    <img class="dark" data-n="3" src="shots/first-phone-dark.webp" width="1662" height="1041" loading="lazy" alt="">
+  </div>
+</section>
+
+<svg class="divider drawn reveal" viewBox="0 0 120 24" aria-hidden="true"><g filter="url(#rough-s)"><path pathLength="1" d="M4 13 Q30 9 52 12"/><path pathLength="1" d="M68 12 Q92 15 116 11"/><path class="dot" d="M60 5 Q61 11 67 12 Q61 13 60 19 Q59 13 53 12 Q59 11 60 5Z"/></g></svg>
+
 <section id="news">
   <div class="head reveal"><h2 data-t="newsTitle"></h2><p data-t="newsText"></p><p class="notesLang" data-t="notesNote"></p></div>
   <div class="notes" id="notes"></div>
@@ -849,6 +890,9 @@ const T = {
     yText: "There is no Lyra account and no Lyra server. Files are encrypted before they leave, and the key stays with you.",
     yy: { seg: ["Google Drive", "WebDAV server", "Cloud folder"], here: "Your computer", phone: "Your phone", pc: "Your other computer", mid: "the storage sees only this",
           items: ["Bookmarks", "Open tabs", "History", "Settings", "Passwords"] },
+    fEyebrow: "First start", fTitle: "A few questions,<br><em>and it is yours</em>",
+    fText: "Every answer changes the window at once, and with each screen a constellation gains a star. In a hurry? Press Skip all: everything can be changed later in Settings.",
+    fSteps: ["Welcome", "Look", "Tabs", "Phone"],
     newsTitle: "What's <em>new</em>", newsText: "The notes of every version, the same as on GitHub.",
     latest: "latest", allReleases: "All releases on GitHub →", notesFail: "The notes could not be loaded here. They are on GitHub.",
     pEyebrow: "On your phone", pTitle: "Now on <em>Android</em>",
@@ -923,6 +967,9 @@ const T = {
     yText: "Нет ни аккаунта Lyra, ни сервера Lyra. Файлы шифруются ещё на устройстве, а ключ остаётся у вас.",
     yy: { seg: ["Google Диск", "Сервер WebDAV", "Папка облака"], here: "Ваш компьютер", phone: "Ваш телефон", pc: "Другой компьютер", mid: "хранилище видит только это",
           items: ["Закладки", "Открытые вкладки", "История", "Настройки", "Пароли"] },
+    fEyebrow: "Первый запуск", fTitle: "Несколько вопросов,<br><em>и браузер ваш</em>",
+    fText: "Каждый ответ сразу меняет окно, а в созвездии с каждым экраном загорается ещё одна звезда. Торопитесь? Нажмите «Пропустить всё»: всё можно поменять позже в настройках.",
+    fSteps: ["Приветствие", "Вид", "Вкладки", "Телефон"],
     newsTitle: "Что <em>нового</em>", newsText: "Заметки к каждой версии, те же, что на GitHub.",
     latest: "последняя", allReleases: "Все версии на GitHub →", notesFail: "Заметки не загрузились. Они есть на GitHub.",
     pEyebrow: "На телефоне", pTitle: "Теперь и на <em>Android</em>",
@@ -997,6 +1044,9 @@ const T = {
     yText: "Немає ні облікового запису Lyra, ні сервера Lyra. Файли шифруються ще на пристрої, а ключ лишається у вас.",
     yy: { seg: ["Google Диск", "Сервер WebDAV", "Папка хмари"], here: "Ваш комп'ютер", phone: "Ваш телефон", pc: "Інший комп'ютер", mid: "сховище бачить лише це",
           items: ["Закладки", "Відкриті вкладки", "Історія", "Налаштування", "Паролі"] },
+    fEyebrow: "Перший запуск", fTitle: "Кілька запитань,<br><em>і браузер ваш</em>",
+    fText: "Кожна відповідь одразу змінює вікно, а в сузір'ї з кожним екраном засвічується ще одна зірка. Поспішаєте? Натисніть «Пропустити все»: усе можна змінити пізніше в налаштуваннях.",
+    fSteps: ["Вітання", "Вигляд", "Вкладки", "Телефон"],
     newsTitle: "Що <em>нового</em>", newsText: "Нотатки до кожної версії, ті самі, що на GitHub.",
     latest: "остання", allReleases: "Усі версії на GitHub →", notesFail: "Нотатки не завантажилися. Вони є на GitHub.",
     pEyebrow: "На телефоні", pTitle: "Тепер і на <em>Android</em>",
@@ -1071,6 +1121,9 @@ const T = {
     yText: "Es gibt kein Lyra-Konto und keinen Lyra-Server. Dateien werden schon auf dem Gerät verschlüsselt, der Schlüssel bleibt bei Ihnen.",
     yy: { seg: ["Google Drive", "WebDAV-Server", "Cloud-Ordner"], here: "Ihr Computer", phone: "Ihr Smartphone", pc: "Ihr anderer Computer", mid: "nur das sieht der Speicher",
           items: ["Lesezeichen", "Offene Tabs", "Verlauf", "Einstellungen", "Passwörter"] },
+    fEyebrow: "Erster Start", fTitle: "Ein paar Fragen,<br><em>und er gehört Ihnen</em>",
+    fText: "Jede Antwort verändert das Fenster sofort, und mit jeder Seite bekommt ein Sternbild einen Stern mehr. Keine Zeit? Klicken Sie auf „Alles überspringen“: Alles lässt sich später in den Einstellungen ändern.",
+    fSteps: ["Willkommen", "Aussehen", "Tabs", "Handy"],
     newsTitle: "Was ist <em>neu</em>", newsText: "Die Notizen zu jeder Version, dieselben wie auf GitHub.",
     latest: "neueste", allReleases: "Alle Versionen auf GitHub →", notesFail: "Die Notizen konnten hier nicht geladen werden. Sie stehen auf GitHub.",
     pEyebrow: "Auf dem Smartphone", pTitle: "Jetzt auch für <em>Android</em>",
@@ -1144,6 +1197,9 @@ const T = {
     yText: "Il n’y a ni compte Lyra ni serveur Lyra. Les fichiers sont chiffrés avant de partir et la clé reste chez vous.",
     yy: { seg: ["Google Drive", "Serveur WebDAV", "Dossier cloud"], here: "Votre ordinateur", phone: "Votre téléphone", pc: "Votre autre ordinateur", mid: "le stockage ne voit que ceci",
           items: ["Favoris", "Onglets ouverts", "Historique", "Paramètres", "Mots de passe"] },
+    fEyebrow: "Premier lancement", fTitle: "Quelques questions,<br><em>et il est à vous</em>",
+    fText: "Chaque réponse change aussitôt la fenêtre, et une constellation gagne une étoile à chaque écran. Pressé ? Cliquez sur « Tout passer » : tout se modifie plus tard dans les paramètres.",
+    fSteps: ["Bienvenue", "Apparence", "Onglets", "Téléphone"],
     newsTitle: "Quoi de <em>neuf</em>", newsText: "Les notes de chaque version, les mêmes que sur GitHub.",
     latest: "dernière", allReleases: "Toutes les versions sur GitHub →", notesFail: "Les notes n’ont pas pu être chargées ici. Elles sont sur GitHub.",
     pEyebrow: "Sur votre téléphone", pTitle: "Désormais sur <em>Android</em>",
@@ -1218,6 +1274,9 @@ const T = {
     yText: "No hay cuenta de Lyra ni servidor de Lyra. Los archivos se cifran antes de salir y la clave se queda contigo.",
     yy: { seg: ["Google Drive", "Servidor WebDAV", "Carpeta en la nube"], here: "Tu ordenador", phone: "Tu teléfono", pc: "Tu otro ordenador", mid: "el almacenamiento solo ve esto",
           items: ["Marcadores", "Pestañas abiertas", "Historial", "Configuración", "Contraseñas"] },
+    fEyebrow: "Primer inicio", fTitle: "Unas pocas preguntas<br><em>y ya es tuyo</em>",
+    fText: "Cada respuesta cambia la ventana al momento, y una constelación gana una estrella en cada pantalla. ¿Tienes prisa? Pulsa «Omitir todo»: todo se puede cambiar después en los ajustes.",
+    fSteps: ["Bienvenida", "Aspecto", "Pestañas", "Teléfono"],
     newsTitle: "Qué hay de <em>nuevo</em>", newsText: "Las notas de cada versión, las mismas que en GitHub.",
     latest: "última", allReleases: "Todas las versiones en GitHub →", notesFail: "Las notas no se pudieron cargar aquí. Están en GitHub.",
     pEyebrow: "En tu teléfono", pTitle: "Ahora en <em>Android</em>",
@@ -1291,6 +1350,9 @@ const T = {
     yText: "Não há conta do Lyra nem servidor do Lyra. Os arquivos são criptografados antes de sair, e a chave fica com você.",
     yy: { seg: ["Google Drive", "Servidor WebDAV", "Pasta na nuvem"], here: "Seu computador", phone: "Seu celular", pc: "Seu outro computador", mid: "o armazenamento só vê isto",
           items: ["Favoritos", "Abas abertas", "Histórico", "Configurações", "Senhas"] },
+    fEyebrow: "Primeiro início", fTitle: "Algumas perguntas,<br><em>e ele é seu</em>",
+    fText: "Cada resposta muda a janela na hora, e uma constelação ganha uma estrela a cada tela. Está com pressa? Clique em “Pular tudo”: tudo pode ser alterado depois nas configurações.",
+    fSteps: ["Boas-vindas", "Aparência", "Abas", "Celular"],
     newsTitle: "O que há de <em>novo</em>", newsText: "As notas de cada versão, as mesmas do GitHub.",
     latest: "mais recente", allReleases: "Todas as versões no GitHub →", notesFail: "Não foi possível carregar as notas aqui. Elas estão no GitHub.",
     pEyebrow: "No seu celular", pTitle: "Agora no <em>Android</em>",
@@ -1365,6 +1427,9 @@ const T = {
     yText: "Non esistono né un account Lyra né un server Lyra. I file vengono cifrati prima di partire e la chiave resta a te.",
     yy: { seg: ["Google Drive", "Server WebDAV", "Cartella cloud"], here: "Il tuo computer", phone: "Il tuo telefono", pc: "L'altro computer", mid: "lo spazio online vede solo questo",
           items: ["Segnalibri", "Schede aperte", "Cronologia", "Impostazioni", "Password"] },
+    fEyebrow: "Primo avvio", fTitle: "Qualche domanda,<br><em>ed è tuo</em>",
+    fText: "Ogni risposta cambia subito la finestra, e a ogni schermata una costellazione guadagna una stella. Hai fretta? Premi «Salta tutto»: tutto si può cambiare dopo nelle impostazioni.",
+    fSteps: ["Benvenuto", "Aspetto", "Schede", "Telefono"],
     newsTitle: "Le <em>novità</em>", newsText: "Le note di ogni versione, le stesse di GitHub.",
     latest: "ultima", allReleases: "Tutte le versioni su GitHub →", notesFail: "Non è stato possibile caricare le note qui. Si trovano su GitHub.",
     pEyebrow: "Sul telefono", pTitle: "Ora su <em>Android</em>",
@@ -1438,6 +1503,9 @@ const T = {
     yText: "Nie ma konta Lyra ani serwera Lyra. Pliki są szyfrowane jeszcze na urządzeniu, a klucz zostaje u ciebie.",
     yy: { seg: ["Dysk Google", "Serwer WebDAV", "Folder w chmurze"], here: "Twój komputer", phone: "Twój telefon", pc: "Twój drugi komputer", mid: "magazyn widzi tylko to",
           items: ["Zakładki", "Otwarte karty", "Historia", "Ustawienia", "Hasła"] },
+    fEyebrow: "Pierwsze uruchomienie", fTitle: "Kilka pytań<br><em>i jest Twoja</em>",
+    fText: "Każda odpowiedź od razu zmienia okno, a z każdym ekranem w gwiazdozbiorze przybywa gwiazda. Spieszysz się? Kliknij „Pomiń wszystko”: wszystko można zmienić później w ustawieniach.",
+    fSteps: ["Powitanie", "Wygląd", "Karty", "Telefon"],
     newsTitle: "Co <em>nowego</em>", newsText: "Informacje o każdej wersji, te same co na GitHubie.",
     latest: "najnowsza", allReleases: "Wszystkie wersje na GitHubie →", notesFail: "Nie udało się tu wczytać informacji. Są na GitHubie.",
     pEyebrow: "Na telefonie", pTitle: "Teraz także na <em>Androidzie</em>",
@@ -1511,6 +1579,9 @@ const T = {
     yText: "Lyra hesabı da Lyra sunucusu da yok. Dosyalar cihazdan çıkmadan şifrelenir, anahtar sizde kalır.",
     yy: { seg: ["Google Drive", "WebDAV sunucusu", "Bulut klasörü"], here: "Bilgisayarınız", phone: "Telefonunuz", pc: "Diğer bilgisayarınız", mid: "depolama yalnızca bunu görür",
           items: ["Yer imleri", "Açık sekmeler", "Geçmiş", "Ayarlar", "Parolalar"] },
+    fEyebrow: "İlk açılış", fTitle: "Birkaç soru,<br><em>ve artık sizin</em>",
+    fText: "Her yanıt pencereyi anında değiştirir ve her ekranda takımyıldızına bir yıldız eklenir. Aceleniz mi var? “Tümünü atla” düğmesine basın: her şey daha sonra ayarlardan değiştirilebilir.",
+    fSteps: ["Karşılama", "Görünüm", "Sekmeler", "Telefon"],
     newsTitle: "Neler <em>yeni</em>", newsText: "Her sürümün notları, GitHub'dakilerin aynısı.",
     latest: "en yeni", allReleases: "GitHub'daki tüm sürümler →", notesFail: "Notlar burada yüklenemedi. GitHub'da bulabilirsiniz.",
     pEyebrow: "Telefonunuzda", pTitle: "Artık <em>Android'de</em>",
@@ -1585,6 +1656,9 @@ const T = {
     yText: "Lyra のアカウントもサーバーもありません。ファイルは端末の中で暗号化され、鍵は手元に残ります。",
     yy: { seg: ["Google ドライブ", "WebDAV サーバー", "クラウドのフォルダー"], here: "パソコン", phone: "スマートフォン", pc: "もう 1 台のパソコン", mid: "保存先から見えるのはこれだけ",
           items: ["ブックマーク", "開いているタブ", "履歴", "設定", "パスワード"] },
+    fEyebrow: "はじめての起動", fTitle: "いくつかの質問で、<br><em>あなたのブラウザーに</em>",
+    fText: "答えるたびにウィンドウがすぐに変わり、画面が進むごとに星座の星がひとつ増えます。お急ぎなら「すべてスキップ」を押してください。どれもあとから設定で変更できます。",
+    fSteps: ["ようこそ", "外観", "タブ", "スマートフォン"],
     newsTitle: "<em>新着</em>情報", newsText: "各バージョンのリリースノート。GitHub と同じ内容です。",
     latest: "最新", allReleases: "GitHub のすべてのリリース →", notesFail: "ここではノートを読み込めませんでした。GitHub でご覧ください。",
     pEyebrow: "スマートフォンで", pTitle: "<em>Android</em> にも登場",
@@ -1658,6 +1732,9 @@ const T = {
     yText: "没有 Lyra 账号，也没有 Lyra 服务器。文件在设备上就已加密，密钥只在你手里。",
     yy: { seg: ["Google 云端硬盘", "WebDAV 服务器", "云盘文件夹"], here: "你的电脑", phone: "你的手机", pc: "你的另一台电脑", mid: "存储空间只能看到这些",
           items: ["书签", "打开的标签页", "历史记录", "设置", "密码"] },
+    fEyebrow: "首次启动", fTitle: "几个问题，<br><em>它就是您的了</em>",
+    fText: "每个回答都会立即改变窗口，每过一个页面，星座就多一颗星。赶时间？点击“全部跳过”：所有选项之后都可以在设置中更改。",
+    fSteps: ["欢迎", "外观", "标签页", "手机"],
     newsTitle: "更新<em>内容</em>", newsText: "每个版本的发布说明，与 GitHub 上的相同。",
     latest: "最新", allReleases: "GitHub 上的所有版本 →", notesFail: "无法在此加载发布说明，请前往 GitHub 查看。",
     pEyebrow: "在手机上", pTitle: "现已登陆 <em>Android</em>",
@@ -2658,6 +2735,19 @@ function buildSync() {
   buildSync.io.observe(way);
 }
 
+let firstAt = 0;
+function buildFirst() {
+  const b = [...document.querySelectorAll("#fsteps button")], line = document.querySelectorAll("#fsteps > svg path"), shots = $("fshots").querySelectorAll("img"), names = t().fSteps;
+  const go = (n) => {
+    firstAt = n;
+    b.forEach((e, i) => { e.classList.toggle("was", i < n); e.setAttribute("aria-pressed", String(i === n)); });
+    line.forEach((p, i) => p.classList.toggle("on", i < n));
+    shots.forEach((e) => { const on = +e.dataset.n === n; e.classList.toggle("on", on); e.alt = on ? names[n] : ""; });
+  };
+  b.forEach((e, i) => { e.lastChild.textContent = names[i]; e.onclick = () => go(i); });
+  go(firstAt);
+}
+
 // ---- the old site's parts: the sky, the hero, everything else, release notes ----------------------
 const reduced = still, siteTheme = () => document.documentElement.dataset.theme;
 const ICON = {
@@ -2951,7 +3041,7 @@ function texts() {
   document.querySelectorAll("#tpanel button").forEach((b) => b.textContent = s.panels[b.dataset.p]);
   langMenu();
 }
-function build() { texts(); heroMeta(); renderGrid(); renderReleases(); buildX(); buildTabs(); buildWidgets(); buildAds(); buildExt(); buildCustom(); buildPrivacy(); buildSync(); fitAll(); observe(); }
+function build() { texts(); heroMeta(); renderGrid(); renderReleases(); buildX(); buildTabs(); buildWidgets(); buildAds(); buildExt(); buildCustom(); buildPrivacy(); buildSync(); buildFirst(); fitAll(); observe(); }
 $("themeBtn").onclick = () => {
   const n = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = n; try { localStorage.setItem("lyra.theme", n); } catch (e) {}

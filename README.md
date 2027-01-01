@@ -37,6 +37,12 @@ the Chrome Web Store and Firefox Add-ons, and updates itself in the background.
 </tr>
 </table>
 
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/shots/first-look-dark.webp">
+  <img src="docs/shots/first-look-light.webp" width="860" alt="The welcome of the first start: theme, colour and toolbar size, with a small Lyra beside them that changes with every answer">
+</picture><br>
+<b>A few questions at the first start.</b> Each answer changes the window at once. Skip all is in the corner, and everything can be changed later in Settings.</p>
+
 **Tabs and windows.** Several full windows with tabs you drag between them, workspaces, groups and
 stacks, profiles for work and home. Tabs you have not opened for a while fall asleep and give their
 memory back. A site can also become an app, with a window and an icon of its own.
