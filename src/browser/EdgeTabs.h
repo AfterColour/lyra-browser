@@ -8,7 +8,7 @@
 //
 // It never happens by itself: the user is asked once per site, on the way to a site known to need it, or
 // when a page asked for a DRM module and plays nothing. What Lyra does for pages (ad blocking, tracking
-// protection, another location, the VPN) is not there, and the cookies are the engine's own; the badge in
+// protection, another location) is not there, and the cookies are the engine's own; the badge in
 // the address field and its panel (ui/EdgePanel) say so. Not in private tabs, nor in windows of one page.
 #pragma once
 

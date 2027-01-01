@@ -9,6 +9,7 @@
 #include "browser/Tab.h"
 #include "browser/TabManager.h"
 #include "browser/VpnDoor.h"
+#include "browser/EdgeProxy.h"
 #include "browser/WebContext.h"
 #include "core/Constants.h"
 #include "core/Json.h"
@@ -443,11 +444,12 @@ void Refresh() {
     RefreshLayoutAll(true);                              // the button is as wide as its text
     InvalidateChromeAll();
     VpnPanelChanged();
-    EdgeTabsVpnChanged();                                // (they connect without it)
+    EdgeTabsVpnChanged();                                // (another way for them)
     SettingsRefresh();
 }
 
 void StopRun() {
+    EdgeProxySet(0, std::string());
     if (s_run && s_run->door) s_run->door->Close();
     if (s_run) SetEvent(s_run->stop);                    // its thread ends wireproxy.exe, then itself
     s_run.reset();
@@ -479,6 +481,7 @@ void StartRun() {
     route.ipv6 = r->conf.address.find(':') != std::string::npos;
     r->door = VpnDoor::Open(route);
     if (!r->door) Log("vpn: no port for the pages' proxy");
+    EdgeProxySet(r->door ? r->door->Port() : r->socks, r->password);
     SystemProxyOverride("socks5h://lyra:" + r->password + "@127.0.0.1:" + std::to_string(r->door ? r->door->Port() : r->socks));
     OwnProxySet({ L"127.0.0.1:" + std::to_wstring(r->http), L"lyra", ToWide(r->password) });
     s_run = r;

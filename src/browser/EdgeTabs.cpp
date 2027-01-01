@@ -3,6 +3,7 @@
 #include "app/Log.h"
 #include "browser/AdBlock.h"
 #include "browser/DangerousSites.h"
+#include "browser/EdgeProxy.h"
 #include "browser/History.h"
 #include "browser/Location.h"
 #include "browser/PageClients.h"
@@ -49,6 +50,7 @@ struct EdgeView {
     WKBackForwardListItemRef from = nullptr;             // gone back or forward to: that item of WebKit's list
     std::wstring wanted;                 // the address to open once the engine is there
     bool ownPage = true;                 // WebKit has not shown Lyra's page under it yet
+    bool hasPage = false;                // the engine has shown a page of a site
     bool closed = false;
     double zoom = 1;
     ComPtr<ICoreWebView2Controller> controller;
@@ -75,12 +77,13 @@ ComPtr<ICoreWebView2Environment> s_env;
 bool s_envAsked = false;
 std::vector<std::function<void(HRESULT)>> s_envWaiting;
 HANDLE s_process = nullptr;              // the engine's main process, to wait for at the end
+bool s_throughVpn = false;               // the way to the network, chosen when it starts
+bool s_processVpn = false;               // ... and the one the last process was started with
+bool ThroughVpn() { return VpnNow() != VpnState::Off; }
 
 std::map<std::wstring, bool> s_sites;    // the answers (saved): true: this engine
 std::map<std::wstring, bool> s_session;  // ... for this session only
-std::set<std::wstring> s_vpnFine;        // opened without the VPN though it is on (this session only)
 bool s_loaded = false;
-std::map<unsigned long long, std::wstring> s_vpnCards;   // tabs that say so, and what they would open
 
 struct Ask : EdgeAsk { unsigned long long tabId = 0; std::wstring host; };
 std::vector<Ask> s_asks;
@@ -280,11 +283,12 @@ void Loading(Tab& t, bool on) {
     Update(t);
 }
 
-COREWEBVIEW2_COLOR BackColor() { return g_dark ? COREWEBVIEW2_COLOR{ 255, 24, 24, 27 } : COREWEBVIEW2_COLOR{ 255, 255, 255, 255 }; }
+// Lyra's own colour until there is a page, then the white that pages without a background count on.
+COREWEBVIEW2_COLOR BackColor(const EdgeView& v) { return g_dark && !v.hasPage ? COREWEBVIEW2_COLOR{ 255, 24, 24, 27 } : COREWEBVIEW2_COLOR{ 255, 255, 255, 255 }; }
 
 void Look(EdgeView& v) {
     ComPtr<ICoreWebView2Controller2> c2;
-    if (v.controller && SUCCEEDED(v.controller.As(&c2))) c2->put_DefaultBackgroundColor(BackColor());
+    if (v.controller && SUCCEEDED(v.controller.As(&c2))) c2->put_DefaultBackgroundColor(BackColor(v));
     ComPtr<ICoreWebView2_13> v13;
     ComPtr<ICoreWebView2Profile> profile;
     if (v.view && SUCCEEDED(v.view.As(&v13)) && SUCCEEDED(v13->get_Profile(&profile)))
@@ -339,6 +343,23 @@ void Listen(const View& v) {
         return S_OK;
     }).Get(), &token);
 
+    // The password of Lyra's own proxy in front of the VPN. (Any other one the user is asked for.)
+    ComPtr<ICoreWebView2_10> w10;
+    if (s_throughVpn && SUCCEEDED(v->view.As(&w10)))
+        w10->add_BasicAuthenticationRequested(Callback<ICoreWebView2BasicAuthenticationRequestedEventHandler>([](ICoreWebView2*, ICoreWebView2BasicAuthenticationRequestedEventArgs* a) -> HRESULT {
+            LPWSTR raw = nullptr;
+            a->get_Uri(&raw);
+            std::wstring uri = Taken(raw);
+            if (!uri.empty() && uri.back() == L'/') uri.pop_back();
+            const std::wstring own = L"127.0.0.1:" + std::to_wstring(EdgeProxyPort());
+            if (uri != L"http://" + own && uri != own) return S_OK;
+            ComPtr<ICoreWebView2BasicAuthenticationResponse> answer;
+            if (FAILED(a->get_Response(&answer))) return S_OK;
+            answer->put_UserName(L"lyra");
+            answer->put_Password(ToWide(EdgeProxyPassword()).c_str());
+            return S_OK;
+        }).Get(), &token);
+
     w->add_SourceChanged(Callback<ICoreWebView2SourceChangedEventHandler>([weak](ICoreWebView2* w, ICoreWebView2SourceChangedEventArgs*) -> HRESULT {
         View v; unsigned long long id;
         if (!Find(weak, v, id)) return S_OK;
@@ -373,6 +394,13 @@ void Listen(const View& v) {
         return S_OK;
     }).Get(), &token);
 
+    w->add_ContentLoading(Callback<ICoreWebView2ContentLoadingEventHandler>([weak](ICoreWebView2*, ICoreWebView2ContentLoadingEventArgs*) -> HRESULT {
+        View v; unsigned long long id;
+        if (!Find(weak, v, id) || std::exchange(v->hasPage, true)) return S_OK;
+        Look(*v);
+        return S_OK;
+    }).Get(), &token);
+
     w->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>([weak](ICoreWebView2*, ICoreWebView2NavigationCompletedEventArgs* a) -> HRESULT {
         View v; unsigned long long id;
         if (!Find(weak, v, id)) return S_OK;
@@ -380,6 +408,8 @@ void Listen(const View& v) {
         COREWEBVIEW2_WEB_ERROR_STATUS status = COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN;
         a->get_IsSuccess(&ok);
         a->get_WebErrorStatus(&status);
+        // (the password of Lyra's proxy comes next, and the page after it)
+        if (s_throughVpn && status == COREWEBVIEW2_WEB_ERROR_STATUS_VALID_PROXY_AUTHENTICATION_REQUIRED) return S_OK;
         if (TabHere t = FindTab(id)) {
             Log("edge: tab#%llu %ls loaded, ok=%d status=%d", id, HostOf(v->state.url).c_str(), (int)ok, (int)status);
             Loading(*t, false);
@@ -508,9 +538,10 @@ void Setup(const View& v, ICoreWebView2Controller* controller) {
     ComPtr<ICoreWebView2Profile> profile;
     if (!g_downloadDir.empty() && SUCCEEDED(v->view.As(&v13)) && SUCCEEDED(v13->get_Profile(&profile)))
         profile->put_DefaultDownloadFolderPath(g_downloadDir.c_str());
-    if (!s_process) {
-        UINT32 pid = 0;
-        if (SUCCEEDED(v->view->get_BrowserProcessId(&pid))) s_process = OpenProcess(SYNCHRONIZE, FALSE, pid);
+    UINT32 pid = 0;
+    if (SUCCEEDED(v->view->get_BrowserProcessId(&pid)) && (!s_process || GetProcessId(s_process) != pid)) {
+        if (s_process) CloseHandle(s_process);
+        s_process = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     }
     Look(*v);
     Listen(v);
@@ -531,17 +562,42 @@ void RemoveFolder() {
     if (!std::filesystem::exists(DataFolder(), e)) DeleteFileW(ClearMark().c_str());
 }
 
+void MakeEnvironment();
+
+// The process with the other way to the network must have ended: two cannot share the folder.
+void CALLBACK ProcessEnded(void*, BOOLEAN) { Later([] { MakeEnvironment(); }); }
+
 void WithEnvironment(std::function<void(HRESULT)> f) {
     if (s_env) { f(S_OK); return; }
     s_envWaiting.push_back(std::move(f));
     if (s_envAsked) return;
     s_envAsked = true;
+    s_throughVpn = ThroughVpn();
+    HANDLE wait = nullptr;
+    if (!s_process || WaitForSingleObject(s_process, 0) == WAIT_OBJECT_0 || s_processVpn == s_throughVpn || !RegisterWaitForSingleObject(&wait, s_process, ProcessEnded, nullptr, 10000, WT_EXECUTEONLYONCE))
+        MakeEnvironment();
+}
+
+void MakeEnvironment() {
     if (GetFileAttributesW(ClearMark().c_str()) != INVALID_FILE_ATTRIBUTES) RemoveFolder();
     auto options = Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
     options->put_Language(UiLocaleName());
     options->put_IsCustomCrashReportingEnabled(TRUE);    // crash dumps stay on this computer
-    const auto done = [](HRESULT hr, ICoreWebView2Environment* e) {
+    const bool vpn = s_processVpn = s_throughVpn;
+    if (vpn) {
+        // Names are looked up at the other end, and calls do not go around the proxy.
+        const int port = EdgeProxyPort();
+        options->put_AdditionalBrowserArguments((L"--proxy-server=http://127.0.0.1:" + std::to_wstring(port ? port : 9) +
+            L" --host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\" --force-webrtc-ip-handling-policy=disable_non_proxied_udp"
+            L" --webrtc-ip-handling-policy=disable_non_proxied_udp").c_str());
+    }
+    const auto done = [vpn](HRESULT hr, ICoreWebView2Environment* e) {
         s_envAsked = false;
+        if (vpn != s_throughVpn) {                       // the VPN was turned on or off meanwhile
+            auto waiting = std::exchange(s_envWaiting, {});
+            for (auto& f : waiting) WithEnvironment(std::move(f));
+            return;
+        }
         if (SUCCEEDED(hr)) s_env = e;
         if (!e && SUCCEEDED(hr)) hr = E_FAIL;
         for (auto& f : std::exchange(s_envWaiting, {})) f(hr);
@@ -681,26 +737,6 @@ void SayNoRuntime(Tab& t, const std::wstring& url) {
     });
 }
 
-void SayVpn(Tab& t, const std::wstring& url) {
-    const std::wstring host = UrlHost(url);
-    SiteNotice n;
-    n.accent = L"#c77700";
-    n.mark = L"!";
-    n.heading = Tr(L"The VPN does not work here", L"VPN здесь не действует");
-    n.text = Fill(Tr(L"The Edge engine connects without Lyra's VPN, and {site} would see your real IP address. So the page is not open.",
-                     L"Движок Edge подключается без VPN Lyra, и {site} увидит ваш настоящий IP-адрес. Поэтому страница не открыта."), L"{site}", HostOf(url));
-    n.note = Tr(L"If you turn the VPN off, the page opens by itself.", L"Если выключить VPN, страница откроется сама.");
-    n.primary = Tr(L"Do not open", L"Не открывать");
-    n.other = Tr(L"Open without the VPN", L"Открыть без VPN");
-    s_vpnCards[t.id] = url;
-    SiteNoticeShow(t, url, n, [url, host](Tab& t, bool primary, bool) {
-        s_vpnCards.erase(t.id);
-        if (primary) { SiteNoticeGoBack(t); return; }
-        s_vpnFine.insert(SiteKey(host));
-        LoadInTab(t, url);
-    });
-}
-
 // ---- pages that ask for DRM -----------------------------------------------------------------------
 
 // Lyra's engine has no Encrypted Media Extensions. A page finds the function all the same and is told, as
@@ -809,7 +845,6 @@ bool EdgeTabDecide(Tab& t, const std::wstring& url, const std::wstring& method, 
     if (answer == 0 || (answer < 0 && !KnownSite(host))) return false;
     if (answer < 0) { AskAboutSite(t, url); return true; }
     if (!RuntimeThere()) { SayNoRuntime(t, url); return true; }
-    if (VpnNow() != VpnState::Off && !s_vpnFine.count(SiteKey(host))) { SayVpn(t, url); return true; }
     Open(t, url, history);
     return true;
 }
@@ -819,7 +854,6 @@ void EdgeTabCommitted(Tab& t) {
     // (a page of Lyra's own in place of an address: pageUrl is not that address yet)
     const std::wstring url = t.page ? TakeUrl(WKPageCopyActiveURL(t.page)) : std::wstring(), host = UrlHost(url);
     s_asks.erase(std::remove_if(s_asks.begin(), s_asks.end(), [&](const Ask& a) { return a.tabId == t.id && a.host != host; }), s_asks.end());
-    if (auto it = s_vpnCards.find(t.id); it != s_vpnCards.end() && url != it->second) s_vpnCards.erase(it);
     if (!t.edge) return;
     if (std::exchange(t.edge->ownPage, false) && url == t.edge->opened) return;   // Lyra's page under it
     EdgeTabClose(t);
@@ -935,19 +969,13 @@ void EdgeTabsMinimized(bool minimized) {
 void EdgeTabsAppearance() { EachEdgeTab([](Tab& t) { Look(*t.edge); }); }
 
 void EdgeTabsVpnChanged() {
-    static bool was = false;
-    const bool on = VpnNow() != VpnState::Off;
-    if (on == was) return;
-    was = on;
-    if (on) {
-        s_vpnFine.clear();
-        EachEdgeTab([](Tab& t) {                         // what is open would go on without the VPN
-            const std::wstring url = t.edge->state.url;
-            EdgeTabClose(t);
-            SayVpn(t, url);
-        });
-    } else for (const auto& [id, url] : std::exchange(s_vpnCards, {}))
-        if (TabHere t = FindTab(id); t && !t->lazyPending) LoadInTab(*t, url);
+    if (ThroughVpn() == s_throughVpn) return;            // (the same way with another server)
+    s_throughVpn = ThroughVpn();
+    std::vector<std::pair<unsigned long long, std::wstring>> open;
+    EachEdgeTab([&](Tab& t) { open.emplace_back(t.id, t.edge->state.url); EdgeTabClose(t); });
+    s_env.Reset();                                       // its process ends, the next one goes the other way
+    for (const auto& [id, url] : open)
+        Later([id = id, url = url] { if (TabHere t = FindTab(id); t && !t->edge && !t->lazyPending) LoadInTab(*t, url); });
 }
 
 void EdgeTabsClearData(bool cookies, bool cache, double since) {

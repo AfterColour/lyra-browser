@@ -60,7 +60,7 @@ struct Fact { const wchar_t* glyph; std::wstring text; };
 std::vector<Fact> Facts() {
     return { { L"\uE8D7", Tr(L"You sign in to the site separately, once.", L"Войти на сайт нужно отдельно, один раз.") },
              { L"\uE72E", Tr(L"Lyra's ad blocker and tracking protection do not work there.", L"Блокировщик рекламы и защита от слежки Lyra там не работают.") },
-             { L"\uE774", Tr(L"Lyra's VPN and location override have no effect there.", L"VPN и подмена локации Lyra там не действуют.") } };
+             { L"\uE774", Tr(L"Lyra's VPN works there, its location override does not.", L"VPN Lyra там работает, а подмена локации нет.") } };
 }
 
 std::wstring SwitchText() { return s_edge ? Tr(L"Open in Lyra's engine", L"Открыть в движке Lyra") : Tr(L"Open in the Edge engine", L"Открыть в движке Edge"); }
