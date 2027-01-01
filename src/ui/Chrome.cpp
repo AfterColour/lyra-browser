@@ -77,6 +77,10 @@ static bool  s_haveCur = false;
 // Width freeze after closing a tab with the mouse
 static bool  s_frozen = false;
 static float s_frozenTabW = 0, s_frozenPillW = 0;
+// The tab list scrolled (more tabs than fit): how far, how far it can go, and what it was brought
+// into view for (the open tab, its place, the list's size).
+struct TabScroll { float at = 0, most = 0; unsigned long long id = 0; int index = -1; float room = 0; };
+static TabScroll s_tabScroll;
 // Hover fades: one entry per element that is or was recently hovered
 struct HoverFade { Hit hit; float a = 0; };
 static std::vector<HoverFade> s_fades;
@@ -582,6 +586,31 @@ static void MoveStackRow(Layout& L, float dy) {
         if (TabInStackRow((int)i) && (int)i != g_active) L.tabs[i].Y += dy;
 }
 
+// The tabs are placed from `from` to `end`, the list has room up to `to`: when they do not fit,
+// they move by the list's scroll position, which follows the open tab when that changes.
+static bool ScrollTabs(Layout& L, bool vertical, float from, float to, float end) {
+    TabScroll& s = s_tabScroll;
+    const float room = std::max(0.f, to - from);
+    s.most = std::max(0.f, std::ceil(end - from - room));
+    if (s.most < 1.f || room < S(40)) { s = TabScroll(); return false; }
+    const bool open = g_active >= 0 && g_active < (int)L.tabs.size();
+    const unsigned long long id = open ? g_tabs[g_active]->id : 0;
+    if (open && (L.mode == kLayoutCompact || id != s.id || g_active != s.index || std::fabs(room - s.room) >= 1.f)) {
+        RectF r = L.tabs[g_active];
+        int li = -1, ri = -1;
+        if (SplitStripPair(&li, &ri) && (g_active == li || g_active == ri)) RectF::Union(r, L.tabs[li], L.tabs[ri]);
+        const float a = (vertical ? r.Y : r.X) - from, b = a + (vertical ? r.Height : r.Width);
+        const float peek = L.mode == kLayoutCompact ? 0.f : std::min(S(36), room / 4);   // the next tab shows too
+        if (b + peek - s.at > room) s.at = b + peek - room;
+        if (a - peek < s.at) s.at = a - peek;
+    }
+    s.id = id; s.index = g_active; s.room = room;
+    s.at = std::floor(std::clamp(s.at, 0.f, s.most));
+    for (size_t i = 0; i < L.tabs.size(); ++i) (vertical ? L.tabs[i].Y : L.tabs[i].X) -= s.at;
+    for (RectF& r : L.groups) (vertical ? r.Y : r.X) -= s.at;
+    return true;
+}
+
 static void ComputeTarget(Layout& L, int clientW) {
     const ChromeDims d = CurrentDims();
     const UiLayoutDef& ui = UiActive();
@@ -674,6 +703,10 @@ static void ComputeTarget(Layout& L, int clientW) {
             L.tabs[i] = RectF(std::floor(x), ty, std::floor(tw), tabH);
             x += tw + gap;
         }
+        if (ScrollTabs(L, false, left, right, x - gap)) {
+            L.tabClip = RectF(left, ty - S(3), right - left, tabH + S(6));
+            x = right + gap;
+        }
         if (g_active >= 0 && g_active < (int)n) L.pill = L.tabs[g_active];
         else L.pill = RectF(left, ty, pillW, tabH);
         PlaceFieldItems(L);
@@ -722,6 +755,10 @@ static void ComputeTarget(Layout& L, int clientW) {
             const float w = g_tabs[i]->pinned ? pinW : tw;
             L.tabs[i] = RectF(std::floor(x), ty, std::floor(w), tabH);
             x += w + gap;
+        }
+        if (ScrollTabs(L, false, left, right, x - gap)) {
+            L.tabClip = RectF(left, ty - S(3), right - left, tabH + S(6));
+            x = right + gap;
         }
         PlaceZone(L, kZoneTabEnd, std::floor(std::min(x, right + gap)), y0, strip, +1, btn, gap);
         float top = strip;                               // the toolbar: under the strip, or (at the bottom) over it
@@ -777,6 +814,7 @@ static void ComputeTarget(Layout& L, int clientW) {
             PlaceZone(L, kZoneSideTop, S(6), std::floor(y), btn, +1, btn, gap);
             y += btn + S(4);
         }
+        const float listTop = y;
         // Pinned tabs: a grid of icons at the top of the list.
         const float cell = std::floor(S(kPinnedW)), cgap = S(4);
         const int cols = std::max(1, (int)((L.sideW - S(12) + cgap) / (cell + cgap)));
@@ -805,6 +843,12 @@ static void ComputeTarget(Layout& L, int clientW) {
         // Under the list: "New tab" as a row, the zone's other items as buttons under it.
         const std::vector<int>& te = ui.zones[kZoneTabEnd];
         const auto ni = std::find(te.begin(), te.end(), (int)kItemNewTab);
+        const bool buttonsUnder = te.size() > (ni != te.end() ? 1u : 0u) && ZoneWidth(kZoneTabEnd, btn, gap, kItemNewTab) > 0;
+        const float listEnd = std::floor(clientH - S(6) - (ni != te.end() ? rowH + S(1) : 0.f) - (buttonsUnder ? btn : 0.f));
+        if (ScrollTabs(L, true, listTop, listEnd, y)) {
+            L.tabClip = RectF(0, listTop, L.sideW, listEnd - listTop);
+            y = listEnd + S(1);
+        }
         RectF row;
         if (ni != te.end()) {
             row = RectF(S(6), std::floor(y), L.sideW - S(12), rowH);
@@ -830,6 +874,7 @@ static void ComputeTarget(Layout& L, int clientW) {
         auto move = [&](RectF& r) { r.X += L.sideX; };
         for (RectF& r : L.tabs) move(r);
         for (RectF& r : L.groups) move(r);
+        if (L.tabClip.Width > 0) move(L.tabClip);
         ShiftZone(L, kZoneTabEnd, L.sideX, 0);
         ShiftZone(L, kZoneSideTop, L.sideX, 0);
     }
@@ -1459,13 +1504,15 @@ Hit HitTest(int px, int py) {
         if (EdgeShown() && EdgeRect().Contains(x, y)) return MakeHit(Hit::Edge);
         if (SiteShown() && s_siteRect.Contains(x, y)) return MakeHit(Hit::SiteInfo);
     }
-    const int n = (int)std::min(L.tabs.size(), g_tabs.size());
+    // (Scrolled out of the tab list: not there. In the compact layout the open tab is the address field.)
+    const bool shown = L.tabClip.Width <= 0 || L.tabClip.Contains(x, y) || (L.stackRow.Height > 0 && L.stackRow.Contains(x, y));
+    const int n = shown ? (int)std::min(L.tabs.size(), g_tabs.size()) : 0;
     for (int i = n - 1; i >= 0; --i)
         if (AudioShown(i) && AudioRect(i).Contains(x, y)) return MakeHit(Hit::TabAudio, i);
     for (int i = n - 1; i >= 0; --i)
         if (CloseVisible(i) && CloseRect(i).Contains(x, y)) return MakeHit(Hit::TabClose, i);
     if (inTop && L.pill.Contains(x, y)) return MakeHit(Hit::Pill);
-    for (size_t k = 0; k < L.groups.size(); ++k)
+    for (size_t k = 0; shown && k < L.groups.size(); ++k)
         if (L.groups[k].Width >= 1.f && L.groups[k].Height >= 1.f && L.groups[k].Contains(x, y)) return MakeHit(Hit::GroupLabel, (int)k);
     if (L.stackActive.Width >= 1.f && L.stackActive.Contains(x, y)) return MakeHit(Hit::TabBody, g_active);
     for (int i = n - 1; i >= 0; --i) {
@@ -1958,6 +2005,13 @@ static void DrawChrome(UiGraphics& g, int w, int h) {
     int splitL = -1, splitR = -1;
     const bool splitPair = SplitStripPair(&splitL, &splitR) && splitR < n;
 
+    const GraphicsState beforeTabs = g.Save();
+    if (L.tabClip.Width > 0) {                           // (more tabs than fit)
+        Region clip(L.tabClip);
+        if (L.stackRow.Height > 0) clip.Union(L.stackRow);
+        g.SetClip(&clip, CombineModeIntersect);
+    }
+
     // Tab groups: the label before each group's tabs, a line in the group's colour along them.
     for (size_t k = 0; k < L.groups.size() && k < L.groupIds.size(); ++k) {
         const TabGroup* grp = FindTabGroup(L.groupIds[k]);
@@ -2232,6 +2286,21 @@ static void DrawChrome(UiGraphics& g, int w, int h) {
         Pen pen(Faded(T.accent, 0.75f * (1.f - t)), std::max(1.f, S(1.5f)));
         g.DrawPath(&pen, &p);
         FillRound(g, Faded(T.accent, 0.16f * (1.f - e)), r, S(6));
+    }
+
+    g.Restore(beforeTabs);
+    if (L.tabClip.Width > 0 && InPaint(L.tabClip)) {     // a line at an end with more tabs behind it
+        const float th = std::max(1.f, std::floor(S(1)));
+        SolidBrush line(Faded(T.text2, 0.4f));
+        const RectF& c = L.tabClip;
+        if (s_tabScroll.at >= 1.f) {
+            if (vertical) g.FillRectangle(&line, RectF(c.X + S(6), c.Y, c.Width - S(12), th));
+            else g.FillRectangle(&line, RectF(c.X, c.Y + S(8), th, c.Height - S(16)));
+        }
+        if (s_tabScroll.at < s_tabScroll.most) {
+            if (vertical) g.FillRectangle(&line, RectF(c.X + S(6), c.GetBottom() - th, c.Width - S(12), th));
+            else g.FillRectangle(&line, RectF(c.GetRight() - th, c.Y + S(8), th, c.Height - S(16)));
+        }
     }
 
     // New tab: a row under the vertical list
@@ -2628,6 +2697,31 @@ void SetTabInsertHint(int index) {
 
 int TabInsertHint() { return s_insertHint; }
 
+bool ScrollTabList(float px) {
+    if (s_target.tabClip.Width <= 0 || s_target.mode == kLayoutCompact) return false;
+    const float to = std::floor(std::clamp(s_tabScroll.at + px, 0.f, s_tabScroll.most));
+    if (to == s_tabScroll.at) return true;               // (at an end)
+    s_tabScroll.at = to;
+    RefreshLayout(true);
+    return true;
+}
+
+bool ScrollTabListBy(float notches) {
+    const float step = s_target.mode == kLayoutVertical ? std::floor(S(CurrentDims().tab)) + S(3) : S(40);
+    return ScrollTabList(notches * step * 3);
+}
+
+void ScrollTabListAtEdge(float x, float y) {
+    static ULONGLONG s_last = 0;
+    const RectF& c = s_target.tabClip;
+    if (c.Width <= 0 || !c.Contains(x, y) || GetTickCount64() - s_last < 70) return;
+    const bool vertical = s_target.mode == kLayoutVertical;
+    const float at = vertical ? y - c.Y : x - c.X, size = vertical ? c.Height : c.Width, zone = S(28);
+    if (at >= zone && at <= size - zone) return;
+    s_last = GetTickCount64();
+    ScrollTabListBy(at < zone ? -0.34f : 0.34f);
+}
+
 // ----------------------------------------------------------------------------
 //  Pictures and places of the parts for ui/LayoutMorph; popups near the rows
 // ----------------------------------------------------------------------------
@@ -2665,6 +2759,7 @@ bool ChromeShotTake(ChromeShot& out) {
     for (size_t i = 0; i < n; ++i) {
         if (TabHidden((int)i)) continue;
         const bool field = L.mode == kLayoutCompact && (int)i == g_active;
+        if (L.tabClip.Width > 0 && !field && !TabInStackRow((int)i) && !L.tabClip.IntersectsWith(L.tabs[i])) continue;
         add(MorphPart::Tab, g_tabs[i]->id, field ? L.pill : L.tabs[i], S(st.tabRadius), !field);
     }
     for (size_t k = 0; k < L.groups.size(); ++k) add(MorphPart::Group, L.groupIds[k], L.groups[k], S(st.tabRadius));
@@ -2698,7 +2793,7 @@ bool ChromeMenuPoint(POINT& p) {
 
 // The state of one window (ui/Windows.h).
 LYRA_WINDOW_STATE(g_L, g_hover, g_down, g_fText, g_fTab, g_fTabBold, g_fIcon, g_fIconSm, g_fCaption, g_fBadge,
-                  s_paintTransparent, s_target, s_tabCur, s_groupCur, s_tabEndCur, s_haveCur, s_frozen,
+                  s_paintTransparent, s_target, s_tabCur, s_groupCur, s_tabEndCur, s_haveCur, s_frozen, s_tabScroll,
                   s_frozenTabW, s_frozenPillW, s_fades, s_dirtyAll, s_dirty, s_fastRgn, s_insertHint,
                   s_dlAnimAt, s_siteRect, s_contentsHidden, s_sideWas, s_selfPrev, s_had, s_hadOn,
                   s_native, s_paintClip,

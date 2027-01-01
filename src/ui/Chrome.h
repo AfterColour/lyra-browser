@@ -45,6 +45,7 @@ struct Layout {
     float pageT = 0, pageB = 0;      // ... and its top and bottom
     float contentL = 0, contentR = 0;   // the page with the sidebar
     std::vector<RectF> tabs;         // one per tab; in the compact layout the active one is the address field
+    RectF tabClip;                   // more tabs than fit: they scroll and show only here (empty: all fit)
     // Tab groups (browser/TabGroups): a label before each group's first tab.
     std::vector<RectF> groups;
     std::vector<unsigned> groupIds;  // the group of each label
@@ -93,6 +94,12 @@ int SplitTabAt(int index, int x, int y);
 // A tab being dragged would go before the tab at `index` (g_tabs.size(): at the end; -1: none): the
 // tabs from there on move aside to open a gap with an accent bar in it.
 void SetTabInsertHint(int index);
+// More tabs than fit: the tab list scrolls by `px`. False: nothing to scroll (or the compact
+// layout, where it follows the open tab).
+bool ScrollTabList(float px);
+// ... by wheel notches, and while a tab is dragged near its ends.
+bool ScrollTabListBy(float notches);
+void ScrollTabListAtEdge(float x, float y);
 int TabInsertHint();
 struct Tab;
 // A tab as it looks when open (field colour, border, icon, title) in `r`: the dragged tab.

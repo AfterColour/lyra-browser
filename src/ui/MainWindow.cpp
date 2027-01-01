@@ -296,6 +296,7 @@ static void TabDragMove(int x, int y) {
         SetTabInsertHint(-1);
         return;
     }
+    ScrollTabListAtEdge((float)x, (float)y);             // (more tabs than fit)
     int target = -1, insertAt = -1;
     bool right = false;
     TabDropAt(pressed, x, y, &target, &right, &insertAt);
@@ -1244,6 +1245,11 @@ static LRESULT WindowMessage(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             const Hit h = HitTest(pt.x, pt.y);
             if (h.kind == Hit::TabBody || h.kind == Hit::TabClose || h.kind == Hit::TabAudio || h.kind == Hit::GroupLabel) {
                 const DWORD now = GetTickCount();
+                // More tabs than fit: the wheel scrolls their list, like in other browsers.
+                if (ScrollTabListBy(-(float)GET_WHEEL_DELTA_WPARAM(wParam) / WHEEL_DELTA)) {
+                    TabHoverCardHide();
+                    return 0;
+                }
                 if (now - s_lastWheel > 400) s_tabNotches = 0;     // a new gesture starts from zero
                 s_lastWheel = now;
                 s_tabNotches += GET_WHEEL_DELTA_WPARAM(wParam);

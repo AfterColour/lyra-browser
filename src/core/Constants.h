@@ -5,7 +5,7 @@
 
 // Sizes of the window chrome depend on the toolbar size setting: see ChromeDims in ui/Chrome.h.
 namespace metrics {
-constexpr int kMaxTabs = 20;             // in a workspace; tabs brought back or moved there may be more
+constexpr int kMaxTabs = 500;            // in a workspace; tabs brought back or moved there may be more
 }  // namespace metrics
 
 constexpr int   ID_URL_EDIT = 1001;
