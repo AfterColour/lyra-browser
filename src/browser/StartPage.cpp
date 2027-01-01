@@ -4,6 +4,7 @@
 #include "browser/Wallpaper.h"
 #include "ui/Glass.h"
 #include "browser/Bookmarks.h"
+#include "browser/ClearData.h"
 #include "browser/Downloads.h"
 #include "browser/Favicons.h"
 #include "browser/History.h"
@@ -137,11 +138,11 @@ static std::wstring ImportedTitles(size_t max) {
     return json + L"]";
 }
 
-// Tells the welcome page something: runs `script` in it.
-static void TellWelcome(unsigned long long tabId, const std::wstring& script) {
+// Tells the welcome page (or another one of Lyra's) something: runs `script` in it.
+static void TellWelcome(unsigned long long tabId, const std::wstring& script, bool (*isPage)(const std::wstring&) = IsWelcomePageUrl) {
     int index = -1;
     TabHere t = FindTab(tabId, &index);
-    if (!t || !t->page || !IsWelcomePageUrl(t->url)) return;
+    if (!t || !t->page || !isPage(t->url)) return;
     WKStringRef js = WKStringCreateWithUTF8CString(ToUtf8(script).c_str());
     WKPageEvaluateJavaScriptInMainFrame(t->page, js, nullptr, nullptr);
     WKRelease(js);
@@ -400,7 +401,7 @@ bool LyraCommandAllowed(const std::wstring& pageUrl, const std::wstring& command
     auto is = [&](const wchar_t* prefix) { return _wcsnicmp(command.c_str(), prefix, wcslen(prefix)) == 0; };
     if (ReaderIsReaderUrl(pageUrl)) return is(L"lyra://reader-");
     if (IsDownloadsPageUrl(pageUrl)) return is(L"lyra://downloads-open") ? userGesture : is(L"lyra://downloads");
-    if (IsHistoryPageUrl(pageUrl)) return is(L"lyra://history") || is(L"lyra://favicons");
+    if (IsHistoryPageUrl(pageUrl)) return is(L"lyra://clear-data") ? userGesture : is(L"lyra://history") || is(L"lyra://favicons");
     if (IsBookmarksPageUrl(pageUrl)) return is(L"lyra://bookmarks") || is(L"lyra://favicons");
     if (IsWelcomePageUrl(pageUrl)) return is(L"lyra://setup") || is(L"lyra://welcome-") || is(L"lyra://favicons");
     if (IsStartPageUrl(pageUrl)) return is(L"lyra://start-") || is(L"lyra://go") || is(L"lyra://bookmarks") || is(L"lyra://favicons") || is(L"lyra://perf");
@@ -607,17 +608,23 @@ void HandleLyraUrl(unsigned long long tabId, const std::wstring& url) {
         HistorySave();
         return;                                  // the page already hid the row
     }
-    if (command == L"lyra://history-clear") {
-        const std::wstring range = QueryString(query, L"range");
-        long long since = 0;
-        if (range == L"hour") since = NowUnixMs() - 60LL * 60 * 1000;
-        else if (range == L"day") {
-            SYSTEMTIME st;
-            GetLocalTime(&st);
-            since = NowUnixMs() - ((long long)st.wHour * 3600 + st.wMinute * 60 + st.wSecond) * 1000LL - st.wMilliseconds;
+    if (command == L"lyra://clear-data") {           // the history page's "Clear..."
+        const std::wstring what = L"," + QueryString(query, L"what") + L",", range = QueryString(query, L"range");
+        auto has = [&](const wchar_t* kind) { return what.find(L"," + std::wstring(kind) + L",") != std::wstring::npos; };
+        if (range.size() != 1 || range[0] < L'0' || range[0] >= L'0' + (int)ClearDataRanges().size()) return;
+        ClearDataChoice c;
+        c.range = range[0] - L'0';
+        c.history = has(L"history");
+        c.cookies = has(L"cookies");
+        c.cache = has(L"cache");
+        c.downloads = has(L"downloads");
+        c.permissions = has(L"permissions");
+        c.passwords = has(L"passwords");
+        if (!ClearDataConfirmPasswords(g_hWnd, c)) {
+            TellWelcome(tabId, L"lyraClearCancelled()", IsHistoryPageUrl);
+            return;
         }
-        HistoryClearSince(since);
-        RefreshHistoryPages();
+        ClearBrowsingData(c, []() { if (!g_closing) RefreshHistoryPages(); });
         return;
     }
     if (command == L"lyra://perf") {                 // the page's smoothness log (resources/start.html)

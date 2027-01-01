@@ -10,6 +10,9 @@
 #include "browser/TabManager.h"
 #include "browser/WebContext.h"
 #include "core/Localization.h"
+#include "core/Settings.h"
+#include "sync/Sync.h"
+#include "ui/Dialogs.h"
 
 #include <WebKit/WKWebsiteDataStoreRef.h>
 
@@ -30,6 +33,15 @@ std::vector<std::wstring> ClearDataRanges() {
     return { Tr(L"Last hour", L"За последний час"), Tr(L"Last 24 hours", L"За последние 24 часа"),
              Tr(L"Last 7 days", L"За последние 7 дней"), Tr(L"Last 4 weeks", L"За последние 4 недели"),
              Tr(L"All time", L"За всё время") };
+}
+
+bool ClearDataConfirmPasswords(HWND owner, const ClearDataChoice& c) {
+    if (!c.passwords || PasswordsList().empty()) return true;
+    std::wstring q = Tr(L"Clear the chosen data (", L"Удалить выбранные данные (") + ClearDataRanges()[c.range] + L")?";
+    q += Tr(L"\n\nSaved passwords cannot be restored.", L"\n\nСохранённые пароли не вернуть.");
+    if (SyncOn() && g_prefs.syncPasswords && g_prefs.savePasswords)
+        q += Tr(L"\n\nThey will disappear on all your devices.", L"\n\nОни исчезнут на всех ваших устройствах.");
+    return MessageDialog(owner, q.c_str(), L"Lyra", MB_YESNO | MB_ICONQUESTION) == IDYES;
 }
 
 void ClearBrowsingData(const ClearDataChoice& c, std::function<void()> done) {

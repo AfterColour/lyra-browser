@@ -4,7 +4,7 @@
   This is a template: Lyra copies it to %LOCALAPPDATA%\Lyra\history.html with the visits put in
   place of the LYRA_DATA marker below (browser/StartPage.cpp), then opens it with
   ?language=..&themeMode=..&sysru=..&sysdark=..&accent=.. like the start page.
-  Removing visits goes back to Lyra as lyra://history-remove?url=.. / lyra://history-clear?range=..
+  Removing visits goes back to Lyra as lyra://history-remove?url=.. / lyra://clear-data?range=..&what=..
 -->
 <html>
 <head>
@@ -62,7 +62,7 @@
   .row { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 8px 0 14px; text-decoration: none; color: var(--text); }
   .row + .row { border-top: 1px solid var(--border); }
   .row:hover { background: var(--hover); }
-  .time { width: 44px; color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; flex: none; }
+  .time { min-width: 44px; white-space: nowrap; color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; flex: none; }
   .badge { width: 18px; height: 18px; border-radius: 5px; color: #fff; font-weight: 700; font-size: 10px; flex: none;
            display: flex; align-items: center; justify-content: center; }
   .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -72,13 +72,25 @@
   .row:hover .remove, .remove:focus-visible { opacity: 1; }
   .remove:hover { background: var(--hover); color: var(--text); }
   .empty { text-align: center; color: var(--text2); padding: 80px 0; }
-  .menu { position: absolute; right: 0; top: 38px; background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-          box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 6px; min-width: 220px; z-index: 5; }
-  .menu button { display: block; width: 100%; text-align: left; height: 32px; border: 0; background: none; border-radius: 6px;
-                 color: var(--text); font: inherit; padding: 0 10px; cursor: pointer; }
-  .menu button:hover { background: var(--hover); }
-  .clear { position: relative; }
-  .hidden { display: none !important; }
+  dialog { width: min(480px, calc(100vw - 32px)); box-sizing: border-box; padding: 0; border: 1px solid var(--border); border-radius: 12px;
+           background: var(--card); color: var(--text); box-shadow: 0 20px 60px rgba(0,0,0,.28); }
+  dialog form { padding: 20px; }
+  dialog::backdrop { background: rgba(0,0,0,.32); }
+  dialog h2 { margin: 0 0 14px; font-size: 17px; font-weight: 600; }
+  .ranges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .ranges label { position: relative; cursor: pointer; }
+  .ranges input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+  .ranges span { display: block; padding: 5px 11px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
+  .ranges label:hover span { background: var(--hover); }
+  .ranges input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--onaccent, #fff); }
+  .ranges input:focus-visible + span { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+  .kind { display: flex; gap: 12px; align-items: flex-start; padding: 8px; margin: 0 -8px; border-radius: 8px; cursor: pointer; }
+  .kind:hover { background: var(--hover); }
+  .kind input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--accent); flex: none; }
+  .kind small { display: block; margin-top: 1px; font-size: 12px; color: var(--text2); }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .btn.main { background: var(--accent); border-color: var(--accent); color: var(--onaccent, #fff); }
+  .btn:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
 <body>
@@ -89,17 +101,21 @@
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
       <input id="q" type="search" autocomplete="off">
     </label>
-    <div class="clear">
-      <button class="btn danger" id="clearBtn"></button>
-      <div class="menu hidden" id="clearMenu">
-        <button data-range="hour" id="cHour"></button>
-        <button data-range="day" id="cDay"></button>
-        <button data-range="all" id="cAll"></button>
-      </div>
-    </div>
+    <button class="btn danger" id="clearBtn"></button>
   </header>
   <div id="list"></div>
 </div>
+<dialog id="clearDlg" aria-labelledby="clearTitle">
+  <form method="dialog">
+    <h2 id="clearTitle"></h2>
+    <div class="ranges" id="ranges" role="radiogroup"></div>
+    <div id="kinds"></div>
+    <div class="actions">
+      <button class="btn" id="clearNo" type="button"></button>
+      <button class="btn main" id="clearYes" type="submit"></button>
+    </div>
+  </form>
+</dialog>
 <script>
 "use strict";
 // [{u: url, t: title, l: last visit (Unix ms), v: visits}], newest first
@@ -131,16 +147,31 @@ const l10nPlural = (code, n, key, fallback) => {
 };
 const dark = theme === 2 || (theme === 0 && q.get("sysdark") === "1");
 document.documentElement.dataset.theme = dark ? "dark" : "light";
-if (/^[0-9a-fA-F]{6}$/.test(q.get("accent") || "")) document.documentElement.style.setProperty("--accent", "#" + q.get("accent"));
+if (/^[0-9a-fA-F]{6}$/.test(q.get("accent") || "")) {
+  const a = parseInt(q.get("accent"), 16), light = (0.299 * (a >> 16) + 0.587 * (a >> 8 & 255) + 0.114 * (a & 255)) > 150;
+  document.documentElement.style.setProperty("--accent", "#" + q.get("accent"));
+  document.documentElement.style.setProperty("--onaccent", light ? "#000" : "#fff");   // the text on it
+}
 
 const S_ru = {
-  title: "История", search: "Поиск в истории", clear: "Очистить…", hour: "За последний час", day: "За сегодня",
-  all: "Всю историю", confirmAll: "Удалить всю историю?", today: "Сегодня", yesterday: "Вчера",
+  title: "История", search: "Поиск в истории", clear: "Очистить…", today: "Сегодня", yesterday: "Вчера",
   empty: "История пуста", nothing: "Ничего не найдено", remove: "Удалить из истории",
+  // (the same words as in Settings > Clear browsing data)
+  clearTitle: "Очистка данных", cancel: "Отмена", clearNow: "Удалить", clearing: "Удаление…",
+  ranges: ["За последний час", "За последние 24 часа", "За последние 7 дней", "За последние 4 недели", "За всё время"],
+  kinds: ["История посещений", "Cookie и данные сайтов", "Изображения и файлы в кэше", "Список загрузок", "Разрешения сайтов", "Сохранённые пароли"],
+  notes: ["Посещённые страницы, подсказки адресной строки и недавно закрытые вкладки.", "Вы выйдете из большинства сайтов.",
+    "Освобождает место; сайты в первый раз загрузятся чуть дольше.", "Сами файлы остаются на диске.",
+    "Камера, микрофон, уведомления и местоположение: сайты спросят снова.", "Использованные за этот период. Вернуть их нельзя."],
 }, S_en = {
-  title: "History", search: "Search history", clear: "Clear…", hour: "Last hour", day: "Today",
-  all: "All history", confirmAll: "Clear all history?", today: "Today", yesterday: "Yesterday",
+  title: "History", search: "Search history", clear: "Clear…", today: "Today", yesterday: "Yesterday",
   empty: "No history yet", nothing: "Nothing found", remove: "Remove from history",
+  clearTitle: "Clear browsing data", cancel: "Cancel", clearNow: "Clear", clearing: "Clearing…",
+  ranges: ["Last hour", "Last 24 hours", "Last 7 days", "Last 4 weeks", "All time"],
+  kinds: ["Browsing history", "Cookies and site data", "Cached images and files", "Downloads list", "Site permissions", "Saved passwords"],
+  notes: ["Visited pages, address bar suggestions and recently closed tabs.", "Signs you out of most sites.",
+    "Frees space; sites load a little slower the first time.", "The downloaded files stay on disk.",
+    "Camera, microphone, notifications and location: sites will ask again.", "Used in this period. They cannot be restored."],
 };
 const S = ru ? S_ru : UI === "en" ? S_en : l10n(S_en, S_ru);
 const $ = (id) => document.getElementById(id);
@@ -148,7 +179,6 @@ document.title = S.title;
 $("title").textContent = S.title;
 $("q").placeholder = S.search;
 $("clearBtn").textContent = S.clear;
-$("cHour").textContent = S.hour; $("cDay").textContent = S.day; $("cAll").textContent = S.all;
 
 // Site icons cached by Lyra (?icons=<folder URL>, files <host>.png); the letter badge stays when
 // there is none yet.
@@ -250,15 +280,46 @@ function render() {
   }
 }
 $("q").addEventListener("input", render);
-$("clearBtn").addEventListener("click", (e) => { e.stopPropagation(); $("clearMenu").classList.toggle("hidden"); });
-document.addEventListener("click", () => $("clearMenu").classList.add("hidden"));
-$("clearMenu").addEventListener("click", (e) => {
-  const range = e.target.dataset.range;
-  if (!range) return;
-  if (range === "all" && !confirm(S.confirmAll)) return;
-  location.href = "lyra://history-clear?range=" + range;   // Lyra clears and reloads this page
+
+// Clear…: what and how far back, as in Settings > Clear browsing data.
+const KINDS = ["history", "cookies", "cache", "downloads", "permissions", "passwords"];
+$("clearTitle").textContent = S.clearTitle; $("clearNo").textContent = S.cancel; $("clearYes").textContent = S.clearNow;
+$("ranges").setAttribute("aria-label", S.clearTitle);
+S.ranges.forEach((name, i) => {
+  const label = document.createElement("label"), input = document.createElement("input"), span = document.createElement("span");
+  input.type = "radio"; input.name = "range"; input.value = i; input.defaultChecked = i === 0;
+  span.textContent = name;
+  label.append(input, span);
+  $("ranges").append(label);
 });
+KINDS.forEach((kind, i) => {
+  const label = document.createElement("label"), input = document.createElement("input"), text = document.createElement("span"), note = document.createElement("small");
+  label.className = "kind";
+  input.type = "checkbox"; input.name = "kind"; input.value = kind; input.defaultChecked = kind === "history" || kind === "cache";
+  note.textContent = S.notes[i];
+  text.append(S.kinds[i], note);
+  label.append(input, text);
+  $("kinds").append(label);
+});
+const dlg = $("clearDlg"), form = dlg.querySelector("form");
+const chosen = () => [...form.querySelectorAll("[name=kind]:checked")].map((e) => e.value);
+const clearState = (busy) => {
+  $("clearYes").disabled = busy || !chosen().length;
+  $("clearYes").textContent = busy ? S.clearing : S.clearNow;
+};
+$("clearBtn").addEventListener("click", () => { form.reset(); clearState(false); dlg.showModal(); });
+$("clearNo").addEventListener("click", () => dlg.close());
+dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });   // (beside it)
+form.addEventListener("change", () => clearState(false));
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  clearState(true);
+  // Lyra clears and reloads this page; lyraClearCancelled: the user said no to a question about it.
+  location.href = "lyra://clear-data?range=" + form.elements.range.value + "&what=" + chosen().join(",");
+});
+window.lyraClearCancelled = () => clearState(false);
 document.addEventListener("keydown", (e) => {
+  if (dlg.open) return;
   if ((e.ctrlKey && e.key.toLowerCase() === "f") || (e.key === "/" && document.activeElement !== $("q"))) {
     e.preventDefault(); $("q").focus();
   }

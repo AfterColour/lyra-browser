@@ -17,5 +17,8 @@ struct ClearDataChoice {
 // Labels of the time ranges, in the interface language.
 std::vector<std::wstring> ClearDataRanges();
 
+// Asks once more when saved passwords are among it: they cannot be restored. false: not to be cleared.
+bool ClearDataConfirmPasswords(HWND owner, const ClearDataChoice& choice);
+
 // Clears what is chosen; `done` runs on the main thread once the engine has removed its part.
 void ClearBrowsingData(const ClearDataChoice& choice, std::function<void()> done);
