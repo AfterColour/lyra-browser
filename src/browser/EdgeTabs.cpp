@@ -767,6 +767,11 @@ const char kScript[] = R"JS((function () {
   }
   Object.defineProperty(Navigator.prototype, 'requestMediaKeySystemAccess',
     { value: requestMediaKeySystemAccess, writable: true, enumerable: true, configurable: true });
+  // Vimeo's player does not ask at all: for a protected video it waits forever without a word.
+  if (location.hostname == 'player.vimeo.com') addEventListener('load', function () {
+    var c = window.playerConfig;
+    if (!asked && c && c.request && c.request.drm) { asked = true; h.postMessage('stuck'); }
+  });
 })();)JS";
 
 void OnMessage(WKScriptMessageRef message, WKCompletionListenerRef reply, const void*) {
