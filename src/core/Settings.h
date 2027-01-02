@@ -103,6 +103,7 @@ struct Prefs {
     bool revokedCertificates = true;  // look pages' certificates up in the issuers' revocation lists (browser/Revocation)
     bool sandboxWarningOff = false;   // "Don't show again" (app/SandboxCheck)
     bool dangerousSites = true;  // warn before phishing sites on the downloaded list (browser/DangerousSites)
+    bool isolateFrames = false;  // frames of other sites in processes of their own, from the next start (browser/WebContext)
     bool js = true, images = true, localStorage = true, databases = true;
     bool devExtras = true, fullscreen = true, webAudio = true;
     int  defaultFont = 16, minFont = 0;

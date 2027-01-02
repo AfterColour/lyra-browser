@@ -1039,6 +1039,11 @@ void BuildPages() {
             p.rows.push_back(RButton(Tr(L"Phishing list", L"Список фишинговых сайтов"), status.c_str(),
                 Tr(L"Update", L"Обновить"), []() { DangerousSitesUpdateNow(); }));
         }
+        p.rows.push_back(RHeader(Tr(L"Embedded content", L"Встроенное содержимое")));
+        p.rows.push_back(RToggle(Tr(L"Isolate content from other sites", L"Изолировать содержимое других сайтов"),
+            Tr(L"Ads, players and other frames run apart from the page, so neither can read the other's memory. Experimental: needs more memory. Takes effect after Lyra restarts.",
+               L"Реклама, плееры и другие фреймы работают отдельно от страницы и не могут читать память друг друга. Экспериментально: нужно больше памяти. Вступит в силу после перезапуска Lyra."),
+            &g_prefs.isolateFrames, save));
         g_pages.push_back(std::move(p));
     }
     {   // Passwords: the manager, the saved sign-ins

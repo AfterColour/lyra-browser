@@ -177,6 +177,7 @@ void LoadSettings() {
     g_prefs.revokedCertificates = geti(L"RevokedCertificates", 1) != 0;
     g_prefs.sandboxWarningOff = geti(L"SandboxWarningOff", 0) != 0;
     g_prefs.dangerousSites = geti(L"DangerousSites", 1) != 0;
+    g_prefs.isolateFrames = geti(L"IsolateFrames", 0) != 0;
     g_prefs.darkPages = std::min(2, std::max(0, geti(L"DarkPages", 0)));
     g_prefs.savePasswords = geti(L"SavePasswords", 1) != 0;
     g_prefs.translateService = geti(L"TranslateService", 0) ? 1 : 0;
@@ -337,7 +338,7 @@ void SaveSettings() {
     puti(L"OtherPlace", g_prefs.otherPlace); puti(L"PlaceLanguage", g_prefs.placeLanguage);
     puti(L"VpnAtStart", g_prefs.vpnStart); puti(L"VpnPlace", g_prefs.vpnPlace); put(L"VpnServer", ToWide(g_prefs.vpnServer).c_str());
     put(L"PlaceZone", ToWide(g_prefs.placeZone).c_str()); put(L"PlaceCoordinates", g_prefs.placeCoords.c_str());
-    puti(L"RevokedCertificates", g_prefs.revokedCertificates); puti(L"SandboxWarningOff", g_prefs.sandboxWarningOff); puti(L"ClearOnExitCache", g_prefs.clearExitCache); puti(L"ClearOnExitDownloads", g_prefs.clearExitDownloads); puti(L"AdBlock", g_prefs.adBlock); puti(L"StripTracking", g_prefs.stripTracking); puti(L"HttpsOnly", g_prefs.httpsOnly); puti(L"DangerousSites", g_prefs.dangerousSites); puti(L"DarkPages", g_prefs.darkPages); puti(L"SavePasswords", g_prefs.savePasswords);
+    puti(L"RevokedCertificates", g_prefs.revokedCertificates); puti(L"SandboxWarningOff", g_prefs.sandboxWarningOff); puti(L"ClearOnExitCache", g_prefs.clearExitCache); puti(L"ClearOnExitDownloads", g_prefs.clearExitDownloads); puti(L"AdBlock", g_prefs.adBlock); puti(L"StripTracking", g_prefs.stripTracking); puti(L"HttpsOnly", g_prefs.httpsOnly); puti(L"DangerousSites", g_prefs.dangerousSites); puti(L"IsolateFrames", g_prefs.isolateFrames); puti(L"DarkPages", g_prefs.darkPages); puti(L"SavePasswords", g_prefs.savePasswords);
     puti(L"TranslateService", g_prefs.translateService); puti(L"TranslateTarget", g_prefs.translateTarget);
     puti(L"ReaderSize", g_prefs.readerSize); puti(L"ReaderFont", g_prefs.readerFont);
     puti(L"ReaderTheme", g_prefs.readerTheme); puti(L"ReaderWidth", g_prefs.readerWidth); puti(L"RestoreSession", g_prefs.restoreSession);

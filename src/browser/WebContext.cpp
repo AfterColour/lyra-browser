@@ -106,6 +106,13 @@ void ApplyWebPrefs() {
         WKPreferencesSetBoolValueForKeyForTesting(g_preferences, true, key);
         WKRelease(key);
     }
+    // Frames of other sites in processes of their own (Settings > Security). Open pages could not follow a change.
+    static const bool isolateFrames = g_prefs.isolateFrames;
+    if (isolateFrames) {
+        WKStringRef key = WKStringCreateWithUTF8CString("SiteIsolationEnabled");
+        WKPreferencesSetBoolValueForKeyForTesting(g_preferences, true, key);
+        WKRelease(key);
+    }
     // For comparing engine settings: LYRA_ENGINE_PREFS="+SomeFeatureEnabled,-OtherFeatureEnabled".
     char extra[512] = {};
     if (DWORD n = GetEnvironmentVariableA("LYRA_ENGINE_PREFS", extra, sizeof(extra)); n && n < sizeof(extra)) {
